@@ -1,0 +1,3 @@
+[submodule "srkit"]
+	path = srkit
+	url = https://github.com/TonyXTYan/SRKit.git
