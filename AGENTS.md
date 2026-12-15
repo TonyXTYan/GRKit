@@ -32,6 +32,12 @@ GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pin
 - Work goes on `claude/dev` or a dated topic branch off it (`claude/<topic>-<yyyy-mm-dd>`), merged into `claude/dev` once it works.
 - Review other agents' branches (Codex, Antigravity) before merging, and report per branch what it changes, whether it worked, and what was merged or left out.
 
+## Writing and decision records
+
+- Write docs, comments and other text in British English.
+- Settled decisions go in `.ai/memory/results/<topic>.md`, opening with front matter `date: YYYY-MM-DD` and `status: settled`, then a one-line summary, then the decision. Record one only when Tony asks or accepts it; not mid-discussion work.
+- When a result is superseded, move it to `.ai/memory/deprecated/` and prepend `> DEPRECATED YYYY-MM-DD: superseded by results/<new-file>.md: <reason>`. Never delete deprecated files.
+
 ## AI workspace
 
 - `.ai/memory/MEMORY.md` is the index of active memory files, one line each. Settled decisions go in `.ai/memory/results/`; superseded ones move to `.ai/memory/deprecated/`.
