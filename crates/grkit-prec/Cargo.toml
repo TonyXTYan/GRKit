@@ -18,6 +18,6 @@ arb = []
 
 [dependencies]
 libm.workspace = true
-bnum = { version = "=0.12.0", default-features = false }
+bnum.workspace = true
 rug = { version = "1.27", default-features = false, features = ["float", "std"], optional = true }
 gmp-mpfr-sys = { version = "1.6", default-features = false, features = ["mpfr", "use-system-libs"], optional = true }

@@ -25,6 +25,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-arrival"
+version = "0.1.0"
+dependencies = [
+ "bnum",
+ "grkit-schwarzschild",
+ "srkit-core",
+]
+
+[[package]]
 name = "grkit-match"
 version = "0.1.0"
 dependencies = [

@@ -86,3 +86,11 @@ ball's and Arb's radii agreed to the two printed digits at every tenth of the ru
 1. Build closed-form Kerr geodesics (elliptic functions in balls) next, so orbits can be certified over any time?
 2. Spend effort making the pure-Rust ball's `ln` fast, or accept Arb (LGPL, no web) for native science builds?
 3. Keep `grkit-prec` as its own crate, or fold the winners into `grkit-num`?
+
+## Related work merged meanwhile
+
+`crates/grkit-arrival` (another session's prototype, merged into `claude/dev` on 17 Dec) decides Schwarzschild
+arrival for general rays on SRKit's `Timestamp` clocks with its own private `f64` interval type, which its docs
+say was kept apart while the number types were designed here. Its `Interval` and this crate's `Iv` do the same
+job (outward rounding by one ulp); swapping in `grkit-prec`'s escalation would let it settle its `Undecided`
+cases at 128–512 bits instead of stopping at a relative width of 1e-14. Not done; inferred to be a small change.
