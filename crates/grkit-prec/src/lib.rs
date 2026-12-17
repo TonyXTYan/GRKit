@@ -14,6 +14,11 @@
 //!
 //! Positions over huge ranges are not a scalar question: see [`cells`] (integer cell plus local offset).
 //!
+//! Long-time orbits are not a precision question either: step-by-step integration loses any certificate within a
+//! few orbits, whatever the width. [`kerr_cf`] evaluates bound Kerr geodesics in closed form (elliptic integrals
+//! and Jacobi `sn`, from [`ell`] over the [`real::Real`] functions), so the ball radius grows only linearly in
+//! time: certified after 10^30 orbits.
+//!
 //! Decisions. [`Scalar::le_int`] asks "is this value ≤ n?" for an integer n (a clock tick). A fast type always
 //! answers, from its rounded value, and can be wrong near the boundary. A certified type answers only when the
 //! enclosure proves it, and otherwise returns `None` so the caller can raise the precision
@@ -24,10 +29,13 @@ pub mod ball;
 pub mod cells;
 pub mod dd;
 pub mod decide;
+pub mod ell;
 pub mod fast;
 pub mod iv;
+pub mod kerr_cf;
 pub mod mag;
 pub mod problems;
+pub mod real;
 
 #[cfg(feature = "arb")]
 pub mod arb;

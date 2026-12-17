@@ -26,7 +26,16 @@ cargo test -p grkit-prec --release                       # pure Rust, what CI ru
 cargo test -p grkit-prec --release --features mpfr,arb   # needs libgmp, libmpfr, libflint 3
 cargo run --release -p grkit-prec --example bench [--features mpfr,arb] [-- quick]
 cargo run --release -p grkit-prec --example arrival -- 3 0 10 0 0 11
+cargo run --release -p grkit-prec --example kerr_cf      # closed-form Kerr orbit: cost and bits to 10^30 orbits
 ```
+
+## Closed-form Kerr orbits
+
+`kerr_cf::KerrCf<S>` gives `r, z = cos θ, t, φ` of a bound Kerr geodesic at any Mino time `λ`, in closed form
+(Fujita and Hikida 2009): `r` and `z` from Jacobi `sn`, `t` and `φ` from incomplete elliptic integrals in Carlson
+form. It is written once over `real::Real`, so `S = f64` is the fast path and `S = Ball<W>` is certified. Whole
+periods are counted exactly and only the remainder is evaluated, so the ball radius grows linearly with time
+instead of exponentially. Results: `.ai/sessions/2026-12-17-claude-kerr-closed-form/README.md`.
 
 ## Licences
 
