@@ -1,0 +1,23 @@
+[package]
+name = "grkit-prec"
+description = "Number types for GRKit behind one interface: fast (f32, f64, double-double) and certified (f64 intervals, a pure-Rust ball type on bnum; MPFR and Arb behind features)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[features]
+default = []
+# LGPL-3.0-or-later C libraries, linked from the system (libmpfr-dev, libgmp-dev / libflint-dev). Off by
+# default so the default build stays MIT and pure Rust. See the README for what the licence means.
+mpfr = ["dep:rug", "dep:gmp-mpfr-sys"]
+arb = []
+
+[dependencies]
+libm.workspace = true
+bnum = { version = "=0.12.0", default-features = false }
+rug = { version = "1.27", default-features = false, features = ["float", "std"], optional = true }
+gmp-mpfr-sys = { version = "1.6", default-features = false, features = ["mpfr", "use-system-libs"], optional = true }

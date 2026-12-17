@@ -1,0 +1,13 @@
+F= 30 truth=yes margin=-1.0e-03 ticks; f32=yes, f64=yes, dd=yes, bigf128=yes, iv64=yes, ball128=yes, ball256=yes, ball512=yes, escalate=yes Iv64
+F= 30 truth=no  margin=+5.1e-04 ticks; f32=yes, f64=no, dd=no, bigf128=no, iv64=no, ball128=no, ball256=no, ball512=no, escalate=no Iv64  WRONG: ['f32']
+F= 50 truth=yes margin=-4.8e-10 ticks; f32=no, f64=yes, dd=yes, bigf128=yes, iv64=undecided, ball128=yes, ball256=yes, ball512=yes, escalate=yes Ball128  WRONG: ['f32']
+F= 50 truth=no  margin=+4.9e-10 ticks; f32=no, f64=yes, dd=no, bigf128=no, iv64=undecided, ball128=no, ball256=no, ball512=no, escalate=no Ball128  WRONG: ['f64']
+F= 70 truth=yes margin=-7.4e-16 ticks; f32=no, f64=yes, dd=yes, bigf128=yes, iv64=undecided, ball128=yes, ball256=yes, ball512=yes, escalate=yes Ball128  WRONG: ['f32']
+F= 70 truth=no  margin=+1.6e-16 ticks; f32=no, f64=yes, dd=no, bigf128=no, iv64=undecided, ball128=no, ball256=no, ball512=no, escalate=no Ball128  WRONG: ['f64']
+F= 90 truth=yes margin=-3.2e-22 ticks; f32=yes, f64=yes, dd=yes, bigf128=yes, iv64=undecided, ball128=yes, ball256=yes, ball512=yes, escalate=yes Ball128
+F= 90 truth=no  margin=+5.3e-22 ticks; f32=yes, f64=yes, dd=no, bigf128=no, iv64=undecided, ball128=no, ball256=no, ball512=no, escalate=no Ball128  WRONG: ['f32', 'f64']
+F=110 truth=yes margin=-2.0e-28 ticks; f32=no, f64=yes, dd=yes, bigf128=yes, iv64=undecided, ball128=yes, ball256=yes, ball512=yes, escalate=yes Ball128  WRONG: ['f32']
+F=110 truth=no  margin=+6.4e-28 ticks; f32=no, f64=yes, dd=yes, bigf128=no, iv64=undecided, ball128=no, ball256=no, ball512=no, escalate=no Ball128  WRONG: ['f64', 'dd']
+F=116 truth=yes margin=-1.9e-29 ticks; f32=yes, f64=no, dd=yes, bigf128=yes, iv64=undecided, ball128=yes, ball256=yes, ball512=yes, escalate=yes Ball128  WRONG: ['f64']
+F=116 truth=no  margin=+5.1e-30 ticks; f32=yes, f64=no, dd=yes, bigf128=no, iv64=undecided, ball128=undecided, ball256=no, ball512=no, escalate=no Ball256  WRONG: ['f32', 'dd']
+12 cases; certified or escalated answers that disagree with mpmath: 0
