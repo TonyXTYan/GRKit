@@ -13,7 +13,7 @@ SRKit also has `srkit-gr` on `main`: closed-form Schwarzschild, Kerr, weak-field
 
 ## Current phase: plan under review; first code for exact light
 
-The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch, for Tony to review. On 17 Dec 2026 Tony asked for exact gravitational lensing tested against SRKit's patch: `grkit-num`, `grkit-schwarzschild` and `grkit-match` (see `docs/lensing-vs-patch.md`). Nothing else is built until he says.
+The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch, for Tony to review. On 17 Dec 2026 Tony asked for exact gravitational lensing tested against SRKit's patch: `grkit-num`, `grkit-schwarzschild` and `grkit-match` (see `docs/lensing-vs-patch.md`). The same day he asked for Kerr and more metrics: `grkit-metric` (Kerr, Kerr–Newman, Reissner–Nordström, Kottler, Ellis; see its README). Nothing else is built until he says.
 
 Build and test: `cargo test --workspace`; the oracle: `python3 oracle/oracle_check.py --check` (needs mpmath).
 

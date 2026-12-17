@@ -1,0 +1,331 @@
+//! The metric interface and everything that follows from a metric alone:
+//! inverse, Christoffel symbols, Riemann and Ricci tensors, and the geodesic
+//! Hamiltonian.
+//!
+//! Conventions: signature (−,+,+,+); geometrised units G = c = 1, so a mass,
+//! a spin parameter a = J/M and a charge (Gaussian, Q² ≡ G Q²_SI/(4πε₀c⁴))
+//! are lengths and Λ is a length⁻². Index 0 is the time coordinate. Each
+//! metric names its coordinates in [`Metric::COORDS`].
+//!
+//! Derivatives are exact to rounding: a metric writes its components once,
+//! generic over [`Real`], and evaluating them in [`Dual`] numbers gives
+//! ∂_μ g_αβ (and in `Dual<Dual<f64>>`, second derivatives for curvature).
+
+use crate::real::{seed, Dual, Real};
+
+/// A 4×4 matrix.
+pub type M4<T> = [[T; 4]; 4];
+/// A rank-3 array, `[a][b][c]`.
+pub type T3<T> = [[[T; 4]; 4]; 4];
+
+/// A spacetime metric in one coordinate chart.
+pub trait Metric {
+    /// Coordinate names, index 0 first, e.g. `["t", "r", "theta", "phi"]`.
+    const COORDS: [&'static str; 4];
+    /// Chart name, e.g. "Boyer-Lindquist".
+    const CHART: &'static str;
+    /// Covariant components g_μν at coordinates `x`. NaN outside the chart.
+    fn components<T: Real>(&self, x: &[T; 4]) -> M4<T>;
+    /// Contravariant components g^μν. The default inverts [`Metric::components`];
+    /// a metric may override it with a closed form (tests check they agree).
+    fn inverse_components<T: Real>(&self, x: &[T; 4]) -> M4<T> {
+        inverse(&self.components(x))
+    }
+}
+
+/// Determinant of a 4×4 matrix (Laplace expansion by 2×2 minors).
+pub fn det<T: Real>(a: &M4<T>) -> T {
+    let (s, c) = minors(a);
+    s[0] * c[5] - s[1] * c[4] + s[2] * c[3] + s[3] * c[2] - s[4] * c[1] + s[5] * c[0]
+}
+
+fn minors<T: Real>(a: &M4<T>) -> ([T; 6], [T; 6]) {
+    let s = [
+        a[0][0] * a[1][1] - a[1][0] * a[0][1],
+        a[0][0] * a[1][2] - a[1][0] * a[0][2],
+        a[0][0] * a[1][3] - a[1][0] * a[0][3],
+        a[0][1] * a[1][2] - a[1][1] * a[0][2],
+        a[0][1] * a[1][3] - a[1][1] * a[0][3],
+        a[0][2] * a[1][3] - a[1][2] * a[0][3],
+    ];
+    let c = [
+        a[2][0] * a[3][1] - a[3][0] * a[2][1],
+        a[2][0] * a[3][2] - a[3][0] * a[2][2],
+        a[2][0] * a[3][3] - a[3][0] * a[2][3],
+        a[2][1] * a[3][2] - a[3][1] * a[2][2],
+        a[2][1] * a[3][3] - a[3][1] * a[2][3],
+        a[2][2] * a[3][3] - a[3][2] * a[2][3],
+    ];
+    (s, c)
+}
+
+/// Inverse of a 4×4 matrix by cofactors (no pivoting, so it is generic over
+/// [`Real`] and differentiable). NaN if singular.
+pub fn inverse<T: Real>(a: &M4<T>) -> M4<T> {
+    let (s, c) = minors(a);
+    let d = s[0] * c[5] - s[1] * c[4] + s[2] * c[3] + s[3] * c[2] - s[4] * c[1] + s[5] * c[0];
+    let r = T::cst(1.0) / d;
+    [
+        [
+            (a[1][1] * c[5] - a[1][2] * c[4] + a[1][3] * c[3]) * r,
+            (-a[0][1] * c[5] + a[0][2] * c[4] - a[0][3] * c[3]) * r,
+            (a[3][1] * s[5] - a[3][2] * s[4] + a[3][3] * s[3]) * r,
+            (-a[2][1] * s[5] + a[2][2] * s[4] - a[2][3] * s[3]) * r,
+        ],
+        [
+            (-a[1][0] * c[5] + a[1][2] * c[2] - a[1][3] * c[1]) * r,
+            (a[0][0] * c[5] - a[0][2] * c[2] + a[0][3] * c[1]) * r,
+            (-a[3][0] * s[5] + a[3][2] * s[2] - a[3][3] * s[1]) * r,
+            (a[2][0] * s[5] - a[2][2] * s[2] + a[2][3] * s[1]) * r,
+        ],
+        [
+            (a[1][0] * c[4] - a[1][1] * c[2] + a[1][3] * c[0]) * r,
+            (-a[0][0] * c[4] + a[0][1] * c[2] - a[0][3] * c[0]) * r,
+            (a[3][0] * s[4] - a[3][1] * s[2] + a[3][3] * s[0]) * r,
+            (-a[2][0] * s[4] + a[2][1] * s[2] - a[2][3] * s[0]) * r,
+        ],
+        [
+            (-a[1][0] * c[3] + a[1][1] * c[1] - a[1][2] * c[0]) * r,
+            (a[0][0] * c[3] - a[0][1] * c[1] + a[0][2] * c[0]) * r,
+            (-a[3][0] * s[3] + a[3][1] * s[1] - a[3][2] * s[0]) * r,
+            (a[2][0] * s[3] - a[2][1] * s[1] + a[2][2] * s[0]) * r,
+        ],
+    ]
+}
+
+/// ∂_μ g_αβ, returned as `[μ][α][β]`, exact to rounding (forward duals).
+pub fn metric_derivatives<M: Metric, T: Real>(m: &M, x: &[T; 4]) -> T3<T> {
+    let mut out = [[[T::cst(0.0); 4]; 4]; 4];
+    for (mu, slot) in out.iter_mut().enumerate() {
+        let g: M4<Dual<T>> = m.components(&seed(x, Some(mu)));
+        for a in 0..4 {
+            for b in 0..4 {
+                slot[a][b] = g[a][b].d;
+            }
+        }
+    }
+    out
+}
+
+/// Christoffel symbols of the second kind Γ^ρ_μν = ½ g^ρσ (∂_μ g_σν + ∂_ν g_σμ − ∂_σ g_μν),
+/// returned as `[ρ][μ][ν]`.
+pub fn christoffel<M: Metric, T: Real>(m: &M, x: &[T; 4]) -> T3<T> {
+    let gi = m.inverse_components(x);
+    let dg = metric_derivatives(m, x);
+    let half = T::cst(0.5);
+    let mut low = [[[T::cst(0.0); 4]; 4]; 4]; // Γ_σμν
+    for s in 0..4 {
+        for mu in 0..4 {
+            for nu in mu..4 {
+                let v = half * (dg[mu][s][nu] + dg[nu][s][mu] - dg[s][mu][nu]);
+                low[s][mu][nu] = v;
+                low[s][nu][mu] = v;
+            }
+        }
+    }
+    let mut out = [[[T::cst(0.0); 4]; 4]; 4];
+    for r in 0..4 {
+        for mu in 0..4 {
+            for nu in mu..4 {
+                let mut acc = T::cst(0.0);
+                for s in 0..4 {
+                    acc = acc + gi[r][s] * low[s][mu][nu];
+                }
+                out[r][mu][nu] = acc;
+                out[r][nu][mu] = acc;
+            }
+        }
+    }
+    out
+}
+
+/// Riemann tensor R^ρ_σμν = ∂_μ Γ^ρ_νσ − ∂_ν Γ^ρ_μσ + Γ^ρ_μλ Γ^λ_νσ − Γ^ρ_νλ Γ^λ_μσ,
+/// as `[ρ][σ][μ][ν]`. Second derivatives come from nested duals.
+pub fn riemann<M: Metric>(m: &M, x: &[f64; 4]) -> [[M4<f64>; 4]; 4] {
+    let gam = christoffel(m, x);
+    let mut dgam = [[[[0.0; 4]; 4]; 4]; 4]; // [μ][ρ][a][b] = ∂_μ Γ^ρ_ab
+    for (mu, slot) in dgam.iter_mut().enumerate() {
+        let g: T3<Dual<f64>> = christoffel(m, &seed(x, Some(mu)));
+        for r in 0..4 {
+            for a in 0..4 {
+                for b in 0..4 {
+                    slot[r][a][b] = g[r][a][b].d;
+                }
+            }
+        }
+    }
+    let mut out = [[[[0.0; 4]; 4]; 4]; 4];
+    for r in 0..4 {
+        for s in 0..4 {
+            for mu in 0..4 {
+                for nu in 0..4 {
+                    let mut v = dgam[mu][r][nu][s] - dgam[nu][r][mu][s];
+                    for l in 0..4 {
+                        v += gam[r][mu][l] * gam[l][nu][s] - gam[r][nu][l] * gam[l][mu][s];
+                    }
+                    out[r][s][mu][nu] = v;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Ricci tensor R_σν = R^ρ_σρν.
+pub fn ricci<M: Metric>(m: &M, x: &[f64; 4]) -> M4<f64> {
+    let rm = riemann(m, x);
+    let mut out = [[0.0; 4]; 4];
+    for s in 0..4 {
+        for n in 0..4 {
+            for r in 0..4 {
+                out[s][n] += rm[r][s][r][n];
+            }
+        }
+    }
+    out
+}
+
+/// Kretschmann scalar R_αβγδ R^αβγδ.
+pub fn kretschmann<M: Metric>(m: &M, x: &[f64; 4]) -> f64 {
+    let rm = riemann(m, x); // R^a_bcd
+    let g: M4<f64> = m.components(x);
+    let gi: M4<f64> = m.inverse_components(x);
+    // lower first index: R_abcd ; raise last three: R^a^b^c^d via gi
+    let mut low = [[[[0.0; 4]; 4]; 4]; 4];
+    for a in 0..4 {
+        for b in 0..4 {
+            for c in 0..4 {
+                for d in 0..4 {
+                    let mut v = 0.0;
+                    for e in 0..4 {
+                        v += g[a][e] * rm[e][b][c][d];
+                    }
+                    low[a][b][c][d] = v;
+                }
+            }
+        }
+    }
+    // R^a_bcd R_a^bcd = R^a_bcd g^bB g^cC g^dD R_aBCD
+    let mut k = 0.0;
+    for a in 0..4 {
+        for b in 0..4 {
+            for c in 0..4 {
+                for d in 0..4 {
+                    let mut up = 0.0;
+                    for bb in 0..4 {
+                        if gi[b][bb] == 0.0 {
+                            continue;
+                        }
+                        for cc in 0..4 {
+                            if gi[c][cc] == 0.0 {
+                                continue;
+                            }
+                            for dd in 0..4 {
+                                up += gi[b][bb] * gi[c][cc] * gi[d][dd] * low[a][bb][cc][dd];
+                            }
+                        }
+                    }
+                    k += rm[a][b][c][d] * up;
+                }
+            }
+        }
+    }
+    k
+}
+
+/// g^μν p_μ p_ν, which is −μ² for a body of rest mass μ and 0 for light.
+pub fn norm_covector<M: Metric>(m: &M, x: &[f64; 4], p: &[f64; 4]) -> f64 {
+    let gi: M4<f64> = m.inverse_components(x);
+    let mut s = 0.0;
+    for a in 0..4 {
+        for b in 0..4 {
+            s += gi[a][b] * p[a] * p[b];
+        }
+    }
+    s
+}
+
+/// Raise an index: u^μ = g^μν p_ν.
+pub fn raise<M: Metric>(m: &M, x: &[f64; 4], p: &[f64; 4]) -> [f64; 4] {
+    let gi: M4<f64> = m.inverse_components(x);
+    let mut u = [0.0; 4];
+    for a in 0..4 {
+        for b in 0..4 {
+            u[a] += gi[a][b] * p[b];
+        }
+    }
+    u
+}
+
+/// Lower an index: p_μ = g_μν u^ν.
+pub fn lower<M: Metric>(m: &M, x: &[f64; 4], u: &[f64; 4]) -> [f64; 4] {
+    let g: M4<f64> = m.components(x);
+    let mut p = [0.0; 4];
+    for a in 0..4 {
+        for b in 0..4 {
+            p[a] += g[a][b] * u[b];
+        }
+    }
+    p
+}
+
+/// Solve g^μν p_μ p_ν = −μ² for the component `idx` of `p`, the others
+/// given. `sign` picks the root with the sign of p_idx (±1). NaN if no
+/// real root.
+pub fn complete_momentum<M: Metric>(
+    m: &M,
+    x: &[f64; 4],
+    p: &[f64; 4],
+    idx: usize,
+    mu2: f64,
+    sign: f64,
+) -> [f64; 4] {
+    let gi: M4<f64> = m.inverse_components(x);
+    let a = gi[idx][idx];
+    let mut b = 0.0;
+    let mut c = mu2;
+    for i in 0..4 {
+        if i == idx {
+            continue;
+        }
+        b += 2.0 * gi[idx][i] * p[i];
+        for j in 0..4 {
+            if j != idx {
+                c += gi[i][j] * p[i] * p[j];
+            }
+        }
+    }
+    let disc = b * b - 4.0 * a * c;
+    let sq = libm::sqrt(disc);
+    // Two roots; the stable form avoids cancellation.
+    let q = -0.5 * (b + if b >= 0.0 { sq } else { -sq });
+    let r1 = q / a;
+    let r2 = if q != 0.0 { c / q } else { r1 };
+    let pick = if (r1 >= r2) == (sign > 0.0) { r1 } else { r2 };
+    let mut out = *p;
+    out[idx] = pick;
+    out
+}
+
+/// Hamilton's equations for geodesics, H = ½ g^μν p_μ p_ν:
+/// dx^μ/dλ = g^μν p_ν, dp_μ/dλ = −½ ∂_μ g^αβ p_α p_β = ½ (∂_μ g_αβ) u^α u^β.
+/// `y = [x⁰..x³, p₀..p₃]`; λ is the affine parameter (proper time per unit
+/// mass for a body, since H = −μ²/2).
+pub fn geodesic_rhs<M: Metric>(m: &M, y: &[f64; 8]) -> [f64; 8] {
+    let x = [y[0], y[1], y[2], y[3]];
+    let p = [y[4], y[5], y[6], y[7]];
+    let u = raise(m, &x, &p);
+    let dg = metric_derivatives(m, &x);
+    let mut out = [0.0; 8];
+    out[..4].copy_from_slice(&u);
+    for mu in 0..4 {
+        let mut s = 0.0;
+        for a in 0..4 {
+            for b in 0..4 {
+                s += dg[mu][a][b] * u[a] * u[b];
+            }
+        }
+        out[4 + mu] = 0.5 * s;
+    }
+    out
+}

@@ -18,6 +18,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-metric"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "grkit-num"
 version = "0.1.0"
 dependencies = [
