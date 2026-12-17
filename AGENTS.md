@@ -11,9 +11,11 @@ GRKit is the general-relativity sibling of SRKit: curved spacetime. Black holes,
 
 SRKit also has `srkit-gr` on `main`: closed-form Schwarzschild, Kerr, weak-field and Hawking scalars, with no geodesics, ray tracing or metric algebra. Whether it moves here is open (see the plan).
 
-## Current phase: plan only, no code
+## Current phase: plan under review; first code for exact light
 
-The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch, for Tony to review. Nothing is built until he says.
+The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch, for Tony to review. On 17 Dec 2026 Tony asked for exact gravitational lensing tested against SRKit's patch: `grkit-num`, `grkit-schwarzschild` and `grkit-match` (see `docs/lensing-vs-patch.md`). Nothing else is built until he says.
+
+Build and test: `cargo test --workspace`; the oracle: `python3 oracle/oracle_check.py --check` (needs mpmath).
 
 ## SRKit
 

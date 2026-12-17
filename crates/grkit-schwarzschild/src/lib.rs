@@ -1,0 +1,635 @@
+//! # grkit-schwarzschild
+//!
+//! Light near a Schwarzschild hole or outside any spherical body, exactly: null geodesics of the Schwarzschild
+//! metric, not a weak-field approximation. This is general relativity.
+//!
+//! ## Units and coordinates
+//!
+//! Geometrised: the mass enters as its gravitational radius `m = GM/c²`, a length, and every length is in the
+//! same unit as `m` (pass `m = 1` to work in units of `M`). A time is `c t`, a length too. Radii are the
+//! Schwarzschild areal radius `r` (a sphere at `r` has area `4πr²`) unless a function says isotropic.
+//! Coordinate time `t` is the time of static clocks far away; a static clock at `r` runs at
+//! `dτ/dt = √(1 − 2m/r)` ([`Schwarzschild::static_rate`]).
+//!
+//! ## The orbit equation, and why it closes in elliptic integrals
+//!
+//! With `u = 1/r`, the conserved energy `E` and angular momentum `L` of a photon in the plane of its orbit, and
+//! the impact parameter `b = L/E`, the null condition gives (e.g. Chandrasekhar 1983, §20)
+//!
+//! ```text
+//!     (du/dφ)² = P(u) = 2m u³ − u² + 1/b²,       dt/dφ = r² / (b (1 − 2m/r)).
+//! ```
+//!
+//! `P` is a cubic. For `b > b_c = 3√3 m` it has three real roots `u₁ < 0 < u₂ < u₃`; a ray from far away
+//! turns at `u₂ = 1/r_p`, the periapsis, and the azimuth swept between a radius `r` and the periapsis is
+//!
+//! ```text
+//!     φ(r) = ∫_{1/r}^{u₂} du / √P(u),
+//! ```
+//!
+//! an incomplete elliptic integral of the first kind, which is one Carlson `R_F` (DLMF 19.29.4, with the end
+//! `u₂` a root): with `c = 2m (u₃ − u₂)`,
+//!
+//! ```text
+//!     φ(r) = 2 √(u₂ − u) R_F((u − u₁) c, (u₂ − u₁) c, (c + 2m (u₂ − u)) (u₂ − u₁)).
+//! ```
+//!
+//! For `b ≤ b_c` the cubic has one real root and the ray from far away is captured: there is no periapsis, the
+//! ray crosses the photon sphere `r = 3m` and falls into the horizon (or onto a surface). Coordinate time has
+//! no closed form here: it is integrated by adaptive Gauss-Kronrod quadrature, after a change of variable that
+//! removes the square-root singularity at the periapsis, and checked against the first-order closed form and
+//! an independent 40-digit integration (`oracle/`).
+//!
+//! ## Numerical contract
+//!
+//! `no_std`, no allocation, no `unsafe`; binary64 and pure-Rust `libm` only, deterministic. Functions are total:
+//! NaN outside the stated domain. Small differences are written so they are not formed by subtracting nearly
+//! equal numbers: the roots of `P` near the critical impact parameter, `r_p − 3m`, and the deflection of a
+//! distant ray. Accuracy is stated on each function and tested in `tests/`.
+//!
+//! References: C. Darwin, *Proc. R. Soc. A* 249 (1959) 180; S. Chandrasekhar, *The Mathematical Theory of Black
+//! Holes* (1983); V. Bozza, *Phys. Rev. D* 66 (2002) 103001; C. R. Keeton and A. O. Petters, *Phys. Rev. D*
+//! 72 (2005) 104006; B. C. Carlson, *Numer. Algorithms* 10 (1995) 13.
+
+#![no_std]
+#![forbid(unsafe_code)]
+// `!(x >= a)` is deliberate throughout: it rejects NaN as well as out-of-range values.
+#![allow(clippy::neg_cmp_op_on_partial_ord)]
+#![warn(missing_docs)]
+
+use core::f64::consts::PI;
+use grkit_num::{bisect, carlson_rf, integrate};
+use libm::{asin, cos, log, sin, sqrt};
+
+/// Relative tolerance asked of the quadrature. The Gauss-Kronrod error estimate is pessimistic; measured
+/// errors are near `1e-15` relative (tests).
+const QUAD_TOL: f64 = 1e-14;
+
+/// Impact parameters at or above this many `m` take the deflection from an integral with the `π` taken out
+/// analytically, rather than from `2φ(∞) − π`, which loses about `b/(4m)` ULP to cancellation.
+const DIFFERENCE_FROM: f64 = 20.0;
+
+/// A Schwarzschild spacetime: a non-rotating hole, or the outside of any spherical body, of gravitational
+/// radius `m = GM/c²`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Schwarzschild {
+    m: f64,
+}
+
+/// One ray between an emitter and an observer, both static: what [`Schwarzschild::image`] finds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Image {
+    /// Impact parameter `b = L/E`.
+    pub b: f64,
+    /// Azimuth swept by the ray from emitter to observer, radians, `≥ 0`.
+    pub sweep: f64,
+    /// Periapsis `r_p` if the ray passes one between the ends (it turns), NaN if `r` is monotone along it.
+    pub periapsis: f64,
+    /// Coordinate time of flight `c Δt`. The observer's own clock counts `static_rate(r_o)` times this.
+    pub time: f64,
+    /// Where the observer sees the emitter, in the observer's static frame: the angle `χ` between the line of
+    /// sight and the direction to the hole's centre, as `(sin χ, cos χ)`. `sin χ = b √(1 − 2m/r_o)/r_o`;
+    /// `cos χ > 0` when the light arrives moving outwards.
+    pub sin_obs: f64,
+    /// See [`Image::sin_obs`].
+    pub cos_obs: f64,
+    /// The direction the emitter sends the light, in its static frame: angle `ψ` from the outward radial,
+    /// as `(sin ψ, cos ψ)`.
+    pub sin_emit: f64,
+    /// See [`Image::sin_emit`].
+    pub cos_emit: f64,
+}
+
+/// What becomes of a ray launched from a static observer: see [`Schwarzschild::launch`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fate {
+    /// The ray reaches infinity.
+    Escapes {
+        /// Impact parameter.
+        b: f64,
+        /// The periapsis it turned at, NaN if it went straight out.
+        periapsis: f64,
+        /// Azimuth swept from launch to infinity, radians.
+        sweep: f64,
+    },
+    /// The ray ends on the body's surface, or at the horizon.
+    Absorbed {
+        /// Impact parameter.
+        b: f64,
+        /// Where it ends: the surface radius, or `2m` for the horizon.
+        radius: f64,
+        /// Azimuth swept from launch to the end, radians.
+        sweep: f64,
+        /// Coordinate time from launch to the end, `c Δt`; `+∞` at the horizon.
+        time: f64,
+    },
+}
+
+/// The roots of `P(u) = 2m u³ − u² + 1/b²` for `b > b_c`, as radii and as the well-conditioned differences the
+/// formulas need.
+#[derive(Clone, Copy, Debug)]
+struct Roots {
+    b: f64,
+    /// periapsis `1/u₂`
+    rp: f64,
+    /// `|u₁|`, with `u₁ = 1/r_neg < 0`
+    au1: f64,
+    /// `c = 2m (u₃ − u₂)`
+    c32: f64,
+    /// `r_p − 3m`
+    rp_minus_3m: f64,
+}
+
+impl Roots {
+    /// `r³ − b² r + 2m b² = 0` has roots `(2b/√3) cos(θ/3 − 2πk/3)`, `θ = arccos(−3√3 m/b)`. With
+    /// `δ = (b − b_c)/b` and `s = asin √(δ/2)`, `θ/3 = π/3 − 2s/3` exactly, which keeps every root and the gaps
+    /// between them well conditioned as `b → b_c` (where `s → 0`). Writing `x = 2s/3`:
+    /// `r_p = (2b/√3) cos(π/3 − x)`, `r_neg = −(2b/√3) cos x`, the inner root `r_in = −2m b²/(r_p r_neg)`
+    /// (Vieta, not the cosine, which cancels for large `b`), `r_p − r_in = 2b sin x`, and
+    /// `r_p − 3m = (b/√3)(√3 sin x − 2 sin²(x/2) + δ)`.
+    fn new(m: f64, b: f64) -> Option<Roots> {
+        let bc = 3.0 * sqrt(3.0) * m;
+        if !(b > bc) || !b.is_finite() {
+            return None;
+        }
+        let delta = (b - bc) / b;
+        let s = asin(sqrt(0.5 * delta));
+        let x = 2.0 * s / 3.0;
+        let k = 2.0 * b / sqrt(3.0);
+        let rp = k * cos(PI / 3.0 - x);
+        let rneg = -k * cos(x);
+        let gap = 2.0 * b * sin(x);
+        let sh = sin(0.5 * x);
+        let rp_minus_3m = (b / sqrt(3.0)) * (sqrt(3.0) * sin(x) - 2.0 * sh * sh + delta);
+        // c = 2m (u3 − u2) = 2m gap/(rp r_in), and 2m/r_in = −rp r_neg/b², so c = gap |r_neg| / b².
+        let c32 = gap * (-rneg) / (b * b);
+        Some(Roots {
+            b,
+            rp,
+            au1: -1.0 / rneg,
+            c32,
+            rp_minus_3m,
+        })
+    }
+    fn u2(&self) -> f64 {
+        1.0 / self.rp
+    }
+    /// A radius within rounding of the periapsis (8 ULP below it, as when `b` was itself computed from that
+    /// radius, e.g. the ray that grazes an emitter) is taken to be the periapsis.
+    fn snap(&self, r: f64) -> f64 {
+        if r < self.rp && r >= self.rp * (1.0 - 8.0 * f64::EPSILON) {
+            self.rp
+        } else {
+            r
+        }
+    }
+}
+
+impl Schwarzschild {
+    /// A Schwarzschild spacetime of gravitational radius `m = GM/c² ≥ 0` (`m = 0` is flat space).
+    pub const fn new(m: f64) -> Self {
+        Schwarzschild { m }
+    }
+
+    /// The gravitational radius `m = GM/c²`.
+    pub fn m(&self) -> f64 {
+        self.m
+    }
+
+    /// The horizon, `r = 2m`. Exact.
+    pub fn horizon_radius(&self) -> f64 {
+        2.0 * self.m
+    }
+
+    /// The photon sphere, `r = 3m`: the unstable circular orbit of light. Exact.
+    pub fn photon_sphere_radius(&self) -> f64 {
+        3.0 * self.m
+    }
+
+    /// The critical impact parameter `b_c = 3√3 m`: a ray from far away with `b < b_c` is captured, with
+    /// `b > b_c` it escapes (the edge of the shadow). One rounding.
+    pub fn critical_impact_parameter(&self) -> f64 {
+        3.0 * sqrt(3.0) * self.m
+    }
+
+    /// The rate of a static clock at `r` against coordinate time, `dτ/dt = √(1 − 2m/r)`. `r ≥ 2m`.
+    pub fn static_rate(&self, r: f64) -> f64 {
+        if !(r >= 2.0 * self.m) {
+            return f64::NAN;
+        }
+        sqrt((r - 2.0 * self.m) / r)
+    }
+
+    /// The impact parameter of a ray that a static observer at `r` sees at angle `ψ` from the radial direction:
+    /// `b = r sin ψ / √(1 − 2m/r)` (the local angle of a static observer, `sin ψ = b √(1 − 2m/r)/r`).
+    pub fn impact_parameter(&self, r: f64, sin_psi: f64) -> f64 {
+        r * sin_psi / self.static_rate(r)
+    }
+
+    /// The isotropic radius `ρ` of the areal radius `r ≥ 2m`: `ρ = (√r + √(r − 2m))²/4`, the inverse of
+    /// [`Schwarzschild::areal_radius`]. In isotropic coordinates the metric is
+    /// `ds² = −((1 − m/2ρ)/(1 + m/2ρ))² c²dt² + (1 + m/2ρ)⁴ (dx² + dy² + dz²)`: space is conformally flat, so
+    /// angles measured by a static observer equal coordinate angles. Within a few ULP.
+    pub fn isotropic_radius(&self, r: f64) -> f64 {
+        if !(r >= 2.0 * self.m) {
+            return f64::NAN;
+        }
+        let s = sqrt(r) + sqrt(r - 2.0 * self.m);
+        0.25 * s * s
+    }
+
+    /// The areal radius of the isotropic radius `ρ ≥ m/2`: `r = ρ (1 + m/(2ρ))²`. Within a few ULP.
+    pub fn areal_radius(&self, rho: f64) -> f64 {
+        if !(rho >= 0.5 * self.m) {
+            return f64::NAN;
+        }
+        let f = 1.0 + self.m / (2.0 * rho);
+        rho * f * f
+    }
+
+    /// The optical index of Schwarzschild space in isotropic coordinates, `n(ρ) = (1 + m/2ρ)³/(1 − m/2ρ)`: light
+    /// moves at coordinate speed `c/n` and its rays obey Fermat's principle with this `n` (static spacetime,
+    /// conformally flat space). `n = 1 + 2m/ρ + 2m²/ρ² + O(m³/ρ³)`. `ρ > m/2`. Within a few ULP.
+    pub fn isotropic_index(&self, rho: f64) -> f64 {
+        if !(rho > 0.5 * self.m) {
+            return f64::NAN;
+        }
+        let h = self.m / (2.0 * rho);
+        let p = 1.0 + h;
+        p * p * p / (1.0 - h)
+    }
+
+    /// The periapsis `r_p` of a ray of impact parameter `b`: the largest root of `r³ − b² r + 2m b² = 0`.
+    /// NaN for `b ≤ b_c` (captured, no periapsis). `r_p → 3m` as `b → b_c`, `r_p → b − m` for `b ≫ m`.
+    /// Within a few ULP, also near `b_c`.
+    pub fn periapsis(&self, b: f64) -> f64 {
+        match Roots::new(self.m, b) {
+            Some(r) => r.rp,
+            None => f64::NAN,
+        }
+    }
+
+    /// `r_p − 3m` for a ray of impact parameter `b > b_c`, without cancellation: the distance of the periapsis
+    /// from the photon sphere. NaN for `b ≤ b_c`.
+    pub fn periapsis_above_photon_sphere(&self, b: f64) -> f64 {
+        match Roots::new(self.m, b) {
+            Some(r) => r.rp_minus_3m,
+            None => f64::NAN,
+        }
+    }
+
+    /// The azimuth swept by a ray of impact parameter `b > b_c` between its periapsis and the radius
+    /// `r ≥ r_p` (`r = +∞` allowed), in radians: the closed form in the crate docs, one Carlson `R_F`.
+    /// NaN for `b ≤ b_c` or `r < r_p`. Within a few ULP away from `b_c`; as `b → b_c` the result diverges like
+    /// `−½ ln(b/b_c − 1)` and keeps about `ε/(b/b_c − 1)` relative accuracy.
+    pub fn sweep_from_periapsis(&self, b: f64, r: f64) -> f64 {
+        let Some(o) = Roots::new(self.m, b) else {
+            return f64::NAN;
+        };
+        self.sweep_roots(&o, r)
+    }
+
+    fn sweep_roots(&self, o: &Roots, r: f64) -> f64 {
+        let r = o.snap(r);
+        if !(r >= o.rp) {
+            return f64::NAN;
+        }
+        let u = if r.is_infinite() { 0.0 } else { 1.0 / r };
+        // u2 − u = (r − rp)/(r rp), exact up to the two roundings of the division
+        let y2 = if r.is_infinite() {
+            o.u2()
+        } else {
+            (r - o.rp) / (r * o.rp)
+        };
+        let u2mu1 = o.u2() + o.au1;
+        let a = (u + o.au1) * o.c32;
+        let bb = u2mu1 * o.c32;
+        let c = (o.c32 + 2.0 * self.m * y2) * u2mu1;
+        2.0 * sqrt(y2) * carlson_rf(a, bb, c)
+    }
+
+    /// The same azimuth as [`Schwarzschild::sweep_from_periapsis`], by quadrature instead of the closed form: an
+    /// independent check (tests), with `u = u₂ − w²` removing the end singularity:
+    /// `φ = ∫₀^{√(u₂−u)} 2 dw / √((u − u₁)(c + 2m w²))`. Finite `r` only.
+    pub fn sweep_from_periapsis_by_quadrature(&self, b: f64, r: f64) -> f64 {
+        let Some(o) = Roots::new(self.m, b) else {
+            return f64::NAN;
+        };
+        if !(r >= o.rp) || r.is_infinite() {
+            return f64::NAN;
+        }
+        let y2 = (r - o.rp) / (r * o.rp);
+        let u2 = o.u2();
+        let m = self.m;
+        integrate(
+            |w| {
+                let u = u2 - w * w;
+                2.0 / sqrt((u + o.au1) * (o.c32 + 2.0 * m * w * w))
+            },
+            0.0,
+            sqrt(y2),
+            QUAD_TOL,
+        )
+        .0
+    }
+
+    /// The deflection of a ray from infinity back to infinity, `α = 2φ(∞) − π`, radians, for `b > b_c`
+    /// (NaN otherwise). `α → 4m/b` far out and diverges like `−ln(b/b_c − 1)` near `b_c`.
+    ///
+    /// Below `b = 20m` from the closed form `2φ(∞) − π`. Above, where that subtraction would lose about
+    /// `b/(4m)` ULP, from the same integral written without it: `P(u) = (u₂ − u) Q(u)` with
+    /// `Q = (u₂ + u) − 2m(u₂² + u₂u + u²)` (using `1/b² = u₂² − 2m u₂³`), and `π/2 = ∫₀^{u₂} du/√(u₂² − u²)`, so
+    ///
+    /// ```text
+    ///     α = 2 ∫₀^{u₂} (1/√Q − 1/√(u₂ + u)) du/√(u₂ − u)
+    ///       = 4 ∫₀^{√u₂} 2m(u₂² + u₂u + u²) / (√Q √(u₂+u) (√Q + √(u₂+u))) dw,   u = u₂ − w²,
+    /// ```
+    ///
+    /// a smooth integrand with nothing cancelling, by adaptive quadrature. Relative accuracy about `1e-15`
+    /// everywhere (tests: Darwin's closed form in Legendre integrals, a 40-digit oracle, the weak-field series
+    /// and the strong-deflection limit).
+    pub fn deflection(&self, b: f64) -> f64 {
+        let Some(o) = Roots::new(self.m, b) else {
+            return f64::NAN;
+        };
+        if self.m == 0.0 {
+            return 0.0;
+        }
+        if b < DIFFERENCE_FROM * self.m {
+            return 2.0 * self.sweep_roots(&o, f64::INFINITY) - PI;
+        }
+        let u2 = o.u2();
+        let m = self.m;
+        4.0 * integrate(
+            |w| {
+                let u = u2 - w * w;
+                let d = 2.0 * m * (u2 * u2 + u2 * u + u * u);
+                let q2 = u2 + u;
+                let q1 = q2 - d;
+                let (s1, s2) = (sqrt(q1), sqrt(q2));
+                d / (s1 * s2 * (s1 + s2))
+            },
+            0.0,
+            sqrt(u2),
+            QUAD_TOL,
+        )
+        .0
+    }
+
+    /// Coordinate time `c Δt` for a ray of impact parameter `b > b_c` between its periapsis and the finite
+    /// radius `r ≥ r_p`. NaN otherwise.
+    ///
+    /// `c dt/du = 1/(b u² (1 − 2mu) √P)`. Near the periapsis (out to `2 r_p`) in `w` with `u = u₂ − w²`:
+    /// `2 dw / (b u² (1 − 2mu) √((u − u₁)(c + 2m w²)))`, smooth. Beyond, in `v = ln r`, as the straight part
+    /// `r − r_s` (exact) plus the excess `∫ r g dv`, `g = (x/(1 + √(1−x)) + ε√(1−x)) / ((1 − ε)√(1−x))` with
+    /// `x = b²(1 − 2m/r)/r²`, `ε = 2m/r`, which has no cancellation. Adaptive Gauss-Kronrod; relative accuracy
+    /// about `1e-14` (tests: against the 30-digit oracle and the first-order closed form).
+    pub fn time_from_periapsis(&self, b: f64, r: f64) -> f64 {
+        let Some(o) = Roots::new(self.m, b) else {
+            return f64::NAN;
+        };
+        self.time_roots(&o, r)
+    }
+
+    fn time_roots(&self, o: &Roots, r: f64) -> f64 {
+        let r = o.snap(r);
+        if !(r >= o.rp) || !r.is_finite() {
+            return f64::NAN;
+        }
+        let m = self.m;
+        let b = o.b;
+        let rs = if r < 2.0 * o.rp { r } else { 2.0 * o.rp };
+        let ys = (rs - o.rp) / (rs * o.rp);
+        let u2 = o.u2();
+        let near = integrate(
+            |w| {
+                let u = u2 - w * w;
+                2.0 / (b
+                    * u
+                    * u
+                    * (1.0 - 2.0 * m * u)
+                    * sqrt((u + o.au1) * (o.c32 + 2.0 * m * w * w)))
+            },
+            0.0,
+            sqrt(ys),
+            QUAD_TOL,
+        )
+        .0;
+        if r == rs {
+            return near;
+        }
+        near + (r - rs) + self.excess_time_log(b, rs, r)
+    }
+
+    /// `∫_{r1}^{r2} (c dt/dr − 1) dr` on a monotone leg, in `v = ln r` (see [`Schwarzschild::time_from_periapsis`]).
+    fn excess_time_log(&self, b: f64, r1: f64, r2: f64) -> f64 {
+        let m = self.m;
+        integrate(
+            |v| {
+                let r = libm::exp(v);
+                let eps = 2.0 * m / r;
+                let x = b * b * (1.0 - eps) / (r * r);
+                let sq = sqrt(1.0 - x);
+                r * (x / (1.0 + sq) + eps * sq) / ((1.0 - eps) * sq)
+            },
+            log(r1),
+            log(r2),
+            QUAD_TOL,
+        )
+        .0
+    }
+
+    /// `P(u)` for `b ≤ b_c`, as `(b_c² − b²)/(b² b_c²) + 2m (u − 1/3m)² (u + 1/6m)`: both terms are `≥ 0` for
+    /// `u ≥ 0`, so nothing cancels near the photon sphere.
+    fn p_captured(&self, b: f64, u: f64) -> f64 {
+        let m = self.m;
+        let bc = 3.0 * sqrt(3.0) * m;
+        let d = u - 1.0 / (3.0 * m);
+        (bc - b) * (bc + b) / (b * b * bc * bc) + 2.0 * m * d * d * (u + 1.0 / (6.0 * m))
+    }
+
+    /// Whether a leg between `r1 ≤ r2` is allowed for impact parameter `b` with `r` monotone along it, outside
+    /// the photon sphere or wholly inside it.
+    fn leg_allowed(&self, b: f64, r1: f64, r2: f64) -> bool {
+        if !(r1 >= 2.0 * self.m && r2 >= r1 && b >= 0.0) {
+            return false;
+        }
+        match Roots::new(self.m, b) {
+            Some(o) => o.snap(r1) >= o.rp,
+            None => true,
+        }
+    }
+
+    /// The azimuth swept along a leg of a ray of impact parameter `b` on which `r` is monotone, between radii
+    /// `r1` and `r2` (either order; `+∞` allowed). NaN if no such leg exists (a turning point lies between).
+    /// For `b > b_c` the difference of two closed forms; for `b ≤ b_c` by quadrature in `u` with the
+    /// cancellation-free `P`. Legs below the periapsis of a ray with `b > b_c` (inside the photon sphere) are not
+    /// supported (NaN).
+    pub fn sweep_between(&self, b: f64, r1: f64, r2: f64) -> f64 {
+        let (lo, hi) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
+        if !self.leg_allowed(b, lo, hi) {
+            return f64::NAN;
+        }
+        if b == 0.0 {
+            return 0.0;
+        }
+        match Roots::new(self.m, b) {
+            Some(o) => self.sweep_roots(&o, hi) - self.sweep_roots(&o, lo),
+            None => {
+                let (ua, ub) = (if hi.is_infinite() { 0.0 } else { 1.0 / hi }, 1.0 / lo);
+                integrate(|u| 1.0 / sqrt(self.p_captured(b, u)), ua, ub, QUAD_TOL).0
+            }
+        }
+    }
+
+    /// Coordinate time `c Δt` along a monotone leg between `r1` and `r2` (finite; `+∞` if one end is the
+    /// horizon). NaN if no such leg exists. For `b > b_c` the difference of [`Schwarzschild::time_from_periapsis`];
+    /// for `b ≤ b_c` the straight part plus the excess in `ln r`.
+    pub fn time_between(&self, b: f64, r1: f64, r2: f64) -> f64 {
+        let (lo, hi) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
+        if !self.leg_allowed(b, lo, hi) || hi.is_infinite() {
+            return f64::NAN;
+        }
+        if lo <= 2.0 * self.m && self.m > 0.0 {
+            return f64::INFINITY;
+        }
+        match Roots::new(self.m, b) {
+            Some(o) => self.time_roots(&o, hi) - self.time_roots(&o, lo),
+            None => (hi - lo) + self.excess_time_log(b, lo, hi),
+        }
+    }
+
+    /// The `order`-th ray from a static emitter at `r_e` to a static observer at `r_o`, whose positions are
+    /// `dphi ∈ [0, π]` apart in azimuth as seen from the centre. Order 0 is the primary image (the ray sweeps
+    /// `dphi`), order 1 the secondary on the far side of the hole (`2π − dphi`), order 2 sweeps `2π + dphi`, and
+    /// so on: the ray sweeps `Φ_k = 2π⌈k/2⌉ + (−1)^k dphi`.
+    ///
+    /// Both ends must be outside the photon sphere (`r > 3m`, finite); NaN fields otherwise. The swept azimuth
+    /// grows monotonically with `b` along the rays on which `r` is monotone (`0 ≤ b ≤ b_e`, `b_e` the impact
+    /// parameter that just grazes the nearer end), then keeps growing as `b` falls back from `b_e` towards
+    /// `b_c` along the rays that turn at a periapsis; so each order has one ray, found by bisection on `b`
+    /// (monotonicity is checked in the tests, not proved here). A surface is not considered: a ray whose
+    /// periapsis lies below a body's surface is blocked, which the caller checks.
+    pub fn image(&self, r_e: f64, r_o: f64, dphi: f64, order: u32) -> Image {
+        let nan = Image {
+            b: f64::NAN,
+            sweep: f64::NAN,
+            periapsis: f64::NAN,
+            time: f64::NAN,
+            sin_obs: f64::NAN,
+            cos_obs: f64::NAN,
+            sin_emit: f64::NAN,
+            cos_emit: f64::NAN,
+        };
+        let m = self.m;
+        if !(r_e > 3.0 * m
+            && r_o > 3.0 * m
+            && r_e.is_finite()
+            && r_o.is_finite()
+            && (0.0..=PI).contains(&dphi))
+        {
+            return nan;
+        }
+        let target =
+            2.0 * PI * libm::ceil(0.5 * order as f64) + if order % 2 == 0 { dphi } else { -dphi };
+        let (near, far) = if r_e <= r_o { (r_e, r_o) } else { (r_o, r_e) };
+        let b_edge = self.impact_parameter(near, 1.0);
+        let phi_edge = self.sweep_from_periapsis(b_edge, far);
+        let (b, turns) = if target <= phi_edge {
+            if target == 0.0 {
+                (0.0, false)
+            } else {
+                (
+                    bisect(
+                        |b| self.sweep_between(b, near, far) - target,
+                        0.0,
+                        b_edge,
+                        true,
+                    ),
+                    false,
+                )
+            }
+        } else {
+            let bc = self.critical_impact_parameter();
+            let f = |b: f64| {
+                self.sweep_from_periapsis(b, r_e) + self.sweep_from_periapsis(b, r_o) - target
+            };
+            (bisect(f, bc, b_edge, false), true)
+        };
+        let (sweep, periapsis, time) = match (turns, Roots::new(m, b)) {
+            (true, Some(o)) => (
+                self.sweep_roots(&o, r_e) + self.sweep_roots(&o, r_o),
+                o.rp,
+                self.time_roots(&o, r_e) + self.time_roots(&o, r_o),
+            ),
+            (true, None) => return nan,
+            (false, _) => (
+                self.sweep_between(b, near, far),
+                f64::NAN,
+                self.time_between(b, near, far),
+            ),
+        };
+        let so = (b * self.static_rate(r_o) / r_o).min(1.0);
+        let se = (b * self.static_rate(r_e) / r_e).min(1.0);
+        let co = sqrt(1.0 - so * so);
+        let ce = sqrt(1.0 - se * se);
+        // it arrives moving outwards (the observer looks back towards the hole) if it turned or came from below
+        let out_at_obs = turns || r_e < r_o;
+        let out_at_emit = !turns && r_e < r_o;
+        Image {
+            b,
+            sweep,
+            periapsis,
+            time,
+            sin_obs: so,
+            cos_obs: if out_at_obs { co } else { -co },
+            sin_emit: se,
+            cos_emit: if out_at_emit { ce } else { -ce },
+        }
+    }
+
+    /// The fate of a ray launched by a static observer at `r0` (outside the photon sphere and the surface) at
+    /// angle `ψ` from the outward radial, `(sin ψ ≥ 0, cos ψ)`, past a body of surface radius `surface`
+    /// (`≤ 2m` for a black hole: the ray then ends at the horizon).
+    ///
+    /// `b = r0 sin ψ / √(1 − 2m/r0)`. An outgoing ray escapes (outside the photon sphere nothing turns it back).
+    /// An ingoing ray escapes if it turns at a periapsis above the surface (`b > b_c` and `r_p > R`), and is
+    /// absorbed otherwise: from far away, capture is `b < max(b_c, R/√(1 − 2m/R))`, the second term counting
+    /// only for `R > 3m`.
+    pub fn launch(&self, r0: f64, sin_psi: f64, cos_psi: f64, surface: f64) -> Fate {
+        let m = self.m;
+        let b = self.impact_parameter(r0, sin_psi);
+        let end = if surface > 2.0 * m { surface } else { 2.0 * m };
+        if !(r0 > 3.0 * m && r0 > end && b >= 0.0) {
+            return Fate::Absorbed {
+                b: f64::NAN,
+                radius: f64::NAN,
+                sweep: f64::NAN,
+                time: f64::NAN,
+            };
+        }
+        if cos_psi >= 0.0 {
+            return Fate::Escapes {
+                b,
+                periapsis: f64::NAN,
+                sweep: self.sweep_between(b, r0, f64::INFINITY),
+            };
+        }
+        if let Some(o) = Roots::new(m, b) {
+            if o.rp > end {
+                let sweep = self.sweep_roots(&o, r0) + self.sweep_roots(&o, f64::INFINITY);
+                return Fate::Escapes {
+                    b,
+                    periapsis: o.rp,
+                    sweep,
+                };
+            }
+        }
+        Fate::Absorbed {
+            b,
+            radius: end,
+            sweep: self.sweep_between(b, end, r0),
+            time: self.time_between(b, end, r0),
+        }
+    }
+}

@@ -1,0 +1,30 @@
+[workspace]
+members = [
+    "crates/grkit-num",
+    "crates/grkit-schwarzschild",
+    "crates/grkit-match",
+]
+# SRKit is its own workspace (the submodule); its crates inherit from its root, not from this one.
+exclude = ["srkit"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Tony Yan", "Claude Code (Anthropic)"]
+publish = false
+repository = "https://github.com/TonyXTYan/GRKit"
+
+[workspace.dependencies]
+libm = "=0.2.15"
+grkit-num = { path = "crates/grkit-num" }
+grkit-schwarzschild = { path = "crates/grkit-schwarzschild" }
+# SRKit through the submodule, for the weak-field oracle functions (srkit-gr) only.
+srkit-gr = { path = "srkit/crates/srkit-gr" }
+srkit-core = { path = "srkit/crates/srkit-core" }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1

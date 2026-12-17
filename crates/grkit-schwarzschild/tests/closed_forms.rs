@@ -1,0 +1,285 @@
+//! GRKit's Schwarzschild rays against closed forms and limits that are derived independently of the code.
+//! `m = 1` unless stated; lengths in units of `m`, times as `c·t`.
+
+use grkit_num::{integrate, legendre_f, legendre_k};
+use grkit_schwarzschild::{Fate, Schwarzschild};
+use std::f64::consts::PI;
+
+fn rel(a: f64, b: f64) -> f64 {
+    ((a - b) / b).abs()
+}
+
+/// Darwin (1959): with periapsis `P`, `Q = √((P − 2m)(P + 6m))`, `k² = (Q − P + 6m)/(2Q)`,
+/// `sin²ζ = (Q − P + 2m)/(Q − P + 6m)`, `α = 4√(P/Q) [K(k) − F(ζ, k)] − π`. A different reduction of the same
+/// integral (to Legendre form, not Carlson's), so agreement tests the root finding and the reduction.
+#[test]
+fn deflection_matches_darwin() {
+    let s = Schwarzschild::new(1.0);
+    for b in [5.25, 5.5, 6.0, 7.0, 10.0, 15.0, 19.0, 21.0, 50.0] {
+        let p = s.periapsis(b);
+        let q = ((p - 2.0) * (p + 6.0)).sqrt();
+        let k2 = (q - p + 6.0) / (2.0 * q);
+        let zeta = ((q - p + 2.0) / (q - p + 6.0)).sqrt().asin();
+        let darwin = 4.0 * (p / q).sqrt() * (legendre_k(k2) - legendre_f(zeta, k2)) - PI;
+        // Darwin's form subtracts π too, so it carries the same b/(4m) ULP of cancellation
+        let tol = 4e-16 * (1.0 + b / 4.0) * 4.0;
+        assert!(
+            rel(s.deflection(b), darwin) < tol,
+            "b {b}: {} vs {darwin}",
+            s.deflection(b)
+        );
+    }
+}
+
+/// Weak field, `ε = m/b`: `α = 4ε + (15π/4)ε² + (128/3)ε³ + (3465π/64)ε⁴ + (3584/5)ε⁵ + (255255π/256)ε⁶ + O(ε⁷)`
+/// (coefficients from the expansion of the integral, checked to 50 digits in mpmath; the next is ≈ 1.4e4).
+#[test]
+fn deflection_matches_weak_field_series() {
+    let s = Schwarzschild::new(1.0);
+    for b in [300.0, 1e3, 1e4, 1e5, 1e7, 1e10] {
+        let e: f64 = 1.0 / b;
+        let series = 4.0 * e
+            + 15.0 * PI / 4.0 * e * e
+            + 128.0 / 3.0 * e.powi(3)
+            + 3465.0 * PI / 64.0 * e.powi(4)
+            + 3584.0 / 5.0 * e.powi(5)
+            + 255255.0 * PI / 256.0 * e.powi(6);
+        let a = s.deflection(b);
+        assert!(
+            (a - series).abs() <= 2e4 * e.powi(7) + 4e-16 * a,
+            "b {b}: {a:e} vs {series:e}"
+        );
+    }
+}
+
+/// Strong deflection (Bozza 2002): `α = −ln(b/b_c − 1) + ln[216(7 − 4√3)] − π + O(δ ln δ)`.
+#[test]
+fn deflection_diverges_logarithmically_at_the_photon_sphere() {
+    let s = Schwarzschild::new(1.0);
+    let bc = s.critical_impact_parameter();
+    assert!(rel(bc, 27f64.sqrt()) < 1e-16);
+    let bbar = (216.0 * (7.0 - 4.0 * 3f64.sqrt())).ln() - PI;
+    for d in [1e-3f64, 1e-4, 1e-5, 1e-6, 1e-8] {
+        let a = s.deflection(bc * (1.0 + d));
+        let res = a - (-d.ln() + bbar);
+        // the remainder is O(δ ln δ); the f64 rounding of b adds ~1e-16/δ
+        assert!(
+            res.abs() < 2.0 * d * (1.0 - d.ln()) + 4e-16 / d,
+            "δ {d}: α {a}, remainder {res:e}"
+        );
+    }
+    assert!(s.deflection(bc).is_nan() && s.deflection(bc * (1.0 - 1e-12)).is_nan());
+}
+
+/// The periapsis solves `G(r) = r³ − b²r + 2mb² = 0`, and its height above the photon sphere is computed
+/// without cancellation. Near `b_c`: `G`, `∂G/∂r = 3r² − b²` both vanish at `(3m, 27m²)`, `∂²G/∂r² = 18m`,
+/// `∂G/∂(b²) = −1`, so `9m h² = Δ(b²) = 54m² δ` and `h = r_p − 3m ≈ m √(6δ)`, `δ = b/b_c − 1`.
+#[test]
+fn periapsis() {
+    let s = Schwarzschild::new(1.0);
+    for b in [5.3, 6.0, 10.0, 1e3, 1e8] {
+        let p = s.periapsis(b);
+        let g = p * p * p - b * b * p + 2.0 * b * b;
+        assert!(g.abs() < 8e-16 * b * b * p, "b {b}: residual {g:e}");
+        assert!(rel(s.periapsis_above_photon_sphere(b), p - 3.0) < 1e-13);
+    }
+    let bc = s.critical_impact_parameter();
+    for d in [1e-8, 1e-10, 1e-12] {
+        let h = s.periapsis_above_photon_sphere(bc * (1.0 + d));
+        // next order is relative O(√δ); the rounding of b to f64 adds ~1e-16/δ relative to h²
+        assert!(
+            rel(h, (6.0 * d).sqrt()) < 2.0 * d.sqrt() + 1e-16 / d,
+            "δ {d}: {h:e}"
+        );
+    }
+}
+
+/// The closed-form sweep (Carlson `R_F`) against direct quadrature of `dφ/dr`, over a grid.
+#[test]
+fn sweep_closed_form_matches_quadrature() {
+    let s = Schwarzschild::new(1.0);
+    for b in [5.2, 5.3, 6.0, 10.0, 30.0, 300.0] {
+        let p = s.periapsis(b);
+        for f in [1.000001, 1.01, 1.5, 3.0, 100.0, 1e6] {
+            let r = p * f;
+            let a = s.sweep_from_periapsis(b, r);
+            let q = s.sweep_from_periapsis_by_quadrature(b, r);
+            assert!((a - q).abs() < 4e-15 * (1.0 + a), "b {b} r {r}: {a} vs {q}");
+        }
+    }
+}
+
+/// Weinberg (1972, §8.7) to first order in `m`, from periapsis `r₀` to `r`:
+/// `c t = √(r² − r₀²) + 2m ln[(r + √(r² − r₀²))/r₀] + m √((r − r₀)/(r + r₀))`.
+/// The remainder must be second order: shrinking `m` tenfold shrinks it a hundredfold.
+#[test]
+fn time_is_weinberg_at_first_order() {
+    let r0 = 1.0;
+    let r = 100.0;
+    let remainder = |m: f64| {
+        let s = Schwarzschild::new(m);
+        let b = r0 / (1.0 - 2.0 * m / r0).sqrt();
+        let w = (r * r - r0 * r0).sqrt();
+        let first = w + 2.0 * m * ((r + w) / r0).ln() + m * ((r - r0) / (r + r0)).sqrt();
+        s.time_from_periapsis(b, r) - first
+    };
+    let (a, b) = (remainder(1e-3), remainder(1e-4));
+    assert!((a / b - 100.0).abs() < 2.0, "remainders {a:e}, {b:e}");
+}
+
+/// The coordinate time of a radial ray is closed: `c t = Δr + 2m ln((r₂ − 2m)/(r₁ − 2m))`.
+#[test]
+fn radial_time_and_sweep() {
+    let s = Schwarzschild::new(1.0);
+    for (r1, r2) in [(2.5, 3.0), (3.0, 100.0), (10.0, 1e6)] {
+        let t = s.time_between(0.0, r1, r2);
+        let closed = (r2 - r1) + 2.0 * ((r2 - 2.0) / (r1 - 2.0)).ln();
+        assert!(rel(t, closed) < 2e-15, "{r1}..{r2}: {t} vs {closed}");
+        assert_eq!(s.sweep_between(0.0, r1, r2), 0.0);
+    }
+    assert!(s.time_between(0.0, 2.0, 3.0).is_infinite());
+}
+
+/// Capture: from far away a ray is absorbed iff `b < max(b_c, R/√(1 − 2m/R))` (`R` the surface radius; a
+/// hole's horizon counts as `R ≤ 3m`, where the photon sphere decides).
+#[test]
+fn capture_threshold() {
+    let s = Schwarzschild::new(1.0);
+    let r0: f64 = 1e8;
+    for surface in [0.0f64, 2.0, 2.5, 3.0, 3.5, 4.0, 10.0, 1e3] {
+        let bc = s.critical_impact_parameter();
+        let edge = if surface > 3.0 {
+            surface / (1.0 - 2.0 / surface).sqrt()
+        } else {
+            bc
+        };
+        for (k, absorbed) in [(1.0 - 1e-9, true), (1.0 + 1e-9, false)] {
+            let b = edge * k;
+            let sin_psi = b * (1.0 - 2.0 / r0).sqrt() / r0;
+            let fate = s.launch(r0, sin_psi, -(1.0 - sin_psi * sin_psi).sqrt(), surface);
+            assert_eq!(
+                matches!(fate, Fate::Absorbed { .. }),
+                absorbed,
+                "R {surface} b {b}: {fate:?}"
+            );
+        }
+    }
+    // an outgoing ray always escapes, and an absorbed one sweeps what the quadrature says
+    let s = Schwarzschild::new(1.0);
+    assert!(matches!(
+        s.launch(10.0, 0.5, 0.5, 0.0),
+        Fate::Escapes { .. }
+    ));
+    if let Fate::Absorbed {
+        b, radius, sweep, ..
+    } = s.launch(10.0, 0.3, -(0.91f64).sqrt(), 0.0)
+    {
+        let q = integrate(
+            |r| b / (r * r * (1.0 - b * b * (1.0 - 2.0 / r) / (r * r)).sqrt()),
+            radius,
+            10.0,
+            1e-14,
+        )
+        .0;
+        assert!(rel(sweep, q) < 1e-13);
+    } else {
+        panic!("should be absorbed")
+    }
+}
+
+/// Images: the swept azimuth is monotone in `b` on each branch (the premise of the bisection), the ray found
+/// sweeps the target, and the observed direction is the local one, `sin θ = b √(1 − 2m/r)/r`.
+#[test]
+fn images() {
+    let s = Schwarzschild::new(1.0);
+    let bc = s.critical_impact_parameter();
+    for (re, ro) in [(4.0, 1e4), (30.0, 30.0), (1e3, 10.0), (3.2, 3.3)] {
+        let near = if re < ro { re } else { ro };
+        let far = if re < ro { ro } else { re };
+        let edge = s.impact_parameter(near, 1.0);
+        // with both ends at one radius the monotone branch sweeps nothing
+        let mut last = if re == ro { 0.0 } else { -1.0 };
+        for i in 0..=400 {
+            if re == ro {
+                break;
+            }
+            let phi = s.sweep_between(edge * i as f64 / 400.0, near, far);
+            assert!(phi > last, "monotone branch, {re} {ro} step {i}");
+            last = phi;
+        }
+        for i in 1..=400 {
+            let t = i as f64 / 401.0;
+            let b = edge - (edge - bc) * t * t;
+            let phi = s.sweep_from_periapsis(b, re) + s.sweep_from_periapsis(b, ro);
+            assert!(phi >= last, "turning branch, {re} {ro} step {i}");
+            last = phi;
+        }
+        for order in 0..4 {
+            for dphi in [0.0, 0.3, 1.0, 3.0, PI] {
+                let im = s.image(re, ro, dphi, order);
+                let target =
+                    2.0 * PI * ((order + 1) / 2) as f64 + if order % 2 == 0 { dphi } else { -dphi };
+                // near b_c, dΦ/db ~ 1/(b − b_c), so one ULP of b moves Φ by about ε b/(b − b_c)
+                let tol = 1e-12 * (1.0 + target) + 8e-16 * im.b / (im.b - bc).abs();
+                assert!(
+                    (im.sweep - target).abs() < tol,
+                    "{re} {ro} {dphi} {order}: {im:?}"
+                );
+                let so = im.b * (1.0 - 2.0 / ro).sqrt() / ro;
+                assert!((im.sin_obs - so.min(1.0)).abs() < 1e-15);
+                assert!(
+                    im.time >= far - near && im.time.is_finite(),
+                    "{re} {ro} {dphi} {order}: {im:?}"
+                );
+            }
+        }
+    }
+}
+
+/// GRKit's exact rays against SRKit's weak-field formulae (srkit-gr), for the Sun in SI units: they must agree
+/// to first order in `m/b`, with the difference the known second-order term.
+#[test]
+fn agrees_with_srkit_weak_field_for_the_sun() {
+    use srkit_core::units::{AU, C, M_SUN, R_SUN};
+    use srkit_gr::weak_field::{deflection_angle, shapiro_delay_between};
+    let m = srkit_gr::gravitational_radius(M_SUN); // metres
+    let s = Schwarzschild::new(m);
+    // deflection at the limb: exact = 4ε (1 + (15π/16) ε + …)
+    for b in [R_SUN, 10.0 * R_SUN, AU] {
+        let e = m / b;
+        let ratio = s.deflection(b) / deflection_angle(M_SUN, b);
+        assert!(
+            (ratio - 1.0 - 15.0 * PI / 16.0 * e).abs() < 20.0 * e * e + 1e-14,
+            "b {b}: {ratio}"
+        );
+    }
+    // Shapiro: the Earth to a point 1 AU from the Sun on the far side, the ray passing `limb` solar radii out.
+    // SRKit's first-order delay `(4GM/c³) artanh(R/(r_e + r_r))` over the Euclidean chord `R` is, in isotropic
+    // coordinates, exactly `∫(n − 1) dl` along the chord for `n = 1 + 2m/ρ`. The second-order term at fixed
+    // endpoints is (Teyssandier & Le Poncin-Lafitte 2008, for β = γ = 1)
+    //     c Δt₂ = (m² R/(r_e r_r)) [ (15/4) θ/sin θ − 4/(1 + cos θ) ],   θ the angle between the endpoints,
+    // whose second part, ≈ −2m²R/b², is the "enhanced" term that dominates on a long grazing path (0.66 m here,
+    // against 0.02 m for the first). The exact remainder after both must be third order.
+    for limb in [2.0, 5.0, 30.0] {
+        let dphi = PI - 2.0 * (limb * R_SUN / AU).asin();
+        let im = s.image(AU, AU, dphi, 0);
+        let rho = s.isotropic_radius(AU);
+        let chord = 2.0 * rho * (0.5 * dphi).sin();
+        let exact = im.time - chord; // metres of c·t
+        let first = shapiro_delay_between(M_SUN, rho, rho, chord) * C;
+        let half = (0.5 * dphi).cos();
+        let second =
+            m * m * chord / (rho * rho) * (15.0 / 4.0 * dphi / dphi.sin() - 2.0 / (half * half));
+        let third = (m / im.b).powi(3) * chord; // the scale of the enhanced third-order term
+        let left = exact - first - second;
+        println!("limb {limb}: exact − SRKit {:.4e} m, second order {second:.4e} m, remainder {left:.2e} m", exact - first);
+        assert!(
+            left.abs() < 10.0 * third + 1e-15 * im.time,
+            "limb {limb}: remainder {left:e} m"
+        );
+        assert!(
+            (exact - first).abs() < 1e-4 * exact,
+            "SRKit within 1e-4 of the exact delay"
+        );
+    }
+}
