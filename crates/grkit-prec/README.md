@@ -35,7 +35,9 @@ cargo run --release -p grkit-prec --example kerr_cf      # closed-form Kerr orbi
 (Fujita and Hikida 2009): `r` and `z` from Jacobi `sn`, `t` and `φ` from incomplete elliptic integrals in Carlson
 form. It is written once over `real::Real`, so `S = f64` is the fast path and `S = Ball<W>` is certified. Whole
 periods are counted exactly and only the remainder is evaluated, so the ball radius grows linearly with time
-instead of exponentially. Results: `.ai/sessions/2026-12-17-claude-kerr-closed-form/README.md`.
+instead of exponentially. The Carlson integrals use a few duplication steps and then a series with a proven tail
+bound. Results: `.ai/sessions/2026-12-17-claude-kerr-closed-form/README.md` and, for the series,
+`.ai/sessions/2026-12-17-claude-carlson-series/README.md`.
 
 ## Licences
 

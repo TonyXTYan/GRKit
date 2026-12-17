@@ -8,11 +8,20 @@
 //! - `R_F(x, y, z) = R_F(x', y', z')` with `x' = (x + λ)/4`, `λ = √x√y + √y√z + √z√x`;
 //! - `R_J(x, y, z, p) = R_J(x', y', z', p')/4 + 3 R_C(α², β²)`, `α = p(√x + √y + √z) + √(xyz)`, `β = √p (p + λ)`.
 //!
-//! The differences between the arguments shrink by 4 each step. When they agree to the working precision the
-//! remaining integral is enclosed without any series: `R_F` and `R_J` decrease in every argument and
-//! `R_F(c, c, c) = c^(−1/2)`, `R_J(c, c, c, c) = c^(−3/2)`, so for arguments inside the interval `H`,
-//! `R_F ∈ H^(−1/2)` and `R_J ∈ H^(−3/2)`, evaluated in ball arithmetic over `H` (the hull of the arguments).
-//! This costs about `bits/2` steps (no high-order series, so it is slow but needs no truncation bound).
+//! The differences between the arguments shrink by 4 each step. After a few steps the rest is the Dirichlet
+//! average series (Carlson 1977, *Special Functions of Applied Mathematics*, ch. 5–6; DLMF 19.19): with any
+//! `A > 0` and `X_i = 1 − x_i/A`,
+//!
+//! - `R_F = A^(−1/2) Σ_N T_N/(2N+1)`, weights `b = (½, ½, ½)`;
+//! - `R_J = A^(−3/2) Σ_N 3T_N/(2N+3)`, weights `b = (½, ½, ½, 1)`;
+//!
+//! where `Σ_N T_N t^N = Π (1 − X_i t)^(−b_i)`, so `N T_N = Σ_{k=1..N} s_k T_(N−k)` with `s_k = Σ b_i X_i^k`.
+//! Each `T_N` is a positive-weight average of monomials of degree `N`, so `|T_N| ≤ ε^N (c)_N/N!` with
+//! `ε = max |X_i|`, `c = Σ b_i`. That bounds the tail after degree `K`: `2ε^(K+1)` for `R_F` and
+//! `2(K+2)ε^(K+1)` for `R_J` (both for `ε ≤ 1/4`). `A` is an exact number (the midpoint of the weighted mean), so
+//! every `X_i` encloses its true value and the result is certified. Duplication runs until `ε ≈ 2^−t` with
+//! `t ∝ bits^(2/3)`, which balances the steps against the `O(K²)` series (`checks/series.py` in
+//! `.ai/sessions/2026-12-17-claude-carlson-series/` tests the series and both tail bounds in mpmath).
 //!
 //! `R_C(x, y) = x^(−1/2) g(t)`, `t = (y − x)/x`, with `g(t) = Σ (−t)^k/(2k+1)` for `|t| ≤ 1/64` (tail
 //! `≤ 2|t|^(K+1)`), `atan(√t)/√t` for `t > 0` and `atanh(√−t)/√−t` for `−1 < t < 0` (DLMF 19.2.17–19).
@@ -27,39 +36,114 @@
 
 use crate::real::Real;
 
-fn conv<S: Real>(v: &[&S]) -> bool {
-    let mean = v.iter().map(|x| x.to_f64()).sum::<f64>() / v.len() as f64;
-    let tol = mean.abs() * libm::scalbn(1.0, -(S::bits() as i32) - 4);
-    for i in 0..v.len() {
-        for j in i + 1..v.len() {
-            let d = v[i].sub(v[j]).to_f64().abs();
-            if d.is_nan() || d > tol {
-                return false;
-            }
+/// `log2` of an upper bound on `max |X_i|`, `X_i = 1 − x_i/A` (as an `f64` estimate, used only to choose the step
+/// count and series length; the certified tail uses [`eps_up`]).
+fn eps_log2<S: Real>(xs: &[&S], a: &S) -> f64 {
+    let mut e = f64::NEG_INFINITY;
+    for x in xs {
+        let v = S::from_i128(1).sub(&x.div(a)).abs_up().to_f64();
+        if v.is_nan() {
+            return f64::INFINITY;
         }
+        e = e.max(libm::log2(v));
     }
-    true
+    e
 }
 
-fn steps<S: Real>() -> u32 {
-    S::bits() + 64
+/// An exact value `≥ |X_i|` for every `i` and every point of the enclosures.
+fn eps_up<S: Real>(xs: &[S]) -> S {
+    let mut h = xs[0].abs_up();
+    for x in &xs[1..] {
+        h = h.hull(&x.abs_up());
+    }
+    h.abs_up()
 }
+
+/// Duplicate until `max |X_i| ≤ 2^−target` (balancing duplication steps against the `O(K²)` series), then
+/// return the series length `K` with `(K+1)·(−log2 ε) ≥ bits + 16`.
+fn series_len<S: Real>(log2_eps: f64) -> usize {
+    let t = (-log2_eps).clamp(2.0, S::bits() as f64 + 16.0);
+    ((S::bits() as f64 + 16.0) / t).ceil() as usize
+}
+
+fn target<S: Real>(c: f64) -> f64 {
+    let b = S::bits() as f64;
+    libm::cbrt(2.0 * b * b / c).max(2.0)
+}
+
+/// `Σ_{N≤K} T_N c_N` for the Dirichlet average `Σ T_N t^N = Π (1 − X_i t)^(−b_i)`, `b_i = 1/2` (or `1` for the
+/// last when `last_one`), using `N T_N = Σ_{k=1..N} s_k T_(N−k)`, `s_k = Σ b_i X_i^k`.
+fn dirichlet<S: Real>(xs: &[S], last_one: bool, k_max: usize, c: impl Fn(&S, u64) -> S) -> S {
+    let n = xs.len();
+    let mut pw: Vec<S> = xs.to_vec();
+    let mut s = Vec::with_capacity(k_max + 1);
+    s.push(S::from_i128(0));
+    for k in 1..=k_max {
+        if k > 1 {
+            for i in 0..n {
+                pw[i] = pw[i].mul(&xs[i]);
+            }
+        }
+        let mut h = S::from_i128(0);
+        for p in &pw[..if last_one { n - 1 } else { n }] {
+            h = h.add(p);
+        }
+        let mut sk = h.mul2(-1);
+        if last_one {
+            sk = sk.add(&pw[n - 1]);
+        }
+        s.push(sk);
+    }
+    let mut t = vec![S::from_i128(1)];
+    let mut sum = c(&t[0], 0);
+    for nn in 1..=k_max {
+        let mut acc = S::from_i128(0);
+        for k in 1..=nn {
+            acc = acc.add(&s[k].mul(&t[nn - k]));
+        }
+        let tn = acc.div_u(nn as u64);
+        sum = sum.add(&c(&tn, nn as u64));
+        t.push(tn);
+    }
+    sum
+}
+
+/// Relative cost of one duplication step against one multiplication in the series (tuned by benchmark).
+const RF_STEP_COST: f64 = 12.0;
+const RJ_STEP_COST: f64 = 60.0;
 
 /// Carlson's `R_F(x, y, z)`, all arguments `≥ 0`, at most one zero.
 pub fn rf<S: Real>(x: &S, y: &S, z: &S) -> S {
     let (mut x, mut y, mut z) = (x.clone(), y.clone(), z.clone());
-    for _ in 0..steps::<S>() {
-        if conv(&[&x, &y, &z]) {
+    let tgt = target::<S>(RF_STEP_COST);
+    let mut a;
+    let mut le;
+    let mut guard = 0;
+    loop {
+        a = x.add(&y).add(&z).div_u(3).mid();
+        le = eps_log2(&[&x, &y, &z], &a);
+        if (le <= -tgt && le < -2.0) || guard > 4 * S::bits() {
             break;
         }
+        guard += 1;
         let (sx, sy, sz) = (x.sqrt0(), y.sqrt0(), z.sqrt0());
         let lam = sx.mul(&sy).add(&sy.mul(&sz)).add(&sz.mul(&sx));
         x = x.add(&lam).mul2(-2);
         y = y.add(&lam).mul2(-2);
         z = z.add(&lam).mul2(-2);
     }
-    let h = x.hull(&y).hull(&z);
-    S::from_i128(1).div(&h.sqrt())
+    let one = S::from_i128(1);
+    let xs = [
+        one.sub(&x.div(&a)),
+        one.sub(&y.div(&a)),
+        one.sub(&z.div(&a)),
+    ];
+    let k = series_len::<S>(le);
+    let eps = eps_up(&xs);
+    let sum = dirichlet(&xs, false, k, |t, n| t.div_u(2 * n + 1));
+    // Tail: |T_N| ≤ ε^N (3/2)_N/N!, so |T_N/(2N+1)| ≤ ε^N and Σ_{N>K} ≤ ε^(K+1)/(1 − ε) ≤ 2ε^(K+1) (ε ≤ 1/4).
+    let tail = powu(&eps, k as u64 + 1).mul2(1);
+    sum.inflate(&tail).div(&a.sqrt())
 }
 
 /// Carlson's `R_J(x, y, z, p)`, `x, y, z ≥ 0` (at most one zero), `p > 0`.
@@ -68,10 +152,17 @@ pub fn rj<S: Real>(x: &S, y: &S, z: &S, p: &S) -> S {
     let mut sum = S::from_i128(0);
     let mut fac = S::from_i128(1);
     let three = S::from_i128(3);
-    for _ in 0..steps::<S>() {
-        if conv(&[&x, &y, &z, &p]) {
+    let tgt = target::<S>(RJ_STEP_COST);
+    let mut a;
+    let mut le;
+    let mut guard = 0;
+    loop {
+        a = x.add(&y).add(&z).add(&p.mul2(1)).div_u(5).mid();
+        le = eps_log2(&[&x, &y, &z, &p], &a);
+        if (le <= -tgt && le < -2.0) || guard > 4 * S::bits() {
             break;
         }
+        guard += 1;
         let (sx, sy, sz, sp) = (x.sqrt0(), y.sqrt0(), z.sqrt0(), p.sqrt0());
         let lam = sx.mul(&sy).add(&sy.mul(&sz)).add(&sz.mul(&sx));
         let alpha = p.mul(&sx.add(&sy).add(&sz)).add(&sx.mul(&sy).mul(&sz));
@@ -84,8 +175,20 @@ pub fn rj<S: Real>(x: &S, y: &S, z: &S, p: &S) -> S {
         p = p.add(&lam).mul2(-2);
         fac = fac.mul2(-2);
     }
-    let h = x.hull(&y).hull(&z).hull(&p);
-    sum.add(&fac.div(&h.mul(&h.sqrt())))
+    let one = S::from_i128(1);
+    let xs = [
+        one.sub(&x.div(&a)),
+        one.sub(&y.div(&a)),
+        one.sub(&z.div(&a)),
+        one.sub(&p.div(&a)),
+    ];
+    let k = series_len::<S>(le) + 1;
+    let eps = eps_up(&xs);
+    let ser = dirichlet(&xs, true, k, |t, n| t.mul(&three).div_u(2 * n + 3));
+    // Tail: |T_N| ≤ ε^N (5/2)_N/N!, so |3T_N/(2N+3)| ≤ ε^N (3/2)_N/N! ≤ (N+1)ε^N, and
+    // Σ_{N>K} (N+1)ε^N ≤ 2(K+2)ε^(K+1) for ε ≤ 1/4.
+    let tail = powu(&eps, k as u64 + 1).mul(&S::from_i128(2 * (k as i128 + 2)));
+    sum.add(&fac.mul(&ser.inflate(&tail)).div(&a.mul(&a.sqrt())))
 }
 
 /// `R_D(x, y, z) = R_J(x, y, z, z)`.
@@ -313,6 +416,82 @@ mod tests {
     use crate::{Ball, Scalar};
 
     type B = Ball<8>;
+
+    /// `round(v · 2^200)` in hex with a sign, as a 512-bit ball (the rounding is 2^−201).
+    fn parse(tok: &str) -> Ball<16> {
+        let (neg, hex) = tok.split_at(1);
+        let mut b = Ball::<16>::from_i64(0);
+        for ch in hex.chars() {
+            let v = ch.to_digit(16).expect("hex") as i64;
+            b = b.mul_b(&Ball::from_i64(16)).add_b(&Ball::from_i64(v));
+        }
+        let b = b.mul_2exp(-200);
+        if neg == "-" {
+            b.neg()
+        } else {
+            b
+        }
+    }
+
+    /// The series after duplication holds 120-digit mpmath values (`elliprf`, `elliprj`) at awkward arguments:
+    /// a zero, a tiny argument, `p` far from the others. Checked at 128, 256 and 512 bits.
+    #[test]
+    fn carlson_series_contains_mpmath_values() {
+        let q = |n: i128, k: i32| Ball::<16>::from_dyadic(n, k);
+        let cases: [([Ball<16>; 4], bool, &str); 5] = [
+            (
+                [q(0, 0), q(5, -3), q(1, 0), q(1, 0)],
+                false,
+                "+1c2b4a33ceb0a32dc43c86206fbbf3a57a083a742cfdec2c6b5",
+            ),
+            (
+                [q(1, -20), q(1, -1), q(3, 0), q(1, 0)],
+                false,
+                "+159b9b48f68a3a5708373fa049b9372bd709b61b67a206a88b3",
+            ),
+            (
+                [q(1, -20), q(1, -1), q(1, 0), q(63, -6)],
+                true,
+                "+30da69b5137ed545386f7fc461a7fc01dbad005e00f118bdc3f",
+            ),
+            (
+                [q(1, -5), q(7, -3), q(1, 0), q(7, -1)],
+                true,
+                "+c7637d3b07934cb2340eb249d00b00aa63edfa3ac629483b14",
+            ),
+            (
+                [q(0, 0), q(3, -3), q(1, 0), q(1, -4)],
+                true,
+                "+171dda87ba039c58a1ec14e1f7ee4a860a563b1e3ae39afacc4a",
+            ),
+        ];
+        fn check<const W: usize>(a: &[Ball<16>; 4], j: bool, want: &Ball<16>, min_bits: f64) {
+            let n = |b: &Ball<16>| b.widen::<W>();
+            let got = if j {
+                rj(&n(&a[0]), &n(&a[1]), &n(&a[2]), &n(&a[3]))
+            } else {
+                rf(&n(&a[0]), &n(&a[1]), &n(&a[2]))
+            };
+            let d = got.widen::<16>().sub_b(want);
+            assert!(
+                d.mid_mag_up().to_f64_up() <= got.radius_f64() + 2f64.powi(-200),
+                "W={W} j={j} misses by {} (radius {})",
+                d.mid_f64(),
+                got.radius_f64()
+            );
+            assert!(
+                got.rel_bits() > min_bits,
+                "W={W} j={j} bits {}",
+                got.rel_bits()
+            );
+        }
+        for (a, j, h) in &cases {
+            let want = parse(h);
+            check::<4>(a, *j, &want, 110.0);
+            check::<8>(a, *j, &want, 230.0);
+            check::<16>(a, *j, &want, 470.0);
+        }
+    }
 
     #[test]
     fn carlson_and_sn_match_reference_values() {

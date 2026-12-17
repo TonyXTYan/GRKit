@@ -88,7 +88,8 @@ Reading it:
 ## Limits (inferred, not tested)
 
 - Cost: the Carlson integrals use plain duplication with a monotone enclosure, about `bits/2` steps. Carlson's
-  Taylor series with a proven remainder bound should cut that several-fold; not done.
+  Taylor series with a proven remainder bound should cut that several-fold; not done. (Done the same evening:
+  `../2026-12-17-claude-carlson-series/README.md`, 3.5–10 times faster; that changes the hash below.)
 - `sn` from theta series slows as `m → 1` (high eccentricity, `q → 1`); tested only at `m_r ≈ 0.37`-like values
   (this orbit). A Landen or imaginary-modulus transform would fix it.
 - Only bound, non-plunging orbits with real distinct radial roots. The `a = 0` and `Q = 0` branches are written but
