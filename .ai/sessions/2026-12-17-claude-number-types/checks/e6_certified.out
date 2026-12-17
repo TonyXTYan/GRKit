@@ -1,0 +1,8 @@
+true dt - N = 1.9862e-31  -> correct answer: not arrived by tick 1000
+f64: dt - N = 0.000e+00  -> f64 says arrived
+  53-bit interval: [-3.411e-13, 3.411e-13] relative to N -> straddles: refine
+  64-bit interval: [-1.665e-16, 1.11e-16] relative to N -> straddles: refine
+  80-bit interval: [-8.47e-22, 1.694e-21] relative to N -> straddles: refine
+ 100-bit interval: [-1.616e-27, 1.616e-27] relative to N -> straddles: refine
+ 128-bit interval: [1.986e-31, 1.986e-31] relative to N -> NOT arrived (certified)
+ 160-bit interval: [1.986e-31, 1.986e-31] relative to N -> NOT arrived (certified)

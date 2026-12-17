@@ -1,0 +1,15 @@
+   203 bits  time: age of universe (13.8 Gyr) in Planck ticks  (ratio 8.078e+60)
+   501 bits  time: 1e100 yr in Planck ticks  (ratio 5.853e+150)
+   388 bits  time: 1e100 yr in ns ticks  (ratio 3.156e+116)
+   368 bits  time: 1e100 yr in ms ticks  (ratio 3.156e+110)
+  3491 bits  time: 1e1000 yr in Planck ticks  (ratio 5.853e+1050)
+   205 bits  space: observable-universe radius (4.40e26 m) in Planck lengths  (ratio 2.722e+61)
+   501 bits  space: light travel over 1e100 yr in Planck lengths  (ratio 5.853e+150)
+   386 bits  space: light travel over 1e100 yr in metres  (ratio 9.461e+115)
+   186 bits  space: Milky Way (1e21 m) in Planck lengths  (ratio 6.187e+55)
+   123 bits  space: 100 m warp bubble with Planck-thick wall, local  (ratio 6.187e+36)
+U384: Planck ticks reach 6.73e+64 yr; ns ticks reach 1.25e+99 yr
+U512: Planck ticks reach 2.29e+103 yr; ns ticks reach 4.25e+137 yr
+U768: Planck ticks reach 2.65e+180 yr; ns ticks reach 4.92e+214 yr
+U1024: Planck ticks reach 3.07e+257 yr; ns ticks reach 5.7e+291 yr
+1/H_Lambda = 17.41 Gyr; e-folds in 1e100 yr = 5.743e+89; bits to write a proper distance positionally ~ 8.29e+89; binary exponent needed ~ 8.29e+89 vs MPFR max exponent 2^62-1 = 4.61e+18
