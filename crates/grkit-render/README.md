@@ -10,6 +10,8 @@ grkit-render fan   patch|gr W H out.bin                  [--sky=exact|pixel]
 grkit-render orbit patch|gr W H out.bin y0 y1            [--sky=exact|pixel]
 grkit-render sling patch|gr|patch-local W H outdir f0 f1 [--sky=exact|pixel]
 grkit-render check [rows]
+grkit-render kerr  A R THETA_DEG W H out.bin [--fov=DEG] [--ss=N] [--max-order=N] [--beta=br,bth,bph]
+                   [--yaw=DEG] [--pitch=DEG] [--ppm=preview.ppm]
 ```
 
 Output files have the Node renderers' names and layouts, so the demo's compose scripts read them unchanged.
@@ -90,7 +92,67 @@ The trapezoid light time is the loosest: up to 1 light-metre against path length
 from the node spacing, which is ample for drawing pulses but is why these tables never decide arrivals.
 Switching the sky to the closed forms changes fan colours by at most 1.4e-5.
 
+## Kerr camera (`kerr`)
+
+A camera at Boyer–Lindquist `(r, θ)` around a unit-mass hole of spin `a` (any inclination), one null geodesic
+per (sub)pixel, the sky remapped through it. Drawing only: nothing here decides arrival.
+
+- **Frame.** The camera's frame is the local ZAMO frame `(e_r, e_θ, e_φ)`; unboosted it looks at the hole
+  (`−e_r`), `−e_θ` up. `--beta` gives the camera's velocity relative to the ZAMO; the pixel direction is carried
+  to the ZAMO frame by SRKit's exact aberration (`srkit_core::kinematics::aberrate`).
+- **Method: Mino-time closed forms, not ODE integration.** With `λ = L/E`, `η = Q/E²`, the radial Mino time
+  to infinity is Carlson's four-factor `2 R_F(U₁₂², U₁₃², U₁₄²)` over the roots of
+  `R(r) = r⁴ + (a² − η − λ²) r² + 2(η + (λ − a)²) r − a²η` (one uniform formula for real roots and complex pairs;
+  it carries the logarithmic divergence at the photon shell exactly). The polar motion is inverted with Jacobi
+  `cn` (or `dn` for vortical rays, `η < 0`), so the final `θ` costs the same at every winding number. The polar
+  part of `φ` is a Legendre `Π` written with a positive characteristic (shift `χ = ψ − K`), so nothing cancels
+  for rays that pass near the axis; `λ = 0` rays add `π` per axis crossing. The radial part of `φ` is
+  `f(r_c) G + ∫ (f(r) − f(r_c))/√R` with the near-double root `r_c` subtracted analytically, leaving a bounded
+  integrand for adaptive Gauss–Kronrod (7–15) at `1e-13`.
+  Why not adaptive f64 integration: its cost grows with the ring order and its error accumulates along the
+  orbit; the closed forms cost the same for a direct ray and a fifth-order ring, and every piece has a reference
+  to test against.
+- **Ring order** is the number of polar half-oscillations, `⌊κ G / 2K⌋` (at `a = 0` exactly `⌊sweep/π⌋`):
+  0 outside the Einstein ring, 1 inside it, 2 and up the photon rings. `--max-order=N` is the bounce limit: rays
+  above it are painted black (the order map stores −2). Cost does not depend on it.
+- **Output.** `NF = 4` floats per pixel: sky rgb averaged over `--ss × --ss` subpixels, and the centre ray's
+  order (−1 captured). `--ppm` writes a tone-mapped preview. The sky is the fan renderer's star field.
+- **Not modelled.** Frequency shift and intensity (`g` factor), light travel time (it diverges at infinity and
+  the sky remap does not need it), emission from matter. SIMD and GPU are left out on purpose.
+
+### Error bounds (tested)
+
+| check | reference | worst |
+|---|---|---|
+| `R_F`, complex `R_F`, `R_J`, `F`, `Π`, `sn cn dn` | mpmath at 40 digits (`oracle/kerr_ell_ref.py`) | 6e-16 relative; `Π(w)` 1e-12 for `m` within 1e-10 of 1 (rays hugging the equatorial plane) |
+| Mino time, final `cos θ`, both parts of `φ` | mpmath quadrature + Taylor ODE, no elliptic functions (`oracle/kerr_ray_oracle.py`), 99 rays: 87 escaping (13 on or near the axis, 5 vortical, near-critical down to 1e-10 off the edge), 11 captured, `a` = 0.1–0.998 | beyond each ray's own f64 conditioning: `G` 3e-15 relative, `cos θ` 1.8e-15, `φ` radial 1e-16, `φ` polar 4.4e-15 |
+| sky direction, `a = 0` | `exact::Exact` (GRKit Schwarzschild closed form), 9216 pixel rays at r = 6, 20, 200 | 2.3e-11 rad; captured set identical |
+| shadow edge | Bardeen critical curve from `grkit-metric`, 792 points, a = 0.5–0.998, r = 8–1000, θ = 17°–90° | 1.2e-15 relative |
+| sky direction | `grkit-metric` Dormand–Prince Mino integrator (independent code), 53 rays | 1.2e-10 rad (the integrator's tolerance) |
+| boosted camera | aberration law `tan(θ′/2) = e^(−φ) tan(θ/2)` on the shadow edge, β = 0.3–0.9 | 2e-16 rad |
+
+Near the photon shell a pixel's own f64 rounding is amplified by `e^(γ n)` per order (γ = π at a = 0), so f64
+pixel rays resolve orders up to about 11 (inferred, not tested); a ring that thin is far below a pixel at any
+practical resolution.
+
+### Timing
+
+1024×1024, `--ss=1`, a = 0.9, r = 30, θ = 80°, fov 40°, 4-core Xeon at 2.1 GHz, release build (measured):
+
+| threads | time | speed-up |
+|---|---|---|
+| 1 | 4.49 s | 1.0× |
+| 2 | 2.03 s | 2.2× |
+| 3 | 1.65 s | 2.7× |
+| 4 | 1.17 s | 3.85× |
+
+About 4.3 µs per ray on one thread, 213 integrand evaluations per ray on average; the order cap does not change
+the cost (cap 1: 1.23 s). `a = 0` needs no quadrature (0.44 s); a = 0.998, r = 15, θ = 88°, fov 90° takes 1.19 s.
+Per ray the cost grows slowly with order, because the radial quadrature has to resolve the near-double root
+(`examples/kerr_cost.rs`, one thread): about 2.3–3.4 µs for a direct ray, 4–6 µs at order 1, 7–9 µs at order 3,
+9–14 µs at order 10, 1e-12 off the shadow edge. Ray count scales with `ss²`.
+
 ## Left out
 
-SIMD, GPU and Kerr, by design for this step. Per-pixel GPU tracing pays most for Kerr, where the planar
-symmetry is gone.
+SIMD and GPU, by design for this step. Per-pixel GPU tracing pays most for Kerr, where the planar symmetry is
+gone; the closed forms above are the CPU reference any GPU port would be checked against.

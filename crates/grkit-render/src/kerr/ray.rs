@@ -1,0 +1,463 @@
+//! One Kerr null geodesic from a camera to the celestial sphere, in closed form (Boyer–Lindquist, `M = 1`).
+//!
+//! The back ray leaves the camera along the viewing direction `d` (unit, in the camera's ZAMO frame,
+//! components on `(e_r, e_θ, e_φ)`). With `λ = L/E`, `η = Q/E²` and Mino time `τ` (`dτ = dλ_aff/Σ`):
+//!
+//! * radial: `(dr/dτ)² = R(r) = r⁴ + (a² − η − λ²) r² + 2(η + (λ − a)²) r − a²η`; the Mino time to infinity
+//!   `G = ∫ dr/√R` is Carlson's `2 R_F(U₁₂², U₁₃², U₁₄²)` with `U_ij = Y_iY_j + Y_kY_l`, `Y_i = √(y − r_i)`
+//!   (Carlson 1988, *Math. Comp.* 51, 267, eq. 2.36 with `x → ∞`; complex roots in conjugate pairs);
+//! * polar, `u = cos θ`: `(du/dτ)² = a²(u₊ − u²)(u² − u₋)`, solved by `u = √u₊ cn(ψ | m)` (`η > 0`) or
+//!   `u = ±√u₊ dn(ψ | m)` (`η < 0`, vortical), `ψ = ψ₀ ± κ τ`; the final `θ` follows from `ψ₀ ± κ G` (DLMF
+//!   22.13, 22.6), with no integration;
+//! * azimuthal: `dφ/dτ = a(2r − aλ)/Δ + λ/sin²θ`. The polar part is a Legendre `Π` with positive characteristic
+//!   (written in the shifted variable `χ = ψ − K` so nothing cancels near the poles); the radial part is
+//!   `f(r_c) G` plus `∫ (f(r) − f(r_c))/√R`, a bounded integrand evaluated by adaptive Gauss–Kronrod to `~1e-13`.
+//!
+//! Every closed form is checked against an mpmath ODE oracle and GRKit's independent Kerr integrator in the tests.
+//! The ray decides nothing physical; it only draws.
+
+use super::cx::C64;
+use super::ell::{rf, rf_c, Jac};
+use super::quad::integrate;
+use super::roots::{roots, Roots};
+use core::f64::consts::PI;
+
+/// A Kerr hole of unit mass and spin `a` (`|a| < 1`).
+#[derive(Clone, Copy, Debug)]
+pub struct Hole {
+    /// spin `a = J/M`
+    pub a: f64,
+    /// outer horizon `r₊ = 1 + √(1 − a²)`
+    pub rp: f64,
+}
+
+impl Hole {
+    /// `|a| < 1`
+    pub fn new(a: f64) -> Self {
+        Hole {
+            a,
+            rp: 1.0 + (1.0 - a * a).max(0.0).sqrt(),
+        }
+    }
+}
+
+/// A camera position `(r, θ)` (BL; `φ = 0`) with its ZAMO frame.
+#[derive(Clone, Copy, Debug)]
+pub struct Station {
+    /// BL radius
+    pub r: f64,
+    /// `cos θ`
+    pub u: f64,
+    /// `sin θ` (`> 0`)
+    pub s: f64,
+    alpha: f64,
+    omega: f64,
+    varpi: f64,
+    sig: f64,
+}
+
+impl Station {
+    /// ZAMO at `(r, θ)`; `θ` is kept at least `1e-9` from the axis, where the ZAMO frame degenerates.
+    pub fn new(hole: &Hole, r: f64, theta: f64) -> Self {
+        let th = theta.clamp(1e-9, PI - 1e-9);
+        let (s, u) = (libm::sin(th), libm::cos(th));
+        let a = hole.a;
+        let sig = r * r + a * a * u * u;
+        let del = r * r - 2.0 * r + a * a;
+        let big = (r * r + a * a) * (r * r + a * a) - a * a * del * s * s;
+        Station {
+            r,
+            u,
+            s,
+            alpha: (sig * del / big).sqrt(),
+            omega: 2.0 * a * r / big,
+            varpi: (big / sig).sqrt() * s,
+            sig,
+        }
+    }
+}
+
+/// Where a back-traced pixel ray ends.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fate {
+    /// it falls through the horizon (or starts with `E ≤ 0` in the ergoregion)
+    Captured,
+    /// it reaches infinity from the sky direction `dir` (unit; spin axis `z`, camera at `φ = 0`)
+    Sky {
+        /// unit direction of the source on the celestial sphere
+        dir: [f64; 3],
+        /// polar half-oscillations, `⌊κG/2K⌋` (at `a = 0`, `⌊sweep/π⌋`): 0 direct, 1 first lensed image, 2+ rings
+        order: u32,
+    },
+}
+
+/// Diagnostics of one ray (for tests and the oracle).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Trace {
+    /// `λ = L/E`
+    pub lambda: f64,
+    /// `η = Q/E²`
+    pub eta: f64,
+    /// Mino time from the camera to infinity
+    pub g: f64,
+    /// `∫ a(2r − aλ)/Δ dτ`
+    pub phi_r: f64,
+    /// `λ ∫ dτ / sin²θ`
+    pub phi_t: f64,
+    /// final `cos θ`
+    pub u: f64,
+    /// final `sin θ`
+    pub s: f64,
+    /// quadrature evaluations
+    pub evals: u32,
+}
+
+#[derive(Clone, Copy)]
+enum Centre {
+    Real(f64),
+    Pair(C64),
+    Free(f64),
+}
+
+struct Radial {
+    reals: [f64; 4],
+    nr: usize,
+    pairs: [C64; 2],
+    np: usize,
+}
+
+impl Radial {
+    fn new(r: Roots) -> Self {
+        let z = C64::re(0.0);
+        match r {
+            Roots::Four(x) => Radial {
+                reals: x,
+                nr: 4,
+                pairs: [z, z],
+                np: 0,
+            },
+            Roots::Two(x, p) => Radial {
+                reals: [x[0], x[1], 0.0, 0.0],
+                nr: 2,
+                pairs: [p, z],
+                np: 1,
+            },
+            Roots::None(p, q) => Radial {
+                reals: [0.0; 4],
+                nr: 0,
+                pairs: [p, q],
+                np: 2,
+            },
+        }
+    }
+
+    fn rmax(&self) -> Option<f64> {
+        (self.nr > 0).then(|| self.reals[self.nr - 1])
+    }
+
+    /// `∫_y^∞ dr/√R` for `y` at or above every real root (Carlson's four-factor `R_F`).
+    fn mino(&self, y: f64) -> f64 {
+        match self.np {
+            0 => {
+                let yv: [f64; 4] = core::array::from_fn(|i| (y - self.reals[i]).max(0.0).sqrt());
+                let u12 = yv[0] * yv[1] + yv[2] * yv[3];
+                let u13 = yv[0] * yv[2] + yv[1] * yv[3];
+                let u14 = yv[0] * yv[3] + yv[1] * yv[2];
+                2.0 * rf(u12 * u12, u13 * u13, u14 * u14)
+            }
+            1 => {
+                let y1 = (y - self.reals[0]).max(0.0).sqrt();
+                let y2 = (y - self.reals[1]).max(0.0).sqrt();
+                let yz = (C64::re(y) - self.pairs[0]).sqrt();
+                let yzb = C64::new(yz.re, -yz.im);
+                let u12 = y1 * y2 + (yz.re * yz.re + yz.im * yz.im);
+                let u13 = yz.scale(y1) + yzb.scale(y2);
+                let u14 = yzb.scale(y1) + yz.scale(y2);
+                2.0 * rf_c(C64::re(u12 * u12), u13 * u13, u14 * u14).re
+            }
+            _ => {
+                let y1 = (C64::re(y) - self.pairs[0]).sqrt();
+                let y3 = (C64::re(y) - self.pairs[1]).sqrt();
+                let u12 = y1.abs() * y1.abs() + y3.abs() * y3.abs();
+                let u13 = 2.0 * (y1 * y3).re;
+                let u14 = 2.0 * (y1 * C64::new(y3.re, -y3.im)).re;
+                2.0 * rf(u12 * u12, u13 * u13, u14 * u14)
+            }
+        }
+    }
+
+    /// `(r − r_c)/√R(r)` without cancellation, for `r` above every real root.
+    fn q(&self, centre: Centre, r: f64) -> f64 {
+        let mut prod = 1.0;
+        let mut num = 1.0;
+        let mut done_c = false;
+        for i in 0..self.nr {
+            let d = r - self.reals[i];
+            if let Centre::Real(rc) = centre {
+                if !done_c && self.reals[i] == rc {
+                    num = d.max(0.0).sqrt();
+                    done_c = true;
+                    continue;
+                }
+            }
+            prod *= d;
+        }
+        for i in 0..self.np {
+            let z = self.pairs[i];
+            let m2 = (r - z.re) * (r - z.re) + z.im * z.im;
+            if let Centre::Pair(zc) = centre {
+                if !done_c && z == zc {
+                    num = (r - z.re) / m2.sqrt();
+                    done_c = true;
+                    continue;
+                }
+            }
+            prod *= m2;
+        }
+        match centre {
+            Centre::Free(rc) => (r - rc) / prod.max(0.0).sqrt(),
+            _ => num / prod.max(0.0).sqrt(),
+        }
+    }
+}
+
+/// Integrate the bounded remainder `g(r)` over `[lo, hi]` (`hi = ∞` allowed) in a variable that removes the
+/// square-root behaviour at `lo` and maps infinity to a finite end.
+fn remainder<F: Fn(f64) -> f64>(g: &F, lo: f64, hi: f64, tol: f64) -> (f64, u32) {
+    if hi.is_infinite() {
+        let c = lo.max(1.0);
+        let (v, _, n) = integrate(
+            |t| {
+                if t >= 1.0 {
+                    return 0.0;
+                }
+                let w = t / (1.0 - t);
+                let r = lo + c * w * w;
+                let dr = 2.0 * c * w / ((1.0 - t) * (1.0 - t));
+                g(r) * dr
+            },
+            0.0,
+            1.0,
+            tol,
+        );
+        (v, n)
+    } else if hi > lo {
+        let span = hi - lo;
+        let (v, _, n) = integrate(|t| g(lo + span * t * t) * 2.0 * span * t, 0.0, 1.0, tol);
+        (v, n)
+    } else {
+        (0.0, 0)
+    }
+}
+
+/// Trace the back ray that leaves `station` along `d` (unit, ZAMO components `(d_r, d_θ, d_φ)`).
+pub fn trace(hole: &Hole, st: &Station, d: [f64; 3]) -> (Fate, Trace) {
+    let a = hole.a;
+    let mut tr = Trace::default();
+    // The photon arriving at the camera travels along −d. Constants per unit local energy:
+    let e = st.alpha - st.omega * st.varpi * d[2];
+    if e.is_nan() || e <= 0.0 {
+        return (Fate::Captured, tr);
+    }
+    let lam = -st.varpi * d[2] / e;
+    let qth = -st.sig.sqrt() * d[1] / e; // p_θ / E
+    let eta = qth * qth + st.u * st.u * (lam * lam / (st.s * st.s) - a * a);
+    tr.lambda = lam;
+    tr.eta = eta;
+
+    // ---- radial ----
+    let ca = a * a - eta - lam * lam;
+    let cb = 2.0 * (eta + (lam - a) * (lam - a));
+    let cc = -a * a * eta;
+    let rad = Radial::new(roots(ca, cb, cc));
+    let ro = st.r;
+    let tol_r = 1e-12 * ro;
+    let rmax = rad.rmax();
+    // `lo`: the lowest radius on the path; `turn`: whether the ray first goes inward to `lo`.
+    let (lo, turn) = if d[0] >= 0.0 {
+        match rmax {
+            Some(x) if x > ro + tol_r => return (Fate::Captured, tr),
+            _ => (ro, false),
+        }
+    } else {
+        match rmax {
+            Some(x) if x > hole.rp && x <= ro + tol_r => (x.min(ro), true),
+            _ => return (Fate::Captured, tr),
+        }
+    };
+    let g_total = if turn {
+        2.0 * rad.mino(lo) - rad.mino(ro)
+    } else {
+        rad.mino(ro)
+    };
+    tr.g = g_total;
+
+    // radial φ: f(r) = a(2r − aλ)/Δ, split as f(r_c) G + ∫ (f − f(r_c))/√R
+    let mut centre = Centre::Free(lo);
+    if let Some(x) = rmax {
+        if x > hole.rp {
+            centre = Centre::Real(x);
+        }
+    }
+    if let Centre::Free(_) = centre {
+        let mut best: Option<C64> = None;
+        for i in 0..rad.np {
+            let z = rad.pairs[i];
+            if best.is_none_or(|b| z.re > b.re) {
+                best = Some(z);
+            }
+        }
+        if let Some(z) = best {
+            if z.re > hole.rp + 0.01 * (1.0 - hole.rp + 1.0) {
+                centre = Centre::Pair(z);
+            }
+        }
+    }
+    let rc = match centre {
+        Centre::Real(x) | Centre::Free(x) => x,
+        Centre::Pair(z) => z.re,
+    };
+    let delc = rc * rc - 2.0 * rc + a * a;
+    let k2 = 2.0 * rc - a * lam;
+    let fc = a * k2 / delc;
+    let gfun = |r: f64| -> f64 {
+        let del = r * r - 2.0 * r + a * a;
+        a * rad.q(centre, r) * (2.0 * delc - k2 * (r + rc - 2.0)) / (del * delc)
+    };
+    let tol = 1e-13;
+    let mut rem = 0.0;
+    let mut evals = 0;
+    if a != 0.0 {
+        let mut pieces: [(f64, f64); 3] = [(0.0, 0.0); 3];
+        let mut np = 0;
+        if turn {
+            pieces[np] = (lo, ro);
+            np += 1;
+        }
+        // [lo, ∞), split at a complex-pair centre inside the range
+        if let Centre::Pair(_) = centre {
+            if rc > lo {
+                pieces[np] = (lo, rc);
+                np += 1;
+                pieces[np] = (rc, f64::INFINITY);
+                np += 1;
+            } else {
+                pieces[np] = (lo, f64::INFINITY);
+                np += 1;
+            }
+        } else {
+            pieces[np] = (lo, f64::INFINITY);
+            np += 1;
+        }
+        for &(x0, x1) in &pieces[..np] {
+            let (v, n) = remainder(&gfun, x0, x1, tol);
+            rem += v;
+            evals += n;
+        }
+    }
+    tr.phi_r = if a != 0.0 { fc * g_total + rem } else { 0.0 };
+    tr.evals = evals;
+
+    // ---- polar ----
+    let s_th = if d[1] >= 0.0 { 1.0 } else { -1.0 };
+    let uo = st.u;
+    let ssum = eta + lam * lam - a * a;
+    let disc = (ssum * ssum + 4.0 * a * a * eta).max(0.0);
+    let sd = disc.sqrt();
+    let (u_end, s_end, phi_t, order);
+    let vortical = a != 0.0 && (eta < 0.0 || (eta == 0.0 && ssum < 0.0));
+    if !vortical {
+        let (xp, xm) = if ssum >= 0.0 {
+            let xm = -0.5 * (ssum + sd);
+            (if xm != 0.0 { -a * a * eta / xm } else { 0.0 }, xm)
+        } else {
+            let xp = 0.5 * (-ssum + sd);
+            (xp, -a * a * eta / xp)
+        };
+        let xm = xm.min(-1e-300);
+        let up = (-eta / xm).clamp(0.0, 1.0);
+        let t = eta - lam * lam + a * a;
+        let upc = if t >= 0.0 {
+            2.0 * lam * lam * eta / ((t + sd) * (-xm))
+        } else {
+            (sd - t) / (2.0 * (-xm))
+        }
+        .clamp(0.0, 1.0);
+        let span = xp - xm;
+        let (m, mc, kap) = (xp / span, -xm / span, span.sqrt());
+        let jac = Jac::new(m, mc);
+        let k = jac.k;
+        // ψ₀: cn ψ₀ = u_o/√u₊, ψ₀ ∈ [0, 2K]
+        let gap = (st.s * st.s * qth * qth / (a * a * uo * uo - xm)).max(0.0); // u₊ − u_o²
+        let psi0 = if up > 0.0 {
+            jac.f(libm::atan2(gap.sqrt(), uo))
+        } else {
+            k
+        };
+        let psi1 = psi0 + s_th * kap * g_total;
+        let (sn1, cn1, _) = jac.sncndn(psi1);
+        let sq = up.sqrt();
+        u_end = sq * cn1;
+        let one_m_abs = upc / (1.0 + sq) + sq * sn1 * sn1 / (1.0 + cn1.abs());
+        s_end = (one_m_abs * (1.0 + u_end.abs())).sqrt();
+        order = (kap * g_total / (2.0 * k)) as u32;
+        let (chi0, chi1) = (psi0 - k, psi1 - k);
+        phi_t = if up == 0.0 {
+            lam * g_total
+        } else {
+            let n = m + up * mc;
+            let nc = upc * mc;
+            if nc > 0.0 && lam != 0.0 {
+                let pic = jac.pi_c(n, nc);
+                let h = |chi: f64| m / n * chi + up * mc / n * jac.pi_w(n, nc, chi, pic);
+                lam * s_th * (h(chi1) - h(chi0)) / kap
+            } else {
+                // λ = 0: the ray crosses the axis; φ jumps by π at each crossing (χ ≡ K mod 2K)
+                let cnt = |chi: f64| libm::floor((chi + k) / (2.0 * k));
+                PI * (cnt(chi1) - cnt(chi0)).abs()
+            }
+        };
+    } else {
+        let xp = 0.5 * (-ssum + sd);
+        let xm = (-a * a * eta / xp).max(1e-300 * xp);
+        let up = xp / (a * a);
+        let um = xm / (a * a);
+        let den = 2.0 * a * a + ssum + sd;
+        let upc = if den > 0.0 {
+            2.0 * lam * lam / den
+        } else {
+            1.0 - up
+        };
+        let (m, mc, kap) = ((xp - xm) / xp, xm / xp, xp.sqrt());
+        let jac = Jac::new(m, mc);
+        let k = jac.k;
+        let sv = if uo >= 0.0 { 1.0 } else { -1.0 };
+        let gap = (st.s * st.s * qth * qth / (a * a * uo * uo - xm)).max(0.0);
+        let sn2 = (gap / (up * m)).clamp(0.0, 1.0);
+        let psi0 = jac.f(libm::asin(sn2.sqrt()));
+        let psi1 = psi0 + s_th * sv * kap * g_total;
+        let (sn1, _, dn1) = jac.sncndn(psi1);
+        u_end = sv * up.sqrt() * dn1;
+        s_end = (upc + up * m * sn1 * sn1).max(0.0).sqrt();
+        order = (kap * g_total / (2.0 * k)) as u32;
+        let p = 1.0 - um;
+        let n = m / p;
+        let nc = um * upc / (up * p);
+        let pic = jac.pi_c(n, nc);
+        let h = |chi: f64| chi + um / p * jac.pi_w(n, nc, chi, pic);
+        phi_t = lam * s_th * sv * (h(psi1 - k) - h(psi0 - k)) / kap;
+    }
+    tr.phi_t = phi_t;
+    tr.u = u_end;
+    tr.s = s_end;
+    let phi = -(tr.phi_r + phi_t);
+    let (sp, cp) = (libm::sin(phi), libm::cos(phi));
+    let n = (s_end * s_end + u_end * u_end).sqrt();
+    (
+        Fate::Sky {
+            dir: [s_end * cp / n, s_end * sp / n, u_end / n],
+            order,
+        },
+        tr,
+    )
+}

@@ -12,6 +12,7 @@ pub mod fan;
 pub mod grid;
 pub mod js;
 pub mod json;
+pub mod kerr;
 pub mod optics;
 pub mod orbit;
 pub mod sling;

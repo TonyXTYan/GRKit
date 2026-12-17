@@ -102,9 +102,11 @@ name = "grkit-render"
 version = "0.1.0"
 dependencies = [
  "grkit-match",
+ "grkit-metric",
  "grkit-schwarzschild",
  "libm",
  "rayon",
+ "srkit-core",
 ]
 
 [[package]]

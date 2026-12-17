@@ -323,8 +323,55 @@ fn main() {
                 );
             }
         }
+        Some("kerr") => {
+            // kerr A R THETA_DEG W H out.bin [--fov=DEG] [--ss=N] [--max-order=N] [--beta=br,bth,bph]
+            //   [--yaw=DEG] [--pitch=DEG] [--ppm=preview.ppm]
+            let opt = |k: &str| -> Option<String> {
+                args.iter()
+                    .find_map(|a| a.strip_prefix(&format!("--{k}=")).map(|s| s.to_string()))
+            };
+            let num = |k: &str, d: f64| opt(k).map(|s| s.parse::<f64>().unwrap()).unwrap_or(d);
+            let beta = opt("beta")
+                .map(|s| {
+                    let v: Vec<f64> = s.split(',').map(|x| x.parse().unwrap()).collect();
+                    [v[0], v[1], v[2]]
+                })
+                .unwrap_or([0.0; 3]);
+            let cam = grkit_render::kerr::render::KerrCam {
+                a: pos[1].parse().unwrap(),
+                r: pos[2].parse().unwrap(),
+                theta: pos[3].parse::<f64>().unwrap().to_radians(),
+                w: pos[4].parse().unwrap(),
+                h: pos[5].parse().unwrap(),
+                fov_deg: num("fov", 60.0),
+                yaw: num("yaw", 0.0).to_radians(),
+                pitch: num("pitch", 0.0).to_radians(),
+                beta,
+                ss: num("ss", 1.0) as usize,
+                max_order: num("max-order", 8.0) as u32,
+            };
+            let sky = grkit_render::fan::Sky::new();
+            let fr = cam.render(&sky);
+            write_f32(pos[6], &fr.data);
+            if let Some(p) = opt("ppm") {
+                std::fs::write(p, grkit_render::kerr::render::ppm(&fr, cam.w, cam.h)).unwrap();
+            }
+            eprintln!(
+                "kerr a={} r={} theta={} deg {}x{} ss={} cap={}: {:.3} s, {} quadrature evaluations ({} threads)",
+                cam.a,
+                cam.r,
+                pos[3],
+                cam.w,
+                cam.h,
+                cam.ss,
+                cam.max_order,
+                fr.seconds,
+                fr.evals,
+                rayon::current_num_threads()
+            );
+        }
         _ => {
-            eprintln!("usage: grkit-render fan|orbit|sling patch|gr|patch-local W H out.bin|outdir [y0 y1|f0 f1] [--sky=exact|pixel]");
+            eprintln!("usage: grkit-render fan|orbit|sling patch|gr|patch-local W H out.bin|outdir [y0 y1|f0 f1] [--sky=exact|pixel]\n       grkit-render kerr A R THETA_DEG W H out.bin [--fov=DEG] [--ss=N] [--max-order=N] [--beta=br,bth,bph] [--yaw=DEG] [--pitch=DEG] [--ppm=preview.ppm]");
             std::process::exit(2);
         }
     }
