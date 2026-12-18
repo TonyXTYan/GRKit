@@ -96,3 +96,4 @@ bent ray does, and the formula is off by percents (table C: +2.2% at `b = 1000m`
    index or GRKit gives it a photon sphere; the patch gives the wrong capture edge by a third.
 5. Next in GRKit: Kerr (Boyer-Lindquist; null geodesics reduce to Carlson integrals too, Gralla & Lupsasca
    2020). Spin breaks the conformal-flatness trick, so the index route stops working there.
+   (Done since, 17 Dec 2026: `grkit-metric` and the Kerr camera in `grkit-render`.)

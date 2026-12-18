@@ -52,6 +52,10 @@ real GPU's (WGSL only promises `sin`/`cos` to `2⁻¹¹` absolute on `[−π, π
 by default). So these are a lower bound for a real GPU, not a measurement of one. Run `kerr-gpu` on the Mac to
 get the Metal numbers.
 
+These figures predate the 18 Dec fixes to vortical and axis-crossing rays (f535bf7) and to the Landen descent
+(70f3fd1), which the WGSL port also took; the table was not re-run. On outward-looking frames those fixes took
+the 99.9th percentile from 0.43 to 1e-4 rad (`.ai/memory/results/2026-12-18-antigravity-review.md`).
+
 "Order" is the CPU renderer's `⌊κG/2K⌋`; for these cameras the direct image of the sky is mostly order 1.
 Angles in radians, over rays where both sides agree on fate and order.
 

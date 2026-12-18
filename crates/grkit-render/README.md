@@ -55,7 +55,8 @@ The one patch pixel comes from a one-ulp difference between `libm` and V8 in an 
 
 `Exact` gives, for an eye at isotropic distance D, the closed-form sweep to infinity of the ray seen at θ
 (`grkit-match::gr_view` or `Patch::view`), the disc's edge (GR: the surface's grazing ray if the surface is
-outside 3m, else the photon sphere's critical ray; patch: `b = R + 2m`), and the primary ray from any static point
+outside 3m, else the photon sphere's critical ray, which for an eye inside 3m puts the edge past 90°; NaN for an eye
+at or inside the horizon or surface; patch: `b = R + 2m`), and the primary ray from any static point
 to the eye (`Schwarzschild::image`, `Patch::image`): the angle it is seen at and its light time.
 
 `SweepTable` tabulates the sweep against θ for drawing: cubic Lagrange in a stretched variable, `s²` from just
@@ -123,7 +124,7 @@ per (sub)pixel, the sky remapped through it. Drawing only: nothing here decides 
   camera (`kerr::shade`): per-pixel `g`, a thin Keplerian disc, brightness by Liouville. See "Redshift and
   brightness" below. Without them the output is exactly as before.
 - **Not modelled.** Light travel time (it diverges at infinity and the sky remap does not need it). SIMD and GPU
-  are left out on purpose.
+  came later: see "SIMD (18 Dec 2026)" and "GPU" below.
 
 ### Error bounds (tested)
 
@@ -203,7 +204,7 @@ lapse `α = √(ΣΔ/A)`, frame-dragging rate `ω = 2ar/A`, and circumferential 
    between two stationary observers `g = uᵗ_obs(1 − Ω_obs λ) / [uᵗ_em(1 − Ω_em λ)]`. Cases:
    - ZAMO: `Ω = ω`, `uᵗ = 1/α`. Static: `Ω = 0`, `uᵗ = 1/√(−g_tt)` (outside the ergosurface only).
    - Background sky at infinity: `Ω = 0`, `uᵗ = 1`.
-   - Disc emitter, prograde Keplerian: `Ω = 1/(r^{3/2} + a)`, `uᵗ = (r^{3/2} + a)/[r^{3/4}√(r^{3/2} − 3r^{1/2} + 2a)]`
+   - Disc emitter, Keplerian (signed `a`: prograde for `a ≥ 0`, retrograde for `a < 0`, ISCO likewise): `Ω = 1/(r^{3/2} + a)`, `uᵗ = (r^{3/2} + a)/[r^{3/4}√(r^{3/2} − 3r^{1/2} + 2a)]`
      (Bardeen, Press & Teukolsky 1972), inside out to the ISCO.
 3. **Moving camera.** The camera moves at `β` relative to a reference frame (ZAMO or static). Its local physics
    is SR, so its pixel direction is aberrated and its frequency Doppler-shifted by SRKit

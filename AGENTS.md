@@ -7,19 +7,35 @@
 
 GRKit is the general-relativity sibling of SRKit: curved spacetime. Black holes, horizons, photon spheres, geodesics of massive bodies and of light, clocks and observers near a hole, and what such an observer sees (shadows, lensed skies, redshift). Tony asked for it on 15 Dec 2026; the repo is private for now.
 
-**The boundary with SRKit.** SRKit (`TonyXTYan/SRKit`, the submodule `srkit/`) is flat spacetime. Its gravity work, the crate `srkit-gravity` (on SRKit's `claude/gravity-2026-12-15` branch, not yet on `main`), is "a gravity patch to SR, not GR" (Tony, 15 Dec 2026): one global inertial frame, weak fields only, with no horizons, no photon spheres and no strong lensing. Never describe `srkit-gravity` or anything in the SR game or its companion apps as general relativity. Everything that needs curved spacetime belongs here, and is labelled general relativity.
+**The boundary with SRKit.** SRKit (`TonyXTYan/SRKit`, the submodule `srkit/`) is flat spacetime. Its gravity work, the crate `srkit-gravity` (now on SRKit's `main`), is "a gravity patch to SR, not GR" (Tony, 15 Dec 2026): one global inertial frame, weak fields only, with no horizons, no photon spheres and no strong lensing. Never describe `srkit-gravity` or anything in the SR game or its companion apps as general relativity. Everything that needs curved spacetime belongs here, and is labelled general relativity.
 
 SRKit also has `srkit-gr` on `main`: closed-form Schwarzschild, Kerr, weak-field and Hawking scalars, with no geodesics, ray tracing or metric algebra. Whether it moves here is open (see the plan).
 
-## Current phase: plan under review; first code for exact light
+## Current phase: building on Tony's requests; plan still under review
 
-The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch, for Tony to review. On 17 Dec 2026 Tony asked for exact gravitational lensing tested against SRKit's patch: `grkit-num`, `grkit-schwarzschild` and `grkit-match` (see `docs/lensing-vs-patch.md`). The same day he asked for Kerr and more metrics: `grkit-metric` (Kerr, Kerr–Newman, Reissner–Nordström, Kottler, Ellis; see its README). Nothing else is built until he says.
+The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch (not merged), for Tony to review. Built so far on `claude/dev`, each on Tony's request (crate list and status in `README.md`, results in `.ai/memory/results/`):
 
-Build and test: `cargo test --workspace`; the oracle: `python3 oracle/oracle_check.py --check` (needs mpmath).
+- 17 Dec 2026: exact Schwarzschild lensing tested against SRKit's patch (`grkit-num`, `grkit-schwarzschild`, `grkit-match`; `docs/lensing-vs-patch.md`, `docs/demo-lensing/tables.md`); `grkit-metric` (Kerr, Kerr–Newman, Reissner–Nordström, Kottler, Ellis); `grkit-arrival` (prototype certified arrival on SRKit's integer clocks); `grkit-prec` (number types, closed-form Kerr orbits); `grkit-render` (the demo's lens renderers, then the Kerr camera).
+- 18 Dec 2026: SIMD batching of the Kerr quadrature (bit-identical); `grkit-render-gpu` (WGSL `f32`, outside the workspace and CI, preview-grade); redshift and brightness for the Kerr camera; Antigravity's audit fixes (issues #1–#3) plus a Jacobi `sn cn dn` NaN fix.
+
+Build something new only when Tony asks for it.
+
+Build and test (as CI does):
+
+```sh
+git submodule update --init
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --release --locked
+cargo build -p grkit-schwarzschild --target wasm32-unknown-unknown --release --locked
+python3 oracle/oracle_check.py --check        # needs mpmath
+```
+
+`crates/grkit-render-gpu` is excluded from the workspace (wgpu is heavy and CI has no GPU): build and run it from its own directory (see its README). CI (`.github/workflows/ci.yml`) runs on pushes to `claude/**` and on pull requests, one job, cancelling superseded runs; this is a private repo, so batch pushes and test locally first.
 
 ## SRKit
 
-GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pinned to SRKit `main`. Run `git submodule update --init` after cloning. Rust is pinned by `srkit/rust-toolchain.toml`. A change to SRKit is a commit in the SRKit repository; this repo then moves the submodule.
+GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pinned to a commit of SRKit `main` (e5b54d5, from before `srkit-gravity` landed there; GRKit uses only `srkit-core` and `srkit-gr`). Run `git submodule update --init` after cloning. Rust is pinned to 1.85.1 by `rust-toolchain.toml` (the same pin as SRKit's). A change to SRKit is a commit in the SRKit repository; this repo then moves the submodule.
 
 ## Physics rules
 
@@ -34,8 +50,14 @@ GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pin
 - Work goes on `claude/dev` or a dated topic branch off it (`claude/<topic>-<yyyy-mm-dd>`), merged into `claude/dev` once it works.
 - Review other agents' branches (Codex, Antigravity) before merging, and report per branch what it changes, whether it worked, and what was merged or left out.
 
+## Writing and decision records
+
+- Write docs, comments and other text in British English.
+- Settled decisions go in `.ai/memory/results/<yyyy-mm-dd>-<topic>.md`, each opening with its date and status (e.g. `Date: 18 Dec 2026. Status: settled.`), then a one-line summary, then the decision. Record one only when Tony asks or accepts it, not for mid-discussion work.
+- When a result is superseded, move it to `.ai/memory/deprecated/` and prepend `> DEPRECATED YYYY-MM-DD: superseded by results/<new-file>.md — <reason>`. Never delete memory or deprecated files.
+
 ## AI workspace
 
-- `.ai/memory/MEMORY.md` is the index of active memory files, one line each. Settled decisions go in `.ai/memory/results/`; superseded ones move to `.ai/memory/deprecated/`.
+- `.ai/memory/MEMORY.md` is the index of active memory files, one line each; add a line for every new results file.
 - Session notes and question logs go in `.ai/sessions/<yyyy-mm-dd>-<topic>/`. Open questions are Tony's to decide: recommend, don't settle them.
-- `.ai/coding-workspace.md` and `.ai/user_profile.md` are links into Tony's local `ai-common` folder; they resolve on his Mac only.
+- `.ai/coding-workspace.md` and `.ai/user_profile.md` are links into Tony's local `ai-common` folder; they resolve on his Mac only. Elsewhere, read the same files from a clone of `TonyXTYan/AI-Common-Markdowns` at `$HOME/Documents/GitHub/ai-common`.
