@@ -184,11 +184,79 @@ fn page_thorne_matches_its_integral() {
 #[test]
 fn page_thorne_far_field_is_newtonian() {
     // F → 3Ṁ/(8π r³) (1 − √(r_isco/r)) as r → ∞ … to leading order 3/(8π r³)
-    for &a in &[0.0f64, 0.9] {
+    for &a in &[-0.9f64, 0.0, 0.9] {
         let r = 1e8;
         let f = page_thorne(a, r) * 8.0 * core::f64::consts::PI * r * r * r / 3.0;
-        assert!((f - 1.0).abs() < 1e-3, "{f}");
+        assert!((f - 1.0).abs() < 1e-3, "a = {a}: {f}");
     }
+}
+
+/// Negative spins (`a < 0`) represent retrograde orbits (`Ω > 0` against a hole spinning in `−φ`): `isco(a)` must
+/// give the retrograde ISCO, `page_thorne(a, r)` must stay positive and match the conservation-law integral, and
+/// `Disc` must peak at `t_peak`.
+#[test]
+fn retrograde_negative_spin_isco_page_thorne_and_disc() {
+    use grkit_metric::circular::{energy_momentum, omega};
+    use grkit_metric::kerr_newman::KerrNewman;
+    use grkit_metric::real::Dual;
+    use grkit_render::kerr::quad::integrate;
+    use grkit_render::shift::{keplerian, Disc};
+
+    let mut worst = 0f64;
+    for &a in &[-0.5f64, -0.9, -0.998] {
+        // A +φ orbit around spin a < 0 is symmetric to a −φ (retrograde) orbit around spin |a| > 0.
+        let kn = KerrNewman::kerr(1.0, -a);
+        let r0 = isco(a);
+        let r0_ref = kn.isco_kerr(false);
+        assert!(
+            (r0 - r0_ref).abs() < 1e-13 * r0_ref,
+            "a = {a}: isco {r0} vs {r0_ref}"
+        );
+        assert!(
+            keplerian(a, r0).is_some(),
+            "a = {a}: ISCO outside photon orbit"
+        );
+
+        let elo = |r: f64| -> (f64, f64, f64, f64, f64) {
+            let (e, l) = energy_momentum(&kn, Dual::var(r), false);
+            let w = omega(&kn, Dual::var(r), false);
+            (e.v, l.v, l.d, w.v, w.d)
+        };
+        for &k in &[1.01f64, 1.2, 1.5, 2.0, 5.0, 50.0] {
+            let r = r0 * k;
+            let (iv, _, _) = integrate(
+                |x| {
+                    let (e, l, dl, w, _) = elo(x);
+                    (e - w * l) * dl
+                },
+                r0,
+                r,
+                1e-14,
+            );
+            let (e, l, _, w, dw) = elo(r);
+            let f = -dw / (4.0 * core::f64::consts::PI * r * (e - w * l) * (e - w * l)) * iv;
+            let pt = page_thorne(a, r);
+            assert!(pt > 0.0 && pt.is_finite(), "a = {a}, r = {r}: pt = {pt}");
+            worst = worst.max((pt - f).abs() / f);
+        }
+
+        let disc = Disc::new(a, 0.0, 25.0, 10_000.0);
+        assert!((disc.r_in - r0).abs() < 1e-14);
+        assert_eq!(disc.temperature(r0 * 0.99), 0.0);
+        let mut t_max = 0.0f64;
+        for i in 1..200 {
+            let r = r0 + (25.0 - r0) * (i as f64 / 200.0);
+            let t = disc.temperature(r);
+            assert!(t > 0.0 && t.is_finite(), "a = {a}, r = {r}: T = {t}");
+            t_max = t_max.max(t);
+        }
+        assert!(
+            (t_max - 10_000.0).abs() < 20.0,
+            "a = {a}: peak T {t_max} vs 10000"
+        );
+    }
+    println!("retrograde Page–Thorne worst relative error {worst:e}");
+    assert!(worst < 1e-9);
 }
 
 /// The Planckian locus at 6500 K: CIE 1931 (x, y) = (0.3135, 0.3236) (tabulated, e.g. Wyszecki & Stiles); the

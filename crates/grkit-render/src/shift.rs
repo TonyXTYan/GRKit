@@ -183,11 +183,13 @@ pub fn keplerian(a: f64, r: f64) -> Option<Stationary> {
     })
 }
 
-/// Prograde ISCO radius (Bardeen, Press & Teukolsky 1972).
+/// ISCO radius in the signed-`a` convention of [`keplerian`] and [`page_thorne`] (`Ω = 1/(r^{3/2} + a) > 0`;
+/// prograde for `a ≥ 0`, retrograde for `a < 0`, Bardeen, Press & Teukolsky 1972).
 pub fn isco(a: f64) -> f64 {
     let z1 = 1.0 + libm::cbrt(1.0 - a * a) * (libm::cbrt(1.0 + a) + libm::cbrt(1.0 - a));
     let z2 = (3.0 * a * a + z1 * z1).sqrt();
-    3.0 + z2 - ((3.0 - z1) * (3.0 + z1 + 2.0 * z2)).sqrt()
+    let s = if a >= 0.0 { -1.0 } else { 1.0 };
+    3.0 + z2 + s * ((3.0 - z1) * (3.0 + z1 + 2.0 * z2)).sqrt()
 }
 
 /// The frame a camera's velocity is given in.
