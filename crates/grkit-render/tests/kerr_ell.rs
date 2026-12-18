@@ -77,3 +77,65 @@ fn jacobi_and_legendre() {
     );
     assert!(ws < 1e-14 && wf < 1e-14 && wp < 4e-15 && ww < 2e-12);
 }
+
+/// For some `m` (e.g. 0.9435) the Landen sequence stalls with `a − b` at one ulp, so `c` never drops below
+/// `1e-16 a`; `Jac::new` used to leave the last level at its zero default and `sn cn dn` came out NaN for every
+/// `u`. References from mpmath 1.3 `ellipfun` at 30 digits.
+#[test]
+#[allow(clippy::excessive_precision)] // mpmath digits kept as printed
+fn jacobi_stalled_landen_is_finite() {
+    let refs = [
+        (
+            0.9435,
+            0.3,
+            [
+                0.29154955724088819,
+                0.95655572533577053,
+                0.95906278226565428,
+            ],
+        ),
+        (
+            0.9435,
+            1.7,
+            [
+                0.94522194900484729,
+                0.32642834913572972,
+                0.39627652368923820,
+            ],
+        ),
+        (
+            0.9478617184237907,
+            0.3,
+            [
+                0.29153126209619964,
+                0.95656130133964595,
+                0.95887474710215293,
+            ],
+        ),
+        (
+            0.9478617184237907,
+            1.7,
+            [
+                0.94449287967837273,
+                0.32853188617979677,
+                0.39299367708360616,
+            ],
+        ),
+    ];
+    for (m, u, want) in refs {
+        let (s, c, d) = Jac::new(m, 1.0 - m).sncndn(u);
+        for (got, w) in [s, c, d].into_iter().zip(want) {
+            assert!((got - w).abs() < 4e-15, "m={m} u={u}: {got} vs {w}");
+        }
+    }
+    let mut bad = 0;
+    for i in 1..4000 {
+        let m = i as f64 / 4000.0;
+        let j = Jac::new(m, 1.0 - m);
+        for t in 0..16 {
+            let (s, c, d) = j.sncndn((t as f64 / 15.0 - 0.5) * 6.0 * j.k);
+            bad += usize::from(!(s.is_finite() && c.is_finite() && d.is_finite()));
+        }
+    }
+    assert_eq!(bad, 0);
+}

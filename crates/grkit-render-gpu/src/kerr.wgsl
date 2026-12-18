@@ -130,9 +130,9 @@ fn jac_new(m: f32, mc: f32) {
     if (m > 0.0) {
         var c = sqrt(m);
         loop {
-            if (J_nl >= 31) { break; }
             J_land[J_nl] = vec2(a, c);
-            if (abs(c) <= 1e-7 * a) { break; }
+            // stop on the last slot so J_land[J_nl] is always a computed level (see `Jac::new` in grkit-render)
+            if (abs(c) <= 1e-7 * a || J_nl >= 31) { break; }
             let an = 0.5 * (a + b); c = 0.5 * (a - b); b = sqrt(a * b); a = an;
             J_nl += 1;
         }

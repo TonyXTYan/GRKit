@@ -170,9 +170,12 @@ impl Jac {
         let mut nl = 0;
         if m > 0.0 {
             let mut c = m.sqrt();
-            while nl < 31 {
+            loop {
                 land[nl] = (a, c);
-                if c.abs() <= 1e-16 * a {
+                // `nl == 31`: for some `m` rounding leaves `a − b` at one ulp, so `c` stalls just above `1e-16 a`
+                // and the test never passes; stop on the last slot so `land[nl]` is always a computed level
+                // (left at its zero default it gave `0/0` and NaN `sn cn dn` for every `u` at that `m`)
+                if c.abs() <= 1e-16 * a || nl == 31 {
                     break;
                 }
                 let an = 0.5 * (a + b);
