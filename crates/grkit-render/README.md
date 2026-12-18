@@ -152,7 +152,37 @@ Per ray the cost grows slowly with order, because the radial quadrature has to r
 (`examples/kerr_cost.rs`, one thread): about 2.3–3.4 µs for a direct ray, 4–6 µs at order 1, 7–9 µs at order 3,
 9–14 µs at order 10, 1e-12 off the shadow edge. Ray count scales with `ss²`.
 
+### SIMD (18 Dec 2026)
+
+A profile (callgrind, one thread, a = 0.9) put about 60 % of a frame's instructions in the radial-`φ` remainder
+quadrature and about 2 % in the Jacobi functions. The Gauss–Kronrod panel is now evaluated a whole panel at a time
+(`quad::integrate_batch`, 16 lanes in plain lane loops that the compiler puts in SIMD registers; SSE2 on x86-64,
+NEON on Apple silicon), with every lane doing exactly the scalar arithmetic in the scalar order, so nothing changes:
+`tests/kerr_simd.rs` checks the batched and scalar quadratures bit for bit on more than 20 000 rays (five spins,
+four cameras, rays bisected onto the shadow edge), and whole frames were compared byte for byte. The adaptive
+stack is a fixed array, and the Carlson stopping constants are constants (checked bit for bit against `libm::pow`).
+
+1024², a = 0.9, r = 30, θ = 80°, fov 40° (cloud Xeon at 2.3 GHz, a different machine from the table above;
+two runs each, about ±3 %):
+
+| threads | before | after | speed-up |
+|---|---|---|---|
+| 1 | 3.37 s | 2.46 s | 1.37× |
+| 4 | 0.90 s | 0.62 s | 1.45× |
+
+The remaining cost is still mostly the quadrature (about 190 integrand evaluations per ray). A closed form for the
+radial `φ` (Legendre `Π` of the radial quartic, as for the polar part) would remove it; not done.
+
+The Schwarzschild renderers (`fan`, `orbit`, `sling`) were left as they are. Their pixel loops are gathers (beam
+grid cells, per-beam nearest matches, the hashed star sky) and their table builds are RK4 ray integrations, neither
+of which maps onto SIMD lanes, and they are byte-identical to the Node renders, which is worth more than a guessed
+gain (judged from the profile and the code, not tried).
+
+## GPU
+
+`crates/grkit-render-gpu` (outside the workspace): the Kerr rays in WGSL, `f32`, checked ray by ray against this
+renderer. See its README for the measured error.
+
 ## Left out
 
-SIMD and GPU, by design for this step. Per-pixel GPU tracing pays most for Kerr, where the planar symmetry is
-gone; the closed forms above are the CPU reference any GPU port would be checked against.
+Redshift and intensity (a separate task), the closed-form radial `φ`, and a GPU run on real hardware.

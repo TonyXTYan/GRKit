@@ -1,0 +1,23 @@
+[package]
+name = "grkit-render-gpu"
+description = "GPU (wgpu/WGSL, f32) Kerr pixel rays for grkit-render, checked pixel by pixel against the f64 CPU renderer"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Kept out of the GRKit workspace on purpose: wgpu is a heavy build and CI has no GPU, so the private repo's
+# Actions minutes are not spent on it. Build and run it locally (see README).
+[workspace]
+
+[dependencies]
+grkit-render = { path = "../grkit-render" }
+wgpu = "24"
+pollster = "0.4"
+bytemuck = { version = "1", features = ["derive"] }
+libm = "0.2"
+rayon = "1.10"
+
+[profile.release]
+opt-level = 3

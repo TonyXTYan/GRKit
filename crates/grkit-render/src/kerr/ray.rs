@@ -77,6 +77,25 @@ impl Station {
     }
 }
 
+impl Station {
+    /// ZAMO lapse `α = √(ΣΔ/A)`
+    pub fn alpha(&self) -> f64 {
+        self.alpha
+    }
+    /// frame-dragging angular velocity `ω = 2ar/A`
+    pub fn omega(&self) -> f64 {
+        self.omega
+    }
+    /// cylindrical radius `ϖ = √(A/Σ) sin θ`
+    pub fn varpi(&self) -> f64 {
+        self.varpi
+    }
+    /// `Σ = r² + a² cos²θ`
+    pub fn sig(&self) -> f64 {
+        self.sig
+    }
+}
+
 /// Where a back-traced pixel ray ends.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fate {
