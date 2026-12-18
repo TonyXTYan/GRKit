@@ -89,6 +89,75 @@ impl Sky {
     }
 }
 
+impl Sky {
+    /// Rest-frame temperature given to a star of tint `t ∈ [0, 1)` in blackbody shading: 30 000 K (blue, `t = 0`)
+    /// down to 3000 K (red, `t → 1`), geometric in between. A drawing choice, not a stellar population.
+    pub fn star_temperature(t: f64) -> f64 {
+        3000.0 * libm::pow(10.0, 1.0 - t)
+    }
+
+    /// Temperature given to the faint band in blackbody shading.
+    pub const BAND_T: f64 = 5000.0;
+
+    /// The colour seen along `v` from a camera that sees the sky shifted by `g = ν_obs/ν_emit`
+    /// (see `crate::shift`). `Shade::None` is [`Sky::colour`]; `Bolometric` scales it by `g⁴`; `Blackbody` gives each
+    /// star and the band a temperature and draws the blackbody at `gT`, normalised so that at `g = 1` each keeps
+    /// its rest luminance (its weight).
+    pub fn colour_shaded(
+        &self,
+        v: [f64; 3],
+        g: f64,
+        shade: crate::shift::Shade,
+        bb: &crate::shift::BlackbodyTable,
+    ) -> [f64; 3] {
+        use crate::shift::Shade;
+        match shade {
+            Shade::None => return self.colour(v),
+            Shade::Bolometric => {
+                let c = self.colour(v);
+                let g4 = (g * g) * (g * g);
+                return [c[0] * g4, c[1] * g4, c[2] * g4];
+            }
+            Shade::Blackbody => {}
+        }
+        let lat = libm::asin(v[2].clamp(-1.0, 1.0));
+        let lon = libm::atan2(v[1], v[0]);
+        let li = (lat / SB).floor() as i64;
+        let lo = (lon / SB).floor() as i64;
+        let mut out = [0.0f64; 3];
+        let mut add = |lum: f64, t: f64| {
+            let rest = bb.rgby(t);
+            let seen = bb.rgby(g * t);
+            if rest[3] > 0.0 {
+                let k = lum / rest[3];
+                for i in 0..3 {
+                    out[i] += k * seen[i];
+                }
+            }
+        };
+        let bd =
+            libm::asin((v[0] * self.band[0] + v[1] * self.band[1] + v[2] * self.band[2]).abs());
+        let band = 0.05 * libm::exp(-sq(bd / 0.14));
+        add(band * 0.9, Self::BAND_T);
+        for a in -1..=1 {
+            for o in -1..=1 {
+                let Some(list) = self.stars.get(&key(li + a, lo + o)) else {
+                    continue;
+                };
+                for &(u, mag, t) in list {
+                    let d2 = 2.0 - 2.0 * (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]).min(1.0);
+                    let w = mag * libm::exp(-d2 / (SR * SR));
+                    if w < 1e-3 {
+                        continue;
+                    }
+                    add(w * 0.9, Self::star_temperature(t));
+                }
+            }
+        }
+        out
+    }
+}
+
 impl Default for Sky {
     fn default() -> Self {
         Sky::new()

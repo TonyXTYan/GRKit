@@ -869,3 +869,53 @@ impl Scene {
 
 /// Number of frames in the shot.
 pub const FRAMES: usize = NFR;
+
+#[cfg(test)]
+mod tests {
+    //! The slingshot's redshift channels against SRKit and the areal-radius form: `kfac` is the special-relativistic
+    //! Doppler factor between the camera and the local static observer, and `1/√g00` the static observer's
+    //! gravitational shift of the sky. Test-only, so the frame output stays byte-identical to Node.
+    use super::*;
+    use srkit_core::kinematics::{aberrate, doppler_factor};
+    use srkit_core::Vec3;
+
+    #[test]
+    fn boost_matches_srkit() {
+        let mut s = 7u64;
+        let mut rnd = || {
+            s = s
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (s >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let mut worst = 0f64;
+        for _ in 0..2000 {
+            let sp = 0.95 * rnd();
+            let v = nrm([2.0 * rnd() - 1.0, 2.0 * rnd() - 1.0, 2.0 * rnd() - 1.0]);
+            let v = [sp * v[0], sp * v[1], sp * v[2]];
+            let n = nrm([2.0 * rnd() - 1.0, 2.0 * rnd() - 1.0, 2.0 * rnd() - 1.0]);
+            let (k_static, k0) = Boost::new(v).to_static(n);
+            let vm = Vec3::new(-v[0], -v[1], -v[2]);
+            let d =
+                doppler_factor(vm, Vec3::new(0.0, 0.0, 0.0), Vec3::new(n[0], n[1], n[2])).unwrap();
+            let a = aberrate(Vec3::new(n[0], n[1], n[2]), vm).unwrap();
+            worst = worst.max((1.0 / k0 - d).abs() / d);
+            worst = worst.max(
+                (k_static[0] - a.x).abs() + (k_static[1] - a.y).abs() + (k_static[2] - a.z).abs(),
+            );
+        }
+        assert!(worst < 1e-13, "{worst}");
+    }
+
+    #[test]
+    fn isotropic_static_shift_is_areal() {
+        for &rho in &[1.6f64, 2.0, 5.0, 30.0, 1e4] {
+            let h = M / (2.0 * rho);
+            let r_areal = rho * (1.0 + h) * (1.0 + h);
+            let want = 1.0 / (1.0 - 2.0 * M / r_areal).sqrt();
+            let got = 1.0 / g00(rho).sqrt();
+            // near the horizon `1 − 2M/r` cancels, so the reference itself loses digits
+            assert!((got - want).abs() < 1e-11 * want, "{rho}: {got} {want}");
+        }
+    }
+}

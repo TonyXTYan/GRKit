@@ -351,6 +351,68 @@ fn main() {
                 max_order: num("max-order", 8.0) as u32,
             };
             let sky = grkit_render::fan::Sky::new();
+            let shaded = ["shade", "frame", "disc", "exposure", "gppm"]
+                .iter()
+                .any(|k| opt(k).is_some());
+            if shaded {
+                use grkit_render::shift::{isco, BlackbodyTable, Disc, Frame, Shade};
+                let shade = match opt("shade").as_deref().unwrap_or("blackbody") {
+                    "none" => Shade::None,
+                    "bolometric" => Shade::Bolometric,
+                    "blackbody" => Shade::Blackbody,
+                    s => panic!("--shade={s}: none, bolometric or blackbody"),
+                };
+                let frame = match opt("frame").as_deref().unwrap_or("zamo") {
+                    "zamo" => Frame::Zamo,
+                    "static" => Frame::Static,
+                    s => panic!("--frame={s}: zamo or static"),
+                };
+                let disc = opt("disc").map(|s| {
+                    let v: Vec<&str> = s.split(',').collect();
+                    let r_in = if v[0] == "isco" {
+                        isco(cam.a)
+                    } else {
+                        v[0].parse().unwrap()
+                    };
+                    let r_out: f64 = v[1].parse().unwrap();
+                    let t: f64 = v.get(2).map(|x| x.parse().unwrap()).unwrap_or(10_000.0);
+                    Disc::new(cam.a, r_in, r_out, t)
+                });
+                let sh = grkit_render::kerr::shade::Shading {
+                    frame,
+                    shade,
+                    disc,
+                    exposure: num("exposure", 1.0),
+                };
+                let bb = BlackbodyTable::new();
+                let sc = grkit_render::kerr::shade::Shaded::new(cam, sh, &sky, &bb)
+                    .expect("the static frame exists only outside the ergosurface, and |beta| < 1");
+                let fr = sc.render();
+                write_f32(pos[6], &fr.data);
+                if let Some(p) = opt("ppm") {
+                    std::fs::write(p, grkit_render::kerr::shade::ppm(&fr, cam.w, cam.h)).unwrap();
+                }
+                if let Some(p) = opt("gppm") {
+                    let span = num("gspan", 1.0);
+                    std::fs::write(p, grkit_render::kerr::shade::g_ppm(&fr, cam.w, cam.h, span))
+                        .unwrap();
+                }
+                eprintln!(
+                    "kerr shaded a={} r={} theta={} deg {}x{} ss={} cap={} {:?} {:?}: {:.3} s ({} threads)",
+                    cam.a,
+                    cam.r,
+                    pos[3],
+                    cam.w,
+                    cam.h,
+                    cam.ss,
+                    cam.max_order,
+                    frame,
+                    shade,
+                    fr.seconds,
+                    rayon::current_num_threads()
+                );
+                return;
+            }
             let fr = cam.render(&sky);
             write_f32(pos[6], &fr.data);
             if let Some(p) = opt("ppm") {
@@ -371,7 +433,7 @@ fn main() {
             );
         }
         _ => {
-            eprintln!("usage: grkit-render fan|orbit|sling patch|gr|patch-local W H out.bin|outdir [y0 y1|f0 f1] [--sky=exact|pixel]\n       grkit-render kerr A R THETA_DEG W H out.bin [--fov=DEG] [--ss=N] [--max-order=N] [--beta=br,bth,bph] [--yaw=DEG] [--pitch=DEG] [--ppm=preview.ppm]");
+            eprintln!("usage: grkit-render fan|orbit|sling patch|gr|patch-local W H out.bin|outdir [y0 y1|f0 f1] [--sky=exact|pixel]\n       grkit-render kerr A R THETA_DEG W H out.bin [--fov=DEG] [--ss=N] [--max-order=N] [--beta=br,bth,bph] [--yaw=DEG] [--pitch=DEG] [--ppm=preview.ppm]\n         shift and brightness: [--shade=none|bolometric|blackbody] [--frame=zamo|static] [--disc=RIN|isco,ROUT[,TPEAK_K]] [--exposure=X] [--gppm=g.ppm] [--gspan=OCTAVES]");
             std::process::exit(2);
         }
     }

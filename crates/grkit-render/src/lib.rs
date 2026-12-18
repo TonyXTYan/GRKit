@@ -15,5 +15,6 @@ pub mod json;
 pub mod kerr;
 pub mod optics;
 pub mod orbit;
+pub mod shift;
 pub mod sling;
 pub mod table;

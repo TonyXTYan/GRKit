@@ -50,10 +50,10 @@ pub struct Station {
     pub u: f64,
     /// `sin θ` (`> 0`)
     pub s: f64,
-    alpha: f64,
-    omega: f64,
-    varpi: f64,
-    sig: f64,
+    pub(crate) alpha: f64,
+    pub(crate) omega: f64,
+    pub(crate) varpi: f64,
+    pub(crate) sig: f64,
 }
 
 impl Station {
@@ -138,7 +138,7 @@ enum Centre {
     Free(f64),
 }
 
-struct Radial {
+pub(crate) struct Radial {
     reals: [f64; 4],
     nr: usize,
     pairs: [C64; 2],
@@ -146,7 +146,7 @@ struct Radial {
 }
 
 impl Radial {
-    fn new(r: Roots) -> Self {
+    pub(crate) fn new(r: Roots) -> Self {
         let z = C64::re(0.0);
         match r {
             Roots::Four(x) => Radial {
@@ -170,12 +170,12 @@ impl Radial {
         }
     }
 
-    fn rmax(&self) -> Option<f64> {
+    pub(crate) fn rmax(&self) -> Option<f64> {
         (self.nr > 0).then(|| self.reals[self.nr - 1])
     }
 
     /// `∫_y^∞ dr/√R` for `y` at or above every real root (Carlson's four-factor `R_F`).
-    fn mino(&self, y: f64) -> f64 {
+    pub(crate) fn mino(&self, y: f64) -> f64 {
         match self.np {
             0 => {
                 let yv: [f64; 4] = core::array::from_fn(|i| (y - self.reals[i]).max(0.0).sqrt());

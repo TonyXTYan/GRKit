@@ -12,6 +12,8 @@ grkit-render sling patch|gr|patch-local W H outdir f0 f1 [--sky=exact|pixel]
 grkit-render check [rows]
 grkit-render kerr  A R THETA_DEG W H out.bin [--fov=DEG] [--ss=N] [--max-order=N] [--beta=br,bth,bph]
                    [--yaw=DEG] [--pitch=DEG] [--ppm=preview.ppm]
+                   [--shade=none|bolometric|blackbody] [--frame=zamo|static] [--disc=RIN|isco,ROUT[,TPEAK_K]]
+                   [--exposure=X] [--gppm=g.ppm] [--gspan=OCTAVES]
 ```
 
 Output files have the Node renderers' names and layouts, so the demo's compose scripts read them unchanged.
@@ -117,8 +119,11 @@ per (sub)pixel, the sky remapped through it. Drawing only: nothing here decides 
   above it are painted black (the order map stores −2). Cost does not depend on it.
 - **Output.** `NF = 4` floats per pixel: sky rgb averaged over `--ss × --ss` subpixels, and the centre ray's
   order (−1 captured). `--ppm` writes a tone-mapped preview. The sky is the fan renderer's star field.
-- **Not modelled.** Frequency shift and intensity (`g` factor), light travel time (it diverges at infinity and
-  the sky remap does not need it), emission from matter. SIMD and GPU are left out on purpose.
+- **Shift and brightness.** Any of `--shade`, `--frame`, `--disc`, `--exposure`, `--gppm` switches to the shaded
+  camera (`kerr::shade`): per-pixel `g`, a thin Keplerian disc, brightness by Liouville. See "Redshift and
+  brightness" below. Without them the output is exactly as before.
+- **Not modelled.** Light travel time (it diverges at infinity and the sky remap does not need it). SIMD and GPU
+  are left out on purpose.
 
 ### Error bounds (tested)
 
@@ -183,6 +188,90 @@ gain (judged from the profile and the code, not tried).
 `crates/grkit-render-gpu` (outside the workspace): the Kerr rays in WGSL, `f32`, checked ray by ray against this
 renderer. See its README for the measured error.
 
+## Redshift and brightness (`shift`, `kerr::shade`, `kerr::disc`)
+
+### Derivation
+
+Kerr, Boyer–Lindquist, `M = 1`, `Σ = r² + a² cos²θ`, `Δ = r² − 2r + a²`, `A = (r² + a²)² − a²Δ sin²θ`. The ZAMO has
+lapse `α = √(ΣΔ/A)`, frame-dragging rate `ω = 2ar/A`, and circumferential radius `ϖ = √(A/Σ) sin θ`.
+
+1. **The ratio.** A photon's frequency measured by an observer of 4-velocity `u` is `ν = −p·u`, so between
+   emitter and observer `g = ν_obs/ν_emit = (p·u_obs)/(p·u_emit)`. The metric is stationary and axisymmetric, so
+   `E = −p_t` and `L = p_φ` are conserved along the ray; only `λ = L/E` enters (the Carter constant does not, for
+   the observers below).
+2. **Stationary observers.** `u = uᵗ(∂_t + Ω ∂_φ)`, `(uᵗ)⁻² = α² − ϖ²(Ω − ω)²`, so `−p·u = E uᵗ (1 − Ωλ)`. Hence
+   between two stationary observers `g = uᵗ_obs(1 − Ω_obs λ) / [uᵗ_em(1 − Ω_em λ)]`. Cases:
+   - ZAMO: `Ω = ω`, `uᵗ = 1/α`. Static: `Ω = 0`, `uᵗ = 1/√(−g_tt)` (outside the ergosurface only).
+   - Background sky at infinity: `Ω = 0`, `uᵗ = 1`.
+   - Disc emitter, prograde Keplerian: `Ω = 1/(r^{3/2} + a)`, `uᵗ = (r^{3/2} + a)/[r^{3/4}√(r^{3/2} − 3r^{1/2} + 2a)]`
+     (Bardeen, Press & Teukolsky 1972), inside out to the ISCO.
+3. **Moving camera.** The camera moves at `β` relative to a reference frame (ZAMO or static). Its local physics
+   is SR, so its pixel direction is aberrated and its frequency Doppler-shifted by SRKit
+   (`srkit_core::kinematics::{aberrate, doppler_factor}`). For the static reference the two boosts
+   (camera → static → ZAMO, with `v_static = −ωϖ/α` along `e_φ`) are applied in sequence, which keeps the Wigner
+   rotation. Then `g = D · (1 − ωλ)/α / [uᵗ_em(1 − Ω_em λ)]`, where `D` is the product of SRKit's factors and
+   `(1 − ωλ)/α` is the ZAMO's `−p·u/E`.
+4. **Brightness.** `I_ν/ν³` is invariant along the ray (Liouville), so `I_obs(ν) = g³ I_em(ν/g)`. Integrating over
+   ν, bolometric `I = g⁴ I_em`. For a blackbody, `g³ B_ν(ν/g; T) = B_ν(ν; gT)`: the observer sees a blackbody at
+   `gT`, colour and brightness together.
+5. **Disc temperature.** Novikov–Thorne flux in Page & Thorne's closed form, `F ∝ 3/(8π x⁴(x³ − 3x + 2a))·[…]`,
+   `x = √r`, zero torque at the ISCO; `T ∝ F^{1/4}`, scaled so its peak is `TPEAK_K`. Thin, opaque, in the
+   equatorial plane, every crossing that lands between `RIN` and `ROUT` counts (first one in Mino time wins).
+   Crossings come in closed form: `u = cos θ` vanishes at `ψ = (2j + 1)K` of the Jacobi `cn` argument, and the
+   radius at that Mino time is the inverse of the Carlson radial time, found by Newton in `1/r` inside a
+   bisection bracket. Camera outside `r = 4` only (so it sits beyond every photon orbit's turning point).
+
+### Conventions
+
+- `g > 1` is a blueshift. The sky's own stars are blackbodies (`T = 3000·10^{1−t}` K over their colour index,
+  band at 5000 K); with `--shade=blackbody` each is drawn at `gT`, normalised to its own rest luminance, so a
+  star keeps its brightness at `g = 1`. Stars are patches of sky drawn per direction, so a star's bolometric surface
+  brightness goes as `g⁴` and its summed flux, for a moving camera, as `D²` once aberration shrinks its patch (the point-source
+  law), with no extra rule; lensing magnification enters the same way. `--shade=bolometric` multiplies rest colours by `g⁴`; `--shade=none` gives
+  rest colours. Default frame ZAMO, default shade blackbody, default disc peak 10 000 K.
+- Colour: CIE 1931 2° matching functions (Wyman, Sloan & Shirley 2013 multi-lobe fit) integrated over Planck's
+  law at 1 nm, 360–830 nm, to XYZ, then linear sRGB (D65); tabulated in `ln T`, 100 K to 10⁷ K. Disc and sky are
+  normalised by the luminance of a `TPEAK` blackbody and `--exposure`, then tone-mapped `1 − e^{−2x}` and
+  sRGB-encoded for the preview. Physically meaningful in ratio only: the absolute scale is a display choice.
+- Output with shading: `NFS = 6` floats per pixel: rgb, the centre ray's order (sky: polar half-oscillations;
+  disc: equatorial crossings before the hit; −1 captured, −2 capped), `g`, and the emitting radius (0 for the sky). `--gppm` writes `log₂ g` as false colour (red blue-shifted,
+  blue red-shifted, `--gspan` octaves to full saturation).
+- **Schwarzschild renderers.** `orbit` and `sling` already store `kfac` (the camera's SR Doppler factor against
+  the local static observer) and the sling stores `g_sky = 1/√g₀₀` and each laser's `√g₀₀` at its emitter; both
+  are now tested (below). The sling's laser intensity is linear in the frequency factor, a Node drawing
+  convention, not `g⁴`; it is left unchanged so the frames stay byte-identical to Node. The fan's eye is static,
+  so its `g` is the constant `1/√g₀₀(eye)`. The patch model (a gravity patch to SR, not GR) has no gravitational
+  shift of the sky. For a full Schwarzschild picture with shading, use `kerr 0 …` (tested equal to Schwarzschild
+  below).
+
+### Error bounds (tested)
+
+| check | reference | worst |
+|---|---|---|
+| static camera, every sky pixel | `g = 1/√(−g_tt)` (Schwarzschild `1/√(1 − 2/r)` at a = 0), 2369 rays, a = 0–0.998, r = 2.5–1000, θ = 10°–90° | 6.4e-16 relative |
+| moving camera far from the hole (r = 1e15) | `srkit_core::kinematics::doppler_factor` in the camera frame, no aberration step, 800 rays, β ≤ 0.95 | 3.8e-15 relative |
+| moving static-frame camera | `doppler_factor / √(−g_tt)`, 330 rays, a = 0.3, 0.9, β ≤ 0.9 | 9.2e-16 relative |
+| face-on disc | `1/(uᵗ_em α_obs)` with `uᵗ` from `grkit-metric`, 113 rings; a = 0 equals `√(1 − 3/r)/√(1 − 2/r_obs)` | 6.1e-16 relative |
+| Keplerian `Ω`, `uᵗ`, `E`, `L`, ISCO | `grkit-metric` circular orbits (metric-only, dual numbers) | 4.6e-15 relative |
+| disc crossings | `grkit-metric` Dormand–Prince Mino integrator, 63 rays (29 captured) | radius 5.7e-11, Mino time 7.4e-14 |
+| Page–Thorne flux | its defining conservation-law integral, `E`, `L`, `Ω` and derivatives from `grkit-metric`, a = 0–0.998, r = 1.01–100 × r_isco | 1.1e-12 relative |
+| Liouville | `g³B_ν(ν/g; T)` integrated in frequency vs the wavelength table at `gT`, and bolometric `g⁴` | 1e-5 (quadrature), 1e-6 |
+| blackbody chromaticity | Planckian locus at 3000, 6500, 10 000 K | 1.0e-3 in x, y (the matching-function fit) |
+| colour table | direct integration, 1000 K–100 000 K | 2e-5 in `Y`, 9e-5 of `Y` per channel |
+| sling `Boost` | SRKit `doppler_factor` and `aberrate`, 2000 random boosts | 1e-13 |
+| isotropic `1/√g₀₀` | areal `1/√(1 − 2M/r)` | 1e-11 near the horizon (the reference cancels) |
+
+Inferred, not tested: Kerr disc images against published ray-traced pictures (the shape matches Luminet-style
+images by eye); thick discs, disc self-occlusion by a flared edge, limb darkening and returning radiation are
+not modelled. The disc is opaque from both sides.
+
+### Timing
+
+1024×1024, `--ss=1`, a = 0.9, r = 30, θ = 80°, fov 40°, 4 cores, with the batched quadrature, two runs each
+(measured): unshaded 0.76–0.83 s, shaded sky 0.80 s, with a disc from the ISCO to 20 0.72 s (disc pixels skip the
+trace to infinity). Shading costs about nothing next to the ray.
+
 ## Left out
 
-Redshift and intensity (a separate task), the closed-form radial `φ`, and a GPU run on real hardware.
+The closed-form radial `φ`, a GPU run on real hardware, and redshift on the GPU path (the WGSL kernel returns sky
+directions only).
