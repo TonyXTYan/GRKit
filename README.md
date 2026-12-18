@@ -33,3 +33,7 @@ cargo run --release -p grkit-render -- kerr 0.9 30 80 512 512 out.bin --fov=40 -
 The GPU crate builds on its own: `cd crates/grkit-render-gpu && cargo run --release --bin kerr-gpu -- 0.9 20 85 1024 1024 --fov=40`. CI (pushes to `claude/**` and pull requests) runs fmt, clippy, the workspace tests, a `wasm32` build of `grkit-schwarzschild` and the oracle check.
 
 Notes for agents: [AGENTS.md](AGENTS.md). Settled results: `.ai/memory/results/`.
+
+## Licence
+
+MIT licence ([`LICENSE`](LICENSE)), the same as SRKit. `grkit-render-gpu` is MIT or Apache-2.0. Code and text were written with [Claude Code](https://claude.com/claude-code).
