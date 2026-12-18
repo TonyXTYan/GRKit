@@ -1,6 +1,6 @@
 name: CI
 
-# Private repository: kept lean on purpose. Runs on pushes to Claude's branches and on pull requests only,
+# Kept lean on purpose. Runs on pushes to Claude's branches and on pull requests only,
 # cancels superseded runs, one job.
 on:
   push:
