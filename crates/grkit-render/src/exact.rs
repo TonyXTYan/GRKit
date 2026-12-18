@@ -79,7 +79,9 @@ impl Exact {
         self.sweep(theta).map(|sw| [-libm::cos(sw), libm::sin(sw)])
     }
 
-    /// The edge of the dark disc (rad from the centre's direction), in closed form, and what makes it.
+    /// The edge of the dark disc (rad from the centre's direction), in closed form, and what makes it. Inside the
+    /// photon sphere (`2m < r_o < 3m`, `surface ≤ 3m`) the shadow covers more than half the sky (`π − asin(...)`).
+    /// NaN if the observer lies at or inside the horizon or surface.
     pub fn edge(&self) -> (f64, EdgeKind) {
         let m = self.ix.m;
         match self.ix.model {
@@ -91,12 +93,28 @@ impl Exact {
                 } else {
                     (s.critical_impact_parameter(), EdgeKind::PhotonSphere)
                 };
-                (libm::asin(b * (1.0 - 2.0 * m / ro).sqrt() / ro), kind)
+                if ro.is_nan() || ro <= 2.0 * m || (surf > 2.0 * m && ro <= surf) {
+                    return (f64::NAN, kind);
+                }
+                let th = libm::asin((b * (1.0 - 2.0 * m / ro).sqrt() / ro).min(1.0));
+                let angle = if kind == EdgeKind::PhotonSphere && ro < 3.0 * m {
+                    core::f64::consts::PI - th
+                } else {
+                    th
+                };
+                (angle, kind)
             }
             Model::Patch => {
                 // the patch has no photon sphere; with no surface the disc is the rays with b ≤ 2m
-                let b = Patch::new(m).capture_impact_parameter(self.radius.max(0.0));
-                (libm::asin(b / (self.d + 2.0 * m)), EdgeKind::Surface)
+                let r = self.radius.max(0.0);
+                if self.d.is_nan() || self.d <= r {
+                    return (f64::NAN, EdgeKind::Surface);
+                }
+                let b = Patch::new(m).capture_impact_parameter(r);
+                (
+                    libm::asin((b / (self.d + 2.0 * m)).min(1.0)),
+                    EdgeKind::Surface,
+                )
             }
         }
     }
@@ -157,10 +175,23 @@ pub struct SweepTable {
 
 /// Smallest `θ − edge` the table starts at: 10⁻¹³, doubled until the closed form says the ray escapes (at the
 /// edge itself the f64 impact parameter can land on either side). A hole's log-stretched table clamps below it.
-fn first_gap(ex: &Exact, edge: f64) -> f64 {
+/// Returns NaN if no ray in `(edge, theta_max]` escapes (e.g. observer inside the photon sphere, where
+/// `Schwarzschild::launch` does not apply).
+fn first_gap(ex: &Exact, edge: f64, theta_max: f64) -> f64 {
+    let span = theta_max - edge;
+    if !(span > 0.0 && span.is_finite()) {
+        return f64::NAN;
+    }
     let mut d = 1e-13;
     while ex.sweep(edge + d).is_none() {
         d *= 2.0;
+        if d >= span || !d.is_finite() {
+            return if ex.sweep(theta_max).is_some() {
+                span
+            } else {
+                f64::NAN
+            };
+        }
     }
     d
 }
@@ -169,7 +200,7 @@ impl SweepTable {
     /// `n` intervals (`n + 1` nodes, `n ≥ 3`).
     pub fn new(ex: Exact, theta_max: f64, n: usize) -> SweepTable {
         let (edge, kind) = ex.edge();
-        let lo = edge + first_gap(&ex, edge);
+        let lo = edge + first_gap(&ex, edge, theta_max);
         let mut t = SweepTable {
             ex,
             kind,

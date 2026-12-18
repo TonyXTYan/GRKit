@@ -322,7 +322,9 @@ pub fn einstein_ring(m: f64, rho_o: f64) -> (f64, f64, f64) {
 
 /// The edge of the dark disc an observer at isotropic radius `ρ_o` sees: the largest viewing angle whose ray
 /// traced back ends on the body (areal surface radius `surface`, ≤ 2m for a hole). Returns `(GR, patch)`; the
-/// patch body has the isotropic radius of the same surface (`ρ_R`, or the horizon's `m/2` for a hole).
+/// patch body has the isotropic radius of the same surface (`ρ_R`, or the horizon's `m/2` for a hole). Inside the
+/// photon sphere (`2m < r_o < 3m`, `surface ≤ 3m`) the shadow covers more than half the sky (`π − asin(...)`).
+/// NaN where the observer lies at or inside the horizon or surface.
 pub fn dark_disc(m: f64, rho_o: f64, surface: f64) -> (f64, f64) {
     let s = Schwarzschild::new(m);
     let p = Patch::new(m);
@@ -332,13 +334,26 @@ pub fn dark_disc(m: f64, rho_o: f64, surface: f64) -> (f64, f64) {
     } else {
         s.critical_impact_parameter()
     };
-    let gr = asin((edge_b * s.static_rate(r_o) / r_o).min(1.0));
+    let gr = if !(r_o > 2.0 * m) || (surface > 2.0 * m && !(r_o > surface)) {
+        f64::NAN
+    } else {
+        let th = asin((edge_b * s.static_rate(r_o) / r_o).min(1.0));
+        if !(surface > 3.0 * m) && r_o < 3.0 * m {
+            PI - th
+        } else {
+            th
+        }
+    };
     let rho_r = if surface > 2.0 * m {
         s.isotropic_radius(surface)
     } else {
         0.5 * m
     };
-    let patch = asin((p.capture_impact_parameter(rho_r) / (rho_o + 2.0 * m)).min(1.0));
+    let patch = if !(rho_o > rho_r) {
+        f64::NAN
+    } else {
+        asin((p.capture_impact_parameter(rho_r) / (rho_o + 2.0 * m)).min(1.0))
+    };
     (gr, patch)
 }
 

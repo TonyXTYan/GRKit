@@ -1,6 +1,6 @@
 //! The patch's closed forms, and the patch against exact Schwarzschild in the limits where both are known.
 
-use grkit_match::{born_bend, delay_row, einstein_ring, patch_turning_sweep, Patch};
+use grkit_match::{born_bend, dark_disc, delay_row, einstein_ring, patch_turning_sweep, Patch};
 use grkit_schwarzschild::Schwarzschild;
 use std::f64::consts::PI;
 
@@ -201,4 +201,29 @@ fn exact_index_reproduces_gr() {
             "b {b}: time {time}"
         );
     }
+}
+
+#[test]
+fn dark_disc_inside_photon_sphere_and_domain() {
+    let s = Schwarzschild::new(1.0);
+    let bc = s.critical_impact_parameter();
+    // Inside the photon sphere (2m < r_o < 3m) the black hole shadow covers > π/2 of the sky: π − asin(...)
+    for &r_o in &[2.01f64, 2.5, 2.999] {
+        let rho_o = s.isotropic_radius(r_o);
+        let (gr, patch) = dark_disc(1.0, rho_o, 0.0);
+        let want = PI - (bc * s.static_rate(r_o) / r_o).asin();
+        assert!(gr > 0.5 * PI && gr < PI, "r_o={r_o}: gr={gr}");
+        assert!((gr - want).abs() < 1e-14, "r_o={r_o}: {gr} vs {want}");
+        assert!(patch.is_finite() && patch > 0.0);
+    }
+    // Continuous across the photon sphere r_o = 3m (shadow fills half the sky, π/2)
+    let rho_3 = s.isotropic_radius(3.0);
+    let (gr_3, _) = dark_disc(1.0, rho_3, 0.0);
+    assert!((gr_3 - 0.5 * PI).abs() < 1e-7, "r_o=3: {gr_3}");
+    // Out of domain (at or inside horizon or surface): NaN
+    assert!(dark_disc(1.0, 0.5, 0.0).0.is_nan());
+    assert!(dark_disc(1.0, 0.5, 0.0).1.is_nan());
+    let rho_4 = s.isotropic_radius(4.0);
+    assert!(dark_disc(1.0, rho_4, 5.0).0.is_nan());
+    assert!(dark_disc(1.0, rho_4, 5.0).1.is_nan());
 }

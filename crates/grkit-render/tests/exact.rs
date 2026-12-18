@@ -74,3 +74,27 @@ fn rk4_rows_agree_with_the_closed_forms() {
         assert!(r.nodes > 10_000);
     }
 }
+
+#[test]
+fn edge_and_sweep_table_inside_photon_sphere() {
+    let m: f64 = 1.0;
+    let r_o: f64 = 2.5;
+    let rho_o = (r_o.sqrt() + (r_o - 2.0 * m).sqrt()).powi(2) * 0.25;
+    let ex = Exact::new(Index::new(Model::Gr, m), rho_o, 0.5 * m);
+    let (edge, kind) = ex.edge();
+    let want = PI - (3.0 * 3.0f64.sqrt() * m * (1.0 - 2.0 * m / r_o).sqrt() / r_o).asin();
+    assert_eq!(kind, EdgeKind::PhotonSphere);
+    assert!(
+        edge > 0.5 * PI && (edge - want).abs() < 1e-14,
+        "{edge} vs {want}"
+    );
+    // SweepTable::new must terminate cleanly rather than hang when no ray escapes via launch()
+    let tab = SweepTable::new(ex, PI, 64);
+    assert_eq!(tab.edge(), (edge, EdgeKind::PhotonSphere));
+    // At or inside horizon/surface: NaN edge and clean SweepTable termination
+    let inside = Exact::new(Index::new(Model::Gr, m), 0.5 * m, 0.5 * m);
+    assert!(inside.edge().0.is_nan());
+    let _ = SweepTable::new(inside, PI, 16);
+    let inside_patch = Exact::new(Index::new(Model::Patch, m), 5.0, 10.0);
+    assert!(inside_patch.edge().0.is_nan());
+}
