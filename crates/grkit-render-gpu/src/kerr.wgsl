@@ -499,19 +499,36 @@ fn trace(d: vec3<f32>) -> vec4<f32> {
         jac_new(m, mc);
         let k = J_k;
         let sv = select(-1.0, 1.0, uo >= 0.0);
-        let gap = max(P.so * P.so * qth * qth / (a * a * uo * uo - xm), 0.0);
-        let sn2 = clamp(gap / (up * m), 0.0, 1.0);
-        let psi0 = jac_f(asin(sqrt(sn2)));
+        var psi0 = 0.0;
+        if (xp > xm) {
+            let x0 = a * a * uo * uo;
+            let span = xp - xm;
+            var sn2 = 0.0; var cn2 = 1.0;
+            if (x0 >= 0.5 * (xp + xm)) {
+                let gap = max(P.so * P.so * qth * qth / (x0 - xm), 0.0);
+                sn2 = clamp(gap / (up * m), 0.0, 1.0);
+                cn2 = clamp((x0 - xm) / span, 0.0, 1.0);
+            } else {
+                let low = max(P.so * P.so * qth * qth / (xp - x0), 0.0);
+                sn2 = clamp((xp - x0) / span, 0.0, 1.0);
+                cn2 = clamp(low / (up * m), 0.0, 1.0);
+            }
+            psi0 = jac_f(atan2(sqrt(sn2), sqrt(cn2)));
+        }
         let psi1 = psi0 + s_th * sv * kap * g_total;
         let sc = sncndn(psi1);
         u_end = sv * sqrt(up) * sc.z;
         s_end = sqrt(max(upc + up * m * sc.x * sc.x, 0.0));
         order = floor(kap * g_total / (2.0 * k));
         let p = 1.0 - um; let n = m / p; let nc = um * upc / (up * p);
-        let pic = pi_c(n, nc);
-        let h1 = (psi1 - k) + um / p * pi_w(n, nc, psi1 - k, pic);
-        let h0 = (psi0 - k) + um / p * pi_w(n, nc, psi0 - k, pic);
-        phi_t = lam * s_th * sv * (h1 - h0) / kap;
+        if (nc > 0.0 && lam != 0.0) {
+            let pic = pi_c(n, nc);
+            let h1 = (psi1 - k) + um / p * pi_w(n, nc, psi1 - k, pic);
+            let h0 = (psi0 - k) + um / p * pi_w(n, nc, psi0 - k, pic);
+            phi_t = lam * s_th * sv * (h1 - h0) / kap;
+        } else {
+            phi_t = PI * abs(floor(psi1 / (2.0 * k)) - floor(psi0 / (2.0 * k)));
+        }
     }
     let phi = -(phi_r + phi_t);
     // reduce φ to [−π, π] before sin/cos: WGSL's sin and cos are only specified there

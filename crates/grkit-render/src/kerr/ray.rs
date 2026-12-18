@@ -640,9 +640,26 @@ pub fn trace_with(hole: &Hole, st: &Station, d: [f64; 3], quad: Quad) -> (Fate, 
         let jac = Jac::new(m, mc);
         let k = jac.k;
         let sv = if uo >= 0.0 { 1.0 } else { -1.0 };
-        let gap = (st.s * st.s * qth * qth / (a * a * uo * uo - xm)).max(0.0);
-        let sn2 = (gap / (up * m)).clamp(0.0, 1.0);
-        let psi0 = jac.f(libm::asin(sn2.sqrt()));
+        let psi0 = if xp <= xm {
+            0.0
+        } else {
+            let x0 = a * a * uo * uo;
+            let span = xp - xm;
+            let (sn2, cn2) = if x0 >= 0.5 * (xp + xm) {
+                let gap = (st.s * st.s * qth * qth / (x0 - xm)).max(0.0);
+                (
+                    (gap / (up * m)).clamp(0.0, 1.0),
+                    ((x0 - xm) / span).clamp(0.0, 1.0),
+                )
+            } else {
+                let low = (st.s * st.s * qth * qth / (xp - x0)).max(0.0);
+                (
+                    ((xp - x0) / span).clamp(0.0, 1.0),
+                    (low / (up * m)).clamp(0.0, 1.0),
+                )
+            };
+            jac.f(libm::atan2(sn2.sqrt(), cn2.sqrt()))
+        };
         let psi1 = psi0 + s_th * sv * kap * g_total;
         let (sn1, _, dn1) = jac.sncndn(psi1);
         u_end = sv * up.sqrt() * dn1;
@@ -651,9 +668,15 @@ pub fn trace_with(hole: &Hole, st: &Station, d: [f64; 3], quad: Quad) -> (Fate, 
         let p = 1.0 - um;
         let n = m / p;
         let nc = um * upc / (up * p);
-        let pic = jac.pi_c(n, nc);
-        let h = |chi: f64| chi + um / p * jac.pi_w(n, nc, chi, pic);
-        phi_t = lam * s_th * sv * (h(psi1 - k) - h(psi0 - k)) / kap;
+        phi_t = if nc > 0.0 && lam != 0.0 {
+            let pic = jac.pi_c(n, nc);
+            let h = |chi: f64| chi + um / p * jac.pi_w(n, nc, chi, pic);
+            lam * s_th * sv * (h(psi1 - k) - h(psi0 - k)) / kap
+        } else {
+            // λ = 0: the ray reaches the axis (u = ±1, dn = 1) at ψ ≡ 0 (mod 2K); φ jumps by π per crossing
+            let cnt = |psi: f64| libm::floor(psi / (2.0 * k));
+            PI * (cnt(psi1) - cnt(psi0)).abs()
+        };
     }
     tr.phi_t = phi_t;
     tr.u = u_end;

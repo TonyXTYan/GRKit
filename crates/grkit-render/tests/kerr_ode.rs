@@ -78,3 +78,121 @@ fn closed_form_matches_grkit_metric_integrator() {
     );
     assert!(n > 20 && worst < 1e-9);
 }
+
+#[test]
+fn vortical_edge_cases_match_grkit_metric_integrator() {
+    let norm = |v: [f64; 3]| {
+        let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        [v[0] / l, v[1] / l, v[2] / l]
+    };
+    let cases: &[(&str, f64, f64, f64, [f64; 3])] = &[
+        ("lam=0 qth=0 north", 0.9, 30.0, 45.0, [1.0, 0.0, 0.0]),
+        ("lam=0 qth=0 south", 0.9, 30.0, 135.0, [1.0, 0.0, 0.0]),
+        ("lam=0 small qth north", 0.9, 30.0, 45.0, [1.0, 0.01, 0.0]),
+        (
+            "lam=0 pole-crossing north",
+            0.9,
+            3.0,
+            5.0,
+            [0.99, -0.14, 0.0],
+        ),
+        (
+            "lam=0 pole-crossing south",
+            0.9,
+            3.0,
+            175.0,
+            [0.99, 0.14, 0.0],
+        ),
+        ("lower turn qth=0 north", 0.9, 30.0, 45.0, [1.0, 0.0, 0.005]),
+        (
+            "lower turn qth=1e-12 north",
+            0.9,
+            30.0,
+            45.0,
+            [1.0, 1e-12, 0.005],
+        ),
+        (
+            "lower turn qth=1e-7 north",
+            0.9,
+            30.0,
+            45.0,
+            [1.0, 1e-7, 0.005],
+        ),
+        (
+            "lower turn qth=0 south",
+            0.9,
+            30.0,
+            135.0,
+            [1.0, 0.0, 0.005],
+        ),
+        ("lower turn neg spin", -0.9, 30.0, 45.0, [1.0, 0.0, -0.005]),
+        ("upper turn qth=0 north", 0.9, 30.0, 45.0, [1.0, 0.0, 0.025]),
+    ];
+    let mut worst = 0f64;
+    for &(label, a, ro, th_deg, raw) in cases {
+        let th = th_deg.to_radians();
+        let d = norm(raw);
+        let hole = Hole::new(a);
+        let st = Station::new(&hole, ro, th);
+        let (fate, tr) = trace(&hole, &st, d);
+        assert!(
+            tr.eta < 0.0,
+            "{label}: expected vortical (eta < 0), got {}",
+            tr.eta
+        );
+        let Fate::Sky { dir, .. } = fate else {
+            panic!("{label}: expected escaping ray, got Captured");
+        };
+        assert!(
+            dir.iter().all(|x| x.is_finite()),
+            "{label}: non-finite sky direction {dir:?}"
+        );
+        let kn = KerrNewman::kerr(1.0, a);
+        let c = Constants {
+            e: 1.0,
+            l: tr.lambda,
+            carter: tr.eta,
+            mu2: 0.0,
+        };
+        let rr = kn.radial_potential(ro, &c).max(0.0).sqrt();
+        let tt = kn.polar_potential(th, &c).max(0.0).sqrt();
+        let y0 = [0.0, ro, th, 0.0, d[0].signum() * rr, d[1].signum() * tt];
+        let opts = Options {
+            rtol: 1e-13,
+            atol: 1e-15,
+            h0: 1e-6,
+            h_max: 0.5,
+            max_steps: 2_000_000,
+        };
+        let out = kn.integrate_mino(y0, &c, 1e9, opts, |y| (y[1] > 1e7).then_some(1), |_, _| {});
+        let y = out.y;
+        let dt = 1.0 / y[1];
+        let th_end = y[2] + y[5] * dt;
+        let phi_end = if tr.lambda == 0.0 {
+            y[3]
+        } else {
+            y[3] + tr.lambda / libm::sin(th_end).powi(2) * dt
+        };
+        let phi = -phi_end;
+        let want = [
+            libm::sin(th_end) * libm::cos(phi),
+            libm::sin(th_end) * libm::sin(phi),
+            libm::cos(th_end),
+        ];
+        let cr = [
+            dir[1] * want[2] - dir[2] * want[1],
+            dir[2] * want[0] - dir[0] * want[2],
+            dir[0] * want[1] - dir[1] * want[0],
+        ];
+        let e = libm::atan2(
+            (cr[0] * cr[0] + cr[1] * cr[1] + cr[2] * cr[2]).sqrt(),
+            dir[0] * want[0] + dir[1] * want[1] + dir[2] * want[2],
+        );
+        worst = worst.max(e);
+        assert!(
+            e < 1e-8,
+            "{label}: dir {dir:?} vs ODE {want:?}, err {e:e} rad"
+        );
+    }
+    println!("vortical edge cases: worst sky-direction error {worst:e} rad");
+}
