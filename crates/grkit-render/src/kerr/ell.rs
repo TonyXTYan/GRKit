@@ -17,11 +17,19 @@ use core::f64::consts::PI;
 
 const R: f64 = 1.1102230246251565e-16; // 2^-53
 
+/// `(3r)^(−1/6)`, the `R_F` stopping constant: `libm::pow(3.0 * R, -1.0 / 6.0)` (checked bit for bit in the
+/// tests), held as a constant because `pow` was 7 % of a frame's instructions when evaluated per call.
+pub const RF_Q: f64 = f64::from_bits(0x4077bd1fa3849b3c);
+/// `(r/4)^(−1/6)`, the `R_J` stopping constant: `libm::pow(0.25 * R, -1.0 / 6.0)` (checked bit for bit).
+pub const RJ_Q: f64 = f64::from_bits(0x4081f59ac3c7d6be);
+/// `2⁻⁵³`, the unit roundoff the stopping rules are built on.
+pub const UNIT_R: f64 = R;
+
 /// Carlson `R_F(x, y, z)`, `x, y, z ≥ 0`, at most one zero.
 pub fn rf(x: f64, y: f64, z: f64) -> f64 {
     let (mut x, mut y, mut z) = (x, y, z);
     let a0 = (x + y + z) / 3.0;
-    let q = libm::pow(3.0 * R, -1.0 / 6.0) * (a0 - x).abs().max((a0 - y).abs()).max((a0 - z).abs());
+    let q = RF_Q * (a0 - x).abs().max((a0 - y).abs()).max((a0 - z).abs());
     let (x0, y0) = (x, y);
     let mut a = a0;
     let mut f = 1.0;
@@ -48,7 +56,7 @@ pub fn rf(x: f64, y: f64, z: f64) -> f64 {
 pub fn rf_c(x: C64, y: C64, z: C64) -> C64 {
     let (mut x, mut y, mut z) = (x, y, z);
     let a0 = (x + y + z).scale(1.0 / 3.0);
-    let q = libm::pow(3.0 * R, -1.0 / 6.0) * (a0 - x).abs().max((a0 - y).abs()).max((a0 - z).abs());
+    let q = RF_Q * (a0 - x).abs().max((a0 - y).abs()).max((a0 - z).abs());
     let (x0, y0) = (x, y);
     let mut a = a0;
     let mut f = 1.0;
@@ -99,7 +107,7 @@ pub fn rj(x: f64, y: f64, z: f64, p: f64) -> f64 {
     let (mut x, mut y, mut z, mut p) = (x, y, z, p);
     let a0 = (x + y + z + 2.0 * p) / 5.0;
     let delta = (p - x) * (p - y) * (p - z);
-    let q = libm::pow(0.25 * R, -1.0 / 6.0)
+    let q = RJ_Q
         * (a0 - x)
             .abs()
             .max((a0 - y).abs())

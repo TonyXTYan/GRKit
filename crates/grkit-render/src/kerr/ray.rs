@@ -18,7 +18,7 @@
 
 use super::cx::C64;
 use super::ell::{rf, rf_c, Jac};
-use super::quad::integrate;
+use super::quad::{integrate, integrate_batch, LANES};
 use super::roots::{roots, Roots};
 use core::f64::consts::PI;
 
@@ -250,8 +250,196 @@ fn remainder<F: Fn(f64) -> f64>(g: &F, lo: f64, hi: f64, tol: f64) -> (f64, u32)
     }
 }
 
+/// The radial-φ remainder integrand `g(r) = a q(r) (2Δ_c − k₂(r + r_c − 2)) / (Δ Δ_c)`, `q = (r − r_c)/√R`,
+/// in scalar form (the reference) and a panel at a time ([`LANES`] lanes). The batched form computes, in every
+/// lane, the very operations of the scalar form in the same order, so the two agree bit for bit.
+struct Remainder<'a> {
+    a: f64,
+    rad: &'a Radial,
+    centre: Centre,
+    rc: f64,
+    delc: f64,
+    k2: f64,
+    // the factors of √R that are not the centre's, in the scalar loop's order
+    reals: [f64; 4],
+    nr: usize,
+    pairs: [C64; 2],
+    np: usize,
+    // how the centre's own factor enters the numerator
+    num: Num,
+}
+
+#[derive(Clone, Copy)]
+enum Num {
+    One,
+    Sqrt(f64),
+    Pair(C64),
+    Lin(f64),
+}
+
+impl<'a> Remainder<'a> {
+    fn new(a: f64, rad: &'a Radial, centre: Centre, rc: f64, delc: f64, k2: f64) -> Self {
+        let mut reals = [0.0; 4];
+        let mut pairs = [C64::re(0.0); 2];
+        let (mut nr, mut np) = (0, 0);
+        let mut num = match centre {
+            Centre::Free(x) => Num::Lin(x),
+            _ => Num::One,
+        };
+        let mut done_c = false;
+        for i in 0..rad.nr {
+            if let Centre::Real(x) = centre {
+                if !done_c && rad.reals[i] == x {
+                    num = Num::Sqrt(rad.reals[i]);
+                    done_c = true;
+                    continue;
+                }
+            }
+            reals[nr] = rad.reals[i];
+            nr += 1;
+        }
+        for i in 0..rad.np {
+            if let Centre::Pair(zc) = centre {
+                if !done_c && rad.pairs[i] == zc {
+                    num = Num::Pair(rad.pairs[i]);
+                    done_c = true;
+                    continue;
+                }
+            }
+            pairs[np] = rad.pairs[i];
+            np += 1;
+        }
+        Remainder {
+            a,
+            rad,
+            centre,
+            rc,
+            delc,
+            k2,
+            reals,
+            nr,
+            pairs,
+            np,
+            num,
+        }
+    }
+
+    /// Scalar reference.
+    fn g(&self, r: f64) -> f64 {
+        let (a, rc, delc, k2) = (self.a, self.rc, self.delc, self.k2);
+        let del = r * r - 2.0 * r + a * a;
+        a * self.rad.q(self.centre, r) * (2.0 * delc - k2 * (r + rc - 2.0)) / (del * delc)
+    }
+
+    /// `y[j] = g(r[j])`.
+    #[inline(always)]
+    fn g_batch(&self, r: &[f64; LANES], y: &mut [f64; LANES]) {
+        let (a, rc, delc, k2) = (self.a, self.rc, self.delc, self.k2);
+        let mut prod = [1.0f64; LANES];
+        for &x in &self.reals[..self.nr] {
+            for j in 0..LANES {
+                prod[j] *= r[j] - x;
+            }
+        }
+        for &z in &self.pairs[..self.np] {
+            for j in 0..LANES {
+                let d = r[j] - z.re;
+                prod[j] *= d * d + z.im * z.im;
+            }
+        }
+        let mut num = [1.0f64; LANES];
+        match self.num {
+            Num::One => {}
+            Num::Sqrt(x) => {
+                for j in 0..LANES {
+                    num[j] = (r[j] - x).max(0.0).sqrt();
+                }
+            }
+            Num::Pair(z) => {
+                for j in 0..LANES {
+                    let d = r[j] - z.re;
+                    num[j] = d / (d * d + z.im * z.im).sqrt();
+                }
+            }
+            Num::Lin(x) => {
+                for j in 0..LANES {
+                    num[j] = r[j] - x;
+                }
+            }
+        }
+        for j in 0..LANES {
+            let q = num[j] / prod[j].max(0.0).sqrt();
+            let rj = r[j];
+            let del = rj * rj - 2.0 * rj + a * a;
+            y[j] = a * q * (2.0 * delc - k2 * (rj + rc - 2.0)) / (del * delc);
+        }
+    }
+
+    /// The batched [`remainder`]: the same change of variable, lane by lane.
+    fn integral_batch(&self, lo: f64, hi: f64, tol: f64) -> (f64, u32) {
+        if hi.is_infinite() {
+            let c = lo.max(1.0);
+            let (v, _, n) = integrate_batch(
+                |t: &[f64; LANES], y: &mut [f64; LANES]| {
+                    let mut r = [0.0; LANES];
+                    let mut dr = [0.0; LANES];
+                    for j in 0..LANES {
+                        let w = t[j] / (1.0 - t[j]);
+                        r[j] = lo + c * w * w;
+                        dr[j] = 2.0 * c * w / ((1.0 - t[j]) * (1.0 - t[j]));
+                    }
+                    self.g_batch(&r, y);
+                    for j in 0..LANES {
+                        y[j] = if t[j] >= 1.0 { 0.0 } else { y[j] * dr[j] };
+                    }
+                },
+                0.0,
+                1.0,
+                tol,
+            );
+            (v, n)
+        } else if hi > lo {
+            let span = hi - lo;
+            let (v, _, n) = integrate_batch(
+                |t: &[f64; LANES], y: &mut [f64; LANES]| {
+                    let mut r = [0.0; LANES];
+                    for j in 0..LANES {
+                        r[j] = lo + span * t[j] * t[j];
+                    }
+                    self.g_batch(&r, y);
+                    for j in 0..LANES {
+                        y[j] = y[j] * 2.0 * span * t[j];
+                    }
+                },
+                0.0,
+                1.0,
+                tol,
+            );
+            (v, n)
+        } else {
+            (0.0, 0)
+        }
+    }
+}
+
+/// How the radial-φ remainder is integrated: [`Quad::Batch`] (the default, SIMD-friendly) or the scalar
+/// reference [`Quad::Scalar`]. They agree bit for bit (tested).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Quad {
+    /// a Gauss–Kronrod panel per call, lanes in SIMD registers where the target has them
+    #[default]
+    Batch,
+    /// one node per call: the reference
+    Scalar,
+}
+
 /// Trace the back ray that leaves `station` along `d` (unit, ZAMO components `(d_r, d_θ, d_φ)`).
 pub fn trace(hole: &Hole, st: &Station, d: [f64; 3]) -> (Fate, Trace) {
+    trace_with(hole, st, d, Quad::Batch)
+}
+
+/// [`trace`] with a choice of remainder quadrature (for the bit-identity tests and the oracle).
+pub fn trace_with(hole: &Hole, st: &Station, d: [f64; 3], quad: Quad) -> (Fate, Trace) {
     let a = hole.a;
     let mut tr = Trace::default();
     // The photon arriving at the camera travels along −d. Constants per unit local energy:
@@ -320,10 +508,8 @@ pub fn trace(hole: &Hole, st: &Station, d: [f64; 3]) -> (Fate, Trace) {
     let delc = rc * rc - 2.0 * rc + a * a;
     let k2 = 2.0 * rc - a * lam;
     let fc = a * k2 / delc;
-    let gfun = |r: f64| -> f64 {
-        let del = r * r - 2.0 * r + a * a;
-        a * rad.q(centre, r) * (2.0 * delc - k2 * (r + rc - 2.0)) / (del * delc)
-    };
+    let remf = Remainder::new(a, &rad, centre, rc, delc, k2);
+    let gfun = |r: f64| -> f64 { remf.g(r) };
     let tol = 1e-13;
     let mut rem = 0.0;
     let mut evals = 0;
@@ -350,7 +536,10 @@ pub fn trace(hole: &Hole, st: &Station, d: [f64; 3]) -> (Fate, Trace) {
             np += 1;
         }
         for &(x0, x1) in &pieces[..np] {
-            let (v, n) = remainder(&gfun, x0, x1, tol);
+            let (v, n) = match quad {
+                Quad::Batch => remf.integral_batch(x0, x1, tol),
+                Quad::Scalar => remainder(&gfun, x0, x1, tol),
+            };
             rem += v;
             evals += n;
         }
