@@ -5,7 +5,7 @@
 
 ## Project
 
-GRKit is the general-relativity sibling of SRKit: curved spacetime. Black holes, horizons, photon spheres, geodesics of massive bodies and of light, clocks and observers near a hole, and what such an observer sees (shadows, lensed skies, redshift). Tony asked for it on 15 Dec 2026; the repo is private for now.
+GRKit is the general-relativity sibling of SRKit: curved spacetime. Black holes, horizons, photon spheres, geodesics of massive bodies and of light, clocks and observers near a hole, and what such an observer sees (shadows, lensed skies, redshift). Tony asked for it on 15 Dec 2026; the repo is public since 18 Dec 2026, so name no unreleased private project in its files, commits or site.
 
 **The boundary with SRKit.** SRKit (`TonyXTYan/SRKit`, the submodule `srkit/`) is flat spacetime. Its gravity work, the crate `srkit-gravity` (now on SRKit's `main`), is "a gravity patch to SR, not GR" (Tony, 15 Dec 2026): one global inertial frame, weak fields only, with no horizons, no photon spheres and no strong lensing. Never describe `srkit-gravity` or anything in the SR game or its companion apps as general relativity. Everything that needs curved spacetime belongs here, and is labelled general relativity.
 
@@ -31,7 +31,7 @@ cargo build -p grkit-schwarzschild --target wasm32-unknown-unknown --release --l
 python3 oracle/oracle_check.py --check        # needs mpmath
 ```
 
-`crates/grkit-render-gpu` is excluded from the workspace (wgpu is heavy and CI has no GPU): build and run it from its own directory (see its README). CI (`.github/workflows/ci.yml`) runs on pushes to `claude/**` and on pull requests, one job, cancelling superseded runs; this is a private repo, so batch pushes and test locally first.
+`crates/grkit-render-gpu` is excluded from the workspace (wgpu is heavy and CI has no GPU): build and run it from its own directory (see its README). CI (`.github/workflows/ci.yml`) runs on pushes to `claude/**` and on pull requests, one job, cancelling superseded runs; batch pushes and test locally first. `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on pushes to `main` or `claude/dev` that touch `site/`; `site/render.sh` re-renders its Kerr pictures.
 
 ## SRKit
 

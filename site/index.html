@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRKit: general relativity for black holes and their light</title>
+<meta name="description" content="GRKit is the general-relativity sibling of SRKit: exact light rays, orbits and redshift around Schwarzschild and Kerr black holes, written in Rust and checked against closed forms.">
+<meta name="theme-color" content="#000000">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #07080c; color: #e6e8ef; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1200px; margin: 0 auto; padding: 28px 16px 56px; }
+  h1 { font-size: 1.8rem; margin: 0 0 6px; }
+  h2 { font-size: 1.2rem; margin: 44px 0 10px; color: #c9cfe0; }
+  p { color: #b4bacb; max-width: 75ch; }
+  a { color: #8fb8ff; }
+  code { font-size: 0.92em; color: #d6dbea; }
+  dl.models { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; color: #b4bacb; max-width: 85ch; }
+  dl.models dt { color: #e6e8ef; font-weight: 600; }
+  dl.models dd { margin: 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 22px; }
+  figure { margin: 0; background: #10121a; border: 1px solid #1f2330; border-radius: 10px; overflow: hidden; }
+  img, video { display: block; width: 100%; height: auto; background: #000; }
+  figcaption { padding: 10px 14px 14px; font-size: 0.93rem; color: #c3c8d6; }
+  figcaption b { color: #fff; }
+  ul.links { color: #b4bacb; }
+  footer { margin-top: 48px; color: #7d8496; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>GRKit</h1>
+  <p>The general-relativity sibling of <a href="https://github.com/TonyXTYan/SRKit">SRKit</a>: curved spacetime for black holes, horizons, photon spheres, orbits and what an observer near a hole sees. Light rays round Schwarzschild and Kerr holes are computed from closed forms (elliptic integrals), not stepped numerically, and every result is tested against an independent reference. Rust, early and changing. Code: <a href="https://github.com/TonyXTYan/GRKit">github.com/TonyXTYan/GRKit</a>.</p>
+
+  <h2>A spinning black hole and its disc</h2>
+  <p>Kerr hole with spin a = 0.9, radii in units of GM/c². A thin disc orbits in the equatorial plane from the innermost stable circular orbit (2.32) out to 20, with the Novikov–Thorne temperature profile peaking at 10 000 K. Each pixel shows the blackbody seen at g·T, where g is the ratio of observed to emitted frequency along that ray (by Liouville's theorem the observer sees a blackbody at g·T). The camera is the local zero-angular-momentum observer unless it says it moves.</p>
+  <div class="grid">
+    <figure>
+      <img loading="lazy" src="media/kerr-disc.jpg" alt="A tilted accretion disc round a spinning black hole, its far side lensed over the top of the shadow">
+      <figcaption><b>Seen from 60, 80° from the spin axis.</b> The far side of the disc is lensed up over the shadow and its underside shows below. The approaching side (left) is brighter; across the disc g runs from 0.18 to 1.48.</figcaption>
+    </figure>
+    <figure>
+      <img loading="lazy" src="media/kerr-disc-g.jpg" alt="False-colour map of the frequency ratio g over the same view">
+      <figcaption><b>The same view as a map of g.</b> Red is a blueshift (g &gt; 1), blue a redshift (g &lt; 1), on a logarithmic scale. The sky far from the hole sits at 1.017, the camera's own gravitational blueshift at r = 60.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" poster="media/kerr-tilt.jpg" src="media/kerr-tilt.mp4"></video>
+      <figcaption><b>Tilting the view</b> from 5° to 89° from the spin axis and back, same hole, disc and distance.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" poster="media/kerr-speed.jpg" src="media/kerr-speed.mp4"></video>
+      <figcaption><b>Speeding up close in.</b> A camera at r = 12 in the equatorial plane, looking at the hole, with its speed along the orbit rising from 0 to 0.9c and back. Aberration and Doppler shift come from SRKit's special-relativity kinematics, applied in the camera's local frame.</figcaption>
+    </figure>
+    <figure>
+      <img loading="lazy" src="media/kerr-moving.jpg" alt="The black hole's shadow and Einstein ring seen by a fast-moving camera">
+      <figcaption><b>At 0.5c, 90° field of view.</b> Aberration moves and stretches the shadow and the lensed sky; the photon ring hugs the shadow's edge.</figcaption>
+    </figure>
+    <figure>
+      <img loading="lazy" src="media/kerr-moving-g.jpg" alt="False-colour map of g for the moving camera">
+      <figcaption><b>Its map of g.</b> Across the sky g runs from 0.69 to 1.44; with the camera at rest it is 1.09 to 1.11.</figcaption>
+    </figure>
+  </div>
+
+  <h2>Exact rays against approximations</h2>
+  <p>GRKit also checks the cheaper light models used by the <a href="https://tonyxtyan.github.io/demo_SRKit_first_person/">SRKit first-person demo</a>. These clips are from its heavy star C (GM/c² = 3 m, surface radius 8 m), each frame labelled with its model:</p>
+  <dl class="models">
+    <dt>GR</dt><dd>Exact Schwarzschild rays from GRKit, the reference.</dd>
+    <dt>Patch</dt><dd>SRKit's gravity patch to special relativity (refractive index 1 + 2GM/(c²r) in flat spacetime), solved exactly. An approximation: it is not general relativity, and it has no gravitational redshift.</dd>
+    <dt>Born</dt><dd>A first-order approximation to the patch, cheap enough for every pixel; the demo's default.</dd>
+  </dl>
+  <div class="grid">
+    <figure>
+      <video controls muted playsinline loop preload="none" poster="media/lens-methods-flyby.jpg" src="media/lens-methods-flyby.mp4"></video>
+      <figcaption><b>Fly-by at 0.3c.</b> With the eye 20 m from the centre, Born puts the sky a median 13.2° from where GR does, and the patch 11.1°.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" poster="media/ship-orbit-lasers.jpg" src="media/ship-orbit-lasers.mp4"></video>
+      <figcaption><b>Lasers from a ship in free-fall orbit</b> at 30 m, 0.333c local speed. Aimed 14 m off centre, the patch's beam turns 64.1° and passes the star, while GR's turns 39.5° and falls in.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" poster="media/laser-fan.jpg" src="media/laser-fan.mp4"></video>
+      <figcaption><b>A fan of lasers past the star.</b> Beams that pass bend 7 to 17% more in GR; one turns 16.2° in the patch and 20.1° in GR, landing 0.76 m apart.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" poster="media/white-lasers.jpg" src="media/white-lasers.mp4"></video>
+      <figcaption><b>21 white lasers from beside the pilot's seat:</b> 9 hit the star, 12 pass. In GR their colour shifts by 0.99974; the patch has no redshift at all.</figcaption>
+    </figure>
+  </div>
+  <p>The numbers behind these clips are in <a href="https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/lensing-vs-patch.md">docs/lensing-vs-patch.md</a>. Some clips were rendered before the demo began boosting its view by local speed; their frames say which boost they use.</p>
+
+  <h2>What is in the kit</h2>
+  <ul class="links">
+    <li>Exact Schwarzschild light rays: deflection, capture, travel time and images.</li>
+    <li>Metrics, curvature and geodesics for Kerr, Kerr–Newman, Reissner–Nordström and more.</li>
+    <li>A Kerr camera by closed forms in Mino time, at any spin, inclination and camera speed, with per-pixel redshift and disc brightness.</li>
+    <li>Number types from fast floats to certified intervals, and a prototype for exact arrival decisions on SRKit's integer clocks.</li>
+  </ul>
+
+  <footer>Pictures re-rendered with <code>sh site/render.sh</code>. Videos are compressed for the web. Licence not yet chosen.</footer>
+</main>
+</body>
+</html>

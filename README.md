@@ -2,7 +2,7 @@
 
 The general-relativity sibling of [SRKit](https://github.com/TonyXTYan/SRKit): curved spacetime, for black holes, horizons, photon spheres, geodesics and what an observer near a hole sees. SRKit stays flat; its gravity (`srkit-gravity`) is a gravity patch to special relativity, not general relativity.
 
-Status (18 Dec 2026): private, early. All work is on `claude/dev`; `main` holds only the initial setup. Physics numbers are backed by tests and oracles; timings in the crate READMEs are indicative only.
+Status (18 Dec 2026): public, early. All work is on `claude/dev`; `main` holds only the initial setup. Site with renders: [tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/) (from `site/`, deployed by `.github/workflows/pages.yml` on pushes to `main` or `claude/dev`). Physics numbers are backed by tests and oracles; timings in the crate READMEs are indicative only.
 
 ## Crates
 
@@ -19,7 +19,7 @@ Status (18 Dec 2026): private, early. All work is on `claude/dev`; `main` holds 
 
 The Schwarzschild renderers are unchanged by the redshift work; for a shaded Schwarzschild picture use `grkit-render kerr 0 …`.
 
-Also here: `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), and `srkit/` (SRKit as a git submodule).
+Also here: `site/` (the Pages site and `render.sh`, which re-renders its Kerr pictures), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), and `srkit/` (SRKit as a git submodule).
 
 ## Build and test
 
