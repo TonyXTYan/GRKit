@@ -23,6 +23,16 @@
   img, video { display: block; width: 100%; height: auto; background: #000; }
   figcaption { padding: 10px 14px 14px; font-size: 0.93rem; color: #c3c8d6; }
   figcaption b { color: #fff; }
+  #flyby { margin-top: 24px; }
+  #flyby figcaption { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 14px 18px 16px; }
+  #flyby h2 { margin: 0; color: #fff; font-size: 1.1rem; }
+  #flyby nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  #flyby p { margin: 0; max-width: none; flex-basis: 100%; }
+  #flyby small { color: #a1aabd; }
+  @media (max-width: 620px) {
+    #flyby nav { margin-left: 0; }
+    #flyby figcaption { padding: 12px; }
+  }
   ul.links { color: #b4bacb; }
   footer { margin-top: 48px; color: #7d8496; font-size: 0.85rem; }
 </style>
@@ -30,7 +40,25 @@
 <body>
 <main>
   <h1>GRKit</h1>
-  <p>The general-relativity sibling of <a href="https://github.com/TonyXTYan/SRKit">SRKit</a>: curved spacetime for black holes, horizons, photon spheres, orbits and what an observer near a hole sees. Light rays round Schwarzschild and Kerr holes are computed from closed forms (elliptic integrals), not stepped numerically, and every result is tested against an independent reference. Rust, early and changing. Code: <a href="https://github.com/TonyXTYan/GRKit">github.com/TonyXTYan/GRKit</a>.</p>
+  <p>GRKit is the general-relativity sibling of <a href="https://github.com/TonyXTYan/SRKit">SRKit</a>. It models orbits, light and what a moving observer sees near a black hole. The <a href="https://github.com/TonyXTYan/GRKit">Rust library</a> computes Schwarzschild and Kerr light rays using closed forms based on elliptic integrals.</p>
+
+  <figure id="flyby">
+    <video controls playsinline muted loop preload="none" width="1376" height="576"
+           poster="media/camera-path.jpg" src="media/camera-path.mp4"
+           aria-labelledby="flyby-title" aria-describedby="flyby-description">
+      <a href="media/camera-path.mp4">Watch the Kerr flyby (MP4)</a>
+    </video>
+    <figcaption>
+      <h2 id="flyby-title">Free fall through a magnetised disc</h2>
+      <nav aria-label="Flyby resources">
+        <a href="media/camera-path.mp4">Open film (12 s, MP4)</a>
+        <a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/crates/grkit-render/examples/camera_path">Reproduce the flyby</a>
+      </nav>
+      <p id="flyby-description">Follow the gold dot on the right as the camera falls past a spinning black hole. Six seconds in, it crosses the disc at its closest approach, 12 GM/c², then climbs out below the disc. Playback slows near the crossing.</p>
+      <p>The camera follows a Kerr geodesic through plasma simulated with Athena++. The film uses GRKit’s moving camera and a numerical light tracer checked against GRKit’s closed-form rays. The colours are illustrative.</p>
+      <small>Milky Way panorama by Axel Mellinger, University of Potsdam, via <a href="https://github.com/Stellarium/stellarium/blob/c13f4e136ecb612c7ba4ecf06a7f57fa1c6d50bf/CREDITS.md#L321">Stellarium</a>.</small>
+    </figcaption>
+  </figure>
 
   <h2>A spinning black hole and its disc</h2>
   <p>Kerr hole with spin a = 0.9, radii in units of GM/c². A thin disc orbits in the equatorial plane from the innermost stable circular orbit (2.32) out to 20, with the Novikov–Thorne temperature profile peaking at 10 000 K. Each pixel shows the blackbody seen at g·T, where g is the ratio of observed to emitted frequency along that ray (by Liouville's theorem the observer sees a blackbody at g·T). The camera is the local zero-angular-momentum observer unless it says it moves.</p>
@@ -96,7 +124,7 @@
     <li>Number types from fast floats to certified intervals, and a prototype for exact arrival decisions on SRKit's integer clocks.</li>
   </ul>
 
-  <footer>Pictures re-rendered with <code>sh site/render.sh</code>. Videos are compressed for the web. MIT licence.</footer>
+  <footer>Rebuild the thin-disc gallery with <code>sh site/render.sh</code>. GRKit code is available under the MIT licence.</footer>
 </main>
 </body>
 </html>
