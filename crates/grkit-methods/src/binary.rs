@@ -126,12 +126,50 @@ pub fn spline_second_derivatives(x: &[f64], y: &[f64]) -> Vec<f64> {
 
 /// The natural cubic spline at `x`, generic over the scalar (value and derivative); NaN outside the table.
 pub fn spline_eval<T: Real>(xs: &[f64], ys: &[f64], m: &[f64], x: T) -> (T, T) {
-    let n = xs.len();
-    let xv = x.val();
-    if n < 2 || !(xv >= xs[0] && xv <= xs[n - 1]) {
-        return (T::cst(f64::NAN), T::cst(f64::NAN));
+    match locate(xs, x.val()) {
+        Some(i) => spline_eval_at(xs, ys, m, x, i),
+        None => (T::cst(f64::NAN), T::cst(f64::NAN)),
     }
-    let i = xs.partition_point(|&v| v <= xv).clamp(1, n - 1) - 1;
+}
+
+/// The interval `i` of `xs` that holds `xv` (`xs[i] ≤ xv`, the last such `i`, at most `n − 2`), or `None` outside
+/// the table. Equal to `xs.partition_point(|v| v ≤ xv)` clamped to `1..n` minus one, found from a guess that
+/// assumes even spacing and corrected by stepping, so an evenly spaced table needs no binary search; an uneven one
+/// falls back to it after a few steps.
+pub fn locate(xs: &[f64], xv: f64) -> Option<usize> {
+    let n = xs.len();
+    if n < 2 || !(xv >= xs[0] && xv <= xs[n - 1]) {
+        return None;
+    }
+    // c = number of samples ≤ xv, in 1..=n.
+    let span = xs[n - 1] - xs[0];
+    let guess = if span > 0.0 {
+        ((xv - xs[0]) / span * (n - 1) as f64) as usize + 1
+    } else {
+        n
+    };
+    let mut c = guess.clamp(1, n);
+    let mut steps = 0;
+    loop {
+        if c < n && xs[c] <= xv {
+            c += 1;
+        } else if xs[c - 1] > xv {
+            c -= 1;
+        } else {
+            break;
+        }
+        steps += 1;
+        if steps > 8 {
+            c = xs.partition_point(|&v| v <= xv);
+            break;
+        }
+    }
+    Some(c.clamp(1, n - 1) - 1)
+}
+
+/// The spline on interval `i` (from [`locate`]).
+#[inline]
+pub fn spline_eval_at<T: Real>(xs: &[f64], ys: &[f64], m: &[f64], x: T, i: usize) -> (T, T) {
     let h = xs[i + 1] - xs[i];
     let a = (T::cst(xs[i + 1]) - x) * T::cst(1.0 / h);
     let b = T::cst(1.0) - a;
@@ -158,9 +196,18 @@ impl Worldline {
                 ref phi2,
                 f,
             } => {
-                let (rr, dr) = spline_eval(ts, r, r2, t);
-                let (p, dp) = spline_eval(ts, phi, phi2, t);
-                let (c, s) = (p.cos(), p.sin());
+                // r and Φ share the time samples, so the interval is found once.
+                let ((rr, dr), (p, dp)) = match locate(ts, t.val()) {
+                    Some(i) => (
+                        spline_eval_at(ts, r, r2, t, i),
+                        spline_eval_at(ts, phi, phi2, t, i),
+                    ),
+                    None => {
+                        let nan = (T::cst(f64::NAN), T::cst(f64::NAN));
+                        (nan, nan)
+                    }
+                };
+                let (s, c) = p.sin_cos();
                 let ff = T::cst(f);
                 (
                     [ff * rr * c, ff * rr * s, T::cst(0.0)],

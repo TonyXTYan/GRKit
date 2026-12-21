@@ -5,6 +5,8 @@
 //! `grkit_render::fan::Sky`, so a GPU frame and a CPU frame differ only through the rays. The `f64` CPU renderer
 //! is the oracle: [`compare`] measures the GPU against it ray by ray. Unboosted cameras only (`beta = 0`).
 
+pub mod merger;
+
 use grkit_render::kerr::ray::{trace, Fate, Hole, Station};
 use grkit_render::kerr::render::{KerrCam, NF};
 use std::time::Instant;

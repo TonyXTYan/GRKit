@@ -11,7 +11,7 @@
 //! generic over [`Real`], and evaluating them in [`Dual`] numbers gives
 //! ∂_μ g_αβ (and in `Dual<Dual<f64>>`, second derivatives for curvature).
 
-use crate::real::{seed, Dual, Real};
+use crate::real::{seed, Dual, Jet4, Real};
 
 /// A 4×4 matrix.
 pub type M4<T> = [[T; 4]; 4];
@@ -316,6 +316,58 @@ pub fn geodesic_rhs<M: Metric>(m: &M, y: &[f64; 8]) -> [f64; 8] {
     let p = [y[4], y[5], y[6], y[7]];
     let u = raise(m, &x, &p);
     let dg = metric_derivatives(m, &x);
+    let mut out = [0.0; 8];
+    out[..4].copy_from_slice(&u);
+    for mu in 0..4 {
+        let mut s = 0.0;
+        for a in 0..4 {
+            for b in 0..4 {
+                s += dg[mu][a][b] * u[a] * u[b];
+            }
+        }
+        out[4 + mu] = 0.5 * s;
+    }
+    out
+}
+
+/// The metric and all its first derivatives at `x` in one evaluation (four-lane forward mode, [`Jet4`]):
+/// `(g_αβ, ∂_μ g_αβ as [μ][α][β])`. Bit for bit the same as [`Metric::components`] in `f64` and
+/// [`metric_derivatives`], at about the cost of two `Dual` evaluations instead of one `f64` and four `Dual`.
+pub fn metric_jet<M: Metric>(m: &M, x: &[f64; 4]) -> (M4<f64>, T3<f64>) {
+    let xj = [
+        Jet4::var(x[0], 0),
+        Jet4::var(x[1], 1),
+        Jet4::var(x[2], 2),
+        Jet4::var(x[3], 3),
+    ];
+    let gj: M4<Jet4> = m.components(&xj);
+    let mut g = [[0.0; 4]; 4];
+    let mut dg = [[[0.0; 4]; 4]; 4];
+    for a in 0..4 {
+        for b in 0..4 {
+            g[a][b] = gj[a][b].v;
+            for mu in 0..4 {
+                dg[mu][a][b] = gj[a][b].d[mu];
+            }
+        }
+    }
+    (g, dg)
+}
+
+/// [`geodesic_rhs`] from one [`metric_jet`] evaluation instead of five metric evaluations. The inverse metric is
+/// the cofactor inverse of `g`, which is what [`Metric::inverse_components`] returns unless a metric overrides it;
+/// for such a metric this equals [`geodesic_rhs`] bit for bit (tested), otherwise to rounding.
+pub fn geodesic_rhs_jet<M: Metric>(m: &M, y: &[f64; 8]) -> [f64; 8] {
+    let x = [y[0], y[1], y[2], y[3]];
+    let p = [y[4], y[5], y[6], y[7]];
+    let (g, dg) = metric_jet(m, &x);
+    let gi = inverse(&g);
+    let mut u = [0.0; 4];
+    for a in 0..4 {
+        for b in 0..4 {
+            u[a] += gi[a][b] * p[b];
+        }
+    }
     let mut out = [0.0; 8];
     out[..4].copy_from_slice(&u);
     for mu in 0..4 {

@@ -4,7 +4,6 @@
 //!
 //! Writes `<out_dir>/frames/fNNNN.ppm` and `<out_dir>/merger.json` (per-frame times, regime, separation, and the
 //! (2,2) strain for the page's chart). Make the video with ffmpeg afterwards (see `site/merger/README.md`).
-use grkit_methods::pn_match::sxs_psi;
 use grkit_methods::sxs::{cubic4, SxsRun};
 use grkit_render::fan::Sky;
 use grkit_render::merger::*;
@@ -43,21 +42,9 @@ fn main() {
     };
     let sky = Sky::new();
 
-    // Frame times: spacing follows the orbital frequency so each orbit gets ~18 frames; static remnant gets fewer.
     let t_stop = scene.t_c + r_cam + 120.0;
-    let mut times = vec![];
-    let mut t = t_start;
-    while t <= t_stop && times.len() < max_frames {
-        times.push(t);
-        let t_wave = t - r_cam - wave_to_sim;
-        let w_orb = 0.5 * sxs_psi(&scene.run, t_wave.min(t_peak)).1.abs();
-        let dt = if t - r_cam > scene.t_c + scene.blend + 40.0 {
-            6.0
-        } else {
-            (0.35 / w_orb).clamp(2.0, 12.0)
-        };
-        t += dt;
-    }
+    let mut times = frame_times(&scene, r_cam, t_start);
+    times.truncate(max_frames);
     eprintln!(
         "{} frames, {w}x{h}, t {t_start:.0}..{t_stop:.0}; t_h {:.1} t_c {:.1}",
         times.len(),
