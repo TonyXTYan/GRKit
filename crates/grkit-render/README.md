@@ -280,3 +280,11 @@ trace to infinity). Shading costs about nothing next to the ray.
 
 The closed-form radial `φ`, a GPU run on real hardware, and redshift on the GPU path (the WGSL kernel returns sky
 directions only).
+
+## Merger demo (`merger`)
+
+`cargo run --release -p grkit-render --example merger_movie -- <out_dir> [width] [height]` renders SXS:BBH:0305 from
+40 M, each pixel traced backwards through one time-dependent metric: superposed Kerr–Schild holes on the 3.5PN orbit
+(approximate), an approximate band across the merger, then exact Kerr for the remnant. It writes PPM frames and
+`merger.json` (per-frame times, regime, separation and the (2,2) strain); the site's `media/merger.*` were made from it
+with ffmpeg by `site/render-merger.sh`. See `docs/methods.md` section 9 for what each regime is.

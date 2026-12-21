@@ -59,7 +59,8 @@ pub enum Worldline {
         phase: f64,
     },
     /// A tabulated planar orbit about the origin: `z(t) = f · r(t) (cos Φ(t), sin Φ(t), 0)`, e.g. a post-Newtonian
-    /// inspiral; between samples, the Lagrange cubic through the four nearest (NaN outside the table).
+    /// inspiral; between samples, a natural cubic spline (C², so the geodesic integrator's step control sees no
+    /// kinks at the samples), NaN outside the table. Build it with [`Worldline::table`].
     Table {
         /// Coordinate time samples.
         t: Vec<f64>,
@@ -67,38 +68,82 @@ pub enum Worldline {
         r: Vec<f64>,
         /// Orbital phase Φ(t).
         phi: Vec<f64>,
+        /// Spline second derivatives of r.
+        r2: Vec<f64>,
+        /// Spline second derivatives of Φ.
+        phi2: Vec<f64>,
         /// Signed fraction of the separation: −m₂/M for hole 1, +m₁/M for hole 2.
         f: f64,
     },
 }
 
-/// Lagrange cubic through the four samples nearest `x`, generic over the scalar (value and derivative), so that
-/// dual numbers carry derivatives through a tabulated worldline. NaN outside the table.
-pub fn lagrange4<T: Real>(xs: &[f64], ys: &[f64], x: T) -> (T, T) {
+impl Worldline {
+    /// A tabulated orbit (see [`Worldline::Table`]). Samples whose time does not increase are dropped (an
+    /// integrator's last step can repeat a time).
+    pub fn table(t: Vec<f64>, r: Vec<f64>, phi: Vec<f64>, f: f64) -> Worldline {
+        let keep: Vec<usize> = (0..t.len())
+            .filter(|&k| k == 0 || t[k] > t[k - 1])
+            .collect();
+        let pick = |v: &[f64]| keep.iter().map(|&k| v[k]).collect::<Vec<f64>>();
+        let (t, r, phi) = (pick(&t), pick(&r), pick(&phi));
+        let r2 = spline_second_derivatives(&t, &r);
+        let phi2 = spline_second_derivatives(&t, &phi);
+        Worldline::Table {
+            t,
+            r,
+            phi,
+            r2,
+            phi2,
+            f,
+        }
+    }
+}
+
+/// Second derivatives of the natural cubic spline through `(x, y)` (tridiagonal solve).
+pub fn spline_second_derivatives(x: &[f64], y: &[f64]) -> Vec<f64> {
+    let n = x.len();
+    let mut m = vec![0.0; n];
+    if n < 3 {
+        return m;
+    }
+    let mut c = vec![0.0; n];
+    let mut d = vec![0.0; n];
+    for i in 1..n - 1 {
+        let (h0, h1) = (x[i] - x[i - 1], x[i + 1] - x[i]);
+        let a = h0 / 6.0;
+        let b = (h0 + h1) / 3.0;
+        let cc = h1 / 6.0;
+        let rhs = (y[i + 1] - y[i]) / h1 - (y[i] - y[i - 1]) / h0;
+        let den = b - a * c[i - 1];
+        c[i] = cc / den;
+        d[i] = (rhs - a * d[i - 1]) / den;
+    }
+    for i in (1..n - 1).rev() {
+        m[i] = d[i] - c[i] * m[i + 1];
+    }
+    m
+}
+
+/// The natural cubic spline at `x`, generic over the scalar (value and derivative); NaN outside the table.
+pub fn spline_eval<T: Real>(xs: &[f64], ys: &[f64], m: &[f64], x: T) -> (T, T) {
     let n = xs.len();
     let xv = x.val();
-    if n < 4 || !(xv >= xs[0] && xv <= xs[n - 1]) {
+    if n < 2 || !(xv >= xs[0] && xv <= xs[n - 1]) {
         return (T::cst(f64::NAN), T::cst(f64::NAN));
     }
-    let j = xs.partition_point(|&v| v < xv);
-    let i = j.saturating_sub(2).min(n - 4);
-    let (mut v, mut d) = (T::cst(0.0), T::cst(0.0));
-    for a in 0..4 {
-        let mut l = T::cst(1.0);
-        let mut dl = T::cst(0.0);
-        for b in 0..4 {
-            if a == b {
-                continue;
-            }
-            let den = 1.0 / (xs[i + a] - xs[i + b]);
-            let fac = (x - T::cst(xs[i + b])) * T::cst(den);
-            dl = dl * fac + l * T::cst(den);
-            l = l * fac;
-        }
-        v = v + T::cst(ys[i + a]) * l;
-        d = d + T::cst(ys[i + a]) * dl;
-    }
-    (v, d)
+    let i = xs.partition_point(|&v| v <= xv).clamp(1, n - 1) - 1;
+    let h = xs[i + 1] - xs[i];
+    let a = (T::cst(xs[i + 1]) - x) * T::cst(1.0 / h);
+    let b = T::cst(1.0) - a;
+    let h26 = h * h / 6.0;
+    let v = a * T::cst(ys[i])
+        + b * T::cst(ys[i + 1])
+        + (a * a * a - a) * T::cst(m[i] * h26)
+        + (b * b * b - b) * T::cst(m[i + 1] * h26);
+    let dv = T::cst((ys[i + 1] - ys[i]) / h)
+        - (T::cst(3.0) * a * a - T::cst(1.0)) * T::cst(m[i] * h / 6.0)
+        + (T::cst(3.0) * b * b - T::cst(1.0)) * T::cst(m[i + 1] * h / 6.0);
+    (v, dv)
 }
 
 impl Worldline {
@@ -109,10 +154,12 @@ impl Worldline {
                 t: ref ts,
                 ref r,
                 ref phi,
+                ref r2,
+                ref phi2,
                 f,
             } => {
-                let (rr, dr) = lagrange4(ts, r, t);
-                let (p, dp) = lagrange4(ts, phi, t);
+                let (rr, dr) = spline_eval(ts, r, r2, t);
+                let (p, dp) = spline_eval(ts, phi, phi2, t);
                 let (c, s) = (p.cos(), p.sin());
                 let ff = T::cst(f);
                 (
@@ -283,12 +330,7 @@ impl SuperposedKerrSchild {
         let mt = model.m1 + model.m2;
         let t: Vec<f64> = orbit.t.iter().map(|v| v + t_shift).collect();
         let r: Vec<f64> = orbit.x.iter().map(|&x| model.separation(x)).collect();
-        let table = |f: f64| Worldline::Table {
-            t: t.clone(),
-            r: r.clone(),
-            phi: orbit.phi.clone(),
-            f,
-        };
+        let table = |f: f64| Worldline::table(t.clone(), r.clone(), orbit.phi.clone(), f);
         Self::new(vec![
             Hole {
                 m: model.m1,

@@ -11,13 +11,17 @@ inferred rather than tested: [`docs/methods.md`](../../docs/methods.md).
 | Two or more holes by superposed boosted Kerr–Schild metrics (approximate), inertial or Kepler-circle worldlines, the vacuum residual `√\|R_μν R^μν\|/√K` | `binary` |
 | A ray through any Cartesian metric, launched by coordinate velocity | `rays` |
 | SXS numerical-relativity runs as data (CC-BY 4.0, `data/sxs/`): strain modes, horizon tracks, remnant, the import's checks | `sxs` |
+| Kerr quasi-normal modes by Leaver's continued fractions (exact, with a truncation estimate) | `qnm` |
+| TaylorT4 inspiral to 3.5PN (approximate), matched to an SXS run; PN-driven binary metric | `pn`, `pn_match` |
 
-Tested (`cargo test --release -p grkit-methods`, 20 tests, a few seconds): each approximate lens method within its
+Tested (`cargo test --release -p grkit-methods`, 27 tests, about a minute): each approximate lens method within its
 tolerance inside its domain and matching its predicted error; the binary with one mass zero bit-for-bit exact Kerr;
 a boosted hole Ricci-flat to 1e-15; the binary's residual falling as M/d; its rays converging to exact Kerr near a
 hole (as m₂/d) and to the total mass far away (as B⁻⁴); the SXS runs' remnants against published fits, their
-ringdown against the remnant's Kerr quasi-normal mode, their waveform energy and kick.
+ringdown against the remnant's Kerr quasi-normal mode, their waveform energy and kick; the QNM solver against the
+`qnm` package, the Berti–Cardoso–Will fits and Leaver's values; TaylorT4 against both runs' early phase.
 
-`cargo run --release -p grkit-methods --example sxs_checks` prints the SXS checks.
+`cargo run --release -p grkit-methods --example sxs_checks` prints the SXS checks; `qnm_check` and `pn_check` print
+the QNM and PN comparisons.
 
 `cargo run --release -p grkit-methods --example measure` prints the tables in `docs/methods.md`.

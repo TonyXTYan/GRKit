@@ -248,16 +248,82 @@ repository; `tools/sxs/sxs_import.py` rebuilds everything.
   checked independently.
 - The ringdown fit approaches the quasi-normal mode as it starts later, the distance halving about every 5 M, as the
   first overtone (damping about three times faster) dies away; it flattens near 7e-4. The floor is inferred to be
-  mixing between spherical and spheroidal harmonics and numerical noise; not separated. The QNM itself comes from the
-  `qnm` package (Leaver's continued fraction), not from GRKit.
+  mixing between spherical and spheroidal harmonics and numerical noise; not separated. The QNM is GRKit's own (section 7),
+  equal to the `qnm` package's value to 1e-12.
 - Downsampling error relative to each mode's peak: (2,2) 2e-5 to 8e-5; other modes up to 9e-4, and 7e-3 for the small
   (4,2) mode of 0180.
 
-## 7. Next steps (not started)
+## 7. Exact: Kerr quasi-normal modes (`qnm.rs`)
 
-- Kerr quasi-normal modes in GRKit itself (Leaver's method), as an exact method, to replace the stored `qnm` values.
-- Wire the SXS run into the renderer: horizons and waveform during the inspiral (labelled data), superposed
-  Kerr–Schild lensing for the light far from merger (approximate), exact Kerr for the remnant after ringdown.
-- Post-Newtonian orbits (and inspiral by radiation reaction) to replace the Kepler circle, tagged approximate with
-  their own domain.
-- An EOB-style or phenomenological waveform for the inspiral, approximate.
+`KerrQnm { l, m, n }.at(a)` returns Mω and the angular separation constant by Leaver's continued fractions (Leaver
+1985), units 2M = 1 inside. The radial condition is taken in its n-th inversion and the angular one in its
+(ℓ − max(|m|, |s|))-th, and the pair is solved jointly by Newton's method in (ω, A), continued in spin from the
+Schwarzschild values in steps of 0.01. Depths 1200 (radial) and 150 (angular); each answer also reports how much it
+moves when the depths double. Tagged exact (quadrature-like truncation, error estimate attached).
+
+**Tested** (`tests/qnm.rs`):
+
+- Against the `qnm` package (Stein 2019), 8 modes × 14 spins from 0 to 0.99 (`oracle/qnm_reference.csv`): relative
+  difference ≤ 1e-11 for a ≤ 0.95, ≤ 5e-9 at a = 0.99 (worst (2,−2,0), 3.1e-9). Our depth change there is below 1e-14,
+  so the gap at 0.99 is inferred to be the package's own tolerance, not ours.
+- Within the Berti, Cardoso and Will 2006 fits for Mω and Q at their stated accuracy plus 0.2%; the one case past the
+  stated value is Q of (3,3,0) at j = 0.99 (0.59% against a stated 0.42%), at the edge of the fits' range.
+- Schwarzschild: 0.747343 − 0.177925i (ℓ = 2, units 2M = 1) and 1.198887 − 0.185406i (ℓ = 3), Leaver's table.
+- The SXS ringdown test now uses this solver for the remnant (section 6).
+
+## 8. Approximate: post-Newtonian inspiral (`pn.rs`, `pn_match.rs`)
+
+`TaylorT4 { m1, m2, chi1, chi2, order }` integrates dx/dt and dΦ/dt = x^{3/2}/M for circular, aligned-spin orbits, with
+the order stated in half-PN steps (7 = 3.5PN). Coefficients: Santamaría et al. 2010, eq. A3 (non-spin part equal to
+Buonanno et al. 2009, eq. 3.6); spin terms only to 2.5PN, because the spin parts at 3PN and 3.5PN are incomplete there.
+The harmonic-gauge separation r = M/γ with γ(x) to 2PN (Blanchet, Living Reviews, eq. 376) places the holes.
+Tagged approximate, domain x ≲ 1/6 (it stops there).
+
+`match_to_sxs` fits the time shift and phase offset over a 1500 M window early in the run (least squares in the (2,2)
+phase); the dephasing is then read at fixed Mω₂₂.
+
+| Δψ₂₂ (rad) at Mω₂₂ | 0.06 | 0.08 | 0.10 | 0.12 |
+|---|---|---|---|---|
+| 0180 (equal mass, no spin), 3.5PN | −0.005 | +0.006 | +0.009 | −0.026 |
+| 0180, 3PN | +0.68 | +1.38 | +2.12 | +2.84 |
+| 0180, 2PN | −0.80 | −1.22 | −1.52 | −1.76 |
+| 0305 (q 1.22, χ 0.33, −0.44), 3.5PN | +0.011 | +0.049 | +0.085 | +0.092 |
+| 0305, 2PN | +0.009 | +0.146 | +0.396 | +0.693 |
+
+**Tested** (`tests/pn.rs`): the Newtonian order equals the closed form; 3.5PN tracks 0180 within 0.03 rad to
+Mω₂₂ = 0.12, while 3PN and 2.5PN are off by more than 1 rad (consistent with Boyle et al. 2007, who found TaylorT4 at
+3.5PN unusually close for equal masses); 3.5PN tracks 0305 within 0.1 rad; the PN orbit drives the superposed
+Kerr–Schild binary (`SuperposedKerrSchild::pn_pair`), with the vacuum residual within a factor of 2 of the Kepler
+circle's at the same separation (0.68).
+
+**Inferred, not tested**: that 3.5PN at equal mass is closer than at 0305 because of the missing spin terms (plausible,
+not separated from the mass-ratio effect); the harmonic separation is used as a Kerr–Schild coordinate separation,
+which differs at O(M/d).
+
+## 9. The merger demo (`grkit-render/src/merger.rs`)
+
+SXS:BBH:0305 seen from 40 M, 20° above the orbital plane, every pixel traced backwards through one time-dependent
+metric (`merger_movie` example; the page section is on the Pages site). Three regimes, set by the retarded time at the
+holes:
+
+1. **Approximate**, d > 10 M: superposed boosted Kerr–Schild holes on the 3.5PN orbit, matched to the run (section 8)
+   and rotated so hole 1 meets the run's horizon AhA at the handover.
+2. **Approximate band**, from d = 10 M (t_h = 2818 M) to 30 M after the common horizon (t_c = 3686 M): the same
+   superposition, its holes blended over 30 M from the PN positions onto the run's horizon tracks; after the tracks end
+   the holes are carried smoothly into the remnant's centre, and the metric blends into the remnant. GRKit has no model
+   of the merger: this band is illustrative.
+3. **Exact**: one Kerr hole with the run's remnant mass and spin, on the common horizon's track.
+
+The (2,2) strain under the video is data. Waveform and horizon times are aligned at the strain peak and the common
+horizon, which is approximate (they are different time coordinates).
+
+Two choices that affect the picture, not the physics: traced backwards in ingoing Kerr–Schild coordinates, a ray that
+would fall in hugs the horizon as t → −∞, so capture is called at 1.08 × √(r₊² + a²) from a hole's centre, and a ray
+older than 300 M is taken as captured. The shadow's size is set by the photon orbits, well outside that, so this
+changes the picture only at the shadow's edge (inferred, not measured). Hole tracks are C² cubic splines so the step
+control does not stall at table knots.
+
+## 10. Next steps (not started)
+
+- An EOB-style or phenomenological waveform for the inspiral, approximate, and higher-order spin terms in TaylorT4.
+- A measured error for the merger band: compare the superposed metric's vacuum residual along the rendered rays.
