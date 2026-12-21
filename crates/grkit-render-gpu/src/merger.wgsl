@@ -68,6 +68,9 @@ fn jsqrt(a: J) -> J {
 }
 
 const PI: f32 = 3.14159265358979;
+// A quiet NaN, from a private variable: WGSL forbids a constant expression that evaluates to NaN (Chrome's and
+// Safari's compilers refuse the whole shader; naga accepts it), so `bitcast<f32>(0x7fc00000u)` cannot be written.
+var<private> NAN_BITS: u32 = 0x7fc00000u;
 const TAU: f32 = 6.28318530717959;
 
 // Last k with t[k] ≤ x, clamped to 0..n−2; −1 outside the table.
@@ -116,7 +119,7 @@ fn spline(off: u32, n: u32, which: u32, t: J, i: u32) -> array<J, 2> {
 fn state(hp: HoleP, t: J) -> array<J, 4> {
     let i = locate(hp.off, hp.n, t.v);
     if (i < 0) {
-        let nan = jc(bitcast<f32>(0x7fc00000u));
+        let nan = jc(bitcast<f32>(NAN_BITS));
         return array<J, 4>(nan, nan, nan, nan);
     }
     let rr = spline(hp.off, hp.n, 1u, t, u32(i));
