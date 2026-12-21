@@ -1,7 +1,7 @@
 //! End-to-end check of the real-time path: GPU sky maps (preview settings, `f32`) → `merger_view.wgsl` → picture,
 //! against the `f64` direct reference (one reference ray per pixel, same colouring).
 //!
-//! `merger-view-gpu W H FRAMES [--cube=48] [--inset=192] [--focus=14] [--beta=x,y,z] [--fov=60] [--out=DIR]`
+//! `merger-view-gpu W H FRAMES [--cube=48] [--inset=192] [--focus=14] [--rtol=1e-4] [--beta=x,y,z] [--fov=60] [--out=DIR]`
 //!
 //! The observer sits at the movie camera's position at each movie frame (comma-separated indices) and looks at the
 //! origin, moving with `beta` relative to the normal observer (default at rest). The inset is centred on the
@@ -66,7 +66,11 @@ fn main() {
         gpu.adapter,
         inset.tan_half.atan().to_degrees()
     );
-    let o = GpuOptions::preview();
+    let mut o = GpuOptions::preview();
+    if let Some(v) = opt("rtol") {
+        o.rtol = v.parse().unwrap();
+        o.atol = o.rtol / 100.0;
+    }
     let mut dirs = cube_dirs(cres);
     let nc = dirs.len();
     dirs.extend(inset.dirs());
