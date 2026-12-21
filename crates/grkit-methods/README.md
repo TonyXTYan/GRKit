@@ -1,0 +1,19 @@
+# grkit-methods
+
+One interface for GRKit's methods, each tagged as **exact**, **approximate** or **data**, with its evaluation, its
+domain and its predicted error, so nothing approximate passes as exact. The maths, the measurements and what is
+inferred rather than tested: [`docs/methods.md`](../../docs/methods.md).
+
+| Item | Where |
+|---|---|
+| The tag (`MethodInfo`, `Kind`, `Evaluation`), `Validity` at an input, JSON for renderer metadata | `method` |
+| Light bending, `Deflection` and `EinsteinRing`: exact Schwarzschild and Kerr; approximate Born `4M/b`, SRKit's gravity patch (not general relativity), thin-lens ring; domains set by a tolerance on the predicted error | `lens` |
+| Two or more holes by superposed boosted Kerr–Schild metrics (approximate), inertial or Kepler-circle worldlines, the vacuum residual `√\|R_μν R^μν\|/√K` | `binary` |
+| A ray through any Cartesian metric, launched by coordinate velocity | `rays` |
+
+Tested (`cargo test --release -p grkit-methods`, 13 tests, a few seconds): each approximate lens method within its
+tolerance inside its domain and matching its predicted error; the binary with one mass zero bit-for-bit exact Kerr;
+a boosted hole Ricci-flat to 1e-15; the binary's residual falling as M/d; its rays converging to exact Kerr near a
+hole (as m₂/d) and to the total mass far away (as B⁻⁴).
+
+`cargo run --release -p grkit-methods --example measure` prints the tables in `docs/methods.md`.

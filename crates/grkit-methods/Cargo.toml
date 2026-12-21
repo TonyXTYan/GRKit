@@ -1,0 +1,16 @@
+[package]
+name = "grkit-methods"
+description = "One interface for GRKit's exact and approximate methods, each tagged with its kind, domain and predicted error; superposed Kerr-Schild binaries"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+libm.workspace = true
+grkit-schwarzschild.workspace = true
+grkit-match = { path = "../grkit-match" }
+grkit-metric = { path = "../grkit-metric" }

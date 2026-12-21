@@ -12,6 +12,7 @@ repository.workspace = true
 [dependencies]
 grkit-schwarzschild.workspace = true
 grkit-match = { path = "../grkit-match" }
+grkit-methods = { path = "../grkit-methods" }
 libm.workspace = true
 srkit-core.workspace = true
 rayon = "1.10"

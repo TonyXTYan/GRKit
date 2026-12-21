@@ -24,6 +24,11 @@ fn write_f32(path: &str, data: &[f32]) {
         .unwrap_or_else(|e| panic!("{path}: {e}"));
 }
 
+/// A `grkit-methods` tag as a JSON value for the meta files.
+fn method_json(info: grkit_methods::MethodInfo) -> J {
+    J::Raw(info.to_json())
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let sky = if args.iter().any(|a| a == "--sky=exact") {
@@ -40,6 +45,15 @@ fn main() {
             let (w, h) = (pos[2].parse().unwrap(), pos[3].parse().unwrap());
             let fr = grkit_render::fan::render(model, w, h, sky);
             write_f32(pos[4], &fr.data);
+            let jp = pos[4].strip_suffix(".bin").unwrap_or(pos[4]).to_string() + ".json";
+            let meta = J::O(vec![
+                ("model", J::S(pos[1].to_string())),
+                (
+                    "method",
+                    method_json(grkit_render::method::lens(model, sky)),
+                ),
+            ]);
+            std::fs::write(&jp, meta.render()).unwrap();
             eprintln!(
                 "{} edge {:.3} deg; beams end {:?}; beams {:.3} s rows {:.3} s pixels {:.3} s",
                 pos[1],
@@ -81,6 +95,10 @@ fn main() {
                     .collect();
                 let meta = J::O(vec![
                     ("model", J::S(pos[1].to_string())),
+                    (
+                        "method",
+                        method_json(grkit_render::method::lens(model, sky)),
+                    ),
                     ("aimBehind", J::N(fr.aim_behind)),
                     ("v", J::N(fr.v)),
                     ("gamma", J::N(fr.gamma)),
@@ -156,8 +174,14 @@ fn main() {
             let p = &sc.path;
             let tail = p.t.len() - 1;
             let defl = libm::atan2(p.vx[tail], -p.vz[tail]) * 180.0 / std::f64::consts::PI;
+            let phys = if name == "gr" {
+                Model::Gr
+            } else {
+                Model::Patch
+            };
             let meta = J::O(vec![
                 ("model", J::S(name.into())),
+                ("method", method_json(grkit_render::method::lens(phys, sky))),
                 ("B", J::N(34.0)),
                 ("Z0", J::N(160.0)),
                 ("V0", J::N(0.4)),
@@ -350,6 +374,20 @@ fn main() {
                 ss: num("ss", 1.0) as usize,
                 max_order: num("max-order", 8.0) as u32,
             };
+            let jp = pos[6].strip_suffix(".bin").unwrap_or(pos[6]).to_string() + ".json";
+            let meta = J::O(vec![
+                ("model", J::S("kerr".into())),
+                (
+                    "method",
+                    method_json(grkit_render::method::kerr_camera(cam.a)),
+                ),
+                ("a", J::N(cam.a)),
+                ("r", J::N(cam.r)),
+                ("theta", J::N(cam.theta)),
+                ("w", J::N(cam.w as f64)),
+                ("h", J::N(cam.h as f64)),
+            ]);
+            std::fs::write(&jp, meta.render()).unwrap();
             let sky = grkit_render::fan::Sky::new();
             let shaded = ["shade", "frame", "disc", "exposure", "gppm"]
                 .iter()
