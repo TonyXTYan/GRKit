@@ -76,6 +76,21 @@ pub struct MethodInfo {
     pub reference: &'static str,
     /// Parameters of this instance (mass, spin, tolerance, ...), lengths in units of the mass unit.
     pub params: Vec<(&'static str, f64)>,
+    /// For data: where the values come from (dataset, DOI, licence). `None` for methods solved here.
+    pub source: Option<Source>,
+}
+
+/// Provenance of data: what dataset, where to cite it, under what licence.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Source {
+    /// Dataset identifier, e.g. `"SXS:BBH:0305"`.
+    pub dataset: String,
+    /// DOI of the dataset.
+    pub doi: String,
+    /// Licence, e.g. `"CC-BY-4.0"`.
+    pub licence: String,
+    /// Attribution to give with the data.
+    pub attribution: String,
 }
 
 impl MethodInfo {
@@ -108,6 +123,16 @@ impl MethodInfo {
         }
         p.push('}');
         kv(&mut s, "params", &p);
+        if let Some(src) = &self.source {
+            let v = format!(
+                "{{\"dataset\":{},\"doi\":{},\"licence\":{},\"attribution\":{}}}",
+                quote(&src.dataset),
+                quote(&src.doi),
+                quote(&src.licence),
+                quote(&src.attribution)
+            );
+            kv(&mut s, "source", &v);
+        }
         s.push('}');
         s
     }

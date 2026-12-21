@@ -30,6 +30,7 @@ pub fn lens(model: Model, far: Far) -> MethodInfo {
             },
             reference: "grkit-render optics (port of the first-person demo's exactlens.js); grkit-schwarzschild",
             params: vec![("m", 1.0)],
+            source: None,
         },
         Model::Patch => {
             let mut info = SrPatch {
@@ -59,6 +60,7 @@ pub fn kerr_camera(a: f64) -> MethodInfo {
         error: "elliptic closed forms and batched quadrature; see grkit-render's README for the measured accuracy",
         reference: "Carter 1968 (separated equations); grkit-render kerr::ray (Mino-time closed forms)",
         params: vec![("m", 1.0), ("a", a)],
+        source: None,
     }
 }
 

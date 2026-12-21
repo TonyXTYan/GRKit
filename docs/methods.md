@@ -16,7 +16,7 @@ predicted signed relative error, or `Outside` with a reason. Observables are tra
 - **Exact** means an exact solution of Einstein's equations; its only error is the evaluation's.
 - **Approximate** means not a solution; its domain is set by a tolerance on its predicted error, and the tests
   measure its error against an exact method inside that domain. A domain that is only asserted is not accepted.
-- **Data** is reserved for values computed elsewhere (e.g. numerical-relativity catalogues); nothing uses it yet.
+- **Data** is for values computed elsewhere: the SXS runs (section 6), with their DOI and licence in the tag.
 
 The tag is plain data with a JSON form. `grkit-render` writes it under `"method"` in every meta file (`fan`,
 `orbit`, `sling`, and a new `<out>.json` beside a `kerr` frame), so a picture says whether it is exact GR or the SR
@@ -33,6 +33,7 @@ What is registered now:
 | `sr-patch` | approximate | closed form | non-rotating, b ≥ 141 M |
 | `thin-lens-ring` | approximate | closed form, √(4M/ρ_o) | ρ_o ≥ 5422 M |
 | `superposed-kerr-schild` | approximate | integration | separation ≥ 10 M_total |
+| `sxs` | data | table | the run's own span; SXS:BBH:0180, SXS:BBH:0305 |
 | `kerr-camera`, `schwarzschild-isotropic-fermat` | exact | renderer tags | as the renderers |
 
 ## 2. Born bend, `4M/|b|`
@@ -205,10 +206,58 @@ are not separated (inferred).
 - Spins are along each hole's rest-frame z axis only; tilted spins need a rotation, not written.
 - The binary is not wired into the renderer yet; its tag will go into the meta files the same way.
 
-## 6. Next steps (not started)
+## 6. Data: SXS numerical-relativity runs
 
+The first **data** method (`grkit_methods::sxs`, tag kind `data`, evaluation `table`, with a `source` naming the run,
+its DOI and the CC-BY 4.0 licence). Two runs, from the catalogue's Zenodo records:
+
+- **SXS:BBH:0180**: equal masses, no spin, 28 orbits, Lev4 (Lev3 for comparison), doi 10.5281/zenodo.13159590.
+- **SXS:BBH:0305**: q = 1.22, aligned spins +0.33 and −0.44 (GW150914-like), 15 orbits, Lev6 (Lev5),
+  doi 10.5281/zenodo.13182440.
+
+Shipped (730 KB in all, `crates/grkit-methods/data/sxs/`): the strain modes r h_ℓm/M (extrapolation order N = 2) as
+amplitude and phase from the end of junk radiation to 120 M after the peak, at about 0.2 rad of (2,2) phase per
+sample; m > 0 only, since for non-precessing runs `h_{ℓ,−m} = (−1)^ℓ h̄_ℓm`; for the equal-mass run the odd-m modes
+vanish by symmetry and are left out. Also the horizon centres, masses and spins (simulation coordinates and time,
+gauge-dependent, not aligned with the waveform's retarded time), and the remnant. The raw HDF5 stays out of the
+repository; `tools/sxs/sxs_import.py` rebuilds everything.
+
+**Checks** (Python on the full-resolution data, and again in Rust on the shipped files, `tests/sxs.rs`):
+
+| | SXS:BBH:0180 | SXS:BBH:0305 |
+|---|---|---|
+| remnant χ_f | 0.686430 | 0.692085 |
+| Husa et al. 2016 fit (RMS 6.8e-3) | 0.686428 | 0.687509 |
+| χ_f at the lower resolution | 0.686413 | 0.692102 |
+| 1 − M_f (energy from infinite separation) | 0.048385 | 0.047983 |
+| Husa et al. 2016 fit (RMS 4e-4) | 0.048388 | 0.048028 |
+| E_rad in the waveform after junk, ℓ ≤ 8 | 0.041926 | 0.040023 |
+| ADM energy − M_f | 0.042120 | 0.040321 |
+| shipped modes' share of E_rad (Rust recomputes it to 1e-6) | 99.97% | 99.91% |
+| kick, waveform −P/M_f | < 1e-8 (none) | 4.475e-4 |
+| kick, metadata | < 1e-7 (none) | 4.475e-4, 1.8° apart |
+| Kerr (2,2,0) QNM of the remnant, Mω | 0.553470 − 0.085423i | 0.555782 − 0.085172i |
+| ringdown fit from t_peak + 15 M, relative distance | 4.4e-3 | 4.6e-3 |
+| from t_peak + 25 M | 1.07e-3 | 1.14e-3 |
+| from t_peak + 30 M | 7.0e-4 | 6.9e-4 |
+
+- The remnant spin and the energy from infinity match the fits within the fits' stated errors; at equal masses
+  without spin, to 3e-6. The fit formulas were copied from the paper (arXiv:1508.07250, eqs. 3.6–3.8) on 21 Dec 2026.
+- The waveform energy is 0.5% (0180) and 0.7% (0305) short of ADM − M_f. The sign is right: the ADM energy includes
+  the junk radiation and the radiation before the reference time, which the waveform here does not. Their size is not
+  checked independently.
+- The ringdown fit approaches the quasi-normal mode as it starts later, the distance halving about every 5 M, as the
+  first overtone (damping about three times faster) dies away; it flattens near 7e-4. The floor is inferred to be
+  mixing between spherical and spheroidal harmonics and numerical noise; not separated. The QNM itself comes from the
+  `qnm` package (Leaver's continued fraction), not from GRKit.
+- Downsampling error relative to each mode's peak: (2,2) 2e-5 to 8e-5; other modes up to 9e-4, and 7e-3 for the small
+  (4,2) mode of 0180.
+
+## 7. Next steps (not started)
+
+- Kerr quasi-normal modes in GRKit itself (Leaver's method), as an exact method, to replace the stored `qnm` values.
+- Wire the SXS run into the renderer: horizons and waveform during the inspiral (labelled data), superposed
+  Kerr–Schild lensing for the light far from merger (approximate), exact Kerr for the remnant after ringdown.
 - Post-Newtonian orbits (and inspiral by radiation reaction) to replace the Kepler circle, tagged approximate with
   their own domain.
 - An EOB-style or phenomenological waveform for the inspiral, approximate.
-- SXS catalogue import (waveform, horizon tracks, remnant mass and spin) as the first `Data` method; exact Kerr for
-  the remnant after ringdown, with an "approximate" band near merger in the renderer.

@@ -324,6 +324,7 @@ impl Method for SuperposedKerrSchild {
             error: "vacuum residual √|R_μν R^μν|/√K ∝ M/d near the holes (measured); ray-bend difference from exact Kerr falls with d (measured, docs/methods.md)",
             reference: "Kerr & Schild 1965; Matzner, Huq & Shoemaker, PRD 59 024015 (1999)",
             params,
+            source: None,
         }
     }
 }

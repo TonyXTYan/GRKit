@@ -12,6 +12,8 @@
 //! - [`binary`]: two or more holes by superposed boosted Kerr–Schild metrics (approximate), with the vacuum
 //!   residual as its measured error.
 //! - [`rays`]: a ray through any Cartesian metric, for comparing the binary with a single exact hole.
+//! - [`sxs`]: numerical-relativity runs from the SXS catalogue (data, CC-BY 4.0): strain modes, horizon tracks,
+//!   remnant, with the import's checks.
 //!
 //! Units: geometrised, G = c = 1. Signature (−, +, +, +). The maths is in `docs/methods.md`.
 
@@ -21,8 +23,10 @@
 #![warn(missing_docs)]
 
 pub mod binary;
+pub mod json;
 pub mod lens;
 pub mod method;
 pub mod rays;
+pub mod sxs;
 
-pub use method::{Evaluation, Kind, Method, MethodInfo, Validity};
+pub use method::{Evaluation, Kind, Method, MethodInfo, Source, Validity};
