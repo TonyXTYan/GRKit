@@ -13,6 +13,7 @@ publish = false
 
 [dependencies]
 grkit-render = { path = "../grkit-render" }
+grkit-methods = { path = "../grkit-methods" }
 wgpu = "24"
 pollster = "0.4"
 bytemuck = { version = "1", features = ["derive"] }

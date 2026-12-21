@@ -21,7 +21,7 @@ use grkit_methods::binary::{Hole, SuperposedKerrSchild, Worldline};
 use grkit_methods::pn::TaylorT4;
 use grkit_methods::pn_match::match_to_sxs;
 use grkit_methods::sxs::{cubic4, Horizon, SxsRun};
-use grkit_metric::metric::{geodesic_rhs, Metric, M4};
+use grkit_metric::metric::{geodesic_rhs, geodesic_rhs_jet, Metric, M4};
 use grkit_metric::ode::{integrate, Options, Stop};
 use grkit_metric::real::Real;
 use rayon::prelude::*;
@@ -260,6 +260,60 @@ pub struct Frame {
     pub t_min: f64,
     /// Rays that ended inside a hole.
     pub captured: usize,
+    /// Accepted integrator steps of each pixel's ray, row-major (for profiling).
+    pub steps: Vec<u32>,
+    /// How each pixel's ray ended: 1 captured, 2 reached the sky, 0 otherwise (step limit or failure).
+    pub fate: Vec<u8>,
+    /// Unit sky direction of each pixel's ray (rounded to `f32`; zero unless it reached the sky), for comparisons.
+    pub dir: Vec<[f32; 3]>,
+}
+
+/// One-line ray statistics of a frame: steps per ray (mean, largest) and the share of steps spent on captured
+/// rays.
+pub fn stats(f: &Frame) -> String {
+    let n = f.steps.len().max(1) as f64;
+    let tot: u64 = f.steps.iter().map(|&s| s as u64).sum();
+    let cap: u64 = f
+        .steps
+        .iter()
+        .zip(&f.fate)
+        .filter(|(_, &c)| c == 1)
+        .map(|(&s, _)| s as u64)
+        .sum();
+    let other = f.fate.iter().filter(|&&c| c == 0).count();
+    format!(
+        "steps/ray {:.0} (max {}), {:.0}% of steps on captured rays, {} rays unfinished",
+        tot as f64 / n,
+        f.steps.iter().max().copied().unwrap_or(0),
+        100.0 * cap as f64 / tot.max(1) as f64,
+        other
+    )
+}
+
+/// The movie's frame times (camera time t), from `t_start` to 120 M after the common horizon's light reaches the
+/// camera at `r_cam`: spacing follows the orbital frequency so each orbit gets about 18 frames, the settled
+/// remnant fewer.
+pub fn frame_times(scene: &Scene, r_cam: f64, t_start: f64) -> Vec<f64> {
+    let wave_to_sim = scene.run.common_horizon_time - scene.run.t_peak;
+    let t_peak = scene.run.t_peak;
+    let t_stop = scene.t_c + r_cam + 120.0;
+    let mut times = vec![];
+    let mut t = t_start;
+    while t <= t_stop {
+        times.push(t);
+        let t_wave = t - r_cam - wave_to_sim;
+        let w_orb = 0.5
+            * grkit_methods::pn_match::sxs_psi(&scene.run, t_wave.min(t_peak))
+                .1
+                .abs();
+        let dt = if t - r_cam > scene.t_c + scene.blend + 40.0 {
+            6.0
+        } else {
+            (0.35 / w_orb).clamp(2.0, 12.0)
+        };
+        t += dt;
+    }
+    times
 }
 
 fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
@@ -315,7 +369,7 @@ fn tetrad<M: Metric>(m: &M, x: &[f64; 4]) -> [[f64; 4]; 4] {
 
 /// Sky colour: a smooth two-tone sphere (warm towards +x, cool towards −x, dimmer at the poles), a 15° grid and the
 /// star field, so that the shadows and the lensing of the background both read clearly.
-fn sky_colour(sky: &Sky, d: [f64; 3]) -> [f64; 3] {
+pub fn sky_colour(sky: &Sky, d: [f64; 3]) -> [f64; 3] {
     let c = sky.colour(d);
     let lat = d[2].clamp(-1.0, 1.0).asin().to_degrees();
     let lon = d[1].atan2(d[0]).to_degrees();
@@ -347,8 +401,10 @@ fn near_a_hole(s: &SuperposedKerrSchild, x: &[f64; 4], margin: f64) -> bool {
     })
 }
 
-/// Render the scene at camera time `t_cam`.
-pub fn render(scene: &Scene, cam: &Camera, t_cam: f64, sky: &Sky, r_sky: f64) -> Frame {
+/// Each pixel's initial photon momentum `p_μ` (row-major), for a static camera at `cam.pos` at time `t_cam`
+/// looking at the origin: the look direction `n` in the static observer's tetrad, `k = e₀ − nⁱ eᵢ` (a photon
+/// arriving from `n`), lowered with the metric. Shared by the CPU renderer and the GPU preview.
+pub fn initial_momenta(scene: &Scene, cam: &Camera, t_cam: f64) -> Vec<[f64; 4]> {
     let st = Spacetime(scene);
     let x0 = [t_cam, cam.pos[0], cam.pos[1], cam.pos[2]];
     let e = tetrad(&st, &x0);
@@ -356,6 +412,58 @@ pub fn render(scene: &Scene, cam: &Camera, t_cam: f64, sky: &Sky, r_sky: f64) ->
     let right = nrm(cross(fwd, [0.0, 0.0, 1.0]));
     let up = cross(right, fwd);
     let tan_h = (0.5 * cam.fov_deg).to_radians().tan();
+    let g: M4<f64> = st.components(&x0);
+    (0..cam.w * cam.h)
+        .map(|ix| {
+            let (px, py) = (ix % cam.w, ix / cam.w);
+            let sx = ((px as f64 + 0.5) / cam.w as f64 * 2.0 - 1.0) * tan_h;
+            let sy = (1.0 - (py as f64 + 0.5) / cam.h as f64 * 2.0) * tan_h * cam.h as f64
+                / cam.w as f64;
+            // Look direction in the coordinate-aligned tetrad.
+            let n = nrm([
+                fwd[0] + sx * right[0] + sy * up[0],
+                fwd[1] + sx * right[1] + sy * up[1],
+                fwd[2] + sx * right[2] + sy * up[2],
+            ]);
+            // Photon arriving from n travels along −n: k = e₀ − nⁱ eᵢ.
+            let mut k = [0.0; 4];
+            for i in 0..4 {
+                k[i] = e[0][i] - n[0] * e[1][i] - n[1] * e[2][i] - n[2] * e[3][i];
+            }
+            let mut p = [0.0; 4];
+            for a in 0..4 {
+                for b in 0..4 {
+                    p[a] += g[a][b] * k[b];
+                }
+            }
+            p
+        })
+        .collect()
+}
+
+/// Render the scene at camera time `t_cam` (fast path; the same frame as [`render_reference`], bit for bit).
+pub fn render(scene: &Scene, cam: &Camera, t_cam: f64, sky: &Sky, r_sky: f64) -> Frame {
+    render_path(scene, cam, t_cam, sky, r_sky, false)
+}
+
+/// Render with the reference geodesic equations ([`geodesic_rhs`]: one `f64` and four `Dual` metric evaluations
+/// per call), the oracle that the fast path ([`geodesic_rhs_jet`]) is checked against.
+pub fn render_reference(scene: &Scene, cam: &Camera, t_cam: f64, sky: &Sky, r_sky: f64) -> Frame {
+    render_path(scene, cam, t_cam, sky, r_sky, true)
+}
+
+/// Render with the reference (`true`) or fast (`false`) geodesic equations.
+pub fn render_path(
+    scene: &Scene,
+    cam: &Camera,
+    t_cam: f64,
+    sky: &Sky,
+    r_sky: f64,
+    reference: bool,
+) -> Frame {
+    let st = Spacetime(scene);
+    let x0 = [t_cam, cam.pos[0], cam.pos[1], cam.pos[2]];
+    let p0 = initial_momenta(scene, cam, t_cam);
     let opts = Options {
         rtol: 1e-6,
         atol: 1e-8,
@@ -363,37 +471,24 @@ pub fn render(scene: &Scene, cam: &Camera, t_cam: f64, sky: &Sky, r_sky: f64) ->
         h_max: 20.0,
         max_steps: 20_000,
     };
-    let rows: Vec<(Vec<[f32; 3]>, f64, usize)> = (0..cam.h)
+    let rhs = |y: &[f64; 8]| {
+        if reference {
+            geodesic_rhs(&st, y)
+        } else {
+            geodesic_rhs_jet(&st, y)
+        }
+    };
+    // One task per pixel (rayon splits the range adaptively), so slow rays near the shadows balance across cores.
+    // (colour, earliest time, fate, steps, sky direction) per pixel.
+    type Px = ([f32; 3], f64, u8, u32, [f32; 3]);
+    let px_out: Vec<Px> = (0..cam.w * cam.h)
         .into_par_iter()
-        .map(|py| {
-            let mut row = Vec::with_capacity(cam.w);
-            let mut tmin = f64::INFINITY;
-            let mut cap = 0;
-            for px in 0..cam.w {
-                let sx = ((px as f64 + 0.5) / cam.w as f64 * 2.0 - 1.0) * tan_h;
-                let sy = (1.0 - (py as f64 + 0.5) / cam.h as f64 * 2.0) * tan_h * cam.h as f64
-                    / cam.w as f64;
-                // Look direction in the coordinate-aligned tetrad.
-                let n = nrm([
-                    fwd[0] + sx * right[0] + sy * up[0],
-                    fwd[1] + sx * right[1] + sy * up[1],
-                    fwd[2] + sx * right[2] + sy * up[2],
-                ]);
-                // Photon arriving from n travels along −n: k = e₀ − nⁱ eᵢ.
-                let mut k = [0.0; 4];
-                for i in 0..4 {
-                    k[i] = e[0][i] - n[0] * e[1][i] - n[1] * e[2][i] - n[2] * e[3][i];
-                }
-                let g: M4<f64> = st.components(&x0);
-                let mut p = [0.0; 4];
-                for a in 0..4 {
-                    for b in 0..4 {
-                        p[a] += g[a][b] * k[b];
-                    }
-                }
+        .map(|ix| {
+            {
+                let p = p0[ix];
                 let y0 = [x0[0], x0[1], x0[2], x0[3], p[0], p[1], p[2], p[3]];
                 let out = integrate(
-                    |y| geodesic_rhs(&st, y),
+                    rhs,
                     y0,
                     -1e6,
                     opts,
@@ -417,7 +512,7 @@ pub fn render(scene: &Scene, cam: &Camera, t_cam: f64, sky: &Sky, r_sky: f64) ->
                     },
                     |_, _| {},
                 );
-                tmin = tmin.min(out.y[0]);
+                let mut dir = [0.0f32; 3];
                 let c = if out.stop == Stop::Event(2) {
                     let xx = [out.y[0], out.y[1], out.y[2], out.y[3]];
                     let u = grkit_metric::metric::raise(
@@ -427,30 +522,43 @@ pub fn render(scene: &Scene, cam: &Camera, t_cam: f64, sky: &Sky, r_sky: f64) ->
                     );
                     // The photon came from −u (forward velocity), i.e. from direction −u_spatial.
                     let d = nrm([-u[1], -u[2], -u[3]]);
+                    dir = [d[0] as f32, d[1] as f32, d[2] as f32];
                     sky_colour(sky, d)
                 } else {
-                    if out.stop == Stop::Event(1) {
-                        cap += 1;
-                    }
                     [0.0, 0.0, 0.0]
                 };
-                row.push([c[0] as f32, c[1] as f32, c[2] as f32]);
+                let fate = match out.stop {
+                    Stop::Event(c) => c as u8,
+                    _ => 0,
+                };
+                (
+                    [c[0] as f32, c[1] as f32, c[2] as f32],
+                    out.y[0],
+                    fate,
+                    out.steps as u32,
+                    dir,
+                )
             }
-            (row, tmin, cap)
         })
         .collect();
     let mut rgb = Vec::with_capacity(cam.w * cam.h);
     let mut t_min = f64::INFINITY;
-    let mut captured = 0;
-    for (r, t, c) in rows {
-        rgb.extend(r);
+    let (mut steps, mut fate, mut dir) = (Vec::with_capacity(cam.w * cam.h), vec![], vec![]);
+    for (c, t, f, n, d) in px_out {
+        rgb.push(c);
+        dir.push(d);
         t_min = t_min.min(t);
-        captured += c;
+        fate.push(f);
+        steps.push(n);
     }
+    let captured = fate.iter().filter(|&&f| f == 1).count();
     Frame {
         rgb,
         t_min,
         captured,
+        steps,
+        fate,
+        dir,
     }
 }
 

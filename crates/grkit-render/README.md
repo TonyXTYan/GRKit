@@ -288,3 +288,38 @@ directions only).
 (approximate), an approximate band across the merger, then exact Kerr for the remnant. It writes PPM frames and
 `merger.json` (per-frame times, regime, separation and the (2,2) strain); the site's `media/merger.*` were made from it
 with ffmpeg by `site/render-merger.sh`. See `docs/methods.md` section 9 for what each regime is.
+
+### Speed (21 Dec 2026)
+
+Tony asked for the merger render to be much faster so that a high-resolution version is practical. The frames did not
+change: the fast path is checked bit for bit against the reference path (`render_reference`).
+
+- Profile first (callgrind, one thread, one frame): about 45 % of the time was the superposed metric's arithmetic,
+  about 30 % the orbit splines (two binary searches per hole per evaluation), about 20 % `sin`/`cos` of the orbital
+  phase. The geodesic equations evaluated the metric five times per call: once in `f64` (for the inverse) and once
+  per coordinate in `Dual` (for `∂_μ g`).
+- `Jet4` (`grkit-metric`): forward mode along all four coordinates at once. Each derivative lane does exactly the
+  arithmetic of `Dual<f64>` seeded along that coordinate, and the value does exactly that of `f64`, so one `Jet4`
+  evaluation returns the same bits as the five (`tests/jet.rs`, and `tests/fast_paths.rs` in `grkit-methods` for the
+  tabulated binary). `geodesic_rhs_jet` uses it; `Real::sin_cos` shares one `sin` and one `cos` call between the two
+  results (same bits as the separate calls).
+- `binary::locate`: the spline interval from an even-spacing guess, stepped to the same interval the binary search
+  found (tested against it), found once per hole for both `r` and `Φ`.
+- Threads: one rayon task per pixel instead of per row, so the slow rays next to the shadows spread across cores.
+  Order does not change any pixel.
+- `tests/merger_fast.rs` checks whole small frames in every regime bit for bit, steps included.
+
+Measured on the 4-core cloud Xeon (rough, not a benchmark): 224×126 frames 7.2 → 1.8 s (inspiral), 37 → 9.0 s
+(merger band, the slowest), 3.8 → 1.1 s (remnant); the whole 238-frame movie in 14.8 min, against the 40 min that
+`site/render-merger.sh` noted. Checked bit for bit (`cmp` of the raw `f32` frames) on 7 frames at 224×126 and 20 at
+112×63 across all regimes. `-C target-cpu=native` made it slower here (AVX-512 Xeon, 3.9 against 1.7 s on frame 0;
+still bit-identical): leave it off. On Apple Silicon the default `aarch64` target already has NEON, which can run the
+four `Jet4` lanes two at a time; that it does so, and the speed there, are inferred, not measured.
+
+Where the time goes now: about half the remaining steps in the merger band are rays that hug a horizon until the
+300 M age rule calls them captured (`steps/ray` and the captured share are printed by `merger_frames`). Making
+those cheaper means changing when a ray is called captured, which changes pixels; that is Tony's call, not done.
+
+`merger_frames` renders chosen frames (`fast` or `reference`), writes PPM and raw `f32` frames for `cmp`, and prints
+the time and ray statistics of each. The GPU preview of the same rays is in `crates/grkit-render-gpu`
+(`merger-gpu`).

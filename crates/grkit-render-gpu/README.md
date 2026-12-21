@@ -85,3 +85,44 @@ ring order or a shadow-edge pixel must be right, use the `f64` CPU renderer.
 The llvmpipe timings (for example 0.19 s against 0.53 s for the `f64` CPU renderer at 1024², both on the same 4
 cloud cores) say only that the `f32` kernel is cheap per ray; they say nothing about a real GPU. Not measured on
 any GPU yet. Don't take any numbers seriously.
+
+## Merger rays (`merger-gpu`, 21 Dec 2026)
+
+A port of `grkit_render::merger`'s backward rays to WGSL `f32` (`src/merger.wgsl`): the superposed boosted
+Kerr–Schild pair on its tabulated orbits, the blend into the remnant, the remnant, with first derivatives by
+four-lane forward mode (as `Jet4` on the CPU), the same Dormand–Prince 5(4) stepper, tolerances and stopping rules
+(capture at 1.08 √(r₊² + a²), 300 M of age, sky at r = 150). Initial momenta (the `f64` camera tetrad) and colouring
+stay on the CPU, so the two frames differ only through the rays.
+
+```
+cargo run --release --bin merger-gpu -- 224 126 0,80,150,190,200,210,237 [--rtol=1e-6] [--out=DIR]
+```
+
+Changes forced by `f32`:
+
+| CPU `f64` | GPU `f32` | why |
+|---|---|---|
+| absolute times and orbital phases | times relative to the camera time, phases less whole turns, both taken off in `f64` before rounding | `f32` cannot hold t ≈ 3800 M or a phase of hundreds of radians to the precision a ray needs |
+| momentum left as it grows | rescaled (`p → p/s`, steps × s) when it passes 1e4 | rays hugging a horizon backwards are blueshifted without bound and overflow `f32` (they did: every captured ray in the merger band failed before this) |
+| `sin`, `cos` of any phase | phase reduced to [−π, π] first | WGSL specifies them only there |
+| the remnant's metric blended as `g₁ + w (g₂ − g₁)` | `η + (1 − w) Σ_pair + w Σ_remnant` | the same metric, one subtraction fewer |
+
+Measured on llvmpipe (Mesa 25.2, the container's only adapter; probably more accurate than a real GPU, see above),
+224×126, against the `f64` CPU frames; angles in radians over rays that reach the sky on both sides:
+
+| frame (regime) | fate differs | angle median | p99 | p99.9 | max | pixels ≥ 1 level | ≥ 8 levels |
+|---|---|---|---|---|---|---|---|
+| 0 (inspiral) | 0 | 2.4e-6 | 1.8e-5 | 2.4e-4 | 2.5e-3 | 1.8 % | 0 |
+| 80 (inspiral) | 0 | 2.4e-6 | 1.8e-5 | 2.3e-4 | 3.4e-2 | 1.6 % | 0 |
+| 150 (band) | 3 | 2.7e-5 | 1.6e-3 | 1.6e-2 | 1.9 | 9.0 % | 82 |
+| 190 (band, slowest) | 2 | 4.7e-5 | 2.3e-3 | 4.5e-2 | 1.3 | 11.2 % | 107 |
+| 200 (band) | 1 | 3.0e-5 | 1.2e-3 | 2.0e-2 | 0.59 | 9.2 % | 69 |
+| 210 (remnant, rays reach the band) | 0 | 7.4e-6 | 2.8e-4 | 2.4e-3 | 0.14 | 4.1 % | 10 |
+| 237 (remnant) | 0 | 1.1e-5 | 7.5e-5 | 9.2e-5 | 2.4e-3 | 4.4 % | 0 |
+
+Of 28 224 rays per frame. The band is worst: rays there circle the close pair for up to 300 M, and `f32` loses track
+of the photon-ring rays (each loop multiplies an error). Side by side the frames look the same at this size; the
+differences sit on the rings next to the shadows and on star edges. Reading: fine for previews, framing and
+timing; a final render stays `f64` on the CPU. On a real GPU (Metal fast math) the error is expected to be larger
+(inferred); run `merger-gpu` on the Mac to measure it. llvmpipe's timings (2.9 against 6.0 s on frame 150) say
+nothing about a real GPU.
