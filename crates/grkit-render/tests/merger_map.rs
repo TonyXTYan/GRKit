@@ -1,5 +1,7 @@
 //! Sky maps for real-time flight (`merger_map`): the normal observer's tetrad, the photon momenta, the map
 //! directions, and that the preview's rays stay close to the reference's away from the shadows.
+#![allow(clippy::needless_range_loop)]
+
 use grkit_methods::sxs::SxsRun;
 use grkit_metric::metric::{Metric, M4};
 use grkit_render::merger::{frame_times, Scene, Spacetime};
