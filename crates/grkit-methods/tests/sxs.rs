@@ -1,5 +1,6 @@
 //! The SXS runs shipped as data: provenance, and the physics checks recomputed from the shipped files.
 
+use grkit_methods::qnm::KerrQnm;
 use grkit_methods::sxs::{husa_2016, SxsRun, RUNS};
 use grkit_methods::{Kind, Method};
 
@@ -83,11 +84,18 @@ fn radiated_energy_from_the_waveform() {
 }
 
 /// The (2,2) ringdown, fitted from the shipped samples, tends to the remnant's Kerr (2,2,0) quasi-normal mode
-/// as the fit starts later (overtones die off): within 1.2e-3 from 25 M after the peak, closer than from 15 M.
+/// (GRKit's own Leaver solver; the import's qnm-package value agrees to 1e-12) as the fit starts later
+/// (overtones die off): within 1.2e-3 from 25 M after the peak, closer than from 15 M.
 #[test]
 fn ringdown_is_the_remnants_kerr_mode() {
     for r in runs() {
-        let q = r.checks.qnm_220;
+        let k = KerrQnm { l: 2, m: 2, n: 0 }.at(r.remnant_chi).unwrap();
+        let q = [k.omega[0] / r.remnant_mass, k.omega[1] / r.remnant_mass];
+        assert!(
+            rel(q, r.checks.qnm_220) < 1e-12,
+            "{}: GRKit vs qnm package",
+            r.id
+        );
         let e15 = rel(r.ringdown_fit(15.0, 70.0), q);
         let e25 = rel(r.ringdown_fit(25.0, 70.0), q);
         assert!(e25 < 1.2e-3 && e25 < 0.5 * e15, "{}: {e15} {e25}", r.id);
