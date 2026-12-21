@@ -43,9 +43,13 @@ Measured on a 4-core cloud x86 box, Node 22 against Rust 1.85 release, same mach
 |---|---|---|---|---|
 | fan GR 1024×768 | 12.0 s | 5.3 s | 1.5 s | identical |
 | fan patch 1024×768 | not timed | | 1.5 s | 1 pixel differs by 1 f32 ulp in one sky colour |
-| orbit GR 640×400 | 27.1 s | 12.8 s | 3.9 s | identical (.bin; .json equal as data) |
+| orbit GR 640×400 | 27.1 s | 12.8 s | 3.9 s | identical (.bin; .json equal as data, measured 17 Dec before the `method` tag was added) |
 | orbit patch 640×400 | not timed | | 3.9 s | identical |
 | slingshot GR 640×400, frames 75–76 | 5.3 s setup + about 10 s a frame | 12.5 s | 3.9 s (1.4 s setup + 1.2 s a frame) | identical .bin and .map |
+
+Since 21 Dec 2026 every meta file also carries a `"method"` object, the `grkit-methods` tag of the lens
+model (exact Schwarzschild, or SRKit's gravity patch tagged approximate); `fan` and `kerr` write one beside the
+frame (`<out>.json`). The Node renderers have no such key.
 
 So the port alone is about 2.2× and four threads add about 3.4×. A full 150-frame slingshot comes to about
 3 minutes here against about 25 minutes in Node: that figure is extrapolated from two frames, not measured.

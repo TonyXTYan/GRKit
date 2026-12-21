@@ -15,6 +15,8 @@ pub enum J {
     A(Vec<J>),
     /// object, in order
     O(Vec<(&'static str, J)>),
+    /// already-serialised JSON, written as it is (e.g. a `grkit-methods` tag)
+    Raw(String),
 }
 
 impl J {
@@ -29,6 +31,7 @@ impl J {
                 out.push('"');
             }
             J::B(b) => out.push_str(if *b { "true" } else { "false" }),
+            J::Raw(s) => out.push_str(s),
             J::A(v) => {
                 out.push('[');
                 for (i, x) in v.iter().enumerate() {

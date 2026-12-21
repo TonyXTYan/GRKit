@@ -74,6 +74,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-methods"
+version = "0.1.0"
+dependencies = [
+ "grkit-match",
+ "grkit-metric",
+ "grkit-schwarzschild",
+ "libm",
+]
+
+[[package]]
 name = "grkit-metric"
 version = "0.1.0"
 dependencies = [
@@ -102,6 +112,7 @@ name = "grkit-render"
 version = "0.1.0"
 dependencies = [
  "grkit-match",
+ "grkit-methods",
  "grkit-metric",
  "grkit-schwarzschild",
  "libm",
