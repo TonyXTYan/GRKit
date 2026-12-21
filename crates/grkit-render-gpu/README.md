@@ -126,3 +126,40 @@ differences sit on the rings next to the shadows and on star edges. Reading: fin
 timing; a final render stays `f64` on the CPU. On a real GPU (Metal fast math) the error is expected to be larger
 (inferred); run `merger-gpu` on the Mac to measure it. llvmpipe's timings (2.9 against 6.0 s on frame 150) say
 nothing about a real GPU.
+
+## Sky maps and views for real-time flight (`merger-map-gpu`, `merger-view-gpu`, `merger-replay-gpu`, 21 Dec 2026)
+
+The same kernel traces sky maps (`grkit_render::merger_map`) for the browser's real-time merger flight. It gained the
+preview's "hug" capture rule (`hug_age`, `hug_scale`: off by default, so `merger-gpu` is unchanged) and a sixth binding,
+`g = ν_obs / ν_emit` for a sky at rest where the ray ended, with the affine rescalings undone. That makes five storage
+buffers, so the device asks for WebGPU's default limit of 8 (wgpu's downlevel default is 4).
+
+`src/merger_view.wgsl` turns maps into a picture for an observer at the map's event with any orientation and any
+velocity `β` relative to the normal observer: each view direction's photon `k' = (1, −d)` is boosted into the normal
+frame, the map is read there (inset first, else cube; bilinear over four texels, captured texels black, directions
+interpolated where the four agree within 3 texel spacings and colours blended where they do not), and the colour is
+shifted by the observer's Doppler factor `1/k⁰` on top of the map's `g` (red/blue tilt keeping luminance, then `g⁴`, as
+demo_GRKit_first_person's `rays.glsl`). Two maps can be blended by colour (rails).
+
+```
+cargo run --release --bin merger-map-gpu -- 64 0,100,180,200,210,237            # GPU maps against f64 maps
+cargo run --release --bin merger-view-gpu -- 320 180 0,180,210 [--beta=x,y,z] [--out=DIR]
+cargo run --release --bin merger-replay-gpu -- trace|view DIR                     # a page's own inputs (see below)
+```
+
+Measured on llvmpipe (Mesa 25.2 on 4 cloud cores, a CPU, not a GPU) at the movie camera, preview settings:
+
+- **Maps, 64² cube** against the `f64` reference: 0 rays of 24 576 end differently at frames 0, 100, 180, 200, 210,
+  237; direction error median 1.2e-5 to 7.6e-5 rad, p99 1.7e-4 to 5.3e-4; within the `f64` preview's own spread from
+  the reference (the error is the tolerance, not `f32`). 110k–280k rays/s.
+- **Map plus view against the `f64` direct reference** (one reference ray per pixel, same colouring), 48² cube and
+  192² inset (50 688 rays), 60° field: 3.1–4.2 % of pixels off by 8 or more levels of 255 and 0.8–1.3 % by 32 or more at
+  1280×720 (frames 0 and 180); at 320×180, 1.4 % and 4.1 % at frame 180 moving at 0.47 c and 0.5 c. The differences are
+  map resolution: the shadow edges and the finest ring structure, which the inset samples at 0.2° per texel.
+- **Timing on llvmpipe**: a 50 688-ray map in 0.45–0.64 s, a 1280×720 view in 57–82 ms. A real GPU's speed is not
+  measured; Tony has not run it on his Mac yet.
+- **The page's packing**: `merger-replay-gpu trace` runs uniforms, tables and momenta that the browser page built
+  (demo_GRKit_first_person `tools/merger-replay.cjs`) through this kernel: 50 688 of 50 688 rays bit-identical to the
+  same rays packed here, momenta within 6e-8 (`f32` rounding). `merger-replay-gpu view` renders a page-built view from
+  the page's decoded rails map: 8.5 % of pixels off by 8 or more levels against the `f64` direct reference at
+  320×180 and 40° moving at 0.3 c (pixels finer than the inset's texels there).

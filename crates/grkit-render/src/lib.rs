@@ -14,6 +14,7 @@ pub mod js;
 pub mod json;
 pub mod kerr;
 pub mod merger;
+pub mod merger_map;
 pub mod method;
 pub mod optics;
 pub mod orbit;
