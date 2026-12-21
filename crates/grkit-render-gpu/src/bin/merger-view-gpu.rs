@@ -1,7 +1,12 @@
 //! End-to-end check of the real-time path: GPU sky maps (preview settings, `f32`) → `merger_view.wgsl` → picture,
 //! against the `f64` direct reference (one reference ray per pixel, same colouring).
 //!
-//! `merger-view-gpu W H FRAMES [--cube=48] [--inset=192] [--focus=14] [--rtol=1e-4] [--beta=x,y,z] [--fov=60] [--out=DIR]`
+//! `merger-view-gpu W H FRAMES [--cube=48] [--inset=192] [--focus=14] [--rtol=1e-4] [--beta=x,y,z] [--fov=60] [--out=DIR]
+//!   [--ss=1,2,4 --refss=4 --cache=DIR]`
+//!
+//! With `--ss`, antialiasing is measured: the reference is traced at `refss`² rays per pixel and box-filtered to
+//! W×H (the pixel's true colour), and the view is drawn at each `ss`² samples per pixel and box-filtered the same
+//! way; both are compared with it (8-bit colours averaged).
 //!
 //! The observer sits at the movie camera's position at each movie frame (comma-separated indices) and looks at the
 //! origin, moving with `beta` relative to the normal observer (default at rest). The inset is centred on the
@@ -22,6 +27,40 @@ fn ppm(img: &[[u8; 3]], w: usize, h: usize) -> Vec<u8> {
         out.extend_from_slice(p);
     }
     out
+}
+
+fn downsample(img: &[[u8; 3]], w: usize, h: usize, s: usize) -> Vec<[u8; 3]> {
+    let mut out = vec![[0u8; 3]; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            let mut acc = [0u32; 3];
+            for j in 0..s {
+                for i in 0..s {
+                    let p = img[(y * s + j) * w * s + x * s + i];
+                    for c in 0..3 {
+                        acc[c] += p[c] as u32;
+                    }
+                }
+            }
+            let n = (s * s) as u32;
+            out[y * w + x] = [0, 1, 2].map(|c| ((acc[c] + n / 2) / n) as u8);
+        }
+    }
+    out
+}
+
+fn shares(a: &[[u8; 3]], b: &[[u8; 3]]) -> [f64; 3] {
+    let mut l = [0usize; 3];
+    for (p, q) in a.iter().zip(b) {
+        let m = (0..3)
+            .map(|c| (p[c] as i32 - q[c] as i32).abs())
+            .max()
+            .unwrap();
+        for (k, t) in [1, 8, 32].iter().enumerate() {
+            l[k] += (m >= *t) as usize;
+        }
+    }
+    l.map(|x| 100.0 * x as f64 / a.len() as f64)
 }
 
 fn main() {
@@ -95,6 +134,59 @@ fn main() {
             inset: &d[nc..],
             inset_g: &g[nc..],
         };
+        if let Some(list) = opt("ss") {
+            let rs: usize = opt("refss").map(|v| v.parse().unwrap()).unwrap_or(4);
+            let ro = Observer::looking([-cam[0], -cam[1], -cam[2]], beta, w * rs, h * rs, fov);
+            // `--cache=DIR` keeps the antialiased reference between runs (it is the slow part).
+            let cached = opt("cache").map(|d| {
+                std::path::PathBuf::from(d)
+                    .join(format!("truth-{k}-{w}x{h}-{rs}-{fov}-{beta:?}.bin"))
+            });
+            let (truth, tr) = match cached.as_ref().and_then(|f| std::fs::read(f).ok()) {
+                Some(b) => (
+                    b.chunks(3).map(|c| [c[0], c[1], c[2]]).collect::<Vec<_>>(),
+                    0.0,
+                ),
+                None => {
+                    let (rhi, tr) =
+                        direct_reference(&scene, ev, &ro, &sky, gain, &Tracing::REFERENCE);
+                    let t = downsample(&rhi, w, h, rs);
+                    if let Some(f) = &cached {
+                        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+                        std::fs::write(f, t.iter().flatten().copied().collect::<Vec<u8>>())
+                            .unwrap();
+                    }
+                    (t, tr)
+                }
+            };
+            println!(
+                "frame {k} t {:.1}: map {} rays {tm:.3} s; f64 reference {rs}×{rs} per pixel {tr:.1} s",
+                times[k],
+                dirs.len()
+            );
+            let (r1, _) = direct_reference(&scene, ev, &obs, &sky, gain, &Tracing::REFERENCE);
+            let e = shares(&r1, &truth);
+            println!(
+                "  f64 reference 1 ray per pixel vs antialiased f64: pixels ≥1 {:.1} %, ≥8 {:.2} %, ≥32 {:.2} %",
+                e[0], e[1], e[2]
+            );
+            for s_ in list.split(',').map(|v| v.parse::<usize>().unwrap()) {
+                let so = Observer::looking([-cam[0], -cam[1], -cam[2]], beta, w * s_, h * s_, fov);
+                let (img, tv) = gpu.view(params(&so, Some(&inset), cres, gain), &mb, None, &sky);
+                let v: Vec<[u8; 3]> = img.iter().map(|p| [p[0], p[1], p[2]]).collect();
+                let v = downsample(&v, w, h, s_);
+                let e = shares(&v, &truth);
+                println!(
+                    "  view {s_}×{s_} per pixel ({}×{}) {tv:.3} s: vs antialiased f64 pixels ≥1 {:.1} %, ≥8 {:.2} %, ≥32 {:.2} %",
+                    w * s_,
+                    h * s_,
+                    e[0],
+                    e[1],
+                    e[2]
+                );
+            }
+            continue;
+        }
         let (img, tv) = gpu.view(params(&obs, Some(&inset), cres, gain), &mb, None, &sky);
         let (r, tr) = direct_reference(&scene, ev, &obs, &sky, gain, &Tracing::REFERENCE);
         let (mut l1, mut l8, mut l32) = (0, 0, 0);
