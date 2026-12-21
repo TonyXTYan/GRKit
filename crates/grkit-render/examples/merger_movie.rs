@@ -86,8 +86,12 @@ fn main() {
     js.push_str("\"frames\":[");
     let t0 = std::time::Instant::now();
     for (k, &tc) in times.iter().enumerate() {
-        let f = render(&scene, &cam, tc, &sky, 150.0);
-        std::fs::write(out.join(format!("frames/f{k:04}.ppm")), ppm(&f, w, h, 1.0)).unwrap();
+        // Frames already on disk (an interrupted run) are kept, so a rerun resumes.
+        let path = out.join(format!("frames/f{k:04}.ppm"));
+        if !path.exists() {
+            let f = render(&scene, &cam, tc, &sky, 150.0);
+            std::fs::write(&path, ppm(&f, w, h, 1.0)).unwrap();
+        }
         // The shadows on screen show the holes at the retarded time t − r_cam (light from the holes to the camera).
         let t_ret = tc - r_cam;
         let sep = if t_ret < scene.t_c {
@@ -109,10 +113,9 @@ fn main() {
         }
         write!(
             js,
-            "{{\"t\":{tc:.3},\"t_ret\":{t_ret:.3},\"t_wave\":{:.3},\"regime\":{},\"separation\":{sep:.4},\"captured\":{}}}",
+            "{{\"t\":{tc:.3},\"t_ret\":{t_ret:.3},\"t_wave\":{:.3},\"regime\":{},\"separation\":{sep:.4}}}",
             t_ret - wave_to_sim,
-            scene.regime(t_ret),
-            f.captured
+            scene.regime(t_ret)
         )
         .unwrap();
         eprintln!(
