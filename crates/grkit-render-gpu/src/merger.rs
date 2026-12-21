@@ -41,14 +41,21 @@ struct Params {
     count: u32,
     offset: u32,
     holes: [HoleP; 3],
+    hug_age: f32,
+    hug_scale: f32,
+    _q: [u32; 2],
 }
 
 /// Integration settings of the GPU rays (the CPU uses rtol 1e-6, atol 1e-8, h0 0.5, h_max 20, 20 000 steps).
+/// `hug_age` and `hug_margin` are the preview's capture rule (`grkit_render::merger_map::Tracing`); the default
+/// leaves it off, as in the reference.
 #[derive(Clone, Copy, Debug)]
 pub struct GpuOptions {
     pub rtol: f32,
     pub atol: f32,
     pub h_max: f32,
+    pub hug_age: f32,
+    pub hug_margin: f32,
 }
 
 impl Default for GpuOptions {
@@ -57,14 +64,33 @@ impl Default for GpuOptions {
             rtol: 1e-6,
             atol: 1e-8,
             h_max: 20.0,
+            hug_age: 3.0e38,
+            hug_margin: 2.0,
         }
     }
 }
 
+impl GpuOptions {
+    /// The real-time preview's setting, as `Tracing::PREVIEW` on the CPU.
+    pub fn preview() -> Self {
+        let t = grkit_render::merger_map::Tracing::PREVIEW;
+        GpuOptions {
+            rtol: t.rtol as f32,
+            atol: t.atol as f32,
+            h_max: t.h_max as f32,
+            hug_age: t.hug_age as f32,
+            hug_margin: t.hug_margin as f32,
+        }
+    }
+}
+
+/// GPU rays: `[dx, dy, dz, fate]`, accepted steps, `g`, and the GPU seconds (upload to read-back).
+pub type GpuRays = (Vec<[f32; 4]>, Vec<u32>, Vec<f32>, f64);
+
 /// The GPU and the compiled merger kernel.
 pub struct MergerGpu {
-    device: wgpu::Device,
-    queue: wgpu::Queue,
+    pub(crate) device: wgpu::Device,
+    pub(crate) queue: wgpu::Queue,
     pipeline: wgpu::ComputePipeline,
     layout: wgpu::BindGroupLayout,
     /// adapter name and backend, for reports
@@ -139,7 +165,11 @@ impl MergerGpu {
                     &wgpu::DeviceDescriptor {
                         label: None,
                         required_features: wgpu::Features::empty(),
-                        required_limits: wgpu::Limits::downlevel_defaults(),
+                        // Five storage buffers: WebGPU's default limit is 8, wgpu's downlevel default 4.
+                        required_limits: wgpu::Limits {
+                            max_storage_buffers_per_shader_stage: 8,
+                            ..wgpu::Limits::downlevel_defaults()
+                        },
                         memory_hints: wgpu::MemoryHints::Performance,
                     },
                     None,
@@ -160,6 +190,7 @@ impl MergerGpu {
                     entry(2, B::Storage { read_only: true }),
                     entry(3, B::Storage { read_only: false }),
                     entry(4, B::Storage { read_only: false }),
+                    entry(5, B::Storage { read_only: false }),
                 ],
             });
             let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -195,8 +226,23 @@ impl MergerGpu {
         r_sky: f64,
         opt: GpuOptions,
     ) -> (Vec<[f32; 4]>, Vec<u32>, f64) {
-        let n = (cam.w * cam.h) as u32;
-        let p0: Vec<[f32; 4]> = initial_momenta(scene, cam, t_cam)
+        let p0 = initial_momenta(scene, cam, t_cam);
+        let (d, s, _, secs) = self.trace(scene, t_cam, cam.pos, &p0, r_sky, opt);
+        (d, s, secs)
+    }
+
+    /// Trace rays from the event `(t_cam, pos)` with initial covariant momenta `p0` (as `initial_momenta` or
+    /// `grkit_render::merger_map::map_momenta` give them).
+    pub fn trace(
+        &self,
+        scene: &Scene,
+        t_cam: f64,
+        pos: [f64; 3],
+        p0: &[[f64; 4]],
+        r_sky: f64,
+        opt: GpuOptions,
+    ) -> GpuRays {
+        let p0: Vec<[f32; 4]> = p0
             .iter()
             .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32, p[3] as f32])
             .collect();
@@ -230,7 +276,7 @@ impl MergerGpu {
             tbl.push(0.0);
         }
         let base = Params {
-            x0: [0.0, cam.pos[0] as f32, cam.pos[1] as f32, cam.pos[2] as f32],
+            x0: [0.0, pos[0] as f32, pos[1] as f32, pos[2] as f32],
             t_c: (scene.t_c - t_cam) as f32,
             blend: scene.blend as f32,
             t_split: (scene.t_c + 0.5 * scene.blend - t_cam) as f32,
@@ -244,18 +290,33 @@ impl MergerGpu {
             count: 0,
             offset: 0,
             holes,
+            hug_age: opt.hug_age,
+            hug_scale: (opt.hug_margin as f64 / CAPTURE_MARGIN) as f32,
+            _q: [0; 2],
         };
+        self.dispatch(base, &tbl, &p0)
+    }
+
+    /// Trace with uniforms as raw bytes (`Params` of `merger.wgsl`, 176 bytes; `count` and `offset` are set per
+    /// dispatch), a table and initial momenta, all as a caller such as the browser page built them.
+    pub fn trace_raw(&self, params: &[u8], tbl: &[f32], p0: &[[f32; 4]]) -> GpuRays {
+        let base: Params = *bytemuck::from_bytes(params);
+        self.dispatch(base, tbl, p0)
+    }
+
+    fn dispatch(&self, base: Params, tbl: &[f32], p0: &[[f32; 4]]) -> GpuRays {
+        let n = p0.len() as u32;
         let t0 = Instant::now();
         use wgpu::util::DeviceExt;
         let d = &self.device;
         let tb = d.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
-            contents: bytemuck::cast_slice(&tbl),
+            contents: bytemuck::cast_slice(tbl),
             usage: wgpu::BufferUsages::STORAGE,
         });
         let pb = d.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
-            contents: bytemuck::cast_slice(&p0),
+            contents: bytemuck::cast_slice(p0),
             usage: wgpu::BufferUsages::STORAGE,
         });
         let mk = |bytes: u64, usage| {
@@ -269,6 +330,8 @@ impl MergerGpu {
         use wgpu::BufferUsages as U;
         let od = mk(n as u64 * 16, U::STORAGE | U::COPY_SRC);
         let os = mk(n as u64 * 4, U::STORAGE | U::COPY_SRC);
+        let og = mk(n as u64 * 4, U::STORAGE | U::COPY_SRC);
+        let rg = mk(n as u64 * 4, U::MAP_READ | U::COPY_DST);
         let rd = mk(n as u64 * 16, U::MAP_READ | U::COPY_DST);
         let rs = mk(n as u64 * 4, U::MAP_READ | U::COPY_DST);
         let mut off = 0u32;
@@ -308,6 +371,10 @@ impl MergerGpu {
                         binding: 4,
                         resource: os.as_entire_binding(),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: og.as_entire_binding(),
+                    },
                 ],
             });
             let mut enc = d.create_command_encoder(&Default::default());
@@ -323,17 +390,21 @@ impl MergerGpu {
         let mut enc = d.create_command_encoder(&Default::default());
         enc.copy_buffer_to_buffer(&od, 0, &rd, 0, n as u64 * 16);
         enc.copy_buffer_to_buffer(&os, 0, &rs, 0, n as u64 * 4);
+        enc.copy_buffer_to_buffer(&og, 0, &rg, 0, n as u64 * 4);
         self.queue.submit([enc.finish()]);
-        let (sd, ss) = (rd.slice(..), rs.slice(..));
+        let (sd, ss, sg) = (rd.slice(..), rs.slice(..), rg.slice(..));
         sd.map_async(wgpu::MapMode::Read, |r| r.unwrap());
         ss.map_async(wgpu::MapMode::Read, |r| r.unwrap());
+        sg.map_async(wgpu::MapMode::Read, |r| r.unwrap());
         d.poll(wgpu::Maintain::Wait);
         let secs = t0.elapsed().as_secs_f64();
         let dirs: Vec<[f32; 4]> = bytemuck::cast_slice(&sd.get_mapped_range()).to_vec();
         let steps: Vec<u32> = bytemuck::cast_slice(&ss.get_mapped_range()).to_vec();
+        let g: Vec<f32> = bytemuck::cast_slice(&sg.get_mapped_range()).to_vec();
         rd.unmap();
         rs.unmap();
-        (dirs, steps, secs)
+        rg.unmap();
+        (dirs, steps, g, secs)
     }
 }
 

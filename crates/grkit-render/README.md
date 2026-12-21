@@ -323,3 +323,46 @@ those cheaper means changing when a ray is called captured, which changes pixels
 `merger_frames` renders chosen frames (`fast` or `reference`), writes PPM and raw `f32` frames for `cmp`, and prints
 the time and ray statistics of each. The GPU preview of the same rays is in `crates/grkit-render-gpu`
 (`merger-gpu`).
+
+## Sky maps for real-time flight (`merger_map`, 21 Dec 2026)
+
+Tony asked for the merger to be flown around in real time (21 Dec 2026, "can we make the rendering in real time? so we
+can build something similar to demo_GRKit_first_person where players can fly around the merging black hole?", then
+"Start building both in your cloud"). The movie traces one ray per pixel per frame; a flight cannot. So a **sky map** is
+traced once per event `(t, x)`: for each direction around the event's normal observer, how the backward ray ended
+(captured or sky), the sky direction and `g = ν_obs / ν_emit` for a sky at rest. Looking around and changing speed at
+that event need no new rays: a rotation picks other directions, and a boost is an exact Lorentz aberration and Doppler
+factor of the map (the browser's shader, `crates/grkit-render-gpu/src/merger_view.wgsl`). Only moving through spacetime
+needs a new map.
+
+- **Observer.** The normal (Eulerian) observer of the `t = const` slice, `n^μ = −g^{μν} ∂_ν t / √(−g^{tt})`, with a
+  spatial triad by Gram–Schmidt from `∂_x, ∂_y, ∂_z`. It exists wherever the slice is spacelike, which in Kerr–Schild
+  slicing is everywhere outside the holes; the static observer the movie uses fails in an ergoregion. Tested
+  orthonormal and normal to the slice in every regime (`tests/merger_map.rs`).
+- **Directions.** A coarse cube (`6 res²`, faces as `cube_dir`) and a finer gnomonic inset (`Inset`) centred on the
+  binary's centre of mass, covering 14 M around it (`atan(14 M / distance)`, 19.3° from 40 M). Away from the binary the
+  deflection field is smooth and the shader interpolates directions between texels; the inset resolves the shadows and
+  rings.
+- **Settings.** `Tracing::REFERENCE` is the movie's (rtol 1e-6, capture at 1.08 √(r₊² + a²) or 300 M of age) and stays
+  the reference. `Tracing::PREVIEW` is the real-time preview's: rtol 1e-4 and a "hug" rule, captured once older than
+  80 M and within 2 √(r₊² + a²) of a hole. Both change pixels next to the shadows. The movie (`render`,
+  `render_reference`) is unchanged.
+- `merger_maps compare` measures the two against each other, `merger_maps rails` bakes reference maps along the movie
+  camera's path, `merger_maps scene` writes the orbit tables for the browser and `merger_maps probe` the metric,
+  tetrad and momenta at a few events for the browser's port of the metric to check itself against.
+
+Measured on the 4-core cloud Xeon (rough), 64² cube at the movie camera (full sphere, so most rays leave quickly):
+
+| frame (regime) | reference steps/ray (max) | preview steps/ray (max) | fate differs | angle median | p99 | max |
+|---|---|---|---|---|---|---|
+| 0 (inspiral) | 13.1 (401) | 10.5 (69) | 0 | 1.4e-5 | 2.1e-4 | 1.1e-2 |
+| 180 (band) | 32.2 (938) | 12.8 (55) | 1 of 24 576 | 3.2e-5 | 5.4e-4 | 0.38 |
+| 200 (band) | 28.9 (923) | 11.3 (52) | 0 | 7.3e-5 | 4.7e-4 | 1.5 |
+| 237 (remnant) | 13.5 (76) | 10.4 (36) | 0 | 3.6e-5 | 3.9e-4 | 1.1e-2 |
+
+Angles in radians over rays that reach the sky in both. The largest errors are single rays on the photon rings, where a
+tiny change of the step sequence sends a ray round the hole once more or once less. On the movie camera's 224×126 view
+at 112×63 the preview changed 0.2–2.6 % of pixels by 8 or more levels of 255 (the hug rule alone at most 0.04 %).
+
+Rails: 80 reference maps (every third movie frame), 48² cube and 192² inset over ±19.3°, 50 688 rays each, 4.05 M
+rays in 497 s (8 150 rays/s, 60 steps a ray: the inset looks straight at the holes).

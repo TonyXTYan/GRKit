@@ -32,6 +32,12 @@ struct Params {
     count: u32,
     offset: u32,
     holes: array<HoleP, 3>,
+    // Preview "hug" rule: a ray older than hug_age and within hug_scale × cap of a hole is called captured
+    // (hug_age ≥ 1e30: off, the reference rule).
+    hug_age: f32,
+    hug_scale: f32,
+    _q0: u32,
+    _q1: u32,
 }
 
 @group(0) @binding(0) var<uniform> P: Params;
@@ -39,6 +45,8 @@ struct Params {
 @group(0) @binding(2) var<storage, read> p0: array<vec4<f32>>;
 @group(0) @binding(3) var<storage, read_write> out_dir: array<vec4<f32>>;
 @group(0) @binding(4) var<storage, read_write> out_steps: array<u32>;
+// g = ν_observed / ν_emitted for a sky emitter at rest where the ray ended (0 unless it reached the sky).
+@group(0) @binding(5) var<storage, read_write> out_g: array<f32>;
 
 struct J {
     v: f32,
@@ -298,7 +306,7 @@ fn rhs(y: array<f32, 8>) -> array<f32, 8> {
     return array<f32, 8>(u.x, u.y, u.z, u.w, f.x, f.y, f.z, f.w);
 }
 
-fn near_a_hole(y: array<f32, 8>) -> bool {
+fn near_a_hole(y: array<f32, 8>, scale: f32) -> bool {
     var first = 0u;
     var last = 1u;
     if (y[0] >= P.t_split) {
@@ -312,7 +320,8 @@ fn near_a_hole(y: array<f32, 8>) -> bool {
         let dx = y[1] - st[0].v;
         let dy = y[2] - st[1].v;
         let dz = y[3];
-        if (dx * dx + dy * dy + dz * dz < hp.cap * hp.cap) {
+        let cap = hp.cap * scale;
+        if (dx * dx + dy * dy + dz * dz < cap * cap) {
             return true;
         }
     }
@@ -337,6 +346,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // f32 (the f64 CPU only reaches 1e308). p → p/s with λ → sλ is the same null geodesic, so the momentum is
     // rescaled when it grows past 1e4 and the step sizes (and h_max) scaled to match.
     var hmax = P.h_max;
+    // Product of the rescalings, so that the true momentum is p · pscale.
+    var pscale = 1.0;
     loop {
         if (steps >= P.max_steps) { break; }
         for (var s = 1u; s < 7u; s++) {
@@ -384,7 +395,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             y = y5;
             k[0] = k[6];
             steps += 1u;
-            if (near_a_hole(y) || y[0] < -P.max_age) { fate = 1u; break; }
+            if (near_a_hole(y, 1.0) || y[0] < -P.max_age
+                || (y[0] < -P.hug_age && near_a_hole(y, P.hug_scale))) { fate = 1u; break; }
             if (y[1] * y[1] + y[2] * y[2] + y[3] * y[3] > P.r_sky * P.r_sky) { fate = 2u; break; }
             var fac = 5.0;
             if (err > 0.0) { fac = clamp(0.9 * pow(err, -0.2), 0.2, 5.0); }
@@ -392,6 +404,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let pm = max(max(abs(y[4]), abs(y[5])), max(abs(y[6]), abs(y[7])));
             if (pm > 1.0e4) {
                 for (var i = 4u; i < 8u; i++) { y[i] /= pm; }
+                pscale *= pm;
                 h *= pm;
                 hmax *= pm;
                 k[0] = rhs(y);
@@ -402,9 +415,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
     }
     var d = vec3<f32>(0.0);
+    var gr = 0.0;
     if (fate == 2u) {
         let u = raise(y);
         d = normalize(-u.yzw);
+        // A sky emitter at rest measures E = −p_t / √(−g_tt); the observer measured 1.
+        var gm = metric(seed(y));
+        gr = sqrt(max(0.0, -gm[0].v)) / (-y[4] * pscale);
     }
     if (fate == 0u) {
         // Unfinished: report where the ray stopped (relative t and the distance from the origin).
@@ -412,4 +429,5 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     out_dir[ray] = vec4<f32>(d, f32(fate));
     out_steps[ray] = steps;
+    out_g[ray] = gr;
 }
