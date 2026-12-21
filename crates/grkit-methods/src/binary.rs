@@ -38,7 +38,7 @@ use grkit_metric::metric::{kretschmann, ricci, Metric, M4};
 use grkit_metric::real::Real;
 
 /// A hole's prescribed path, as a function of coordinate time t.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Worldline {
     /// `z(t) = z0 + v t`.
     Inertial {
@@ -58,12 +58,72 @@ pub enum Worldline {
         /// Phase φ₀.
         phase: f64,
     },
+    /// A tabulated planar orbit about the origin: `z(t) = f · r(t) (cos Φ(t), sin Φ(t), 0)`, e.g. a post-Newtonian
+    /// inspiral; between samples, the Lagrange cubic through the four nearest (NaN outside the table).
+    Table {
+        /// Coordinate time samples.
+        t: Vec<f64>,
+        /// Separation r(t).
+        r: Vec<f64>,
+        /// Orbital phase Φ(t).
+        phi: Vec<f64>,
+        /// Signed fraction of the separation: −m₂/M for hole 1, +m₁/M for hole 2.
+        f: f64,
+    },
+}
+
+/// Lagrange cubic through the four samples nearest `x`, generic over the scalar (value and derivative), so that
+/// dual numbers carry derivatives through a tabulated worldline. NaN outside the table.
+pub fn lagrange4<T: Real>(xs: &[f64], ys: &[f64], x: T) -> (T, T) {
+    let n = xs.len();
+    let xv = x.val();
+    if n < 4 || !(xv >= xs[0] && xv <= xs[n - 1]) {
+        return (T::cst(f64::NAN), T::cst(f64::NAN));
+    }
+    let j = xs.partition_point(|&v| v < xv);
+    let i = j.saturating_sub(2).min(n - 4);
+    let (mut v, mut d) = (T::cst(0.0), T::cst(0.0));
+    for a in 0..4 {
+        let mut l = T::cst(1.0);
+        let mut dl = T::cst(0.0);
+        for b in 0..4 {
+            if a == b {
+                continue;
+            }
+            let den = 1.0 / (xs[i + a] - xs[i + b]);
+            let fac = (x - T::cst(xs[i + b])) * T::cst(den);
+            dl = dl * fac + l * T::cst(den);
+            l = l * fac;
+        }
+        v = v + T::cst(ys[i + a]) * l;
+        d = d + T::cst(ys[i + a]) * dl;
+    }
+    (v, d)
 }
 
 impl Worldline {
     /// Position and coordinate velocity at coordinate time `t`.
     pub fn state<T: Real>(&self, t: T) -> ([T; 3], [T; 3]) {
         match *self {
+            Worldline::Table {
+                t: ref ts,
+                ref r,
+                ref phi,
+                f,
+            } => {
+                let (rr, dr) = lagrange4(ts, r, t);
+                let (p, dp) = lagrange4(ts, phi, t);
+                let (c, s) = (p.cos(), p.sin());
+                let ff = T::cst(f);
+                (
+                    [ff * rr * c, ff * rr * s, T::cst(0.0)],
+                    [
+                        ff * (dr * c - rr * s * dp),
+                        ff * (dr * s + rr * c * dp),
+                        T::cst(0.0),
+                    ],
+                )
+            }
             Worldline::Inertial { z0, v } => {
                 let p = [
                     T::cst(z0[0]) + T::cst(v[0]) * t,
@@ -96,7 +156,7 @@ impl Worldline {
 }
 
 /// One hole: mass, spin (along its rest frame's z axis) and path.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Hole {
     /// Mass m (a length).
     pub m: f64,
@@ -212,6 +272,33 @@ impl SuperposedKerrSchild {
                 m: m2,
                 a: a2,
                 path: circ(separation * m1 / mt, phase),
+            },
+        ])
+    }
+
+    /// Two holes on a post-Newtonian inspiral (`crate::pn`): separation `model.separation(x)` (harmonic
+    /// coordinates, 2PN) and phase Φ from the integrated orbit, time shifted by `t_shift` (metric time = orbit time +
+    /// t_shift); spins along +z. The orbit table ends where the PN integration ended.
+    pub fn pn_pair(model: &crate::pn::TaylorT4, orbit: &crate::pn::Inspiral, t_shift: f64) -> Self {
+        let mt = model.m1 + model.m2;
+        let t: Vec<f64> = orbit.t.iter().map(|v| v + t_shift).collect();
+        let r: Vec<f64> = orbit.x.iter().map(|&x| model.separation(x)).collect();
+        let table = |f: f64| Worldline::Table {
+            t: t.clone(),
+            r: r.clone(),
+            phi: orbit.phi.clone(),
+            f,
+        };
+        Self::new(vec![
+            Hole {
+                m: model.m1,
+                a: model.chi1 * model.m1,
+                path: table(-model.m2 / mt),
+            },
+            Hole {
+                m: model.m2,
+                a: model.chi2 * model.m2,
+                path: table(model.m1 / mt),
             },
         ])
     }
