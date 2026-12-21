@@ -15,12 +15,12 @@ Status (21 Dec 2026): public, early. All work is on `claude/dev`; `main` holds o
 | `grkit-arrival` | prototype: certified Schwarzschild arrival decisions on SRKit's integer clocks |
 | [`grkit-prec`](crates/grkit-prec/README.md) | number types behind one `Scalar` trait (fast and certified), benchmarked; closed-form Kerr orbits in certified balls |
 | [`grkit-render`](crates/grkit-render/README.md) | CPU frame renderer: the first-person demo's Schwarzschild lens renderers (`fan`, `orbit`, `sling`), byte-identical to the Node originals; a Kerr camera by Mino-time closed forms (any spin and inclination, moving camera), its quadrature batched for SIMD and bit-identical to scalar; per-pixel redshift `g` and brightness (thin Keplerian Page–Thorne disc, bolometric `g⁴` or blackbody at `gT`) |
-| [`grkit-methods`](crates/grkit-methods/README.md) | one interface for exact, approximate and data methods, each tagged with its domain and predicted error ([docs/methods.md](docs/methods.md)): exact Schwarzschild and Kerr, Born, the SR gravity patch, the thin-lens ring, and two holes by superposed boosted Kerr–Schild metrics (approximate); renderer meta files carry the active method's tag |
+| [`grkit-methods`](crates/grkit-methods/README.md) | one interface for exact, approximate and data methods, each tagged with its domain and predicted error ([docs/methods.md](docs/methods.md)): exact Schwarzschild and Kerr, Born, the SR gravity patch, the thin-lens ring, and two holes by superposed boosted Kerr–Schild metrics (approximate); two SXS numerical-relativity runs as data (CC-BY 4.0); renderer meta files carry the active method's tag |
 | [`grkit-render-gpu`](crates/grkit-render-gpu/README.md) | the Kerr rays in WGSL, `f32`; outside the workspace and CI. Measured on a software adapter (llvmpipe) only: direct image within about 2.5e-5 rad, order 2 about 1.2e-3, order ≥ 3 up to 0.2 rad, so previews only; no redshift |
 
 The Schwarzschild renderers are unchanged by the redshift work; for a shaded Schwarzschild picture use `grkit-render kerr 0 …`.
 
-Also here: `site/` (the Pages site and `render.sh`, which re-renders its Kerr pictures), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), and `srkit/` (SRKit as a git submodule).
+Also here: `tools/sxs/` (the SXS import script), `site/` (the Pages site and `render.sh`, which re-renders its Kerr pictures), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), and `srkit/` (SRKit as a git submodule).
 
 ## Build and test
 

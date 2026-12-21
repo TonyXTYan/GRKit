@@ -100,6 +100,7 @@ impl Method for Schwarzschild {
             error: "rounding, about 1e-15 relative (grkit-schwarzschild tests); quadrature with the π taken out for b ≥ 20 M",
             reference: "Darwin 1959; Chandrasekhar 1983 §20; Carlson R_F (DLMF 19.29.4)",
             params: vec![("m", self.m())],
+            source: None,
         }
     }
 }
@@ -144,6 +145,7 @@ impl Method for KerrNewman {
             error: "Dormand-Prince 5(4) at rtol 1e-13 from and to r = 1e8 M: within 2e-11 of 40-digit quadrature (grkit-metric tests)",
             reference: "Bardeen, Press & Teukolsky 1972 (photon orbit); Hamilton's equations for H = ½ g^μν p_μ p_ν",
             params: vec![("m", self.m), ("a", self.a), ("q", self.q)],
+            source: None,
         }
     }
 }
@@ -200,6 +202,7 @@ impl Method for SchwarzschildRing {
             error: "bisection on closed-form sweeps to rounding",
             reference: "grkit-match::einstein_ring",
             params: vec![("m", self.m)],
+            source: None,
         }
     }
 }
@@ -274,6 +277,7 @@ impl Method for Born {
                 ("b_min_prograde", self.b_min(true)),
                 ("b_min_retrograde", self.b_min(false)),
             ],
+            source: None,
         }
     }
 }
@@ -336,6 +340,7 @@ impl Method for SrPatch {
             error: "(patch − exact)/exact ≈ −(7π/16)·M/b",
             reference: "grkit-match crate docs (derivation); SRKit srkit-gravity",
             params: vec![("m", self.m), ("tol", self.tol), ("b_min", self.b_min())],
+            source: None,
         }
     }
 }
@@ -405,6 +410,7 @@ impl Method for ThinLensRing {
                 ("tol", self.tol),
                 ("rho_min", self.rho_min()),
             ],
+            source: None,
         }
     }
 }
