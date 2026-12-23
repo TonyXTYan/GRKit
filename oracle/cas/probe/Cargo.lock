@@ -78,6 +78,7 @@ name = "grkit-prec"
 version = "0.1.0"
 dependencies = [
  "bnum",
+ "grkit-metric",
  "libm",
 ]
 
