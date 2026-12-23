@@ -26,6 +26,7 @@
 #![allow(clippy::needless_range_loop, clippy::neg_cmp_op_on_partial_ord)]
 
 pub mod circular;
+mod dop853;
 pub mod geodesic;
 pub mod kerr_newman;
 pub mod kerr_schild;
