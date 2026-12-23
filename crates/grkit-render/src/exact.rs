@@ -175,8 +175,7 @@ pub struct SweepTable {
 
 /// Smallest `θ − edge` the table starts at: 10⁻¹³, doubled until the closed form says the ray escapes (at the
 /// edge itself the f64 impact parameter can land on either side). A hole's log-stretched table clamps below it.
-/// Returns NaN if no ray in `(edge, theta_max]` escapes (e.g. observer inside the photon sphere, where
-/// `Schwarzschild::launch` does not apply).
+/// Returns NaN if no ray in `(edge, theta_max]` escapes (e.g. an observer at or inside the horizon or surface).
 fn first_gap(ex: &Exact, edge: f64, theta_max: f64) -> f64 {
     let span = theta_max - edge;
     if !(span > 0.0 && span.is_finite()) {
