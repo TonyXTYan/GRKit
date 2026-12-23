@@ -33,10 +33,10 @@ GRKit	grkit-methods/sxs.rs	data_dir cubic4 at hdot2 centre load shipped mode str
 GRKit	grkit-metric/circular.rs	omega norm_n energy_momentum photon_impact bisect	proved	circular_omega circular_E_L srkit:bisect_bracket	any stationary metric with an axis; over the reals
 GRKit	grkit-metric/circular.rs	photon_orbit isco static_photon_sphere (outside_from)	part	run_spec static_photon photon_condition physlib:GR.stable_iff	grkit-num's root: a sign change stays in the bracket; that it is the orbit wanted is proved for the closed forms only
 GRKit	grkit-metric/circular.rs	de_dr	proved	dual_ring dual_div dual_functions	by dual numbers
-GRKit	grkit-metric/geodesic.rs	trace trace_wide equatorial_deflection	open		conserved quantities along the flow
+GRKit	grkit-metric/geodesic.rs	trace trace_high_order trace_wide equatorial_deflection	open		conserved quantities along the flow
 GRKit	grkit-metric/kerr_newman.rs	new kerr energy lz	plumbing		
 GRKit	grkit-metric/kerr_newman.rs	delta horizons horizons_in ergosurface photon_orbit_kerr photon_orbit_residual isco_kerr circular_energy_kerr carter radial_potential polar_potential mino_rhs spherical_photon_constants shadow_point	proved	srkit:horizons srkit:ergosurface inverse srkit:photon_orbit photon_residual srkit:isco_eq srkit:kepler_E_L separation potentials carter_conserved mino_t_phi spherical_photon shadow_beta	over the reals
-GRKit	grkit-metric/kerr_newman.rs	integrate_mino	open		
+GRKit	grkit-metric/kerr_newman.rs	integrate_mino integrate_mino_high_order	open		
 GRKit	grkit-metric/kerr_schild.rs	new kerr boyer_lindquist	plumbing		
 GRKit	grkit-metric/kerr_schild.rs	radius	proved	kerrSchild_radius	over the reals
 GRKit	grkit-metric/kerr_schild.rs	lz bl_to_ks	proved	Gaps.bl_to_ks_metric Gaps.lz_eq	over the reals
@@ -44,6 +44,7 @@ GRKit	grkit-metric/metric.rs	det inverse metric_derivatives christoffel norm_cov
 GRKit	grkit-metric/metric.rs	metric_jet geodesic_rhs_jet	part	norm_conserved dual_ring	the same maths; the four-slot jet is not written out
 GRKit	grkit-metric/metric.rs	riemann ricci kretschmann	part	christoffel_spec dual_ring dual_functions	the connection and its derivatives; the contractions are the definitions, copied by eye
 GRKit	grkit-metric/ode.rs	integrate	part	dormandPrince_order5 dormandPrince_order4 dormandPrince_fsal	the table's order conditions, not step control
+GRKit	grkit-metric/ode.rs	integrate_high_order	open		DOP853: the table's order conditions and measured order are tested, not proved
 GRKit	grkit-metric/ode.rs	extrapolate	part	srkit:neville srkit:extrapolate_exact	the table (as SRKit's) removes even powers of the substep; that the midpoint rule's error has only those (Gragg), and the choice of steps, are not proved
 GRKit	grkit-metric/real.rs	var*2 constant seed	proved	dual_var dual_ring dual_div dual_functions	over the reals
 GRKit	grkit-metric/spherical.rs	new*3	plumbing		

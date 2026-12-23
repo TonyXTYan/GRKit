@@ -1,0 +1,469 @@
+case,method,rtol,evals,steps,error,ms
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-3,19849,2242,1.021e2,1.3853
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-4,30571,3715,6.377e0,2.2228
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-5,52147,6181,1.279e-1,4.7746
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-6,76651,9775,8.231e-3,6.9877
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-7,104185,15379,2.079e-3,9.4988
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-8,155323,24458,3.057e-4,13.9731
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-9,240871,38967,3.612e-5,19.6649
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-10,376855,62003,3.891e-6,27.8012
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-11,594877,98586,3.966e-7,43.7007
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-12,941131,156606,3.983e-8,69.6689
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-13,1492693,248624,3.971e-9,110.4206
+Kerr r 6 to 10 a 0.9; Mino time,Dormand-Prince 5(4),1e-14,2366971,394473,4.393e-10,179.3781
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-3,17017,1112,1.263e1,1.1055
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-4,25669,1563,3.799e0,1.6611
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-5,33733,2168,3.774e-2,2.2199
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-6,46513,2838,7.962e-3,3.0762
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-7,67369,4021,3.850e-4,4.4962
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-8,85201,5331,2.012e-5,5.6290
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-9,109213,7097,1.492e-6,7.2727
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-10,137857,9398,8.535e-8,9.0774
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-11,177181,12486,7.213e-9,11.7553
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-12,223897,16537,3.286e-10,14.8905
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-13,287845,21967,5.104e-11,19.0844
+Kerr r 6 to 10 a 0.9; Mino time,DOP853,1e-14,374821,29211,4.655e-11,24.8144
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-3,21749,1153,3.930e0,1.7965
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-4,32583,1487,6.326e-1,2.7398
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-5,41705,1909,5.240e-2,3.6018
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-6,48648,2372,4.465e-3,4.1324
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-7,57075,2999,7.534e-4,4.8198
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-8,73319,3868,3.241e-5,6.2716
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-9,95964,4943,2.593e-6,8.2656
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-10,119863,6342,2.046e-7,10.2520
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-11,150994,8133,1.156e-8,13.1794
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-12,191319,10403,1.132e-10,16.4076
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-13,241215,13439,5.932e-11,20.7727
+Kerr r 6 to 10 a 0.9; Mino time,Verner 9(8),1e-14,772506,39410,3.100e-11,66.4170
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-3,20725,2485,3.358e2,4.3462
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-4,37945,4941,1.264e1,7.9908
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-5,58495,8084,6.975e-2,12.1883
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-6,88297,12899,2.180e-2,18.6820
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-7,130105,20480,3.423e-3,27.4225
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-8,200455,32628,4.287e-4,42.2983
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-9,316267,51980,4.593e-5,66.8331
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-10,498943,82638,4.688e-6,105.3039
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-11,789235,131263,4.709e-7,167.9992
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-12,1250197,208366,4.701e-8,264.3321
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-13,1983727,330621,4.692e-9,418.6048
+Kerr r 6 to 10 a 0.9; proper time,Dormand-Prince 5(4),1e-14,3146275,524379,3.156e-10,669.7962
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-3,27877,1660,5.067e1,5.5618
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-4,34177,2124,8.513e-1,6.8048
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-5,44173,2731,2.849e-1,8.9106
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-6,59701,3653,1.943e-2,12.1218
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-7,76105,4818,1.740e-3,15.2944
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-8,99241,6342,3.589e-4,19.9927
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-9,127981,8295,4.775e-5,25.7819
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-10,165793,10905,5.552e-6,33.8611
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-11,213301,14351,6.152e-7,45.5515
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-12,273241,18936,5.997e-8,55.9431
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-13,341329,24978,5.780e-9,67.9041
+Kerr r 6 to 10 a 0.9; proper time,DOP853,1e-14,424213,33029,4.650e-10,84.8179
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-3,41173,1782,7.415e0,8.3960
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-4,48313,2142,5.284e-1,10.3574
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-5,55998,2627,2.918e-3,11.5460
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-6,70015,3279,1.229e-2,13.9986
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-7,86049,4103,7.433e-4,16.9341
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-8,104686,5160,3.151e-5,20.5009
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-9,135336,6530,2.318e-7,28.6923
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-10,163352,8236,8.901e-8,41.8366
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-11,203273,10447,2.603e-8,55.3491
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-12,247616,13255,4.726e-9,54.2200
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-13,302478,16892,6.523e-10,63.3522
+Kerr r 6 to 10 a 0.9; proper time,Verner 9(8),1e-14,393454,21993,4.942e-11,79.5582
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-3,45229,5349,9.695e1,3.0163
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-4,19448749,1500000,NaN,1144.8608
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-5,19430137,1500000,NaN,1144.3655
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-6,90433,12516,2.399e-1,7.9178
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-7,129421,19864,3.706e-1,10.9479
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-8,199027,31701,5.120e-2,13.4094
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-9,310549,50512,6.051e-3,28.1020
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-10,488209,80384,6.506e-4,36.3159
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-11,771595,127799,6.668e-5,57.1309
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-12,1220515,202969,6.730e-6,92.1450
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-13,1935529,322194,6.755e-7,147.3205
+Kerr r 5 to 45 a 0.9; Mino time,Dormand-Prince 5(4),1e-14,3068731,511162,7.070e-8,226.8521
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-3,33721,1979,3.888e1,2.2140
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-4,5749,340,NaN,0.3792
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-5,50149,2977,2.753e0,3.3219
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-6,65641,4014,4.382e0,4.3867
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-7,87145,5420,5.628e-2,5.8505
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-8,111649,7170,7.121e-3,7.5133
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-9,141865,9454,7.976e-4,9.5313
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-10,183169,12469,1.060e-4,14.7711
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-11,234961,16474,1.012e-5,18.8259
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-12,294541,21732,1.385e-6,23.5798
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-13,378589,28814,1.123e-7,30.4917
+Kerr r 5 to 45 a 0.9; Mino time,DOP853,1e-14,490633,38295,1.343e-9,39.4450
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-3,43201,1845,5.638e1,5.8216
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-4,48318,2087,3.556e1,6.6752
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-5,60642,2741,2.388e0,8.2183
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-6,74380,3459,5.970e-1,10.2100
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-7,88777,4266,1.743e-1,7.7385
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-8,110738,5392,2.263e-2,9.5915
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-9,129043,6747,3.887e-3,11.1235
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-10,162188,8572,3.119e-4,13.8319
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-11,199365,10919,1.293e-5,17.1873
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-12,249956,13960,3.692e-8,21.2770
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-13,313601,18025,8.941e-8,26.6584
+Kerr r 5 to 45 a 0.9; Mino time,Verner 9(8),1e-14,1113896,57385,7.690e-9,96.7644
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-3,15487,1751,8.170e2,3.3200
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-4,44257,5100,6.927e1,9.4994
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-5,63439,7679,6.878e0,13.4628
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-6,93109,11746,2.396e-1,19.6626
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-7,134827,18262,2.488e-2,28.5385
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-8,192163,28582,2.717e-3,40.9226
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-9,280405,45081,3.355e-4,59.6086
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-10,435319,71579,3.721e-5,92.5935
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-11,685453,113690,3.853e-6,150.8220
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-12,1084285,180495,3.862e-7,238.6695
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-13,1719205,286429,3.867e-8,367.1821
+Kerr r 5 to 45 a 0.9; proper time,Dormand-Prince 5(4),1e-14,2726227,454334,3.463e-9,578.5933
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-3,33181,1954,3.158e2,6.6746
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-4,47845,3011,2.037e1,10.8997
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-5,61897,3817,2.226e1,12.3935
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-6,79861,4725,9.945e-1,16.9410
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-7,102493,6149,1.395e-3,20.6033
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-8,129217,7946,4.711e-6,26.1701
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-9,168313,10375,2.515e-5,34.8262
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-10,216169,13586,2.919e-6,45.2241
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-11,262921,17772,6.032e-7,52.3333
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-12,319753,23362,7.276e-8,63.8799
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-13,408793,30976,6.501e-9,81.7383
+Kerr r 5 to 45 a 0.9; proper time,DOP853,1e-14,523141,41125,5.460e-10,104.3366
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-3,55517,2191,8.548e1,14.1515
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-4,72343,3027,7.649e0,18.2832
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-5,90483,3812,6.715e-1,22.7114
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-6,100475,4324,2.352e-2,25.7564
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-7,112918,5022,3.771e-3,28.6682
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-8,134703,6062,1.167e-4,34.3562
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-9,163845,7499,2.453e-5,41.8018
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-10,202986,9395,5.616e-6,51.2786
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-11,250358,11857,8.410e-7,63.1689
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-12,309051,15050,1.108e-7,78.5648
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-13,372813,19127,1.394e-8,95.8615
+Kerr r 5 to 45 a 0.9; proper time,Verner 9(8),1e-14,436957,24366,1.634e-9,112.2928
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-3,16705,2021,4.931e1,1.2322
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-4,26965,3447,2.521e0,1.9922
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-5,46549,5741,2.483e-2,3.4512
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-6,72007,9200,1.406e-2,5.3398
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-7,97369,14493,2.200e-3,7.2019
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-8,147445,23113,2.618e-4,10.9802
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-9,227683,36832,2.844e-5,17.1986
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-10,356623,58637,2.916e-6,26.4239
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-11,563065,93260,2.923e-7,41.5974
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-12,890641,148169,2.919e-8,65.7240
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-13,1413145,235264,2.895e-9,104.8853
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Dormand-Prince 5(4),1e-14,2241385,373300,3.375e-10,165.8935
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-3,15865,989,4.240e-1,1.0400
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-4,19141,1211,3.565e-1,1.2509
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-5,27757,1757,3.516e-2,1.8207
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-6,38629,2413,5.129e-3,2.5244
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-7,55957,3473,1.239e-4,3.7044
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-8,74053,4624,6.462e-6,4.9248
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-9,93409,6137,5.070e-7,6.1601
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-10,118033,8132,4.410e-8,7.8299
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-11,149461,10776,3.333e-9,13.1437
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-12,192637,14305,2.900e-10,16.3564
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-13,248209,19015,2.120e-11,21.2186
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,DOP853,1e-14,324037,25284,7.277e-11,28.0039
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-3,22917,1091,4.796e-1,3.1818
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-4,27047,1336,7.588e-2,3.7380
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-5,35846,1750,2.752e-3,4.9387
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-6,41900,2134,1.636e-4,5.8131
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-7,53676,2750,5.112e-5,7.6701
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-8,67366,3495,2.592e-6,9.6584
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-9,84075,4424,1.639e-7,12.1641
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-10,104325,5624,1.721e-8,15.1706
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-11,130368,7187,2.950e-9,18.7909
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-12,169119,9278,5.094e-10,24.9813
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-13,257556,13865,9.025e-11,38.5277
+Kerr r 12 to 18 a 0.6 retrograde; Mino time,Verner 9(8),1e-14,2469346,126105,1.581e-11,363.4147
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-3,17935,2174,2.335e2,5.7078
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-4,29905,4004,4.535e0,9.4276
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-5,45709,6547,1.951e-1,9.6698
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-6,67843,10515,3.588e-2,14.4372
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-7,107683,16870,4.540e-3,24.2643
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-8,166129,26879,4.894e-4,36.4022
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-9,260761,42803,4.982e-5,56.4210
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-10,411385,68062,4.994e-6,87.3713
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-11,650281,108121,4.986e-7,137.0310
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-12,1029883,171647,4.972e-8,218.3125
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-13,1634287,272381,4.896e-9,349.3152
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Dormand-Prince 5(4),1e-14,2592193,432032,5.256e-10,545.2869
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-3,20725,1282,5.600e1,4.1559
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-4,25357,1601,2.206e1,5.0540
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-5,33721,2146,5.692e-1,6.8526
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-6,44485,2804,6.279e-3,8.8630
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-7,58477,3727,1.072e-3,11.6657
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-8,76633,4928,2.244e-4,15.6244
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-9,100117,6500,1.177e-5,32.9805
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-10,130585,8585,1.203e-6,42.7387
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-11,167053,11331,1.022e-7,55.1085
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-12,211681,14965,1.160e-8,71.2520
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-13,261565,19762,1.539e-9,88.8751
+Kerr r 12 to 18 a 0.6 retrograde; proper time,DOP853,1e-14,334273,26248,1.414e-10,113.6715
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-3,31458,1382,2.675e0,14.0089
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-4,35562,1616,3.767e-1,15.6408
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-5,45493,2022,4.665e-2,19.3526
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-6,55201,2550,3.601e-3,24.0114
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-7,69726,3170,3.433e-4,30.2693
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-8,83103,3977,1.832e-5,37.3736
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-9,102197,4996,1.378e-7,45.0145
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-10,124094,6298,2.081e-7,51.6602
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-11,151499,7963,3.351e-8,64.7727
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-12,184825,10134,4.436e-9,79.9043
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-13,226224,12953,5.309e-10,97.5010
+Kerr r 12 to 18 a 0.6 retrograde; proper time,Verner 9(8),1e-14,302320,17064,6.967e-11,128.1513
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-3,9907,1398,2.968e0,0.8745
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-4,17815,2402,7.889e-2,1.6061
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-5,30649,3998,2.725e-2,2.8777
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-6,50389,6494,3.928e-3,5.0583
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-7,69739,10294,4.911e-4,6.7146
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-8,106207,16483,5.265e-5,10.5798
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-9,164809,26344,5.383e-6,16.4999
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-10,258265,42022,5.399e-7,25.1423
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-11,406657,66903,5.369e-8,38.7302
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-12,642529,106363,5.350e-9,57.5428
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-13,1043467,169746,5.306e-10,79.4235
+Kerr r 100 to 102 a 0.5; Mino time,Dormand-Prince 5(4),1e-14,2133265,305046,5.904e-11,162.2460
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-3,9481,617,8.776e-1,0.6452
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-4,12613,812,3.819e-1,0.9313
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-5,19297,1145,4.139e-3,1.4951
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-6,23605,1467,1.817e-4,1.7625
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-7,31885,2059,2.150e-6,2.3583
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-8,42913,2742,6.858e-6,3.1831
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-9,53617,3623,9.142e-7,4.0287
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-10,68137,4802,4.417e-8,5.6540
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-11,86389,6395,3.072e-9,7.1927
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-12,110593,8511,1.971e-10,9.1625
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-13,144385,11347,2.111e-11,11.2629
+Kerr r 100 to 102 a 0.5; Mino time,DOP853,1e-14,255229,19430,2.277e-12,19.1733
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-3,11745,704,3.013e-1,1.3147
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-4,14710,849,3.948e-2,1.7152
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-5,21826,1125,1.580e-3,1.9245
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-6,27801,1415,2.257e-4,2.3365
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-7,34531,1785,1.795e-5,2.9269
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-8,41558,2242,1.926e-6,3.5715
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-9,51274,2838,2.474e-7,4.4037
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-10,63956,3625,3.081e-8,6.1778
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-11,116220,5999,1.639e-9,10.2533
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-12,2212772,112726,6.201e-12,198.4896
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-13,22302871,1156440,5.870e-11,2031.7985
+Kerr r 100 to 102 a 0.5; Mino time,Verner 9(8),1e-14,28825381,1500000,NaN,4761.2597
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-3,8347,1331,1.731e1,2.8271
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-4,13909,2277,1.279e-1,5.1760
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-5,24469,3797,4.936e-2,10.5343
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-6,41173,6192,6.015e-3,8.6132
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-7,62443,9857,6.601e-4,13.1084
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-8,97657,15718,6.737e-5,20.4896
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-9,152761,25005,6.757e-6,31.9393
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-10,241069,39757,6.744e-7,50.7328
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-11,380479,63131,6.732e-8,81.6171
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-12,601681,100201,6.746e-9,126.3473
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-13,953977,158996,6.736e-10,176.8069
+Kerr r 100 to 102 a 0.5; proper time,Dormand-Prince 5(4),1e-14,1513165,252194,9.929e-11,373.6547
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-3,9565,596,8.889e-1,2.8483
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-4,12013,763,6.829e-1,3.4975
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-5,20293,1131,8.708e-3,5.9799
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-6,23617,1371,5.446e-4,6.8918
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-7,30217,1886,1.476e-4,8.8321
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-8,37921,2446,5.400e-5,11.0799
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-9,49885,3216,5.709e-6,14.1186
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-10,63625,4285,4.643e-7,17.5691
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-11,80989,5673,3.114e-8,22.5901
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-12,105649,7541,1.740e-9,31.5688
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-13,136345,10011,1.314e-10,40.1406
+Kerr r 100 to 102 a 0.5; proper time,DOP853,1e-14,176833,13301,2.570e-11,35.1806
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-3,13886,730,4.029e-1,3.4606
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-4,17085,884,2.937e-2,4.3914
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-5,23787,1136,4.946e-4,9.4394
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-6,30294,1418,3.067e-4,7.9632
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-7,38017,1791,3.116e-5,9.7564
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-8,46828,2262,2.944e-6,12.0597
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-9,54619,2853,4.247e-7,14.2050
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-10,62800,3624,5.287e-8,15.7216
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-11,74449,4653,5.715e-9,18.4136
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-12,96609,6038,5.365e-10,39.4002
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-13,125265,7829,8.514e-11,51.0371
+Kerr r 100 to 102 a 0.5; proper time,Verner 9(8),1e-14,181118,10417,3.127e-11,73.4845
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-3,31231,3722,1.958e2,3.0251
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-4,34417,4247,1.345e1,3.2992
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-5,57619,7181,3.584e0,5.5470
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-6,87673,11497,1.367e-1,8.3759
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-7,118273,18120,2.621e-2,11.4233
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-8,181705,28946,3.676e-3,17.5910
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-9,283177,46143,4.216e-4,27.1461
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-10,445243,73453,4.425e-5,42.5069
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-11,702817,116783,4.492e-6,68.8157
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-12,1114801,185545,4.510e-7,100.8364
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-13,1768627,294546,4.545e-8,135.9547
+Kerr r 3 to 12 a 0.9; Mino time,Dormand-Prince 5(4),1e-14,2804653,467300,4.536e-9,207.9452
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-3,24085,1477,3.504e1,1.5855
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-4,28993,1785,2.214e1,1.8940
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-5,41521,2444,3.729e0,2.7138
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-6,56509,3438,7.654e-3,3.7236
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-7,77125,4698,7.528e-4,5.0381
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-8,98305,6192,3.928e-4,6.6621
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-9,126361,8187,4.847e-5,8.3607
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-10,161581,10810,6.444e-6,11.1921
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-11,205225,14272,6.224e-7,14.7404
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-12,257545,18820,9.075e-8,18.3437
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-13,330529,24954,6.483e-9,22.5320
+Kerr r 3 to 12 a 0.9; Mino time,DOP853,1e-14,426409,33137,1.320e-10,28.9101
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-3,31142,1441,5.306e1,2.6882
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-4,39101,1855,1.231e1,3.3832
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-5,50226,2345,1.381e0,4.2636
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-6,60605,2944,7.699e-2,5.1499
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-7,76156,3720,1.111e-2,6.5560
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-8,92191,4665,7.379e-4,8.0139
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-9,114570,5879,7.341e-5,10.0398
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-10,141275,7429,6.285e-6,12.1211
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-11,174083,9457,3.244e-7,15.0703
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-12,221847,12131,1.785e-8,19.4872
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-13,271135,15534,5.517e-9,23.4812
+Kerr r 3 to 12 a 0.9; Mino time,Verner 9(8),1e-14,477370,25509,1.362e-9,45.1240
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-3,24655,2869,5.887e2,5.2525
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-4,44581,5287,1.474e1,9.5351
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-5,66049,8155,7.063e-1,14.0599
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-6,96379,12662,8.490e-2,20.3519
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-7,140479,19835,9.124e-3,29.7609
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-8,203011,31171,9.524e-4,42.8200
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-9,304957,49337,9.564e-5,64.6093
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-10,475585,78401,9.545e-6,95.7260
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-11,749785,124595,9.502e-7,158.9461
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-12,1188313,197897,9.468e-8,250.1203
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-13,1885045,314113,9.353e-9,458.8932
+Kerr r 3 to 12 a 0.9; proper time,Dormand-Prince 5(4),1e-14,2989999,498314,1.032e-9,820.4956
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-3,34381,2068,2.167e2,10.1208
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-4,45301,2821,2.958e1,13.1693
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-5,58537,3548,3.276e-1,17.2072
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-6,75241,4558,2.230e-2,22.9287
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-7,96937,5976,2.261e-3,27.5053
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-8,124117,7791,2.870e-4,36.9353
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-9,160501,10221,5.049e-5,46.1064
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-10,204565,13428,4.592e-6,60.2441
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-11,257161,17663,4.213e-7,69.3419
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-12,324637,23332,3.790e-8,87.2156
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-13,413845,30908,3.864e-9,111.1182
+Kerr r 3 to 12 a 0.9; proper time,DOP853,1e-14,529285,41028,5.145e-10,142.8961
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-3,53997,2231,3.111e1,19.0658
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-4,68671,2925,7.078e-1,23.9946
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-5,81860,3514,1.032e-1,28.6391
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-6,92978,4102,1.211e-2,32.1438
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-7,108290,4879,1.183e-3,38.3649
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-8,129393,5927,1.314e-4,44.8660
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-9,159054,7373,2.503e-5,55.7395
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-10,194955,9269,3.598e-6,67.4892
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-11,242537,11746,4.230e-7,105.6468
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-12,295806,14930,4.998e-8,118.1625
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-13,350934,18998,5.717e-9,108.0088
+Kerr r 3 to 12 a 0.9; proper time,Verner 9(8),1e-14,443090,24904,6.312e-10,108.1300
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-3,4177,512,1.573e1,0.3912
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-4,6421,840,5.801e-1,0.5992
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-5,10009,1377,1.596e-2,0.9376
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-6,15001,2201,3.528e-3,2.1159
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-7,22639,3508,4.449e-4,3.1988
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-8,34573,5584,4.967e-5,4.8909
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-9,54181,8891,5.102e-6,7.6443
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-10,85429,14139,5.130e-7,12.0787
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-11,135025,22462,5.126e-8,19.0607
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-12,213973,35662,5.121e-9,30.5384
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-13,339553,56592,5.100e-10,32.0915
+Kottler bound orbit; proper time 10000,Dormand-Prince 5(4),1e-14,538591,89765,7.249e-11,50.7381
+Kottler bound orbit; proper time 10000,DOP853,1e-3,4669,294,2.636e0,0.6576
+Kottler bound orbit; proper time 10000,DOP853,1e-4,5821,376,1.062e-1,0.8174
+Kottler bound orbit; proper time 10000,DOP853,1e-5,7669,483,1.465e-1,1.0454
+Kottler bound orbit; proper time 10000,DOP853,1e-6,10021,618,2.554e-3,1.4150
+Kottler bound orbit; proper time 10000,DOP853,1e-7,12997,829,5.438e-5,1.0622
+Kottler bound orbit; proper time 10000,DOP853,1e-8,16729,1084,3.003e-5,1.3626
+Kottler bound orbit; proper time 10000,DOP853,1e-9,21985,1426,2.430e-6,1.8048
+Kottler bound orbit; proper time 10000,DOP853,1e-10,28441,1877,2.457e-7,2.3372
+Kottler bound orbit; proper time 10000,DOP853,1e-11,36745,2472,2.768e-8,3.0205
+Kottler bound orbit; proper time 10000,DOP853,1e-12,46513,3256,3.134e-9,3.8358
+Kottler bound orbit; proper time 10000,DOP853,1e-13,58237,4297,2.702e-10,4.8880
+Kottler bound orbit; proper time 10000,DOP853,1e-14,73285,5692,2.199e-11,6.0557
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-3,7341,320,3.123e-1,0.9984
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-4,8723,382,4.420e-2,1.2485
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-5,10209,458,3.086e-3,1.5191
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-6,12192,566,3.847e-4,1.8048
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-7,14814,698,5.079e-5,2.1471
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-8,18489,878,1.317e-6,2.6672
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-9,22459,1098,8.603e-8,3.2627
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-10,27585,1379,8.746e-9,4.0172
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-11,33825,1739,1.993e-9,5.2416
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-12,41428,2202,4.709e-10,6.0727
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-13,49983,2807,5.639e-11,7.2677
+Kottler bound orbit; proper time 10000,Verner 9(8),1e-14,64567,3666,5.031e-12,9.4109
+Kerr light ray b 10,Dormand-Prince 5(4),1e-3,109,15,3.823e-3,0.0228
+Kerr light ray b 10,Dormand-Prince 5(4),1e-4,151,20,6.922e-5,0.0316
+Kerr light ray b 10,Dormand-Prince 5(4),1e-5,211,27,2.333e-6,0.0439
+Kerr light ray b 10,Dormand-Prince 5(4),1e-6,289,38,2.220e-7,0.0599
+Kerr light ray b 10,Dormand-Prince 5(4),1e-7,385,55,2.253e-8,0.0798
+Kerr light ray b 10,Dormand-Prince 5(4),1e-8,535,83,2.206e-9,0.1116
+Kerr light ray b 10,Dormand-Prince 5(4),1e-9,787,128,1.990e-10,0.1629
+Kerr light ray b 10,Dormand-Prince 5(4),1e-10,1201,199,1.800e-11,0.2483
+Kerr light ray b 10,Dormand-Prince 5(4),1e-11,1903,314,1.587e-12,0.3960
+Kerr light ray b 10,Dormand-Prince 5(4),1e-12,2983,495,1.479e-13,0.6166
+Kerr light ray b 10,Dormand-Prince 5(4),1e-13,4699,782,1.302e-14,0.9943
+Kerr light ray b 10,Dormand-Prince 5(4),1e-14,7435,1239,2.860e-15,1.5661
+Kerr light ray b 10,DOP853,1e-3,181,13,1.450e-3,0.0351
+Kerr light ray b 10,DOP853,1e-4,193,14,5.385e-5,0.0374
+Kerr light ray b 10,DOP853,1e-5,229,16,3.322e-6,0.0444
+Kerr light ray b 10,DOP853,1e-6,265,18,8.615e-8,0.0513
+Kerr light ray b 10,DOP853,1e-7,337,23,5.127e-9,0.0653
+Kerr light ray b 10,DOP853,1e-8,421,28,1.776e-10,0.0809
+Kerr light ray b 10,DOP853,1e-9,505,35,4.701e-11,0.0969
+Kerr light ray b 10,DOP853,1e-10,637,44,4.604e-12,0.1221
+Kerr light ray b 10,DOP853,1e-11,781,56,5.224e-13,0.1512
+Kerr light ray b 10,DOP853,1e-12,937,73,5.456e-14,0.1800
+Kerr light ray b 10,DOP853,1e-13,1213,95,6.333e-15,0.2329
+Kerr light ray b 10,DOP853,1e-14,1561,127,6.168e-16,0.2996
+Kerr light ray b 10,Verner 9(8),1e-3,254,13,6.944e-6,0.0615
+Kerr light ray b 10,Verner 9(8),1e-4,285,14,1.979e-5,0.0698
+Kerr light ray b 10,Verner 9(8),1e-5,301,15,2.436e-7,0.0735
+Kerr light ray b 10,Verner 9(8),1e-6,333,17,1.470e-7,0.0810
+Kerr light ray b 10,Verner 9(8),1e-7,380,19,6.530e-9,0.0923
+Kerr light ray b 10,Verner 9(8),1e-8,443,22,2.717e-10,0.1075
+Kerr light ray b 10,Verner 9(8),1e-9,538,27,5.055e-11,0.1302
+Kerr light ray b 10,Verner 9(8),1e-10,633,32,5.533e-12,0.1546
+Kerr light ray b 10,Verner 9(8),1e-11,746,40,4.695e-13,0.1810
+Kerr light ray b 10,Verner 9(8),1e-12,938,52,3.754e-14,0.2269
+Kerr light ray b 10,Verner 9(8),1e-13,1178,67,4.756e-15,0.2852
+Kerr light ray b 10,Verner 9(8),1e-14,1484,88,7.918e-16,0.3594
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-3,133,17,5.009e-3,0.0279
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-4,175,22,8.954e-5,0.0364
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-5,253,31,7.726e-6,0.0527
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-6,367,44,8.169e-7,0.0763
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-7,445,64,1.150e-7,0.0930
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-8,625,97,1.276e-8,0.1302
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-9,919,149,1.397e-9,0.2551
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-10,1411,234,1.382e-10,0.3937
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-11,2209,368,1.348e-11,0.6324
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-12,3487,581,1.338e-12,0.7679
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-13,5515,919,1.276e-13,1.1713
+Kerr light ray b -7 (nearly captured),Dormand-Prince 5(4),1e-14,8731,1455,1.134e-14,2.6753
+Kerr light ray b -7 (nearly captured),DOP853,1e-3,217,15,1.078e-4,0.0573
+Kerr light ray b -7 (nearly captured),DOP853,1e-4,229,16,6.589e-6,0.0598
+Kerr light ray b -7 (nearly captured),DOP853,1e-5,289,19,3.606e-6,0.0770
+Kerr light ray b -7 (nearly captured),DOP853,1e-6,313,21,8.293e-7,0.0827
+Kerr light ray b -7 (nearly captured),DOP853,1e-7,397,27,1.685e-8,0.1043
+Kerr light ray b -7 (nearly captured),DOP853,1e-8,505,33,2.809e-9,0.1314
+Kerr light ray b -7 (nearly captured),DOP853,1e-9,625,42,3.675e-10,0.1644
+Kerr light ray b -7 (nearly captured),DOP853,1e-10,745,53,2.856e-11,0.2058
+Kerr light ray b -7 (nearly captured),DOP853,1e-11,937,68,3.345e-12,0.2512
+Kerr light ray b -7 (nearly captured),DOP853,1e-12,1177,88,2.689e-13,0.3280
+Kerr light ray b -7 (nearly captured),DOP853,1e-13,1501,116,2.306e-14,0.4214
+Kerr light ray b -7 (nearly captured),DOP853,1e-14,1897,152,1.258e-15,0.5235
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-3,301,15,7.927e-6,0.1020
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-4,348,17,4.269e-6,0.1182
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-5,364,18,1.197e-7,0.1240
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-6,395,19,1.606e-7,0.1390
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-7,458,22,6.206e-9,0.1565
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-8,537,26,2.968e-10,0.1917
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-9,677,31,3.005e-11,0.2380
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-10,789,38,5.890e-12,0.2751
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-11,964,48,7.470e-13,0.3397
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-12,1066,60,6.234e-14,0.3922
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-13,1278,77,8.334e-15,0.4459
+Kerr light ray b -7 (nearly captured),Verner 9(8),1e-14,1711,105,9.440e-16,0.6907

@@ -188,6 +188,20 @@ impl KerrNewman {
         ode::integrate(|y| self.mino_rhs(y, c), y0, lambda_end, opts, stop, observe)
     }
 
+    /// [`Self::integrate_mino`] by [`ode::integrate_high_order`], for long
+    /// orbits at small tolerances.
+    pub fn integrate_mino_high_order(
+        &self,
+        y0: [f64; 6],
+        c: &Constants,
+        lambda_end: f64,
+        opts: Options,
+        stop: impl FnMut(&[f64; 6]) -> Option<u32>,
+        observe: impl FnMut(f64, &[f64; 6]),
+    ) -> Outcome<6> {
+        ode::integrate_high_order(|y| self.mino_rhs(y, c), y0, lambda_end, opts, stop, observe)
+    }
+
     /// Constants (ξ, η) = (L/E, 𝒬/E²) of the spherical photon orbit at
     /// Boyer–Lindquist radius r: the double root R(r) = R′(r) = 0.
     /// Derivation: with K = η + (ξ − a)², R = (r² + a² − aξ)² − ΔK.

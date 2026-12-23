@@ -1,18 +1,24 @@
-//! Two deterministic adaptive integrators. Pure arithmetic, so the same steps
+//! Three deterministic adaptive integrators. Pure arithmetic, so the same steps
 //! are taken on every platform.
 //!
 //! - [`integrate`]: Dormand–Prince 5(4) in `f64` (Dormand & Prince 1980, the
 //!   tableau used by MATLAB's ode45).
+//! - [`integrate_high_order`]: DOP853 8(5,3) in `f64` (Hairer, Nørsett &
+//!   Wanner II.10). For orbits of many periods at small tolerances: over 200
+//!   periods it takes 3 to 6 times fewer evaluations than [`integrate`] for
+//!   an error of 1e-6, and 5 to 8 for 1e-8. Light that passes once gains
+//!   nothing at 1e-6 (`bench/numerics/PICKS.md`).
 //! - [`extrapolate`]: Gragg–Bulirsch–Stoer in any [`Approximate`] scalar. At
 //!   fixed order p the step shrinks as tol^(1/p), so 1e-50 at order 5 would
 //!   need ~10^10 steps; extrapolation raises the order (up to 48) instead.
 //!
-//! Neither is certified: the truncation error is estimated, not bounded.
+//! None is certified: the truncation error is estimated, not bounded.
 //!
 //! Used for geodesics where no closed form is wired in yet. Every use is
 //! checked in the tests against a closed form or an independent quadrature,
 //! and against the conserved quantities of the spacetime.
 
+use crate::dop853::{Row, A as A8, E3, E5, STAGES};
 use crate::real::Approximate;
 
 /// Step-control options.
@@ -226,6 +232,116 @@ pub fn integrate<const N: usize>(
             }
         }
     }
+}
+
+/// [`integrate`] by DOP853: order 8 instead of 5, 12 evaluations a step
+/// instead of 6. Same arguments, same tolerances per component, same stopping
+/// rules; the steps are longer, so `stop` and `observe` see fewer states.
+/// Set `h_max` where the event must not be stepped over.
+///
+/// The step is controlled by the order-5 and order-3 estimates combined as in
+/// Hairer's code, err = e₅²/√(e₅² + 0.01 e₃²), which scales as h⁸. The result
+/// is usually far more accurate than `rtol` asks of one step, but the error of
+/// an orbit still grows with its length.
+///
+/// Keep `rtol` at 1e-14 or above: below that the estimate is rounding noise
+/// and the number of steps can run away (as it can for [`integrate`]).
+pub fn integrate_high_order<const N: usize>(
+    mut f: impl FnMut(&[f64; N]) -> [f64; N],
+    y0: [f64; N],
+    lambda_end: f64,
+    opts: Options,
+    mut stop: impl FnMut(&[f64; N]) -> Option<u32>,
+    mut observe: impl FnMut(f64, &[f64; N]),
+) -> Outcome<N> {
+    let dir = if lambda_end < 0.0 { -1.0 } else { 1.0 };
+    let mut out = Outcome {
+        lambda: 0.0,
+        y: y0,
+        steps: 0,
+        stop: Stop::Failed,
+    };
+    let mut h = opts.h0.abs().min(opts.h_max) * dir;
+    let mut k = [[0.0; N]; STAGES];
+    k[0] = f(&y0);
+    observe(0.0, &y0);
+    let mut rejected = false;
+    loop {
+        if (lambda_end - out.lambda) * dir <= 0.0 {
+            out.stop = Stop::End;
+            return out;
+        }
+        if out.steps >= opts.max_steps {
+            out.stop = Stop::MaxSteps;
+            return out;
+        }
+        let last = (out.lambda + h - lambda_end) * dir >= 0.0;
+        if last {
+            h = lambda_end - out.lambda;
+        } else if out.lambda + h == out.lambda || h.is_nan() {
+            return out; // Failed: λ no longer advances
+        }
+        let y = out.y;
+        let mut y1 = y;
+        for (s, row) in A8.iter().enumerate() {
+            let d = combine(row, &k);
+            y1 = core::array::from_fn(|i| y[i] + h * d[i]);
+            k[s + 1] = f(&y1); // the last stage is the new point itself
+        }
+        let size = |row: Row| {
+            let e = combine(row, &k);
+            let mut m = 0.0f64;
+            for i in 0..N {
+                let sc = opts.atol + opts.rtol * y[i].abs().max(y1[i].abs());
+                let r = (h * e[i] / sc).abs();
+                m = if r <= m { m } else { r }; // a NaN stays
+            }
+            m
+        };
+        let e5 = size(E5);
+        let err = if e5 == 0.0 {
+            0.0
+        } else {
+            let e3 = size(E3);
+            e5 * (e5 / libm::sqrt(e5 * e5 + 0.01 * e3 * e3))
+        };
+        if !err.is_finite() || !y1.iter().all(|v| v.is_finite()) {
+            h *= 0.25;
+            rejected = true;
+            continue;
+        }
+        let fac = 0.9 * libm::pow(err.max(1e-30), -1.0 / 8.0);
+        if err > 1.0 {
+            h *= fac.clamp(0.1, 0.9);
+            rejected = true;
+            continue;
+        }
+        out.lambda = if last { lambda_end } else { out.lambda + h };
+        out.y = y1;
+        out.steps += 1;
+        observe(out.lambda, &y1);
+        if let Some(code) = stop(&y1) {
+            out.stop = Stop::Event(code);
+            return out;
+        }
+        k[0] = k[STAGES - 1];
+        // no growth straight after a rejection
+        let most = if rejected { 1.0 } else { 5.0 };
+        h = (h * fac.clamp(0.2, most)).abs().min(opts.h_max) * dir;
+        rejected = false;
+    }
+}
+
+/// Σ weight·k\[stage\] over the row.
+#[inline]
+fn combine<const N: usize>(row: Row, k: &[[f64; N]; STAGES]) -> [f64; N] {
+    let mut d = [0.0; N];
+    for &(s, w) in row {
+        for (d, k) in d.iter_mut().zip(&k[s]) {
+            *d += w * k;
+        }
+    }
+    d
 }
 
 /// Most columns of the extrapolation table; the last has order 2·24 = 48.
