@@ -16,10 +16,8 @@
 use crate::metric::{Metric, M4};
 use crate::real::{Dual, Real};
 
-const HALF_PI: f64 = core::f64::consts::FRAC_PI_2;
-
 fn eq_point<T: Real>(r: T) -> [T; 4] {
-    [T::cst(0.0), r, T::cst(HALF_PI), T::cst(0.0)]
+    [T::cst(0.0), r, T::half_pi(), T::cst(0.0)]
 }
 
 /// Orbital angular velocity dφ/dt of the circular geodesic at radius `r`.
@@ -50,7 +48,7 @@ pub fn energy_momentum<M: Metric, T: Real>(m: &M, r: T, prograde: bool) -> (T, T
 }
 
 /// dE/dr along the circular family, exact to rounding (nested duals).
-pub fn de_dr<M: Metric>(m: &M, r: f64, prograde: bool) -> f64 {
+pub fn de_dr<M: Metric, T: Real>(m: &M, r: T, prograde: bool) -> T {
     energy_momentum(m, Dual::var(r), prograde).0.d
 }
 
@@ -100,8 +98,8 @@ pub fn static_photon_sphere<M: Metric>(m: &M, lo: f64, hi: f64) -> f64 {
 /// Critical impact parameter b = L/E of the circular photon orbit at `r`
 /// (any stationary metric): solves N = 0 with p = (−E, 0, 0, L), i.e.
 /// b = −(g_tφ + g_φφ Ω)/(g_tt + g_tφ Ω) at Ω of the photon orbit.
-pub fn photon_impact<M: Metric>(m: &M, r: f64, prograde: bool) -> f64 {
+pub fn photon_impact<M: Metric, T: Real>(m: &M, r: T, prograde: bool) -> T {
     let w = omega(m, r, prograde);
-    let g: M4<f64> = m.components(&eq_point(r));
+    let g: M4<T> = m.components(&eq_point(r));
     -(g[0][3] + g[3][3] * w) / (g[0][0] + g[0][3] * w)
 }

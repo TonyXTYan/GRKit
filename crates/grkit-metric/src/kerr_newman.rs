@@ -46,16 +46,22 @@ impl KerrNewman {
 
     /// Δ(r) = r² − 2Mr + a² + Q².
     pub fn delta<T: Real>(&self, r: T) -> T {
-        r * r - T::cst(2.0 * self.m) * r + T::cst(self.a * self.a + self.q * self.q)
+        let (a, q) = (T::Base::cst(self.a), T::Base::cst(self.q));
+        r * r - T::cst(2.0 * self.m) * r + T::lift(a * a + q * q)
     }
 
     /// Outer and inner horizons r± = M ± √(M² − a² − Q²); NaN for a naked
     /// singularity. The small root is formed as (a² + Q²)/r₊ to avoid
     /// cancellation.
     pub fn horizons(&self) -> (f64, f64) {
-        let s = libm::sqrt(self.m * self.m - self.a * self.a - self.q * self.q);
-        let rp = self.m + s;
-        (rp, (self.a * self.a + self.q * self.q) / rp)
+        self.horizons_in()
+    }
+    /// [`KerrNewman::horizons`] in any scalar: near extremality `f64` loses
+    /// half the digits of r₊ − r₋, a wide type does not.
+    pub fn horizons_in<T: Real>(&self) -> (T, T) {
+        let (m, a, q) = (T::cst(self.m), T::cst(self.a), T::cst(self.q));
+        let rp = m + (m * m - a * a - q * q).sqrt();
+        (rp, (a * a + q * q) / rp)
     }
 
     /// Outer boundary of the ergoregion at polar angle θ (g_tt = 0):
@@ -112,36 +118,38 @@ impl KerrNewman {
     }
 
     /// E = −p_t.
-    pub fn energy(p: &[f64; 4]) -> f64 {
+    pub fn energy<T: Real>(p: &[T; 4]) -> T {
         -p[0]
     }
     /// L = p_φ.
-    pub fn lz(p: &[f64; 4]) -> f64 {
+    pub fn lz<T: Real>(p: &[T; 4]) -> T {
         p[3]
     }
     /// Carter's constant 𝒬 = p_θ² + cos²θ [a²(μ² − E²) + L²/sin²θ], with
     /// μ² = −g^μν p_μ p_ν taken from the state itself.
-    pub fn carter(&self, x: &[f64; 4], p: &[f64; 4]) -> f64 {
+    pub fn carter<T: Real>(&self, x: &[T; 4], p: &[T; 4]) -> T {
         let mu2 = -crate::metric::norm_covector(self, x, p);
-        let (s, c) = (libm::sin(x[2]), libm::cos(x[2]));
+        let (s, c) = x[2].sin_cos();
+        let a = T::cst(self.a);
         let (e, l) = (-p[0], p[3]);
-        p[2] * p[2] + c * c * (self.a * self.a * (mu2 - e * e) + l * l / (s * s))
+        p[2] * p[2] + c * c * (a * a * (mu2 - e * e) + l * l / (s * s))
     }
 
     /// Radial potential R(r) (see module docs).
-    pub fn radial_potential<T: Real>(&self, r: T, c: &Constants) -> T {
+    pub fn radial_potential<T: Real>(&self, r: T, c: &Constants<T::Base>) -> T {
+        let ab = T::Base::cst(self.a);
         let a = T::cst(self.a);
-        let pp = T::cst(c.e) * (r * r + a * a) - T::cst(self.a * c.l);
-        let lae = c.l - self.a * c.e;
-        pp * pp - self.delta(r) * (T::cst(c.mu2) * r * r + T::cst(lae * lae + c.carter))
+        let pp = T::lift(c.e) * (r * r + a * a) - T::lift(ab * c.l);
+        let lae = c.l - ab * c.e;
+        pp * pp - self.delta(r) * (T::lift(c.mu2) * r * r + T::lift(lae * lae + c.carter))
     }
 
     /// Polar potential Θ(θ) (see module docs).
-    pub fn polar_potential<T: Real>(&self, th: T, c: &Constants) -> T {
-        let (s, co) = (th.sin(), th.cos());
-        T::cst(c.carter)
-            - co * co
-                * (T::cst(self.a * self.a * (c.mu2 - c.e * c.e)) + T::cst(c.l * c.l) / (s * s))
+    pub fn polar_potential<T: Real>(&self, th: T, c: &Constants<T::Base>) -> T {
+        let (s, co) = th.sin_cos();
+        let a = T::Base::cst(self.a);
+        T::lift(c.carter)
+            - co * co * (T::lift(a * a * (c.mu2 - c.e * c.e)) + T::lift(c.l * c.l) / (s * s))
     }
 
     /// Mino-time equations as a first-order system in
@@ -149,20 +157,21 @@ impl KerrNewman {
     /// d²θ/dλ² = Θ′(θ)/2, which stay smooth through turning points.
     /// E, L and 𝒬 are exact by construction; the checks are the drifts of
     /// (dr/dλ)² − R and (dθ/dλ)² − Θ.
-    pub fn mino_rhs(&self, y: &[f64; 6], c: &Constants) -> [f64; 6] {
+    pub fn mino_rhs<T: Real>(&self, y: &[T; 6], c: &Constants<T::Base>) -> [T; 6] {
         let (r, th) = (y[1], y[2]);
-        let a = self.a;
+        let (a, e, l) = (T::cst(self.a), T::lift(c.e), T::lift(c.l));
         let s2 = {
-            let s = libm::sin(th);
+            let s = th.sin();
             s * s
         };
         let d = self.delta(r);
-        let pp = c.e * (r * r + a * a) - a * c.l;
-        let dt = (r * r + a * a) * pp / d - a * (a * c.e * s2 - c.l);
-        let dphi = a * pp / d - (a * c.e - c.l / s2);
+        let pp = e * (r * r + a * a) - a * l;
+        let dt = (r * r + a * a) * pp / d - a * (a * e * s2 - l);
+        let dphi = a * pp / d - (a * e - l / s2);
         let rr = self.radial_potential(Dual::var(r), c).d;
         let tt = self.polar_potential(Dual::var(th), c).d;
-        [dt, y[4], y[5], dphi, 0.5 * rr, 0.5 * tt]
+        let half = T::cst(0.5);
+        [dt, y[4], y[5], dphi, half * rr, half * tt]
     }
 
     /// Integrate in Mino time from `y0` to `lambda_end`, stopping when
@@ -211,11 +220,11 @@ impl KerrNewman {
 /// Constants of a Kerr–Newman geodesic: energy, axial angular momentum,
 /// Carter's constant, and μ² (1 for a body per unit mass, 0 for light).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Constants {
-    pub e: f64,
-    pub l: f64,
-    pub carter: f64,
-    pub mu2: f64,
+pub struct Constants<T = f64> {
+    pub e: T,
+    pub l: T,
+    pub carter: T,
+    pub mu2: T,
 }
 
 impl Metric for KerrNewman {
@@ -225,11 +234,12 @@ impl Metric for KerrNewman {
     fn components<T: Real>(&self, x: &[T; 4]) -> M4<T> {
         let (r, th) = (x[1], x[2]);
         let a = T::cst(self.a);
-        let (s, c) = (th.sin(), th.cos());
+        let (s, c) = th.sin_cos();
         let s2 = s * s;
         let sig = r * r + a * a * c * c;
         let del = self.delta(r);
-        let w = T::cst(2.0 * self.m) * r - T::cst(self.q * self.q);
+        let q = T::Base::cst(self.q);
+        let w = T::cst(2.0 * self.m) * r - T::lift(q * q);
         let z = T::cst(0.0);
         let gtt = -(T::cst(1.0) - w / sig);
         let gtp = -(a * w * s2 / sig);
@@ -247,11 +257,12 @@ impl Metric for KerrNewman {
     fn inverse_components<T: Real>(&self, x: &[T; 4]) -> M4<T> {
         let (r, th) = (x[1], x[2]);
         let a = T::cst(self.a);
-        let (s, c) = (th.sin(), th.cos());
+        let (s, c) = th.sin_cos();
         let s2 = s * s;
         let sig = r * r + a * a * c * c;
         let del = self.delta(r);
-        let w = T::cst(2.0 * self.m) * r - T::cst(self.q * self.q);
+        let q = T::Base::cst(self.q);
+        let w = T::cst(2.0 * self.m) * r - T::lift(q * q);
         let ra = r * r + a * a;
         let sd = sig * del;
         let z = T::cst(0.0);

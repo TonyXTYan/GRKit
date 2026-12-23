@@ -7,20 +7,26 @@
 //! exactly zero in dual arithmetic. The null or mass-shell constraint
 //! g^μν p_μ p_ν and Carter's constant are conserved only to the integrator's
 //! tolerance; [`Trace`] reports their worst drift.
+//!
+//! [`trace`] runs in `f64`; [`trace_wide`] runs the same equations in any
+//! [`Approximate`] scalar with a high-order integrator. Neither is certified.
+//! For a bound Kerr orbit certified at any time, use the closed form in
+//! `grkit-prec` (`kerr_cf`).
 
 use crate::metric::{complete_momentum, geodesic_rhs, norm_covector, Metric};
 use crate::ode::{self, Options, Stop};
+use crate::real::Approximate;
 
 /// A quantity of (x, p) that should stay constant, e.g. Carter's 𝒬.
-pub type Invariant<'a> = &'a dyn Fn(&[f64; 4], &[f64; 4]) -> f64;
+pub type Invariant<'a, T = f64> = &'a dyn Fn(&[T; 4], &[T; 4]) -> T;
 
 /// Result of following a geodesic.
 #[derive(Clone, Copy, Debug)]
-pub struct Trace {
+pub struct Trace<T = f64> {
     /// Final state [x⁰..x³, p₀..p₃].
-    pub y: [f64; 8],
+    pub y: [T; 8],
     /// Final affine parameter.
-    pub lambda: f64,
+    pub lambda: T,
     pub steps: usize,
     pub stop: Stop,
     /// max |g^μν p_μ p_ν − initial| along the path.
@@ -57,6 +63,52 @@ pub fn trace<M: Metric>(
             if let Some(f) = extra {
                 kd = kd.max((f(&x, &p) - k0).abs());
             }
+        },
+    );
+    Trace {
+        y: out.y,
+        lambda: out.lambda,
+        steps: out.steps,
+        stop: out.stop,
+        norm_drift: nd,
+        extra_drift: kd,
+    }
+}
+
+/// [`trace`] in any [`Approximate`] scalar, by [`ode::extrapolate`]: set
+/// `opts.rtol` and `opts.atol` 10 to 15 digits above the type's precision,
+/// and `lambda_end` finite. The drifts are measured in `T` and rounded to
+/// `f64` last, so they resolve well below 1e-16.
+///
+/// Not certified. The drifts test only what is conserved, and so miss an
+/// error along the orbit; to see the error itself, run again with a
+/// smaller `rtol` (truncation) and a wider type (rounding).
+pub fn trace_wide<M: Metric, T: Approximate>(
+    m: &M,
+    y0: [T; 8],
+    lambda_end: T,
+    opts: Options,
+    stop: impl FnMut(&[T; 8]) -> Option<u32>,
+    extra: Option<Invariant<T>>,
+) -> Trace<T> {
+    let split = |y: &[T; 8]| ([y[0], y[1], y[2], y[3]], [y[4], y[5], y[6], y[7]]);
+    let invariants = |y: &[T; 8]| {
+        let (x, p) = split(y);
+        let k = extra.map(|f| f(&x, &p)).unwrap_or(T::cst(0.0));
+        (norm_covector(m, &x, &p), k)
+    };
+    let (n0, k0) = invariants(&y0);
+    let (mut nd, mut kd) = (0.0f64, 0.0f64);
+    let out = ode::extrapolate(
+        |y| geodesic_rhs(m, y),
+        y0,
+        lambda_end,
+        opts,
+        stop,
+        |_, y| {
+            let (n, k) = invariants(y);
+            nd = nd.max((n - n0).val().abs());
+            kd = kd.max((k - k0).val().abs());
         },
     );
     Trace {
