@@ -76,6 +76,9 @@ impl Mag {
         if self.m == 0 {
             return 0.0;
         }
+        if crate::below_normal(self.m as u128, self.e) {
+            return f64::from_bits(crate::subnormal_steps(self.m as u128, self.e, true));
+        }
         // Keep 53 bits, rounding up.
         let mut top = self.m >> 11;
         let mut e = self.e + 11;
@@ -89,12 +92,7 @@ impl Mag {
         if e > 2000 {
             return f64::INFINITY;
         }
-        let v = libm::scalbn(top as f64, e.max(-2000) as i32);
-        if v == 0.0 {
-            f64::from_bits(1)
-        } else {
-            v
-        }
+        libm::scalbn(top as f64, e as i32)
     }
 
     /// `log2` of the value, roughly; for reports.

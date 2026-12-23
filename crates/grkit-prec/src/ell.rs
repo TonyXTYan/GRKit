@@ -26,6 +26,24 @@
 //! `R_C(x, y) = x^(−1/2) g(t)`, `t = (y − x)/x`, with `g(t) = Σ (−t)^k/(2k+1)` for `|t| ≤ 1/64` (tail
 //! `≤ 2|t|^(K+1)`), `atan(√t)/√t` for `t > 0` and `atanh(√−t)/√−t` for `−1 < t < 0` (DLMF 19.2.17–19).
 //!
+//! # Complete integrals (DLMF 19.8)
+//!
+//! `K(m)` and `E(m)` together by the arithmetic-geometric mean: `a₀ = 1`, `b₀ = √(1 − m)`, `aₙ = ½(aₙ₋₁ + bₙ₋₁)`,
+//! `bₙ = √(aₙ₋₁ bₙ₋₁)`, `cₙ = ½(aₙ₋₁ − bₙ₋₁)`, and with `M` the common limit
+//!
+//! ```text
+//! K = π/(2M),   E = K (1 − Σ_{n≥0} 2^(n−1) cₙ²),   c₀² = m.
+//! ```
+//!
+//! The gap is squared at each step, so 512 bits take about nine. Stopped at level `n`, with `t = cₙ²/aₙ`:
+//!
+//! - `aₙ² − bₙ² = cₙ²` and `bₙ ≤ M ≤ aₙ`, so `|M − aₙ| ≤ cₙ²/(aₙ + bₙ) ≤ t`;
+//! - `c_(k+1) = c_k²/(4a_(k+1))`, and `c_k ≤ a_k ≤ 2a_(k+1)`, so `c_(k+1) ≤ ½c_k` and the terms left halve at least:
+//!   their sum is at most twice the first, `2ⁿ c_(n+1)²`; with `a_(n+1) ≥ ½aₙ`, `c_(n+1) ≤ ½t`, so it is at most
+//!   `2^(n−1) t²`.
+//!
+//! Both bounds are added to the enclosures.
+//!
 //! # Jacobi `sn` (DLMF 22.2.4)
 //!
 //! `sn(u | m) = (θ₃(0)/θ₂(0)) · θ₁(v)/θ₄(v)` with `v = πu/(2K)` and nome `q = exp(−πK'/K)`. The `q^(1/4)` factors
@@ -271,19 +289,62 @@ fn powu<S: Real>(x: &S, mut e: u64) -> S {
     acc
 }
 
+/// `(M, Σ)` of the module's section on complete integrals for the parameter `m` with complement `m1`: `K = π/(2M)` and
+/// `E = K (1 − Σ)`. `None` if the gap does not close, as when `m1` cannot be told from 0.
+fn agm<S: Real>(m: &S, m1: &S) -> Option<(S, S)> {
+    let (mut a, mut b) = (S::from_i128(1), m1.sqrt0());
+    let mut sum = m.mul2(-1);
+    // the first step takes 1 and √m1 to within a factor of √√m1, so even 2^−3000 needs only a few more than usual
+    for n in 1..64 {
+        let c2 = {
+            let c = a.sub(&b).mul2(-1);
+            c.mul(&c)
+        };
+        let next = a.add(&b).mul2(-1);
+        sum = sum.add(&c2.mul2(n - 1));
+        let t = c2.abs_up().div(&next).abs_up();
+        let size = libm::log2(t.to_f64());
+        if size.is_nan() {
+            return None;
+        }
+        // t is absolute and M may be small, so ask for more than the working bits by what M falls short of 1
+        if size < libm::log2(next.to_f64()) - S::bits() as f64 - 4.0 || t.to_f64() == 0.0 {
+            return Some((next.inflate(&t), sum.inflate(&t.mul(&t).mul2(n - 1))));
+        }
+        b = a.mul(&b).sqrt0();
+        a = next;
+    }
+    None
+}
+
 impl<S: Real> Ell<S> {
     pub fn new(m: &S) -> Self {
         let one = S::from_i128(1);
         let zero = S::from_i128(0);
         let m1 = one.sub(m);
-        let k = rf(&zero, &m1, &one);
-        let ec = k.sub(&m.div_u(3).mul(&rd(&zero, &m1, &one)));
-        let m_zero = m.to_f64() == 0.0 && m.radius_f64() == 0.0;
+        let (mean, k, ec) = match agm(m, &m1) {
+            Some((mean, sum)) => {
+                let k = S::pi().div(&mean.mul2(1));
+                let ec = k.mul(&one.sub(&sum));
+                (Some(mean), k, ec)
+            }
+            None => {
+                let k = rf(&zero, &m1, &one);
+                let ec = k.sub(&m.div_u(3).mul(&rd(&zero, &m1, &one)));
+                (None, k, ec)
+            }
+        };
+        // m is exactly 0, not merely too small for an f64 (NaN is neither)
+        let m_zero = m.to_f64() == 0.0 && m.radius_f64() == 0.0 && !m.pos() && !m.negv();
         let q = if m_zero {
             zero.clone()
         } else {
-            let kp = rf(&zero, m, &one);
-            S::pi().mul(&kp).div(&k).neg().exp()
+            // K'/K = M(1, √m1)/M(1, √m)
+            let ratio = match (mean, agm(&m1, m)) {
+                (Some(mean), Some((other, _))) => mean.div(&other),
+                _ => rf(&zero, m, &one).div(&k),
+            };
+            S::pi().mul(&ratio).neg().exp()
         };
         let qf = q.to_f64();
         let n = if qf <= 0.0 {
@@ -416,6 +477,68 @@ mod tests {
     use crate::{Ball, Scalar};
 
     type B = Ball<8>;
+
+    /// A parameter that is not 0 but far too small for an `f64` still has a nome, `q = m/16 + O(m²)`.
+    #[test]
+    fn a_tiny_parameter_has_a_nome() {
+        for e in [-1070, -1080, -1200, -3000] {
+            let m = B::from_dyadic(3, e);
+            let l = Ell::new(&m);
+            let ratio = l.q.div_b(&m.mul_2exp(-4)).sub_b(&B::from_i64(1));
+            assert!(
+                ratio.le_i64(1) == Some(true) && ratio.abs_up_mag().log2() < -200.0,
+                "2^{e}"
+            );
+            // and sn(u | m) → sin u
+            let u = B::from_f64(0.7);
+            let d = l.sn(&u).sub_b(&u.sin_cos_b().0);
+            assert!(
+                d.abs_up_mag().log2() < -200.0,
+                "2^{e}: {}",
+                d.abs_up_mag().log2()
+            );
+        }
+        assert!(Ell::new(&B::from_i64(0)).q.mid_f64() == 0.0);
+        assert!(Ell::new(&B::nan()).q.mid_f64().is_nan());
+        assert!(Ell::new(&0.0f64).q == 0.0 && Ell::new(&f64::NAN).q.is_nan());
+    }
+
+    /// The mean's `K` and `E` against Carlson's, enclosure against enclosure, from `m = 2^−3000` to `1 − 2^−200`; and
+    /// Legendre's relation `E K' + E' K − K K' = π/2`, which mixes both ends.
+    #[test]
+    fn complete_integrals_by_the_mean_and_by_duplication() {
+        let one = B::from_i64(1);
+        let mut ms = vec![B::from_i64(0)];
+        for e in [-3000, -1000, -200, -60, -20, -5, -1] {
+            let small = B::from_dyadic(1, e);
+            ms.push(one.sub_b(&small));
+            ms.push(small);
+        }
+        let zero = B::from_i64(0);
+        for m in &ms {
+            let m1 = one.sub_b(m);
+            let l = Ell::new(m);
+            let near = |x: &B, y: &B| {
+                let d = x.sub_b(y);
+                !d.pos() && !d.negv() && d.abs_up_mag().log2() < -200.0
+            };
+            // 1 − 2^−1000 and nearer rounds to a ball about 1, where K is not finite
+            if m1.radius_f64() == 0.0 && m1.pos() {
+                let k = rf(&zero, &m1, &one);
+                let ec = k.sub_b(&m.div_u(3).mul_b(&rd(&zero, &m1, &one)));
+                assert!(near(&l.k, &k) && near(&l.ec, &ec), "{}", m.mid_f64());
+            }
+        }
+        for m in [0.01, 0.3, 0.5, 0.97] {
+            let m = B::from_f64(m);
+            let (l, r) = (Ell::new(&m), Ell::new(&one.sub_b(&m)));
+            let sum = l.ec.mul_b(&r.k).add_b(&r.ec.mul_b(&l.k));
+            let d = sum.sub_b(&l.k.mul_b(&r.k)).sub_b(&B::pi().mul2(-1));
+            assert!(!d.pos() && !d.negv() && d.abs_up_mag().log2() < -240.0);
+        }
+        // nothing certain is claimed at m = 1
+        assert!(!Ell::new(&one).k.mid_f64().is_finite() || Ell::new(&one).k.radius_f64() > 1.0);
+    }
 
     /// `round(v · 2^200)` in hex with a sign, as a 512-bit ball (the rounding is 2^−201).
     fn parse(tok: &str) -> Ball<16> {
