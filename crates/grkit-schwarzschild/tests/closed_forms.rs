@@ -508,3 +508,40 @@ fn captured_legs_close_to_the_shadow_edge() {
         assert!((got - time).abs() < 1e-14 * time + bc * tol, "{b}: {got}");
     }
 }
+
+/// Short legs, far out and near the photon sphere, keep their digits: nothing is subtracted. References: quadrature of
+/// `du/√(1/b² − u² + 2u³)` at 50 digits (mpmath), at the exact binary values of the arguments.
+#[test]
+fn short_legs_keep_their_digits() {
+    let s = Schwarzschild::new(1.0);
+    let rows = [
+        (10.0, 1e12, 1e12 + 2.0, 1.999999999996e-23),
+        (10.0, 50.0, 50.0000001, 4.079_085_121_590_938e-10),
+        (1000.0, 1001.0, 1001.5, 0.007_456_607_274_965_899),
+        (6.0, 1e6, 1e9, 5.994_000_000_036e-6),
+        (6.0, 20.0, 21.0, 0.014_872_953_706_726_22),
+        (5.2, 3.2, 3.2000001, 5.138_699_671_841_655e-7),
+        (5.1962, 3.05, 3.06, 0.181_895_473_335_715_03),
+        (5.1962, 3.05, f64::INFINITY, 4.586_113_159_821_998),
+        (1e6, 2e6, 2e6 + 1.0, 2.886_749_180_886_503_8e-7),
+    ];
+    for (b, r1, r2, sweep) in rows {
+        let got = s.sweep_between(b, r1, r2);
+        // the rounding of b counts against b − b_c, and that of the periapsis against the distance from it
+        let (p, bc) = (s.periapsis(b), s.critical_impact_parameter());
+        let tol = f64::EPSILON * (4.0 + b / (b - bc) + p / (r1 - p));
+        assert!(
+            rel(got, sweep) < tol,
+            "{b} {r1} {r2}: {got:e}, {:e}",
+            rel(got, sweep)
+        );
+        assert_eq!(s.sweep_between(b, r2, r1), got);
+    }
+    // from the periapsis itself it is the other closed form
+    for b in [5.2, 6.0, 50.0, 1e4] {
+        let p = s.periapsis(b);
+        for r in [1.5 * p, 1e3 * p, f64::INFINITY] {
+            assert!(rel(s.sweep_between(b, p, r), s.sweep_from_periapsis(b, r)) < 1e-15);
+        }
+    }
+}
