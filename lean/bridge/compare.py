@@ -245,8 +245,12 @@ def rays(n):
         near, far = [mpf(float(m * v)) for v in sorted((u(3.2, 30), u(3.2, 30)))]
         b = mpf(float(sqrt(M.edgeSq(m, near)) * u(0, .97)))
         ask("schw", [m, b, near, far], ["any", M.sweepDirect(m, near, far, b), M.timeDirect(m, near, far, b), "any", "any"])
+        near = mpf(float(m * (2 + lg(-3, 6))))                                 # short legs: `captured_leg`, on either side of 3m,
+        b, end = mpf(float(bc * u(.001, .999))), mpf(float(near * (1 + lg(-12, -2))))
+        ask("schw", [m, b, near, end], ["any", M.sweepDirect(m, near, end, b), "any", "any", "any"])
+        near = mpf(float(m * u(3.2, 30)))
         b = mpf(float(bc + (sqrt(M.edgeSq(m, near)) - bc) * u(.02, .97)))
-        end = mpf(float(near * (1 + lg(-12, -2))))                             # a short leg: `sweep_leg`, nothing subtracted
+        end = mpf(float(near * (1 + lg(-12, -2))))                             # and `sweep_leg`
         ask("schw", [m, b, near, end], ["any", M.sweepDirect(m, near, end, b), "any", "any", "any"])
         r, out, s = mpf(float(m * u(2.05, 8))), rng.random() < .5, u(0, 1)
         b = r * s / sqrt(1 - 2 * m / r)
@@ -315,7 +319,7 @@ def holes(n):
              (pth ** 2 + c * c * (a * a * (mu - E * E) + L * L / (s * s)), big),
              ((r * r + a * a) * P / D - a * (a * E * s * s - L), big), pr, pth, (a * P / D - (a * E - L / (s * s)), 100), (Rd / 2, big),
              (Td / 2, 1000), (xi, abs(xi) + r * r / abs(a)), (eta, (r * r / abs(a)) ** 2)])
-        ask("kerr", [m, abs(a), r + 7], lambda w, a=abs(a), r=r + 7: kerr_closed(num(w), a, r))      # see the README for a < 0
+        ask("kerr", [m, a, r + 7], lambda w, a=a, r=r + 7: kerr_closed(num(w), a, r))
         ph, v = u(-3, 3), [u(-1, 1) for _ in range(4)]
         J = M.jacobian(a, w, r, s, c, sin(ph), cos(ph), *v[1:])
         length = M.boyerLindquist(a, w, r, s, c, v)
@@ -343,7 +347,7 @@ def holes(n):
 
 
 def kerr_closed(w, a, r):
-    """`photon_orbit`, `isco_condition` and the energy (`isco_condition`'s E²) on the prograde side, then with −a."""
+    """`photon_orbit`, `isco_signed` and the energy (`isco_condition`'s E²) of the orbits in `+φ`, then with −a. Either sign of a."""
     out = []
     for (light, last, E), a in ((w[:3], a), (w[3:], -a)):
         x, y, z = sqrt(light), sqrt(last), sqrt(r)

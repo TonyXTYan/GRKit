@@ -35,7 +35,7 @@ GRKit	grkit-metric/circular.rs	photon_orbit isco static_photon_sphere (outside_f
 GRKit	grkit-metric/circular.rs	de_dr	proved	dual_ring dual_div dual_functions	by dual numbers
 GRKit	grkit-metric/geodesic.rs	trace trace_wide equatorial_deflection	open		conserved quantities along the flow
 GRKit	grkit-metric/kerr_newman.rs	new kerr energy lz	plumbing		
-GRKit	grkit-metric/kerr_newman.rs	delta horizons horizons_in ergosurface photon_orbit_kerr photon_orbit_residual isco_kerr circular_energy_kerr carter radial_potential polar_potential mino_rhs spherical_photon_constants shadow_point	proved	srkit:horizons srkit:ergosurface inverse srkit:photon_orbit photon_residual srkit:isco_eq srkit:kepler_E_L separation potentials carter_conserved mino_t_phi spherical_photon shadow_beta	over the reals
+GRKit	grkit-metric/kerr_newman.rs	delta horizons horizons_in ergosurface photon_orbit_kerr photon_orbit_residual isco_kerr circular_energy_kerr carter radial_potential polar_potential mino_rhs spherical_photon_constants shadow_point	proved	srkit:horizons srkit:ergosurface inverse srkit:photon_orbit photon_residual isco_signed srkit:kepler_E_L separation potentials carter_conserved mino_t_phi spherical_photon shadow_beta	over the reals
 GRKit	grkit-metric/kerr_newman.rs	integrate_mino	open		
 GRKit	grkit-metric/kerr_schild.rs	new kerr boyer_lindquist	plumbing		
 GRKit	grkit-metric/kerr_schild.rs	radius	proved	kerrSchild_radius	over the reals
@@ -127,8 +127,8 @@ GRKit	grkit-schwarzschild/lib.rs	new m	plumbing
 GRKit	grkit-schwarzschild/lib.rs	horizon_radius photon_sphere_radius static_rate	proved	physlib:GR.lapse_pos physlib:GR.dVeffNull_eq_zero_iff physlib:GR.redshift_ratio	
 GRKit	grkit-schwarzschild/lib.rs	critical_impact_parameter	proved	physlib:GR.VeffNull_le physlib:GR.no_turning_point_of_lt physlib:GR.photonSphere_forbidden_of_gt	
 GRKit	grkit-schwarzschild/lib.rs	periapsis periapsis_above_photon_sphere	proved	periapsis_root periapsis_above periapsis_gt periapsis_unique	over the reals
-GRKit	grkit-schwarzschild/lib.rs	sweep_from_periapsis_by_quadrature time_from_periapsis time_between (sinh_cosh) (from_excess) (of) (captured_leg) (time_roots)	proved	sweep_integrand_null legCode_eq time_integrand_null relExcess_mem sinh_cosh excess_delta captured_P captured_time near_time	the integrand and its substitutions; the quadrature's own error is not covered
-GRKit	grkit-schwarzschild/lib.rs	sweep_from_periapsis sweep_between deflection (sweep_leg)	proved	sweep_integrand_null legCode_eq sweep_cubic sweep_closed sweep_down Legs.sweep_leg rf_leg captured_P	over the reals
+GRKit	grkit-schwarzschild/lib.rs	sweep_from_periapsis_by_quadrature time_from_periapsis time_between (sinh_cosh) (from_excess) (of) (captured_leg) (reciprocal_gap) (asinh_gap) (time_roots)	proved	sweep_integrand_null legCode_eq time_integrand_null relExcess_mem sinh_cosh excess_delta captured_P captured_time radii_gap asinh_gap near_time	the integrand and its substitutions; the quadrature's own error is not covered
+GRKit	grkit-schwarzschild/lib.rs	sweep_from_periapsis sweep_between deflection (sweep_leg)	proved	sweep_integrand_null legCode_eq sweep_cubic sweep_closed sweep_down Legs.sweep_leg rf_leg captured_P Captured.captured_leg	over the reals
 GRKit	grkit-schwarzschild/lib.rs	image	part	ray_unique sweepTurning_strictAnti sweepDirect_strictMono turningTotal_strictAnti excess_delta run_spec	one ray per order, over the reals; that the search, root, ends within its steps is tested, not proved
 GRKit	grkit-schwarzschild/lib.rs	launch (launch_inside) (legs_below_apoapsis) (time_inside)	proved	physlib:RayFate.Ray.escapes_of_sub physlib:RayFate.Ray.absorbed_of_sub physlib:RayFate.Ray.absorbed_of_super physlib:RayFate.Ray.escapes_of_super physlib:RayFate.escape_cone	where the ray ends; over the reals
 GRKit	grkit-schwarzschild/lib.rs	impact_parameter isotropic_radius areal_radius isotropic_index	proved	impact_isotropic isotropic_inverse isotropic	over the reals
