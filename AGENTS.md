@@ -1,8 +1,5 @@
 # AGENTS.md
 
-@.ai/coding-workspace.md
-@.ai/user_profile.md
-
 ## Project
 
 GRKit is the general-relativity sibling of SRKit: curved spacetime. Black holes, horizons, photon spheres, geodesics of massive bodies and of light, clocks and observers near a hole, and what such an observer sees (shadows, lensed skies, redshift). Tony asked for it on 15 Dec 2026; the repo is public since 18 Dec 2026, so name no unreleased private project in its files, commits or site.
@@ -41,7 +38,7 @@ python3 lean/scripts/coverage.py              # the proofs' coverage map against
 
 ## SRKit
 
-GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pinned to a commit of SRKit `main` (e5b54d5, from before `srkit-gravity` landed there; GRKit uses only `srkit-core` and `srkit-gr`). Run `git submodule update --init` after cloning. Rust is pinned to 1.85.1 by `rust-toolchain.toml` (the same pin as SRKit's). A change to SRKit is a commit in the SRKit repository; this repo then moves the submodule.
+GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pinned to a commit of SRKit `main` (f35c199, 24 Dec 2026; GRKit uses only `srkit-core` and `srkit-gr`). Run `git submodule update --init` after cloning. Rust is pinned to 1.85.1 by `rust-toolchain.toml` (the same pin as SRKit's). A change to SRKit is a commit in the SRKit repository; this repo then moves the submodule. The proofs in `lean/` take SRKit's `lean/` and `physlib_Relativity` through Lake, pinned apart from the submodule in `lean/lakefile.toml` and `lean/lake-manifest.json`: that SRKit pin is a commit of `claude/dev` (35350ac) until SRKit's `main` has a `lean/` folder. Its library code is the same as the submodule's.
 
 ## Physics rules
 
@@ -56,6 +53,13 @@ GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pin
 - Work goes on `claude/dev` or a dated topic branch off it (`claude/<topic>-<yyyy-mm-dd>`), merged into `claude/dev` once it works.
 - Review other agents' branches (Codex, Antigravity) before merging, and report per branch what it changes, whether it worked, and what was merged or left out.
 
+## Working conventions
+
+- Keep edits small and to the point; no broad refactors unless asked. Keep existing behaviour and public interfaces unless the task needs them changed.
+- Add or update tests with every change of behaviour, and run the commands above before calling work done.
+- If an instruction is ambiguous and a wrong guess would be hard to undo, ask Tony first.
+- Agents commit only on their own branch in their own clone or worktree. A commit in Tony's working copy, and any merge into his branches, needs his word.
+
 ## Writing and decision records
 
 - Write docs, comments and other text in British English.
@@ -64,6 +68,5 @@ GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pin
 
 ## AI workspace
 
-- `.ai/memory/MEMORY.md` is the index of active memory files, one line each; add a line for every new results file.
+- `.ai/` holds the agents' records; durable documentation goes in this file, the READMEs or `docs/`. Read `.ai/memory/MEMORY.md` first: it is the index of active memory files, one line each. Open only the files a task needs, and add a line for every new results file.
 - Session notes and question logs go in `.ai/sessions/<yyyy-mm-dd>-<topic>/`. Open questions are Tony's to decide: recommend, don't settle them.
-- `.ai/coding-workspace.md` and `.ai/user_profile.md` are links into Tony's local `ai-common` folder; they resolve on his Mac only. Elsewhere, read the same files from a clone of `TonyXTYan/AI-Common-Markdowns` at `$HOME/Documents/GitHub/ai-common`.
