@@ -11,14 +11,15 @@
 //!   22.13, 22.6), with no integration;
 //! * azimuthal: `dφ/dτ = a(2r − aλ)/Δ + λ/sin²θ`. The polar part is a Legendre `Π` with positive characteristic
 //!   (written in the shifted variable `χ = ψ − K` so nothing cancels near the poles); the radial part is
-//!   `f(r_c) G` plus `∫ (f(r) − f(r_c))/√R`, a bounded integrand evaluated by adaptive Gauss–Kronrod to `~1e-13`.
+//!   `f(r_c) G` plus `∫ (f(r) − f(r_c))/√R`, a bounded integrand singular only at the
+//!   roots of `R` and the horizons, which are known, so Gauss–Legendre panels sized from them do it with no search.
 //!
 //! Every closed form is checked against an mpmath ODE oracle and GRKit's independent Kerr integrator in the tests.
 //! The ray decides nothing physical; it only draws.
 
 use super::cx::C64;
 use super::ell::{rf, rf_c, Jac};
-use super::quad::{integrate, integrate_batch, LANES};
+use super::quad::{gauss, gauss_batch, reach, LANES};
 use super::roots::{roots, Roots};
 use core::f64::consts::PI;
 
@@ -205,6 +206,82 @@ impl Radial {
         }
     }
 
+    /// The radius at which [`Radial::mino`] is `g > 0`, on the way in from infinity: the integral inverted in closed
+    /// form by Jacobi functions (Gralla & Lupsasca 2020, *Phys. Rev. D* 101, 044032, App. B).
+    ///
+    /// With real roots the amplitude is measured from the largest of them, `r₄`, so a radius near a turning point is
+    /// found as `r₄` plus something small and keeps its digits. A few roundings in general, more when two roots are
+    /// close and `m → 1`: `Path::r_at` follows it with a Newton step on `mino` itself.
+    pub(crate) fn radius(&self, g: f64) -> f64 {
+        match self.np {
+            0 => {
+                let [r1, r2, r3, r4] = self.reals;
+                let (r31, r42, r32) = (r3 - r1, r4 - r2, r3 - r2);
+                let (r41, r43, r21) = (r4 - r1, r4 - r3, r2 - r1);
+                let den = r31 * r42;
+                let j = Jac::new(r32 * r41 / den, r43 * r21 / den);
+                let (s, _, _) = j.sncndn(0.5 * den.sqrt() * (self.mino(r4) - g));
+                let s2 = s * s;
+                r4 + r43 * r41 * s2 / (r31 - r41 * s2)
+            }
+            1 => {
+                let (r1, r2, p) = (self.reals[0], self.reals[1], self.pairs[0]);
+                let a = ((p.re - r2) * (p.re - r2) + p.im * p.im).sqrt();
+                let b = ((p.re - r1) * (p.re - r1) + p.im * p.im).sqrt();
+                let r21 = r2 - r1;
+                let den = 4.0 * a * b;
+                let m = ((a + b) * (a + b) - r21 * r21) / den;
+                let mc = (r21 * r21 - (a - b) * (a - b)) / den;
+                let j = Jac::new(m, mc);
+                let (s, c, _) = j.sncndn((a * b).sqrt() * (self.mino(r2) - g));
+                // 1 − cn without cancellation
+                let less = if c > 0.0 { s * s / (1.0 + c) } else { 1.0 - c };
+                r2 + a * r21 * less / ((b - a) + (b + a) * c)
+            }
+            _ => {
+                // the pairs are −β ± i a₁ and β ± i a₂ (the quartic has no cubic term); the amplitude is measured from
+                // infinity, round the centre of the wider pair
+                let (a1, a2, be) = (self.pairs[0].im, self.pairs[1].im, self.pairs[1].re);
+                let c1 = ((a1 - a2) * (a1 - a2) + 4.0 * be * be).sqrt();
+                let c2 = ((a1 + a2) * (a1 + a2) + 4.0 * be * be).sqrt();
+                let sum = c1 + c2;
+                let j = Jac::new(
+                    4.0 * c1 * c2 / (sum * sum),
+                    (c2 - c1) * (c2 - c1) / (sum * sum),
+                );
+                let (be, w, sign) = if a2 >= a1 {
+                    (be, a2, -1.0)
+                } else {
+                    (-be, a1, 1.0)
+                };
+                let g0 = sign
+                    * ((4.0 * w * w - (c1 - c2) * (c1 - c2)) / (sum * sum - 4.0 * w * w)).sqrt();
+                let from = j.f(core::f64::consts::FRAC_PI_2 + libm::atan(g0));
+                let (s, c, _) = j.sncndn(from - 0.5 * sum * g);
+                be + w * (s - g0 * c) / (c + g0 * s)
+            }
+        }
+    }
+
+    /// `√R(r)`, `d ln R/dr` and `Σ 1/|r − rᵢ|²`, from the roots, without the cancellation of the expanded quartic near
+    /// one of them, for `r` above every real root.
+    pub(crate) fn sqrt_r(&self, r: f64) -> (f64, f64, f64) {
+        let (mut prod, mut dln, mut sum) = (1.0, 0.0, 0.0);
+        for x in &self.reals[..self.nr] {
+            prod *= r - x;
+            dln += 1.0 / (r - x);
+            sum += 1.0 / ((r - x) * (r - x));
+        }
+        for z in &self.pairs[..self.np] {
+            let d = r - z.re;
+            let m2 = d * d + z.im * z.im;
+            prod *= m2;
+            dln += 2.0 * d / m2;
+            sum += 2.0 / m2;
+        }
+        (prod.max(0.0).sqrt(), dln, sum)
+    }
+
     /// `(r − r_c)/√R(r)` without cancellation, for `r` above every real root.
     fn q(&self, centre: Centre, r: f64) -> f64 {
         let mut prod = 1.0;
@@ -237,35 +314,6 @@ impl Radial {
             Centre::Free(rc) => (r - rc) / prod.max(0.0).sqrt(),
             _ => num / prod.max(0.0).sqrt(),
         }
-    }
-}
-
-/// Integrate the bounded remainder `g(r)` over `[lo, hi]` (`hi = ∞` allowed) in a variable that removes the
-/// square-root behaviour at `lo` and maps infinity to a finite end.
-fn remainder<F: Fn(f64) -> f64>(g: &F, lo: f64, hi: f64, tol: f64) -> (f64, u32) {
-    if hi.is_infinite() {
-        let c = lo.max(1.0);
-        let (v, _, n) = integrate(
-            |t| {
-                if t >= 1.0 {
-                    return 0.0;
-                }
-                let w = t / (1.0 - t);
-                let r = lo + c * w * w;
-                let dr = 2.0 * c * w / ((1.0 - t) * (1.0 - t));
-                g(r) * dr
-            },
-            0.0,
-            1.0,
-            tol,
-        );
-        (v, n)
-    } else if hi > lo {
-        let span = hi - lo;
-        let (v, _, n) = integrate(|t| g(lo + span * t * t) * 2.0 * span * t, 0.0, 1.0, tol);
-        (v, n)
-    } else {
-        (0.0, 0)
     }
 }
 
@@ -394,50 +442,123 @@ impl<'a> Remainder<'a> {
         }
     }
 
-    /// The batched [`remainder`]: the same change of variable, lane by lane.
-    fn integral_batch(&self, lo: f64, hi: f64, tol: f64) -> (f64, u32) {
-        if hi.is_infinite() {
-            let c = lo.max(1.0);
-            let (v, _, n) = integrate_batch(
-                |t: &[f64; LANES], y: &mut [f64; LANES]| {
-                    let mut r = [0.0; LANES];
-                    let mut dr = [0.0; LANES];
-                    for j in 0..LANES {
-                        let w = t[j] / (1.0 - t[j]);
-                        r[j] = lo + c * w * w;
-                        dr[j] = 2.0 * c * w / ((1.0 - t[j]) * (1.0 - t[j]));
-                    }
-                    self.g_batch(&r, y);
-                    for j in 0..LANES {
-                        y[j] = if t[j] >= 1.0 { 0.0 } else { y[j] * dr[j] };
-                    }
-                },
-                0.0,
-                1.0,
-                tol,
-            );
-            (v, n)
-        } else if hi > lo {
-            let span = hi - lo;
-            let (v, _, n) = integrate_batch(
-                |t: &[f64; LANES], y: &mut [f64; LANES]| {
-                    let mut r = [0.0; LANES];
-                    for j in 0..LANES {
-                        r[j] = lo + span * t[j] * t[j];
-                    }
-                    self.g_batch(&r, y);
-                    for j in 0..LANES {
-                        y[j] = y[j] * 2.0 * span * t[j];
-                    }
-                },
-                0.0,
-                1.0,
-                tol,
-            );
-            (v, n)
-        } else {
-            (0.0, 0)
+    /// `∫ g dr` along the whole path: in from `ro` to `lo` if it `turn`s there, and out to infinity.
+    ///
+    /// In `w = √(r − lo)`, which removes the square root at a turning point, and from some way out in `s = 1/w`, whose
+    /// panel reaches infinity. `g` is singular at the other roots of `R` and at the horizons and nowhere else, so each
+    /// panel is as long as they allow ([`reach`]): two or three for most legs, a few more the closer the ray comes to a
+    /// photon orbit, and never a search.
+    fn along(&self, lo: f64, ro: Option<f64>, hole_poles: [f64; 2], quad: Quad) -> (f64, u32) {
+        // the singular points in w, those with Re w >= 0
+        let mut at = [C64::re(0.0); 6];
+        let mut n = 0;
+        let mut push = |z: C64| {
+            at[n] = (z - C64::re(lo)).sqrt();
+            n += 1;
+        };
+        for r in hole_poles {
+            push(C64::re(r));
         }
+        for &x in &self.rad.reals[..self.rad.nr] {
+            // at a turning point w takes the root away
+            if x != lo {
+                push(C64::re(x));
+            }
+        }
+        for &z in &self.rad.pairs[..self.rad.np] {
+            push(z);
+        }
+        let at = &at[..n];
+        let shortest = |f: &dyn Fn(C64) -> C64| {
+            at.iter()
+                .map(|p| reach(f(*p)))
+                .fold(f64::INFINITY, |a, b| if b < a { b } else { a })
+        };
+
+        let mut evals = 0;
+        // w from a to b, or s if `far`
+        let mut panel = |a: f64, b: f64, far: bool| -> f64 {
+            let parts = if quad == Quad::Fine { 4 } else { 1 };
+            let step = (b - a) / parts as f64;
+            let mut sum = 0.0;
+            for k in 0..parts {
+                let (a, b) = (a + step * k as f64, a + step * (k + 1) as f64);
+                evals += LANES as u32;
+                sum += if quad == Quad::Scalar {
+                    gauss(
+                        |x| {
+                            let w = if far { 1.0 / x } else { x };
+                            let g = self.g(lo + w * w) * 2.0 * w;
+                            if far {
+                                g * (w * w)
+                            } else {
+                                g
+                            }
+                        },
+                        a,
+                        b,
+                    )
+                } else {
+                    gauss_batch(
+                        |x: &[f64; LANES], y: &mut [f64; LANES]| {
+                            let mut w = *x;
+                            if far {
+                                for w in &mut w {
+                                    *w = 1.0 / *w;
+                                }
+                            }
+                            let mut r = [0.0; LANES];
+                            for j in 0..LANES {
+                                r[j] = lo + w[j] * w[j];
+                            }
+                            self.g_batch(&r, y);
+                            for j in 0..LANES {
+                                y[j] = y[j] * 2.0 * w[j];
+                            }
+                            if far {
+                                for j in 0..LANES {
+                                    y[j] *= w[j] * w[j];
+                                }
+                            }
+                        },
+                        a,
+                        b,
+                    )
+                };
+            }
+            sum
+        };
+        // s from 0 to `s1` is one panel; w runs up to its other end
+        let s1 = shortest(&|p| C64::re(1.0) / p);
+        let w1 = 1.0 / s1;
+        let mut inner = |from: f64, to: f64| {
+            let (mut a, mut sum) = (from, 0.0);
+            for k in 0.. {
+                let mut b = a + shortest(&|p| p - C64::re(a));
+                // the panels are bounded in number unless a singularity lies on the path, where g has no integral
+                if b >= to || b.is_nan() || k == 200 {
+                    b = to;
+                }
+                sum += panel(a, b, false);
+                if b == to {
+                    break;
+                }
+                a = b;
+            }
+            sum
+        };
+        let total = match ro.map(|ro| (ro - lo).max(0.0).sqrt()) {
+            Some(wo) if wo > 0.0 && wo < w1 => {
+                let near = inner(0.0, wo);
+                2.0 * near + inner(wo, w1) + panel(0.0, s1, true)
+            }
+            Some(wo) if wo > 0.0 => {
+                let near = inner(0.0, w1);
+                2.0 * (near + panel(1.0 / wo, s1, true)) + panel(0.0, 1.0 / wo, true)
+            }
+            _ => inner(0.0, w1) + panel(0.0, s1, true),
+        };
+        (total, evals)
     }
 }
 
@@ -445,11 +566,13 @@ impl<'a> Remainder<'a> {
 /// reference [`Quad::Scalar`]. They agree bit for bit (tested).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Quad {
-    /// a Gauss–Kronrod panel per call, lanes in SIMD registers where the target has them
+    /// a Gauss–Legendre panel per call, lanes in SIMD registers where the target has them
     #[default]
     Batch,
     /// one node per call: the reference
     Scalar,
+    /// every panel in four: the check on their length
+    Fine,
 }
 
 /// Trace the back ray that leaves `station` along `d` (unit, ZAMO components `(d_r, d_θ, d_φ)`).
@@ -528,40 +651,10 @@ pub fn trace_with(hole: &Hole, st: &Station, d: [f64; 3], quad: Quad) -> (Fate, 
     let k2 = 2.0 * rc - a * lam;
     let fc = a * k2 / delc;
     let remf = Remainder::new(a, &rad, centre, rc, delc, k2);
-    let gfun = |r: f64| -> f64 { remf.g(r) };
-    let tol = 1e-13;
-    let mut rem = 0.0;
-    let mut evals = 0;
+    let (mut rem, mut evals) = (0.0, 0);
     if a != 0.0 {
-        let mut pieces: [(f64, f64); 3] = [(0.0, 0.0); 3];
-        let mut np = 0;
-        if turn {
-            pieces[np] = (lo, ro);
-            np += 1;
-        }
-        // [lo, ∞), split at a complex-pair centre inside the range
-        if let Centre::Pair(_) = centre {
-            if rc > lo {
-                pieces[np] = (lo, rc);
-                np += 1;
-                pieces[np] = (rc, f64::INFINITY);
-                np += 1;
-            } else {
-                pieces[np] = (lo, f64::INFINITY);
-                np += 1;
-            }
-        } else {
-            pieces[np] = (lo, f64::INFINITY);
-            np += 1;
-        }
-        for &(x0, x1) in &pieces[..np] {
-            let (v, n) = match quad {
-                Quad::Batch => remf.integral_batch(x0, x1, tol),
-                Quad::Scalar => remainder(&gfun, x0, x1, tol),
-            };
-            rem += v;
-            evals += n;
-        }
+        let poles = [hole.rp, a * a / hole.rp];
+        (rem, evals) = remf.along(lo, turn.then_some(ro), poles, quad);
     }
     tr.phi_r = if a != 0.0 { fc * g_total + rem } else { 0.0 };
     tr.evals = evals;
