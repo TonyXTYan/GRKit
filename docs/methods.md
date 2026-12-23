@@ -276,6 +276,8 @@ moves when the depths double. Tagged exact (quadrature-like truncation, error es
 `TaylorT4 { m1, m2, chi1, chi2, order }` integrates dx/dt and dΦ/dt = x^{3/2}/M for circular, aligned-spin orbits, with
 the order stated in half-PN steps (7 = 3.5PN). Coefficients: Santamaría et al. 2010, eq. A3 (non-spin part equal to
 Buonanno et al. 2009, eq. 3.6); spin terms only to 2.5PN, because the spin parts at 3PN and 3.5PN are incomplete there.
+One departure: a₄ also holds the self-spin flux (1/16) Σ (mᵢ/M)² χᵢ² (Mikóczi, Vasúth and Gergely 2005, PRD 71, 124043,
+eq. 9c), which eq. A3 leaves out. It is the same 2PN order as the spin–spin terms already there, and at most 1/16.
 The harmonic-gauge separation r = M/γ with γ(x) to 2PN (Blanchet, Living Reviews, eq. 376) places the holes.
 Tagged approximate, domain x ≲ 1/6 (it stops there).
 
@@ -287,8 +289,8 @@ phase); the dephasing is then read at fixed Mω₂₂.
 | 0180 (equal mass, no spin), 3.5PN | −0.005 | +0.006 | +0.009 | −0.026 |
 | 0180, 3PN | +0.68 | +1.38 | +2.12 | +2.84 |
 | 0180, 2PN | −0.80 | −1.22 | −1.52 | −1.76 |
-| 0305 (q 1.22, χ 0.33, −0.44), 3.5PN | +0.011 | +0.049 | +0.085 | +0.092 |
-| 0305, 2PN | +0.009 | +0.146 | +0.396 | +0.693 |
+| 0305 (q 1.22, χ 0.33, −0.44), 3.5PN | +0.011 | +0.048 | +0.083 | +0.088 |
+| 0305, 2PN | +0.009 | +0.145 | +0.393 | +0.690 |
 
 **Tested** (`tests/pn.rs`): the Newtonian order equals the closed form; 3.5PN tracks 0180 within 0.03 rad to
 Mω₂₂ = 0.12, while 3PN and 2.5PN are off by more than 1 rad (consistent with Boyle et al. 2007, who found TaylorT4 at
