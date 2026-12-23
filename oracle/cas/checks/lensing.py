@@ -434,7 +434,7 @@ def disc_code(t):
         t.near(f"g{v}", g[4], 1 / (En * ute * (1 - Oe * lam)), 3e-14)
 
 
-@check("LEN-9", "Circular orbits found by bisection, against the closed forms",
+@check("LEN-9", "Circular orbits found by a search, against the closed forms",
        sympy="grkit-metric/circular.rs:photon_orbit grkit-metric/circular.rs:isco", code="grkit-metric/circular.rs:photon_orbit grkit-metric/circular.rs:isco")
 def circles(t):
     # charged, no spin: null circles at (r²/f)' = 0, and E² = f²/(f − rf'/2) is least at r³ − 6r² + 9q²r − 4q⁴ = 0

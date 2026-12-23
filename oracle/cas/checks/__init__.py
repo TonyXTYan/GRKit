@@ -1,2 +1,2 @@
 """Importing this registers every check."""
-from . import curvature, elliptic, kerr, lensing, post_newtonian, wide_types  # noqa: F401
+from . import curvature, elliptic, kerr, lensing, methods, post_newtonian, wide_types  # noqa: F401

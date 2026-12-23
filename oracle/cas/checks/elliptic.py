@@ -240,10 +240,9 @@ def jacobi_code(t):
         c2, d2 = cn**2, dn**2
         sr = sn * (-1)**int(j)
         w = 2 * j * pic + (u - 2 * K * j) + n / 3 * sr**3 * mp.elliprj(c2, d2, 1, nc + n * c2)
-        # d/dw of the integral is 1/(1 − n sn²), so an error of an ulp of u in the argument shows this much. cn comes
-        # from cos φ, good to an ulp of 1 and not of itself, which costs digits where cn is small (m near 1)
+        # d/dw of the integral is 1/(1 − n sn²), so an error of an ulp of u in the argument shows this much
         far[a[1] < 0.02] = max(far[a[1] < 0.02], abs(g[6] - w) / (abs(w) + s / (nc + n * c2)))
-        t.near(f"Π(w){tuple(a)}", g[6], w, 3e-15 if a[1] >= 0.02 else 5e-12, abs(w) + s / (nc + n * c2))
+        t.near(f"Π(w){tuple(a)}", g[6], w, 3e-15 if a[1] >= 0.02 else 1.5e-14, abs(w) + s / (nc + n * c2))
     t.note(f"Jac::pi_w: worst error {float(far[False]):.0e} for m ≤ 0.98, {float(far[True]):.0e} for m up to 1 − 1e-12")
     # Π(n; w | m) itself, against ∫₀^w dw'/(1 − n sn²)
     for _ in range(4):

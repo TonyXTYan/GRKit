@@ -7,3 +7,7 @@ CUR-2	run	*	curvature.wl, 23 Dec 2026, on Wolfram Cloud: Reissner-Nordström and
 LEN-1	run	*	lensing.wl, 23 Dec 2026, on Wolfram Cloud
 LEN-7	run	grkit-render/shift.rs:page_thorne	page_thorne.wl, 23 Dec 2026, on Wolfram Cloud
 PN-1	run	*	post_newtonian.wl, 23 Dec 2026, on Wolfram Cloud
+ELL-7	run	*	methods.wl, 23 Dec 2026, on Wolfram Cloud
+ELL-8	run	*	methods.wl, 23 Dec 2026, on Wolfram Cloud: the mean and the sum, not the bounds
+KER-10	run	grkit-render/kerr/ray.rs:radius	methods.wl, 23 Dec 2026, on Wolfram Cloud: the case with no real root
+LEN-10	run	grkit-schwarzschild/lib.rs:image	methods.wl, 23 Dec 2026, on Wolfram Cloud: one image of order 4
