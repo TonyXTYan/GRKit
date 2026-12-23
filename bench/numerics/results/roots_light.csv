@@ -1,0 +1,190 @@
+case,parameter,method,mean evals,p99.9,max,wrong,cases,worst error
+circle,0.5,Newton in a bracket (SRKit main),4.459,9,100,0,200000,1.86
+circle,0.5,Newton in a bracket, then bisection (repaired),4.459,9,110,0,200000,1.86
+circle,0.5,Newton in a bracket, step tested first,4.459,9,110,0,200000,1.86
+circle,0.5,Newton, step must halve (rtsafe),4.489,11,56,0,200000,1.86
+circle,0.5,Newton held to the minmax interval,4.458,9,60,0,200000,1.86
+circle,0.5,Brent,7.551,11,16,0,200000,1.98
+circle,0.5,Chandrupatla,7.563,12,22,0,200000,1.80
+circle,0.5,ITP,11.161,18,30,0,200000,2.31
+circle,0.5,TOMS 748,7.557,11,19,0,200000,2.31
+circle,0.5,Ridders,11.229,28,30,0,200000,2.58
+circle,0.5,Bisection,51.668,52,53,0,200000,3.49
+circle,0.5,Tangent-line cone in a bracket, minmax guard,4.657,9,60,0,200000,1.87
+circle,0.5,Tangent-line cone in a bracket, halving guard,4.682,9,56,0,200000,1.87
+circle,0.9,Newton in a bracket (SRKit main),5.028,10,25,0,200000,2.45
+circle,0.9,Newton in a bracket, then bisection (repaired),5.028,10,25,0,200000,2.45
+circle,0.9,Newton in a bracket, step tested first,5.028,10,25,0,200000,2.45
+circle,0.9,Newton, step must halve (rtsafe),5.162,55,59,0,200000,2.45
+circle,0.9,Newton held to the minmax interval,5.029,10,59,0,200000,2.45
+circle,0.9,Brent,8.536,15,19,0,200000,2.54
+circle,0.9,Chandrupatla,8.625,27,31,0,200000,2.24
+circle,0.9,ITP,11.559,55,56,0,200000,2.95
+circle,0.9,TOMS 748,8.549,15,23,0,200000,2.67
+circle,0.9,Ridders,12.734,33,35,0,200000,2.49
+circle,0.9,Bisection,51.723,53,53,0,200000,4.22
+circle,0.9,Tangent-line cone in a bracket, minmax guard,5.250,11,59,0,200000,2.45
+circle,0.9,Tangent-line cone in a bracket, halving guard,5.367,54,58,0,200000,2.45
+circle,0.99,Newton in a bracket (SRKit main),5.145,12,19,0,200000,1.90
+circle,0.99,Newton in a bracket, then bisection (repaired),5.145,12,19,0,200000,1.90
+circle,0.99,Newton in a bracket, step tested first,5.145,12,19,0,200000,1.90
+circle,0.99,Newton, step must halve (rtsafe),5.285,55,59,0,200000,1.90
+circle,0.99,Newton held to the minmax interval,5.147,12,59,0,200000,1.90
+circle,0.99,Brent,8.722,19,28,0,200000,2.69
+circle,0.99,Chandrupatla,8.753,28,32,0,200000,2.98
+circle,0.99,ITP,11.720,55,57,0,200000,3.24
+circle,0.99,TOMS 748,8.790,19,30,0,200000,3.34
+circle,0.99,Ridders,13.033,34,40,0,200000,4.39
+circle,0.99,Bisection,51.729,53,53,0,200000,4.26
+circle,0.99,Tangent-line cone in a bracket, minmax guard,5.362,12,56,0,200000,1.90
+circle,0.99,Tangent-line cone in a bracket, halving guard,5.498,54,59,0,200000,1.90
+circle,0.999,Newton in a bracket (SRKit main),5.159,13,23,0,200000,2.18
+circle,0.999,Newton in a bracket, then bisection (repaired),5.159,13,23,0,200000,2.18
+circle,0.999,Newton in a bracket, step tested first,5.159,13,23,0,200000,2.18
+circle,0.999,Newton, step must halve (rtsafe),5.293,54,60,0,200000,2.18
+circle,0.999,Newton held to the minmax interval,5.162,14,58,0,200000,2.18
+circle,0.999,Brent,8.732,21,31,0,200000,2.71
+circle,0.999,Chandrupatla,8.757,28,33,0,200000,2.34
+circle,0.999,ITP,11.717,55,57,0,200000,2.56
+circle,0.999,TOMS 748,8.801,20,28,0,200000,2.93
+circle,0.999,Ridders,13.032,34,38,0,200000,2.75
+circle,0.999,Bisection,51.731,53,53,0,200000,4.07
+circle,0.999,Tangent-line cone in a bracket, minmax guard,5.375,14,59,0,200000,2.12
+circle,0.999,Tangent-line cone in a bracket, halving guard,5.499,54,59,0,200000,2.12
+circle,0.9999,Newton in a bracket (SRKit main),5.164,14,21,0,200000,1.91
+circle,0.9999,Newton in a bracket, then bisection (repaired),5.164,14,21,0,200000,1.91
+circle,0.9999,Newton in a bracket, step tested first,5.164,14,21,0,200000,1.91
+circle,0.9999,Newton, step must halve (rtsafe),5.285,54,60,0,200000,1.91
+circle,0.9999,Newton held to the minmax interval,5.167,14,56,0,200000,1.91
+circle,0.9999,Brent,8.734,21,34,0,200000,2.31
+circle,0.9999,Chandrupatla,8.752,28,34,0,200000,2.28
+circle,0.9999,ITP,11.716,56,57,0,200000,2.46
+circle,0.9999,TOMS 748,8.802,20,33,0,200000,3.02
+circle,0.9999,Ridders,13.042,34,38,0,200000,3.49
+circle,0.9999,Bisection,51.732,53,53,0,200000,4.02
+circle,0.9999,Tangent-line cone in a bracket, minmax guard,5.380,14,60,0,200000,2.65
+circle,0.9999,Tangent-line cone in a bracket, halving guard,5.505,54,60,0,200000,2.65
+circle,0.999999,Newton in a bracket (SRKit main),5.155,14,23,0,200000,2.17
+circle,0.999999,Newton in a bracket, then bisection (repaired),5.155,14,23,0,200000,2.17
+circle,0.999999,Newton in a bracket, step tested first,5.155,14,23,0,200000,2.17
+circle,0.999999,Newton, step must halve (rtsafe),5.273,54,59,0,200000,2.17
+circle,0.999999,Newton held to the minmax interval,5.159,14,57,0,200000,2.17
+circle,0.999999,Brent,8.726,21,33,0,200000,2.54
+circle,0.999999,Chandrupatla,8.743,28,33,0,200000,2.05
+circle,0.999999,ITP,11.701,56,56,0,200000,3.05
+circle,0.999999,TOMS 748,8.790,20,32,0,200000,2.69
+circle,0.999999,Ridders,13.023,34,39,0,200000,2.51
+circle,0.999999,Bisection,51.732,53,53,0,200000,4.10
+circle,0.999999,Tangent-line cone in a bracket, minmax guard,5.374,14,61,0,200000,2.19
+circle,0.999999,Tangent-line cone in a bracket, halving guard,5.510,54,59,0,200000,2.19
+ride,d=10 return=false,Newton in a bracket (SRKit main),11.834,54,100,6,360000,4226319988510975.50
+ride,d=10 return=false,Newton in a bracket, then bisection (repaired),11.835,54,152,0,360000,51.42
+ride,d=10 return=false,Newton in a bracket, step tested first,3.536,12,152,0,360000,51.42
+ride,d=10 return=false,Newton, step must halve (rtsafe),14.046,56,60,0,360000,51.42
+ride,d=10 return=false,Newton held to the minmax interval,3.550,13,62,0,360000,51.42
+ride,d=10 return=false,Brent,5.823,13,25,0,360000,52.50
+ride,d=10 return=false,Chandrupatla,6.060,14,20,0,360000,47.87
+ride,d=10 return=false,ITP,11.466,54,57,0,360000,43.64
+ride,d=10 return=false,TOMS 748,6.320,14,21,0,360000,56.66
+ride,d=10 return=false,Ridders,7.065,20,25,0,360000,44.52
+ride,d=10 return=false,Bisection,49.922,55,55,0,360000,2.06
+ride,d=10 return=false,Tangent-line cone in a bracket, minmax guard,3.509,12,62,0,360000,58.96
+ride,d=10 return=false,Tangent-line cone in a bracket, halving guard,13.535,56,60,0,360000,58.96
+ride,d=10 return=false,Closed form on each burn (bracket the leg, then one quadratic),1.511,3,3,0,360000,62.13
+ride,d=10 return=true,Newton in a bracket (SRKit main),12.512,55,100,6,360000,4226319988510975.50
+ride,d=10 return=true,Newton in a bracket, then bisection (repaired),12.513,55,152,0,360000,51.42
+ride,d=10 return=true,Newton in a bracket, step tested first,4.512,12,152,0,360000,51.42
+ride,d=10 return=true,Newton, step must halve (rtsafe),14.311,57,60,0,360000,51.42
+ride,d=10 return=true,Newton held to the minmax interval,4.539,30,62,0,360000,51.42
+ride,d=10 return=true,Brent,6.930,14,24,0,360000,52.50
+ride,d=10 return=true,Chandrupatla,7.002,15,29,0,360000,47.87
+ride,d=10 return=true,ITP,11.704,55,56,0,360000,43.64
+ride,d=10 return=true,TOMS 748,7.408,14,19,0,360000,56.66
+ride,d=10 return=true,Ridders,8.492,20,25,0,360000,44.52
+ride,d=10 return=true,Bisection,49.717,54,55,0,360000,2.06
+ride,d=10 return=true,Tangent-line cone in a bracket, minmax guard,4.471,28,62,0,360000,58.96
+ride,d=10 return=true,Tangent-line cone in a bracket, halving guard,13.910,57,60,0,360000,58.96
+ride,d=10 return=true,Closed form on each burn (bracket the leg, then one quadratic),1.978,5,5,0,360000,62.13
+ride,d=30 return=true,Newton in a bracket (SRKit main),14.112,57,100,1,360000,2182188990606762.50
+ride,d=30 return=true,Newton in a bracket, then bisection (repaired),14.113,57,151,0,360000,187.45
+ride,d=30 return=true,Newton in a bracket, step tested first,4.592,13,151,0,360000,187.45
+ride,d=30 return=true,Newton, step must halve (rtsafe),15.859,58,62,0,360000,187.45
+ride,d=30 return=true,Newton held to the minmax interval,4.698,37,62,0,360000,187.45
+ride,d=30 return=true,Brent,7.194,15,21,0,360000,175.66
+ride,d=30 return=true,Chandrupatla,7.258,16,28,0,360000,199.16
+ride,d=30 return=true,ITP,13.117,56,58,0,360000,244.73
+ride,d=30 return=true,TOMS 748,7.809,16,20,0,360000,151.18
+ride,d=30 return=true,Ridders,8.561,21,28,0,360000,179.41
+ride,d=30 return=true,Bisection,49.790,55,56,0,360000,2.06
+ride,d=30 return=true,Tangent-line cone in a bracket, minmax guard,4.580,36,62,0,360000,168.68
+ride,d=30 return=true,Tangent-line cone in a bracket, halving guard,15.463,58,62,0,360000,168.68
+ride,d=30 return=true,Closed form on each burn (bracket the leg, then one quadratic),1.942,5,5,0,360000,271.78
+ride,d=25000 return=false,Newton in a bracket (SRKit main),13.865,63,71,0,360000,29009.25
+ride,d=25000 return=false,Newton in a bracket, then bisection (repaired),13.865,63,71,0,360000,29009.25
+ride,d=25000 return=false,Newton in a bracket, step tested first,4.228,23,32,0,360000,29009.25
+ride,d=25000 return=false,Newton, step must halve (rtsafe),16.644,66,69,0,360000,28672.00
+ride,d=25000 return=false,Newton held to the minmax interval,4.437,48,70,0,360000,29009.25
+ride,d=25000 return=false,Brent,6.989,28,43,0,360000,23575.69
+ride,d=25000 return=false,Chandrupatla,7.211,25,40,0,360000,21197.00
+ride,d=25000 return=false,ITP,16.094,66,71,0,360000,22988.56
+ride,d=25000 return=false,TOMS 748,7.941,39,46,0,360000,31674.50
+ride,d=25000 return=false,Ridders,8.051,34,44,0,360000,17247.75
+ride,d=25000 return=false,Bisection,50.695,63,66,0,360000,2.06
+ride,d=25000 return=false,Tangent-line cone in a bracket, minmax guard,4.355,47,71,0,360000,30781.25
+ride,d=25000 return=false,Tangent-line cone in a bracket, halving guard,16.214,66,69,0,360000,28672.00
+ride,d=25000 return=false,Closed form on each burn (bracket the leg, then one quadratic),1.473,3,3,0,360000,16384.00
+steered,beta0=0,Newton in a bracket (SRKit main),7.519,54,56,0,69043,6.00
+steered,beta0=0,Newton in a bracket, then bisection (repaired),7.519,54,56,0,69043,6.00
+steered,beta0=0,Newton in a bracket, step tested first,6.656,24,39,0,69043,6.00
+steered,beta0=0,Newton, step must halve (rtsafe),9.133,57,59,0,69043,6.00
+steered,beta0=0,Newton held to the minmax interval,7.053,50,60,0,69043,6.00
+steered,beta0=0,Brent,9.897,21,37,0,69043,4.00
+steered,beta0=0,Chandrupatla,9.615,21,35,0,69043,4.12
+steered,beta0=0,ITP,11.669,55,56,0,69043,4.79
+steered,beta0=0,TOMS 748,9.927,23,33,0,69043,6.00
+steered,beta0=0,Ridders,13.653,24,32,0,69043,4.62
+steered,beta0=0,Bisection,51.554,53,54,0,69043,6.00
+steered,beta0=0,Tangent-line cone in a bracket, minmax guard,5.722,37,59,0,69043,6.00
+steered,beta0=0,Tangent-line cone in a bracket, halving guard,8.264,57,59,0,69043,6.00
+steered,beta0=0,Closed form (one quadratic, one Newton step),2.000,2,2,0,69043,5.62
+steered,beta0=0.9,Newton in a bracket (SRKit main),7.293,54,57,0,62610,8.99
+steered,beta0=0.9,Newton in a bracket, then bisection (repaired),7.293,54,57,0,62610,8.99
+steered,beta0=0.9,Newton in a bracket, step tested first,6.929,23,41,0,62610,8.99
+steered,beta0=0.9,Newton, step must halve (rtsafe),8.904,58,60,0,62610,8.99
+steered,beta0=0.9,Newton held to the minmax interval,7.377,48,61,0,62610,8.99
+steered,beta0=0.9,Brent,9.905,21,28,0,62610,5.27
+steered,beta0=0.9,Chandrupatla,9.589,21,33,0,62610,4.78
+steered,beta0=0.9,ITP,11.702,55,56,0,62610,11.81
+steered,beta0=0.9,TOMS 748,10.031,23,32,0,62610,11.81
+steered,beta0=0.9,Ridders,13.680,24,35,0,62610,11.81
+steered,beta0=0.9,Bisection,51.567,54,54,0,62610,11.81
+steered,beta0=0.9,Tangent-line cone in a bracket, minmax guard,5.714,34,59,0,62610,10.09
+steered,beta0=0.9,Tangent-line cone in a bracket, halving guard,7.740,57,58,0,62610,10.09
+steered,beta0=0.9,Closed form (one quadratic, one Newton step),2.000,2,2,0,62610,21.53
+steered,beta0=0.999,Newton in a bracket (SRKit main),7.593,54,58,0,52584,198.71
+steered,beta0=0.999,Newton in a bracket, then bisection (repaired),7.593,54,58,0,52584,198.71
+steered,beta0=0.999,Newton in a bracket, step tested first,7.228,27,59,0,52584,198.71
+steered,beta0=0.999,Newton, step must halve (rtsafe),9.025,58,59,0,52584,165.24
+steered,beta0=0.999,Newton held to the minmax interval,7.751,50,60,0,52584,198.71
+steered,beta0=0.999,Brent,10.090,25,35,0,52584,139.73
+steered,beta0=0.999,Chandrupatla,9.766,24,34,0,52584,80.67
+steered,beta0=0.999,ITP,11.892,55,55,0,52584,162.16
+steered,beta0=0.999,TOMS 748,10.382,26,51,0,52584,115.82
+steered,beta0=0.999,Ridders,13.947,28,37,0,52584,127.13
+steered,beta0=0.999,Bisection,51.637,54,54,0,52584,129.34
+steered,beta0=0.999,Tangent-line cone in a bracket, minmax guard,5.016,23,59,0,52584,170.72
+steered,beta0=0.999,Tangent-line cone in a bracket, halving guard,6.967,56,58,0,52584,152.41
+steered,beta0=0.999,Closed form (one quadratic, one Newton step),2.000,2,2,0,52584,208.27
+circle-adversary,climb,Newton in a bracket, step tested first,,,28,0,600000, at beta=0.9999999966588577 ph=2.81715206324537 x=117.48100191371138 z=0.0
+circle-adversary,climb,Brent,,,41,0,600000, at beta=0.9999999758402908 ph=2.4797980547505305 x=929.0008508859484 z=0.0
+circle-adversary,climb,Bisection,,,53,0,600000, at beta=0.9999999910833821 ph=2.88787189159167 x=1.03122922889857 z=0.011473003301509658
+circle-adversary,climb,Newton in a bracket, then bisection (repaired),,,85,0,600000, at beta=0.9345375631073618 ph=6.274176415873434 x=1.0185458457220073 z=3.747459364537684e-5
+circle-adversary,climb,Chandrupatla,,,36,0,600000, at beta=0.9999999758433594 ph=2.479864604497876 x=929.0009413182264 z=0.0
+circle-adversary,climb,Ridders,,,40,0,600000, at beta=0.999999694125576 ph=5.183135894927555 x=963.9993525923904 z=9.3600396999927e-6
+circle-adversary,climb,Newton, step must halve (rtsafe),,,60,0,600000, at beta=0.9999249052371294 ph=6.084244709844228 x=127.43848159767234 z=0.0
+circle-adversary,climb,ITP,,,56,0,600000, at beta=0.9999991713013459 ph=1.3332008475633317 x=116.12068254108114 z=0.012476250900933081
+circle-adversary,climb,Tangent-line cone in a bracket, minmax guard,,,60,0,600000, at beta=0.9969043271634541 ph=0.7085027482493829 x=7.0957042249661795 z=6.0334576603212295e-5
+circle-adversary,climb,Newton in a bracket (SRKit main),,,85,0,600000, at beta=0.9345375631073618 ph=6.274176415873434 x=1.0185458457220073 z=3.747459364537684e-5
+circle-adversary,climb,Newton held to the minmax interval,,,60,0,600000, at beta=0.996904297385941 ph=0.708220507263379 x=7.095707458863959 z=6.013421538835693e-5
+circle-adversary,climb,TOMS 748,,,42,0,600000, at beta=0.9999997585377178 ph=5.3356407624273094 x=172.1614816807017 z=0.0023997077415837003
+circle-adversary,climb,Tangent-line cone in a bracket, halving guard,,,60,0,600000, at beta=0.9999995251933929 ph=1.8437930184211697 x=9.645914121427422 z=6.700214011133803e-5

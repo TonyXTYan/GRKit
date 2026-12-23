@@ -1,0 +1,31 @@
+case,method,setting,evals,error,truncation,drift1,drift2,extra
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Dormand-Prince 5(4),rtol 1e-6,82795.0,2.179e-2,NaN,1.868e-6,5.779e-5,1.209e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,DOP853 8(5-3),rtol 1e-6,56485.0,1.097e-2,NaN,1.097e-6,3.813e-5,3.372e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Verner 9(8),rtol 1e-6,65685.0,1.253e-2,NaN,1.205e-6,2.308e-5,3.074e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Bulirsch-Stoer,rtol 1e-6,75263.0,3.361e-2,NaN,3.296e-6,8.342e-5,1.646e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Dormand-Prince 5(4),rtol 1e-8,187891.0,4.328e-4,NaN,3.911e-8,9.582e-7,3.058e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,DOP853 8(5-3),rtol 1e-8,94453.0,4.073e-4,NaN,4.040e-8,5.340e-7,5.936e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Verner 9(8),rtol 1e-8,98168.0,3.155e-5,NaN,2.843e-9,7.354e-8,4.837e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Bulirsch-Stoer,rtol 1e-8,109709.0,4.132e-4,NaN,4.669e-8,4.580e-7,1.934e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Dormand-Prince 5(4),rtol 1e-10,467659.0,4.739e-6,NaN,4.319e-10,1.018e-8,7.746e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,DOP853 8(5-3),rtol 1e-10,156733.0,5.756e-6,NaN,5.782e-10,8.577e-9,1.023e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Verner 9(8),rtol 1e-10,153072.0,1.097e-7,NaN,1.367e-11,1.067e-10,7.721e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Bulirsch-Stoer,rtol 1e-10,151961.0,9.006e-6,NaN,6.729e-10,2.158e-8,2.103e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Dormand-Prince 5(4),rtol 1e-12,1171819.0,4.745e-8,NaN,4.328e-12,1.015e-10,1.953e5
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,DOP853 8(5-3),rtol 1e-12,257797.0,6.137e-8,NaN,6.076e-12,9.249e-11,1.776e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Verner 9(8),rtol 1e-12,231482.0,5.124e-9,NaN,5.200e-13,5.218e-12,1.242e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Bulirsch-Stoer,rtol 1e-12,207327.0,2.535e-7,NaN,1.883e-11,3.387e-10,2.301e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Dormand-Prince 5(4),rtol 1e-13,1859359.0,4.897e-9,NaN,4.456e-13,1.033e-11,3.099e5
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,DOP853 8(5-3),rtol 1e-13,324961.0,5.751e-9,NaN,5.638e-13,8.593e-12,2.345e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Verner 9(8),rtol 1e-13,283321.0,7.020e-10,NaN,7.461e-14,7.798e-13,1.582e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Bulirsch-Stoer,rtol 1e-13,240270.0,9.225e-9,NaN,1.643e-13,2.068e-12,2.469e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Dormand-Prince 5(4),rtol 1e-14,2949049.0,5.345e-10,NaN,5.773e-14,1.237e-12,4.915e5
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,DOP853 8(5-3),rtol 1e-14,399661.0,4.944e-10,NaN,5.040e-14,7.302e-13,3.097e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Verner 9(8),rtol 1e-14,372391.0,7.592e-11,NaN,8.882e-15,1.017e-13,2.072e4
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Bulirsch-Stoer,rtol 1e-14,281224.0,3.944e-9,NaN,1.522e-13,4.222e-12,2.892e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Gauss-Legendre 8 (implicit),h=24,155473.0,9.557e-1,NaN,3.351e-4,3.245e-3,1.467e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Gauss-Legendre 8 (implicit),h=12,194989.0,9.807e-3,NaN,1.625e-6,2.458e-5,2.933e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Gauss-Legendre 8 (implicit),h=6,264829.0,7.835e-6,NaN,1.328e-10,1.702e-9,5.867e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Gauss-Legendre 12 (implicit),h=32,22933.0,3.597e7,NaN,5.934e7,6.899e6,1.100e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Gauss-Legendre 12 (implicit),h=16,214987.0,2.280e-3,NaN,9.844e-8,1.203e-6,2.200e3
+Kerr orbit in Boyer-Lindquist (8 components); about 200 radial periods,Gauss-Legendre 12 (implicit),h=8,292519.0,1.026e-6,NaN,4.368e-11,5.423e-10,4.400e3
