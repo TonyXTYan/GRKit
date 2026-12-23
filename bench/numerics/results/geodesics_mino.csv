@@ -1,0 +1,63 @@
+case,method,setting,evals,error,truncation,drift1,drift2,extra
+Kerr orbit in Mino time; 1000 radial periods,Classical RK4,h=2^-4,174192.0,6.706e-1,2.308e1,3.109e-2,3.309e-2,3.336e-3
+Kerr orbit in Mino time; 1000 radial periods,Classical RK4,h=2^-5,348384.0,8.001e-1,7.812e-1,9.962e-4,1.055e-3,1.015e-4
+Kerr orbit in Mino time; 1000 radial periods,Classical RK4,h=2^-6,696772.0,2.400e-2,2.399e-2,3.123e-5,3.300e-5,2.318e-6
+Kerr orbit in Mino time; 1000 radial periods,Classical RK4,h=2^-7,1393540.0,7.518e-4,7.518e-4,9.765e-7,1.032e-6,7.228e-8
+Kerr orbit in Mino time; 1000 radial periods,Classical RK4,h=2^-8,2787080.0,2.367e-5,2.367e-5,3.052e-8,3.224e-8,2.285e-9
+Kerr orbit in Mino time; 1000 radial periods,Dormand-Prince 5(4),rtol 1e-5,212851.0,2.558e0,8.678e0,4.219e-3,1.315e-2,5.495e-4
+Kerr orbit in Mino time; 1000 radial periods,DOP853 8(5-3),rtol 1e-5,101497.0,2.234e0,3.461e0,1.360e-2,3.910e-3,1.457e-3
+Kerr orbit in Mino time; 1000 radial periods,Verner 9(8),rtol 1e-5,158049.0,5.911e-1,5.938e-1,9.400e-4,9.820e-4,5.723e-5
+Kerr orbit in Mino time; 1000 radial periods,Bulirsch-Stoer,rtol 1e-5,179440.0,8.455e-1,NaN,3.174e-2,1.233e-2,4.235e-3
+Kerr orbit in Mino time; 1000 radial periods,Dormand-Prince 5(4),rtol 1e-6,349627.0,9.446e-1,9.427e-1,5.218e-4,1.406e-3,4.445e-5
+Kerr orbit in Mino time; 1000 radial periods,DOP853 8(5-3),rtol 1e-6,155677.0,2.854e-1,2.616e-1,7.625e-4,2.262e-4,7.214e-5
+Kerr orbit in Mino time; 1000 radial periods,Verner 9(8),rtol 1e-6,190080.0,6.499e-2,6.512e-2,1.033e-4,1.061e-4,7.474e-6
+Kerr orbit in Mino time; 1000 radial periods,Bulirsch-Stoer,rtol 1e-6,297959.0,1.354e-1,NaN,7.430e-4,6.995e-5,5.233e-5
+Kerr orbit in Mino time; 1000 radial periods,Dormand-Prince 5(4),rtol 1e-8,750601.0,9.801e-3,9.801e-3,6.167e-6,1.459e-5,4.467e-7
+Kerr orbit in Mino time; 1000 radial periods,DOP853 8(5-3),rtol 1e-8,275989.0,9.487e-4,9.487e-4,1.572e-6,1.244e-6,1.154e-7
+Kerr orbit in Mino time; 1000 radial periods,Verner 9(8),rtol 1e-8,280645.0,5.788e-4,5.788e-4,8.401e-7,9.424e-7,6.269e-8
+Kerr orbit in Mino time; 1000 radial periods,Bulirsch-Stoer,rtol 1e-8,394525.0,4.797e-3,NaN,1.946e-5,4.431e-7,1.542e-6
+Kerr orbit in Mino time; 1000 radial periods,Dormand-Prince 5(4),rtol 1e-10,1827265.0,9.407e-5,9.407e-5,6.053e-8,1.399e-7,4.379e-9
+Kerr orbit in Mino time; 1000 radial periods,DOP853 8(5-3),rtol 1e-10,443533.0,5.647e-6,5.647e-6,1.317e-8,6.494e-9,9.675e-10
+Kerr orbit in Mino time; 1000 radial periods,Verner 9(8),rtol 1e-10,441193.0,5.031e-6,5.031e-6,4.718e-9,8.154e-9,3.527e-10
+Kerr orbit in Mino time; 1000 radial periods,Bulirsch-Stoer,rtol 1e-10,513044.0,6.331e-5,NaN,2.466e-8,2.954e-8,8.470e-11
+Kerr orbit in Mino time; 1000 radial periods,Dormand-Prince 5(4),rtol 1e-12,4569055.0,9.217e-7,9.218e-7,5.949e-10,1.370e-9,4.301e-11
+Kerr orbit in Mino time; 1000 radial periods,DOP853 8(5-3),rtol 1e-12,731617.0,2.844e-8,2.827e-8,4.796e-11,3.675e-11,3.544e-12
+Kerr orbit in Mino time; 1000 radial periods,Verner 9(8),rtol 1e-12,708058.0,4.680e-8,4.670e-8,1.688e-12,7.295e-11,8.117e-14
+Kerr orbit in Mino time; 1000 radial periods,Bulirsch-Stoer,rtol 1e-12,620451.0,3.598e-7,NaN,9.153e-10,4.786e-10,6.418e-11
+Kerr orbit in Mino time; 1000 radial periods,Dormand-Prince 5(4),rtol 1e-13,7250905.0,9.137e-8,9.120e-8,5.956e-11,1.363e-10,4.414e-12
+Kerr orbit in Mino time; 1000 radial periods,DOP853 8(5-3),rtol 1e-13,956593.0,2.367e-9,1.939e-9,2.073e-12,3.376e-12,1.427e-13
+Kerr orbit in Mino time; 1000 radial periods,Verner 9(8),rtol 1e-13,921930.0,4.637e-9,4.502e-9,4.712e-12,6.726e-12,3.191e-13
+Kerr orbit in Mino time; 1000 radial periods,Bulirsch-Stoer,rtol 1e-13,664965.0,8.894e-8,NaN,4.155e-10,1.786e-11,3.655e-11
+Kerr orbit in Mino time; 1000 radial periods,Dormand-Prince 5(4),rtol 1e-14,11503129.0,8.821e-9,8.737e-9,5.768e-12,1.376e-11,3.386e-13
+Kerr orbit in Mino time; 1000 radial periods,DOP853 8(5-3),rtol 1e-14,1249885.0,5.749e-10,1.253e-10,7.220e-13,7.621e-13,1.505e-13
+Kerr orbit in Mino time; 1000 radial periods,Verner 9(8),rtol 1e-14,3192751.0,8.613e-10,7.314e-11,3.876e-12,2.391e-13,3.201e-13
+Kerr orbit in Mino time; 1000 radial periods,Bulirsch-Stoer,rtol 1e-14,950307.0,5.462e-9,NaN,1.733e-11,2.366e-12,4.150e-12
+Kerr orbit in Mino time; 1000 radial periods,Gauss-Legendre 8 (implicit),h=0.4,636889.0,3.345e-3,3.347e-3,1.759e-6,3.136e-7,8.164e-7
+Kerr orbit in Mino time; 1000 radial periods,Gauss-Legendre 8 (implicit),h=0.2,864441.0,1.480e-5,1.480e-5,6.271e-12,4.386e-10,3.820e-9
+Kerr orbit in Mino time; 1000 radial periods,Gauss-Legendre 8 (implicit),h=0.1,1153933.0,5.965e-8,5.943e-8,8.282e-13,1.154e-12,1.520e-11
+Kerr orbit in Mino time; 1000 radial periods,Gauss-Legendre 8 (implicit),h=0.05,1804077.0,2.661e-10,2.342e-10,2.925e-13,4.947e-14,5.592e-14
+Kerr orbit in Mino time; 1000 radial periods,Gauss-Legendre 12 (implicit),h=0.8,622267.0,2.633e-3,2.629e-3,3.485e-6,2.711e-7,2.149e-6
+Kerr orbit in Mino time; 1000 radial periods,Gauss-Legendre 12 (implicit),h=0.4,764125.0,1.178e-6,1.178e-6,3.072e-12,7.991e-11,2.610e-10
+Kerr orbit in Mino time; 1000 radial periods,Gauss-Legendre 12 (implicit),h=0.2,1021237.0,1.509e-10,1.648e-10,1.875e-13,1.533e-14,1.563e-13
+Kerr orbit in Mino time; 1000 radial periods,Gauss-Legendre 12 (implicit),h=0.1,1495969.0,6.101e-11,2.201e-13,3.892e-13,1.329e-14,2.036e-14
+Kerr orbit in Mino time; 1000 radial periods,Blanes-Moan 6 (14 stages),50 evals/period,50008.0,1.041e-1,1.160e-1,1.275e-3,5.619e-5,5.725e-5
+Kerr orbit in Mino time; 1000 radial periods,Blanes-Moan 6 (14 stages),100 evals/period,100002.0,3.045e-3,3.035e-3,1.806e-6,3.422e-8,9.925e-7
+Kerr orbit in Mino time; 1000 radial periods,Blanes-Moan 6 (14 stages),200 evals/period,200004.0,1.487e-5,1.487e-5,1.726e-13,1.278e-10,9.076e-10
+Kerr orbit in Mino time; 1000 radial periods,Blanes-Moan 6 (14 stages),400 evals/period,400008.0,2.355e-7,2.355e-7,4.332e-13,3.056e-12,1.359e-11
+Kerr orbit in Mino time; 1000 radial periods,Blanes-Moan 6 (14 stages),1000 evals/period,1000006.0,6.310e-10,9.680e-10,8.175e-13,6.210e-14,9.330e-14
+Kerr orbit in Mino time; 1000 radial periods,Leapfrog,50 evals/period,50000.0,1.137e0,1.126e0,1.859e-2,3.076e-3,5.782e-4
+Kerr orbit in Mino time; 1000 radial periods,Leapfrog,100 evals/period,100000.0,1.031e0,1.033e0,1.679e-5,8.578e-4,7.174e-5
+Kerr orbit in Mino time; 1000 radial periods,Leapfrog,200 evals/period,200000.0,7.471e-1,7.107e-1,1.280e-3,1.460e-3,3.287e-5
+Kerr orbit in Mino time; 1000 radial periods,Leapfrog,400 evals/period,400000.0,1.322e-1,1.299e-1,4.076e-5,3.886e-6,1.703e-5
+Kerr orbit in Mino time; 1000 radial periods,Leapfrog,1000 evals/period,1000000.0,3.037e-2,3.034e-2,5.926e-7,1.340e-5,3.018e-6
+Kerr orbit in Mino time; 1000 radial periods,Yoshida 4 (3 stages),50 evals/period,50000.0,2.905e-1,9.574e1,1.588e-4,5.347e-3,4.430e-3
+Kerr orbit in Mino time; 1000 radial periods,Yoshida 4 (3 stages),100 evals/period,100000.0,9.256e-1,5.717e0,1.045e-3,9.759e-4,3.270e-4
+Kerr orbit in Mino time; 1000 radial periods,Yoshida 4 (3 stages),200 evals/period,200000.0,3.892e-1,3.894e-1,2.767e-6,4.804e-5,2.596e-5
+Kerr orbit in Mino time; 1000 radial periods,Yoshida 4 (3 stages),400 evals/period,400000.0,2.379e-2,2.379e-2,1.448e-8,1.211e-6,1.548e-6
+Kerr orbit in Mino time; 1000 radial periods,Yoshida 4 (3 stages),1000 evals/period,1000000.0,6.074e-4,6.074e-4,1.023e-11,2.819e-8,3.948e-8
+Kerr orbit in Mino time; 1000 radial periods,Kahan-Li 8 (17 stages),50 evals/period,50004.0,NaN,NaN,NaN,1.175e-2,NaN
+Kerr orbit in Mino time; 1000 radial periods,Kahan-Li 8 (17 stages),100 evals/period,100008.0,7.935e-1,7.921e-1,5.695e-4,1.283e-5,1.080e-4
+Kerr orbit in Mino time; 1000 radial periods,Kahan-Li 8 (17 stages),200 evals/period,200016.0,2.069e-3,2.069e-3,6.881e-10,2.896e-8,2.867e-7
+Kerr orbit in Mino time; 1000 radial periods,Kahan-Li 8 (17 stages),400 evals/period,400014.0,7.109e-6,7.109e-6,4.773e-13,1.276e-10,1.007e-9
+Kerr orbit in Mino time; 1000 radial periods,Kahan-Li 8 (17 stages),1000 evals/period,1000008.0,4.336e-9,4.472e-9,9.245e-15,1.256e-13,6.122e-13
+Kerr orbit in Mino time; 1000 radial periods,Closed form (GRKit kerr_cf) in f64,one call,1.0,4.955e-12,0.000e0,0.000e0,0.000e0,1.407e-16

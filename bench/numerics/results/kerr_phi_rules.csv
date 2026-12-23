@@ -1,0 +1,15 @@
+method,mean evals,worst error,worst error near critical
+the kit's GK15 at 1e-13,171.7,9.5e-15,6.5e-16
+the kit's GK15 at 1e-10,110.5,9.5e-15,1.9e-17
+the kit's GK15 at 1e-7,54.7,1.1e-11,1.9e-17
+GK21 with QUADPACK's estimate at 1e-13,78.5,1.1e-14,9.1e-16
+GK21 with QUADPACK's estimate at 1e-10,69.9,1.1e-14,9.1e-16
+GK21 with QUADPACK's estimate at 1e-7,48.3,2.1e-12,1.3e-15
+Gauss-Legendre with 24 nodes,24.0,1.1e-7,1.1e-7
+Gauss-Legendre with 32 nodes,32.0,2.6e-10,2.6e-10
+Gauss-Legendre with 48 nodes,48.0,2.0e-14,2.0e-14
+Gauss-Legendre with 64 nodes,64.0,8.7e-15,4.6e-16
+Gauss-Legendre with 24 + 24 nodes; sinh variable then 1/r,48.0,8.0e-15,2.0e-16
+Gauss-Legendre with 32 + 24 nodes; sinh variable then 1/r,56.0,7.7e-15,2.4e-16
+Gauss-Legendre with 48 + 24 nodes; sinh variable then 1/r,72.0,1.0e-14,2.0e-16
+Gauss-Legendre with 64 + 24 nodes; sinh variable then 1/r,88.0,1.0e-14,2.0e-16
