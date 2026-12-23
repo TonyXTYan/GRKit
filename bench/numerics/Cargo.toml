@@ -1,0 +1,30 @@
+[package]
+name = "numerics-bench"
+description = "Work-precision comparison of root-finders, integrators, quadratures and elliptic functions on GRKit's and SRKit's own hard cases"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+# Its own workspace: nothing here is a dependency of the kits, and GRKit's CI does not build it.
+[workspace]
+
+[dependencies]
+libm = "=0.2.15"
+# MPFR arithmetic, for references that share no code with the kits.
+rug = { version = "1", default-features = false, features = ["float"] }
+grkit-num = { path = "../../crates/grkit-num" }
+grkit-schwarzschild = { path = "../../crates/grkit-schwarzschild" }
+grkit-metric = { path = "../../crates/grkit-metric" }
+grkit-methods = { path = "../../crates/grkit-methods" }
+grkit-prec = { path = "../../crates/grkit-prec" }
+grkit-render = { path = "../../crates/grkit-render" }
+# SRKit main, and its branches of 23 Dec 2026 with the repaired searches.
+srkit-core = { git = "https://github.com/TonyXTYan/SRKit", rev = "e43cb08" }
+srkit-gravity = { git = "https://github.com/TonyXTYan/SRKit", rev = "e43cb08" }
+srkit-core-roots = { package = "srkit-core", git = "https://github.com/TonyXTYan/SRKit", rev = "9b4e8b2" }
+srkit-core-kepler = { package = "srkit-core", git = "https://github.com/TonyXTYan/SRKit", rev = "e3032d5" }
+
+[profile.release]
+opt-level = 3
+debug = 0
