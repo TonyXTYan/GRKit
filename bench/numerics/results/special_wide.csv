@@ -1,113 +1,113 @@
 bits,m,quantity,method,products,divisions and roots,elementary,small,bits kept,microseconds
-128,0.1,K,Carlson with a long series (the kit),113,56,0,214,122.5,46.9
-128,0.1,K and E,AGM,11,6,0,17,125.1,4.3
-128,0.1,K and E,Carlson R_F and R_D (the kit),463,121,0,648,122.5,118.8
-128,0.1,set-up for sn,Carlson then theta series (the kit),630,186,1,885,122.5,165.1
-128,0.1,one sn,theta series (the kit),67,2,1,39,120.5,17.7
-128,0.1,one sn,Landen (Bulirsch); set-up included,17,18,1,22,117.8,16.1
-128,0.1,F,Carlson with a long series (the kit),111,50,0,202,120.0,37.1
-128,0.5,K,Carlson with a long series (the kit),113,56,0,214,122.4,38.0
-128,0.5,K and E,AGM,11,6,0,17,124.7,5.0
-128,0.5,K and E,Carlson R_F and R_D (the kit),463,121,0,648,122.4,147.9
-128,0.5,set-up for sn,Carlson then theta series (the kit),631,180,1,876,122.4,215.1
-128,0.5,one sn,theta series (the kit),77,2,1,45,118.0,18.6
-128,0.5,one sn,Landen (Bulirsch); set-up included,17,18,1,22,117.3,18.7
-128,0.5,F,Carlson with a long series (the kit),121,44,0,208,117.6,33.1
-128,0.9,K,Carlson with a long series (the kit),116,62,0,225,122.5,40.1
-128,0.9,K and E,AGM,13,7,0,20,124.6,4.8
-128,0.9,K and E,Carlson R_F and R_D (the kit),436,138,0,634,122.5,111.2
-128,0.9,set-up for sn,Carlson then theta series (the kit),613,197,1,864,122.5,233.4
-128,0.9,one sn,theta series (the kit),87,2,1,51,116.1,23.3
-128,0.9,one sn,Landen (Bulirsch); set-up included,20,21,1,26,115.8,18.9
-128,0.9,F,Carlson with a long series (the kit),111,50,0,202,115.6,34.6
-128,0.999,K,Carlson with a long series (the kit),129,62,0,242,122.4,40.1
-128,0.999,K and E,AGM,15,8,0,23,123.9,6.0
-128,0.999,K and E,Carlson R_F and R_D (the kit),518,138,0,726,122.4,125.6
-128,0.999,set-up for sn,Carlson then theta series (the kit),711,197,1,962,122.4,159.8
-128,0.999,one sn,theta series (the kit),117,2,1,69,114.2,18.8
-128,0.999,one sn,Landen (Bulirsch); set-up included,23,24,1,30,114.1,16.7
-128,0.999,F,Carlson with a long series (the kit),111,50,0,202,113.8,33.4
-256,0.1,K,Carlson with a long series (the kit),154,80,0,293,250.1,85.4
-256,0.1,K and E,AGM,13,7,0,20,252.8,9.3
-256,0.1,K and E,Carlson R_F and R_D (the kit),639,167,0,885,250.1,224.8
-256,0.1,set-up for sn,Carlson then theta series (the kit),860,256,1,1205,250.1,360.1
-256,0.1,one sn,theta series (the kit),87,2,1,51,247.9,28.4
-256,0.1,one sn,Landen (Bulirsch); set-up included,20,21,1,26,244.0,40.0
-256,0.1,F,Carlson with a long series (the kit),152,74,0,281,247.4,78.6
-256,0.5,K,Carlson with a long series (the kit),154,80,0,293,250.0,100.3
-256,0.5,K and E,AGM,13,7,0,20,252.6,8.7
-256,0.5,K and E,Carlson R_F and R_D (the kit),601,178,0,852,250.0,263.5
-256,0.5,set-up for sn,Carlson then theta series (the kit),825,261,1,1163,250.0,381.0
-256,0.5,one sn,theta series (the kit),97,2,1,57,245.2,30.2
-256,0.5,one sn,Landen (Bulirsch); set-up included,20,21,1,26,243.6,33.4
-256,0.5,F,Carlson with a long series (the kit),152,74,0,281,244.8,89.9
-256,0.9,K,Carlson with a long series (the kit),157,86,0,304,250.0,87.9
-256,0.9,K and E,AGM,15,8,0,23,252.5,9.6
-256,0.9,K and E,Carlson R_F and R_D (the kit),630,184,0,891,250.0,242.8
-256,0.9,set-up for sn,Carlson then theta series (the kit),864,267,1,1206,250.0,397.7
-256,0.9,one sn,theta series (the kit),117,2,1,69,243.3,30.2
-256,0.9,one sn,Landen (Bulirsch); set-up included,23,24,1,30,242.1,33.2
-256,0.9,F,Carlson with a long series (the kit),152,74,0,281,242.9,83.6
-256,0.999,K,Carlson with a long series (the kit),160,92,0,315,250.0,104.0
-256,0.999,K and E,AGM,17,9,0,26,251.9,10.7
-256,0.999,K and E,Carlson R_F and R_D (the kit),649,201,0,926,250.0,274.0
-256,0.999,set-up for sn,Carlson then theta series (the kit),902,284,1,1249,250.0,455.7
-256,0.999,one sn,theta series (the kit),157,2,1,93,241.4,46.9
-256,0.999,one sn,Landen (Bulirsch); set-up included,26,27,1,34,240.4,35.1
-256,0.999,F,Carlson with a long series (the kit),152,74,0,281,241.0,88.7
-512,0.1,K,Carlson with a long series (the kit),222,116,0,419,505.7,471.2
-512,0.1,K and E,AGM,15,8,0,23,504.7,32.4
-512,0.1,K and E,Carlson R_F and R_D (the kit),920,247,0,1267,505.7,1140.6
-512,0.1,set-up for sn,Carlson then theta series (the kit),1220,372,1,1717,505.7,1524.7
-512,0.1,one sn,theta series (the kit),107,2,1,63,502.8,89.2
-512,0.1,one sn,Landen (Bulirsch); set-up included,23,24,1,30,498.4,133.0
-512,0.1,F,Carlson with a long series (the kit),220,110,0,407,502.3,530.5
-512,0.5,K,Carlson with a long series (the kit),225,122,0,430,505.6,640.8
-512,0.5,K and E,AGM,15,8,0,23,504.7,43.6
-512,0.5,K and E,Carlson R_F and R_D (the kit),923,253,0,1278,505.6,1593.7
-512,0.5,set-up for sn,Carlson then theta series (the kit),1236,378,1,1732,505.6,2349.9
-512,0.5,one sn,theta series (the kit),127,2,1,75,500.3,147.2
-512,0.5,one sn,Landen (Bulirsch); set-up included,23,24,1,30,497.9,168.1
-512,0.5,F,Carlson with a long series (the kit),220,110,0,407,500.0,593.4
-512,0.9,K,Carlson with a long series (the kit),225,122,0,430,505.6,669.1
-512,0.9,K and E,AGM,17,9,0,26,504.6,39.5
-512,0.9,K and E,Carlson R_F and R_D (the kit),908,264,0,1268,505.6,1089.2
-512,0.9,set-up for sn,Carlson then theta series (the kit),1229,383,1,1717,505.6,1555.8
-512,0.9,one sn,theta series (the kit),157,2,1,93,498.4,90.5
-512,0.9,one sn,Landen (Bulirsch); set-up included,26,27,1,34,496.1,108.4
-512,0.9,F,Carlson with a long series (the kit),220,110,0,407,498.0,465.3
-512,0.999,K,Carlson with a long series (the kit),228,128,0,441,505.6,480.6
-512,0.999,K and E,AGM,19,10,0,29,504.7,40.0
-512,0.999,K and E,Carlson R_F and R_D (the kit),895,281,0,1270,505.6,1486.9
-512,0.999,set-up for sn,Carlson then theta series (the kit),1250,400,1,1729,505.6,1634.8
-512,0.999,one sn,theta series (the kit),207,2,1,123,496.6,107.8
-512,0.999,one sn,Landen (Bulirsch); set-up included,29,30,1,38,494.5,113.6
-512,0.999,F,Carlson with a long series (the kit),220,110,0,407,496.1,404.5
-1024,0.1,K,Carlson with a long series (the kit),338,182,0,634,997.3,2322.7
-1024,0.1,K and E,AGM,17,9,0,26,504.8,132.6
-1024,0.1,K and E,Carlson R_F and R_D (the kit),1345,379,0,1851,997.3,5317.5
-1024,0.1,set-up for sn,Carlson then theta series (the kit),1774,564,1,2511,997.3,8120.9
-1024,0.1,one sn,theta series (the kit),137,2,1,81,504.5,386.4
-1024,0.1,one sn,Landen (Bulirsch); set-up included,26,27,1,34,995.9,648.7
-1024,0.1,F,Carlson with a long series (the kit),336,176,0,622,504.2,2380.2
-1024,0.5,K,Carlson with a long series (the kit),338,182,0,634,997.5,2720.6
-1024,0.5,K and E,AGM,17,9,0,26,504.8,134.3
-1024,0.5,K and E,Carlson R_F and R_D (the kit),1345,379,0,1851,997.5,7115.1
-1024,0.5,set-up for sn,Carlson then theta series (the kit),1797,564,1,2519,997.5,10899.0
-1024,0.5,one sn,theta series (the kit),177,2,1,105,503.8,683.2
-1024,0.5,one sn,Landen (Bulirsch); set-up included,26,27,1,34,995.9,579.6
-1024,0.5,F,Carlson with a long series (the kit),333,170,0,611,503.5,2277.8
-1024,0.9,K,Carlson with a long series (the kit),338,182,0,634,997.9,2537.0
-1024,0.9,K and E,AGM,19,10,0,29,504.8,153.3
-1024,0.9,K and E,Carlson R_F and R_D (the kit),1323,390,0,1835,997.9,5435.9
-1024,0.9,set-up for sn,Carlson then theta series (the kit),1799,575,1,2511,997.9,8540.4
-1024,0.9,one sn,theta series (the kit),217,2,1,129,502.8,545.3
-1024,0.9,one sn,Landen (Bulirsch); set-up included,29,30,1,38,995.9,499.1
-1024,0.9,F,Carlson with a long series (the kit),336,176,0,622,502.4,2295.7
-1024,0.999,K,Carlson with a long series (the kit),341,188,0,645,998.9,2813.1
-1024,0.999,K and E,AGM,21,11,0,32,504.8,204.2
-1024,0.999,K and E,Carlson R_F and R_D (the kit),1342,407,0,1870,998.9,6380.5
-1024,0.999,set-up for sn,Carlson then theta series (the kit),1854,592,1,2560,998.9,10921.9
-1024,0.999,one sn,theta series (the kit),287,2,1,171,501.3,560.9
-1024,0.999,one sn,Landen (Bulirsch); set-up included,32,33,1,42,995.9,555.9
-1024,0.999,F,Carlson with a long series (the kit),336,176,0,622,500.8,2554.5
+128,0.1,K,Carlson with a long series (the kit),113,56,0,214,122.5,35.4
+128,0.1,K and E,AGM,11,7,0,17,125.1,4.2
+128,0.1,K and E,Carlson R_F and R_D (the kit),463,121,0,648,122.5,97.9
+128,0.1,set-up for sn,Carlson then theta series (the kit),630,186,1,885,122.5,144.4
+128,0.1,one sn,theta series (the kit),67,2,1,39,120.5,13.5
+128,0.1,one sn,Landen (Bulirsch); set-up included,17,18,1,22,117.8,14.7
+128,0.1,F,Carlson with a long series (the kit),111,50,0,202,120.0,31.9
+128,0.5,K,Carlson with a long series (the kit),113,56,0,214,122.4,33.3
+128,0.5,K and E,AGM,11,7,0,17,124.7,4.1
+128,0.5,K and E,Carlson R_F and R_D (the kit),463,121,0,648,122.4,95.0
+128,0.5,set-up for sn,Carlson then theta series (the kit),631,180,1,876,122.4,138.7
+128,0.5,one sn,theta series (the kit),77,2,1,45,118.0,14.4
+128,0.5,one sn,Landen (Bulirsch); set-up included,17,18,1,22,117.3,14.1
+128,0.5,F,Carlson with a long series (the kit),121,44,0,208,117.6,31.7
+128,0.9,K,Carlson with a long series (the kit),116,62,0,225,122.5,37.5
+128,0.9,K and E,AGM,13,8,0,20,124.6,4.9
+128,0.9,K and E,Carlson R_F and R_D (the kit),436,138,0,634,122.5,100.6
+128,0.9,set-up for sn,Carlson then theta series (the kit),613,197,1,864,122.5,143.3
+128,0.9,one sn,theta series (the kit),87,2,1,51,116.1,14.8
+128,0.9,one sn,Landen (Bulirsch); set-up included,20,21,1,26,115.8,15.0
+128,0.9,F,Carlson with a long series (the kit),111,50,0,202,115.6,32.0
+128,0.999,K,Carlson with a long series (the kit),129,62,0,242,122.4,39.4
+128,0.999,K and E,AGM,15,9,0,23,123.9,5.6
+128,0.999,K and E,Carlson R_F and R_D (the kit),518,138,0,726,122.4,107.5
+128,0.999,set-up for sn,Carlson then theta series (the kit),711,197,1,962,122.4,156.5
+128,0.999,one sn,theta series (the kit),117,2,1,69,114.2,17.9
+128,0.999,one sn,Landen (Bulirsch); set-up included,23,24,1,30,114.1,16.4
+128,0.999,F,Carlson with a long series (the kit),111,50,0,202,113.8,32.0
+256,0.1,K,Carlson with a long series (the kit),154,80,0,293,250.1,78.7
+256,0.1,K and E,AGM,13,8,0,20,252.8,8.0
+256,0.1,K and E,Carlson R_F and R_D (the kit),639,167,0,885,250.1,213.1
+256,0.1,set-up for sn,Carlson then theta series (the kit),860,256,1,1205,250.1,334.3
+256,0.1,one sn,theta series (the kit),87,2,1,51,247.9,26.9
+256,0.1,one sn,Landen (Bulirsch); set-up included,20,21,1,26,244.0,29.9
+256,0.1,F,Carlson with a long series (the kit),152,74,0,281,247.4,74.5
+256,0.5,K,Carlson with a long series (the kit),154,80,0,293,250.0,77.3
+256,0.5,K and E,AGM,13,8,0,20,252.6,8.3
+256,0.5,K and E,Carlson R_F and R_D (the kit),601,178,0,852,250.0,210.2
+256,0.5,set-up for sn,Carlson then theta series (the kit),825,261,1,1163,250.0,302.4
+256,0.5,one sn,theta series (the kit),97,2,1,57,245.2,28.7
+256,0.5,one sn,Landen (Bulirsch); set-up included,20,21,1,26,243.6,29.5
+256,0.5,F,Carlson with a long series (the kit),152,74,0,281,244.8,72.4
+256,0.9,K,Carlson with a long series (the kit),157,86,0,304,250.0,81.8
+256,0.9,K and E,AGM,15,9,0,23,252.5,9.5
+256,0.9,K and E,Carlson R_F and R_D (the kit),630,184,0,891,250.0,223.0
+256,0.9,set-up for sn,Carlson then theta series (the kit),864,267,1,1206,250.0,348.0
+256,0.9,one sn,theta series (the kit),117,2,1,69,243.3,29.5
+256,0.9,one sn,Landen (Bulirsch); set-up included,23,24,1,30,242.1,32.9
+256,0.9,F,Carlson with a long series (the kit),152,74,0,281,242.9,76.5
+256,0.999,K,Carlson with a long series (the kit),160,92,0,315,250.0,87.4
+256,0.999,K and E,AGM,17,10,0,26,251.9,10.3
+256,0.999,K and E,Carlson R_F and R_D (the kit),649,201,0,926,250.0,239.8
+256,0.999,set-up for sn,Carlson then theta series (the kit),902,284,1,1249,250.0,364.0
+256,0.999,one sn,theta series (the kit),157,2,1,93,241.4,32.1
+256,0.999,one sn,Landen (Bulirsch); set-up included,26,27,1,34,240.4,31.1
+256,0.999,F,Carlson with a long series (the kit),152,74,0,281,241.0,74.5
+512,0.1,K,Carlson with a long series (the kit),222,116,0,419,505.7,365.4
+512,0.1,K and E,AGM,15,9,0,23,504.7,25.0
+512,0.1,K and E,Carlson R_F and R_D (the kit),920,247,0,1267,505.7,945.7
+512,0.1,set-up for sn,Carlson then theta series (the kit),1220,372,1,1717,505.7,1428.7
+512,0.1,one sn,theta series (the kit),107,2,1,63,502.8,86.3
+512,0.1,one sn,Landen (Bulirsch); set-up included,23,24,1,30,498.4,101.8
+512,0.1,F,Carlson with a long series (the kit),220,110,0,407,502.3,359.9
+512,0.5,K,Carlson with a long series (the kit),225,122,0,430,505.6,366.9
+512,0.5,K and E,AGM,15,9,0,23,504.7,26.3
+512,0.5,K and E,Carlson R_F and R_D (the kit),923,253,0,1278,505.6,916.5
+512,0.5,set-up for sn,Carlson then theta series (the kit),1236,378,1,1732,505.6,1378.7
+512,0.5,one sn,theta series (the kit),127,2,1,75,500.3,93.6
+512,0.5,one sn,Landen (Bulirsch); set-up included,23,24,1,30,497.9,102.4
+512,0.5,F,Carlson with a long series (the kit),220,110,0,407,500.0,346.7
+512,0.9,K,Carlson with a long series (the kit),225,122,0,430,505.6,389.6
+512,0.9,K and E,AGM,17,10,0,26,504.6,28.3
+512,0.9,K and E,Carlson R_F and R_D (the kit),908,264,0,1268,505.6,948.3
+512,0.9,set-up for sn,Carlson then theta series (the kit),1229,383,1,1717,505.6,1411.7
+512,0.9,one sn,theta series (the kit),157,2,1,93,498.4,94.8
+512,0.9,one sn,Landen (Bulirsch); set-up included,26,27,1,34,496.1,101.6
+512,0.9,F,Carlson with a long series (the kit),220,110,0,407,498.0,357.6
+512,0.999,K,Carlson with a long series (the kit),228,128,0,441,505.6,403.4
+512,0.999,K and E,AGM,19,11,0,29,504.7,32.3
+512,0.999,K and E,Carlson R_F and R_D (the kit),895,281,0,1270,505.6,1049.0
+512,0.999,set-up for sn,Carlson then theta series (the kit),1250,400,1,1729,505.6,1522.9
+512,0.999,one sn,theta series (the kit),207,2,1,123,496.6,130.2
+512,0.999,one sn,Landen (Bulirsch); set-up included,29,30,1,38,494.5,202.2
+512,0.999,F,Carlson with a long series (the kit),220,110,0,407,496.1,372.7
+1024,0.1,K,Carlson with a long series (the kit),338,182,0,634,997.3,2132.1
+1024,0.1,K and E,AGM,17,10,0,26,504.8,129.3
+1024,0.1,K and E,Carlson R_F and R_D (the kit),1345,379,0,1851,997.3,5627.7
+1024,0.1,set-up for sn,Carlson then theta series (the kit),1774,564,1,2511,997.3,7475.6
+1024,0.1,one sn,theta series (the kit),137,2,1,81,504.5,400.2
+1024,0.1,one sn,Landen (Bulirsch); set-up included,26,27,1,34,995.9,493.8
+1024,0.1,F,Carlson with a long series (the kit),336,176,0,622,504.2,2151.6
+1024,0.5,K,Carlson with a long series (the kit),338,182,0,634,997.5,2353.9
+1024,0.5,K and E,AGM,17,10,0,26,504.8,141.7
+1024,0.5,K and E,Carlson R_F and R_D (the kit),1345,379,0,1851,997.5,4894.8
+1024,0.5,set-up for sn,Carlson then theta series (the kit),1797,564,1,2519,997.5,7290.9
+1024,0.5,one sn,theta series (the kit),177,2,1,105,503.8,451.0
+1024,0.5,one sn,Landen (Bulirsch); set-up included,26,27,1,34,995.9,542.8
+1024,0.5,F,Carlson with a long series (the kit),333,170,0,611,503.5,2010.6
+1024,0.9,K,Carlson with a long series (the kit),338,182,0,634,997.9,2154.7
+1024,0.9,K and E,AGM,19,11,0,29,504.8,178.0
+1024,0.9,K and E,Carlson R_F and R_D (the kit),1323,390,0,1835,997.9,5447.5
+1024,0.9,set-up for sn,Carlson then theta series (the kit),1799,575,1,2511,997.9,7727.6
+1024,0.9,one sn,theta series (the kit),217,2,1,129,502.8,487.6
+1024,0.9,one sn,Landen (Bulirsch); set-up included,29,30,1,38,995.9,586.4
+1024,0.9,F,Carlson with a long series (the kit),336,176,0,622,502.4,2268.4
+1024,0.999,K,Carlson with a long series (the kit),341,188,0,645,998.9,2761.8
+1024,0.999,K and E,AGM,21,12,0,32,504.8,171.7
+1024,0.999,K and E,Carlson R_F and R_D (the kit),1342,407,0,1870,998.9,5128.7
+1024,0.999,set-up for sn,Carlson then theta series (the kit),1854,592,1,2560,998.9,7553.2
+1024,0.999,one sn,theta series (the kit),287,2,1,171,501.3,470.5
+1024,0.999,one sn,Landen (Bulirsch); set-up included,32,33,1,42,995.9,500.6
+1024,0.999,F,Carlson with a long series (the kit),336,176,0,622,500.8,2067.9

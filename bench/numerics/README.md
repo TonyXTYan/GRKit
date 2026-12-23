@@ -57,7 +57,8 @@ e43cb08, and SRKit's repaired searches at 9b4e8b2 and e3032d5. `tools/tableaux.p
 * `sphere` ends where the angle is read, and its floor near the critical ray is the rounding of `b` itself.
 * The binary-metric rays use one binary on a circular orbit, 12 M apart, 65 rays.
 * The radial azimuth of a Kerr ray by Carlson's `R_J` is written only for four real roots; captured rays need a complex `R_J`.
-* The AGM enclosures in `special.rs` overlap the kit's in every case run. Their tail bound is argued in a comment, not proved.
+* The AGM enclosures in `special.rs` overlap the kit's in every case run. Their tail bound is argued in a
+  comment there; the kit's own version of it is proved in Lean (PICKS.md).
 * Not run: Wisdom-Holman splitting for planets, multistep methods, Verner's 8(7), any GPU or f32 case.
 
 ## Sources
