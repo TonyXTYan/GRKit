@@ -1,0 +1,19 @@
+[package]
+name = "grkit-probe"
+description = "Prints GRKit's own values for oracle/cas: one call per input line. Not part of the workspace, the build or CI"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+grkit-num = { path = "../../../crates/grkit-num" }
+grkit-schwarzschild = { path = "../../../crates/grkit-schwarzschild" }
+grkit-match = { path = "../../../crates/grkit-match" }
+grkit-metric = { path = "../../../crates/grkit-metric" }
+grkit-prec = { path = "../../../crates/grkit-prec" }
+grkit-render = { path = "../../../crates/grkit-render" }
+grkit-methods = { path = "../../../crates/grkit-methods" }
+
+# its own workspace, so the kit's build never sees it
+[workspace]
