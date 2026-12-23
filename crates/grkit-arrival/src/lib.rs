@@ -31,6 +31,7 @@ mod quad;
 mod taylor;
 
 pub use interval::Interval;
+use interval::{down, up};
 use quad::integrate;
 use taylor::Tay;
 
@@ -77,6 +78,23 @@ fn p(x: f64) -> Interval {
     Interval::point(x)
 }
 
+/// `3m`, enclosed: exactly where `3m` is a float, and otherwise between the two floats around it.
+///
+/// `2m` is exact and `2m ≥ m`, so with `s` the rounded sum `2m + m` the error `m − (s − 2m)` is computed exactly
+/// (Dekker's fast two-sum); its sign says on which side of `s` the true value lies.
+fn three_m(m: f64) -> Interval {
+    let two_m = 2.0 * m;
+    let s = two_m + m;
+    let err = m - (s - two_m);
+    if err > 0.0 {
+        Interval::new(s, up(s))
+    } else if err < 0.0 {
+        Interval::new(down(s), s)
+    } else {
+        Interval::point(s)
+    }
+}
+
 /// `Φ(r_p → r)`: azimuth swept from a periapsis `r_p` (an interval) out to `r`.
 ///
 /// With `r = r_p + σ² (r − r_p)`, `σ ∈ [0, 1]`, and `b² = r_p³/(r_p − 2m)`, the cubic `r³ − b² r + 2m b²`
@@ -101,7 +119,7 @@ fn leg_from_periapsis(m: f64, rp: Interval, r: f64, rel: f64, time: bool) -> Int
     let sqd = d.sqrt();
     let two_m = p(2.0 * m);
     let rp_2m = rp - two_m;
-    let k0 = p(2.0) * rp * rp * (rp - p(3.0 * m)) / rp_2m;
+    let k0 = p(2.0) * rp * rp * (rp - three_m(m)) / rp_2m;
     let rp2 = rp + rp;
     let w = move |s: Tay| -> (Tay, Tay) {
         let s2d = (s * s).scale(d);
