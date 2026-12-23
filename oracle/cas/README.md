@@ -39,14 +39,14 @@ wolframscript -file oracle/cas/wolfram/run.wl
 
 ## The count
 
-`python3 oracle/cas/run.py --count path/to/coverage.tsv` sets these checks beside the Lean proofs' coverage map (`PhysLibRelativity/Kits/coverage.tsv` in `physlib_Relativity`). On 23 Dec 2026, for GRKit's functions:
+`python3 oracle/cas/run.py --count lean/coverage.tsv` sets these checks beside the coverage map of the Lean proofs in [`lean/`](../../lean/README.md). On 23 Dec 2026, for GRKit's functions:
 
 | Lean status | all | sympy | code | sympy or code | wolfram written | wolfram run |
 |---|---|---|---|---|---|---|
-| proved | 124 | 1 | 13 | 13 | 1 | 1 |
-| part | 10 | 5 | 6 | 6 | 0 | 0 |
-| open | 119 | 62 | 118 | 118 | 21 | 21 |
-| unsuited | 121 | 3 | 3 | 3 | 2 | 2 |
-| plumbing | 82 | 0 | 0 | 0 | 0 | 0 |
+| proved | 238 | 65 | 117 | 118 | 18 | 18 |
+| part | 19 | 12 | 14 | 14 | 5 | 5 |
+| open | 19 | 3 | 17 | 17 | 2 | 2 |
+| unsuited | 120 | 3 | 3 | 3 | 2 | 2 |
+| plumbing | 85 | 0 | 3 | 3 | 0 | 0 |
 
-The map was drawn before the methods of `checks/methods.py` existed, so 17 functions checked here are not in it yet.
+Private functions that the map names are counted. `Ball::from_f64` and `excess_time_log` are checked here and not in it.

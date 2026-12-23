@@ -34,3 +34,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/oracle" && . "$RUNNER_TEMP/oracle/bin/activate"
           pip install mpmath
           python oracle/oracle_check.py --check
+      - name: The code computes the formulas proved in lean/, and their coverage map is up to date
+        run: |
+          . "$RUNNER_TEMP/oracle/bin/activate"
+          python lean/bridge/compare.py
+          python lean/scripts/coverage.py

@@ -1,0 +1,19 @@
+name = "GRKitChecks"
+defaultTargets = ["GRKitChecks"]
+
+# The proofs that both kits use. Move the commit when SRKit's lean/ changes.
+[[require]]
+name = "SRKitChecks"
+git = "https://github.com/TonyXTYan/SRKit.git"
+rev = "f30e711a915bd6a24edd091830723e82f143eac9"
+subDir = "lean"
+
+# General relativity that is not about a kit: the Schwarzschild lapse and radial light. It brings Physlib in, of which nothing used
+# here is built, and the same Mathlib (v4.36.0) as SRKit's.
+[[require]]
+name = "PhysLib_Relativity"
+git = "https://github.com/TonyXTYan/physlib_Relativity.git"
+rev = "cadcb9ebe58b1a6495b191f1d191a8febbb7b9c8"
+
+[[lean_lib]]
+name = "GRKitChecks"
