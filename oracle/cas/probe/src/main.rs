@@ -1,6 +1,8 @@
 //! `name arg arg ...` on each input line, the kit's result on each output line. Numbers are written so that they
 //! read back to the same bits. Balls are written `mid_hex exp2 radius_hex exp2`, exactly.
-//! No physics is computed here: every line is one call of a public GRKit function.
+//! No physics is computed here: every line is one call of a public GRKit function, or a few. `oracle/cas` and `lean/bridge` use it.
+
+mod algorithms;
 
 use grkit_match as gm;
 use grkit_methods::{binary, lens, pn};
@@ -610,7 +612,7 @@ fn call(name: &str, w: &[&str]) -> Out {
             v.extend(k.at(&a[4]));
             f(&v)
         }
-        _ => vec!["unknown".into()],
+        _ => algorithms::call(name, &a, w),
     }
 }
 

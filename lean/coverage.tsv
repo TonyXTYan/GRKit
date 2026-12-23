@@ -1,0 +1,134 @@
+# What the proofs in this folder cover of GRKit's public functions. `python3 lean/scripts/coverage.py` counts it and checks it against
+# the code. A function in brackets is private; name*N is a name used N times in the file. `physlib:` marks a theorem of
+# physlib_Relativity and `srkit:` one of SRKit's lean/ folder.
+# kit	file	functions	status	theorems	what is and is not covered
+GRKit	grkit-arrival/interval.rs	lo hi width mid is_bounded	plumbing		
+GRKit	grkit-arrival/interval.rs	up down new point pi mag contains is_positive hull sqrt powi	proved	le_up_of_rounds down_le_of_rounds mem_new mem_point Ivl.mem_pi Ivl.mem_add Ivl.mem_sub Ivl.mem_mul Ivl.mem_div Ivl.mem_sqrt mem_powi Ivl.mem_hull	binary64 from the bits, given a processor that follows IEEE 754
+GRKit	grkit-arrival/lib.rs	image arrival decide (three_m)	proved	arrival_sound turning_ray direct_ray bracket_spec ceilScaled_spec ray_unique three_mul_mem three_m	given IEEE 754
+GRKit	grkit-arrival/quad.rs	integrate	proved	integrate_mem cell_mem adapt_mem	given IEEE 754
+GRKit	grkit-arrival/taylor.rs	constant var scale shift sqrt	proved	Jet.constant Jet.var Jet.scale Jet.shift Jet.sqrt Jet.mul Jet.div taylor_mean	given IEEE 754
+GRKit	grkit-match/lib.rs	new index	plumbing		
+GRKit	grkit-match/lib.rs	impact_parameter turning_radius sweep_from_turning sweep_between time_from_turning time_between deflection capture_impact_parameter born_bend	proved	patch_turning patch_sweep patch_time patch_deflection born_bend	SRKit's gravity patch, not GR; over the reals
+GRKit	grkit-match/lib.rs	sweep_from_turning_by_quadrature	proved	Gaps.sweep_quadrature Gaps.sweep_argument	the integral is the closed form; quadrature error by its own estimate
+GRKit	grkit-match/lib.rs	image	proved	turning_mono between_mono bisect_monotone	the kit tests the two monotone branches; here they are proved
+GRKit	grkit-match/lib.rs	patch_turning_sweep	proved	turning_mono patch_sweep	over the reals
+GRKit	grkit-match/lib.rs	view gr_view seen_bend dark_disc	proved	patch_turning dark_edge dark_edge_inside physlib:RayFate.Ray.escapes_of_sub physlib:RayFate.Ray.absorbed_of_super physlib:RayFate.escape_cone ring_iff	over the reals
+GRKit	grkit-match/lib.rs	einstein_ring	proved	ring_iff turning_mono turningTotal_strictAnti born_bend srkit:bisect_bracket	over the reals
+GRKit	grkit-match/lib.rs	delay_row	plumbing		a table row
+GRKit	grkit-methods/binary.rs	table at_rest new static_pair kepler_pair pn_pair state	plumbing		
+GRKit	grkit-methods/binary.rs	spline_second_derivatives spline_eval spline_eval_at locate	proved	spline_pivot spline_solve spline_piece spline_smooth locate_unique	over the reals
+GRKit	grkit-methods/binary.rs	horizon term	proved	srkit:horizons boost_covector kerrSchild_radius	over the reals; the sum over holes is an approximation
+GRKit	grkit-methods/binary.rs	total_mass separation	plumbing		
+GRKit	grkit-methods/binary.rs	validity inside_a_hole vacuum_residual	unsuited		an approximate metric with a measured residual
+GRKit	grkit-methods/json.rs	parse get num str arr obj	plumbing		
+GRKit	grkit-methods/lens.rs	patch_series	proved	Gaps.patchBend_eq Gaps.patch_series	the patch's bend to O(x⁴)
+GRKit	grkit-methods/lens.rs	kerr_series	open		
+GRKit	grkit-methods/lens.rs	predicted_error*3 b_min*2 rho_min	unsuited		measured error estimates
+GRKit	grkit-methods/method.rs	as_str*2 to_json summary is_inside	plumbing		
+GRKit	grkit-methods/pn.rs	coefficients xdot separation evolve	unsuited		post-Newtonian coefficients from the literature
+GRKit	grkit-methods/pn_match.rs	sxs_psi match_to_sxs dephasing t_end	unsuited		fit to numerical relativity data
+GRKit	grkit-methods/qnm.rs	at	unsuited		fitted tables
+GRKit	grkit-methods/rays.rs	scatter	unsuited		numerical ray loop
+GRKit	grkit-methods/sxs.rs	data_dir cubic4 at hdot2 centre load shipped mode strain energy_radiated ringdown_fit husa_2016	unsuited		numerical relativity data and fits
+GRKit	grkit-metric/circular.rs	omega norm_n energy_momentum photon_impact bisect	proved	circular_omega circular_E_L srkit:bisect_bracket	any stationary metric with an axis; over the reals
+GRKit	grkit-metric/circular.rs	photon_orbit isco static_photon_sphere (outside_from)	part	run_spec static_photon photon_condition physlib:GR.stable_iff	grkit-num's root: a sign change stays in the bracket; that it is the orbit wanted is proved for the closed forms only
+GRKit	grkit-metric/circular.rs	de_dr	proved	dual_ring dual_div dual_functions	by dual numbers
+GRKit	grkit-metric/geodesic.rs	trace trace_wide equatorial_deflection	open		conserved quantities along the flow
+GRKit	grkit-metric/kerr_newman.rs	new kerr energy lz	plumbing		
+GRKit	grkit-metric/kerr_newman.rs	delta horizons horizons_in ergosurface photon_orbit_kerr photon_orbit_residual isco_kerr circular_energy_kerr carter radial_potential polar_potential mino_rhs spherical_photon_constants shadow_point	proved	srkit:horizons srkit:ergosurface inverse srkit:photon_orbit photon_residual srkit:isco_eq srkit:kepler_E_L separation potentials carter_conserved mino_t_phi spherical_photon shadow_beta	over the reals
+GRKit	grkit-metric/kerr_newman.rs	integrate_mino	open		
+GRKit	grkit-metric/kerr_schild.rs	new kerr boyer_lindquist	plumbing		
+GRKit	grkit-metric/kerr_schild.rs	radius	proved	kerrSchild_radius	over the reals
+GRKit	grkit-metric/kerr_schild.rs	lz bl_to_ks	proved	Gaps.bl_to_ks_metric Gaps.lz_eq	over the reals
+GRKit	grkit-metric/metric.rs	det inverse metric_derivatives christoffel norm_covector raise lower complete_momentum geodesic_rhs	proved	inverse_spec dual_ring dual_div dual_functions christoffel_spec norm_conserved lower_raise Tensor.complete_momentum killing	any metric; over the reals
+GRKit	grkit-metric/metric.rs	metric_jet geodesic_rhs_jet	part	norm_conserved dual_ring	the same maths; the four-slot jet is not written out
+GRKit	grkit-metric/metric.rs	riemann ricci kretschmann	part	christoffel_spec dual_ring dual_functions	the connection and its derivatives; the contractions are the definitions, copied by eye
+GRKit	grkit-metric/ode.rs	integrate	part	dormandPrince_order5 dormandPrince_order4 dormandPrince_fsal	the table's order conditions, not step control
+GRKit	grkit-metric/ode.rs	extrapolate	part	srkit:neville srkit:extrapolate_exact	the table (as SRKit's) removes even powers of the substep; that the midpoint rule's error has only those (Gragg), and the choice of steps, are not proved
+GRKit	grkit-metric/real.rs	var*2 constant seed	proved	dual_var dual_ring dual_div dual_functions	over the reals
+GRKit	grkit-metric/spherical.rs	new*3	plumbing		
+GRKit	grkit-metric/spherical.rs	horizons*2 photon_sphere*2 isco_residual*2 static_radius throat	proved	rn_horizons rn_photon rn_isco kottler_horizons kottler_lapse kottler_photon kottler_isco kottler_static ellis_throat circular_L2	over the reals
+GRKit	grkit-metric/spherical.rs	deflection_series	open		
+GRKit	grkit-metric/spherical.rs	deflection ellip_k	proved	ellis_sweep Carlson.ellip_k	over the reals
+GRKit	grkit-num/lib.rs	bisect	proved	srkit:bisect_bracket srkit:bisect_root	over the reals
+GRKit	grkit-num/lib.rs	root	part	keeps run_spec inverse_quadratic	the bracket always holds a root; that it is closed within 200 steps is tested, not proved
+GRKit	grkit-num/lib.rs	carlson_rf legendre_k legendre_f	proved	Carlson.Run.carlson_rf legendre_K legendre_F	over the reals: the truncated series is within 2^-53
+GRKit	grkit-num/lib.rs	integrate	unsuited		Gauss–Kronrod with a heuristic error estimate
+GRKit	grkit-prec/ball.rs	nan zero mid_mag_up mid_mag_down lower_abs from_i64 div_u64 add_b sub_b mul_b div_b sqrt_b le_i64	proved	mem_ofInt lowerAbs_le mem_divNat Ball.mem_add Ball.mem_sub Ball.mem_mul Ball.mem_div Ball.mem_sqrt leInt_sound	integers, no rounding; the integer root's start is a hypothesis
+GRKit	grkit-prec/ball.rs	mul_2exp	plumbing		
+GRKit	grkit-prec/ball.rs	ln2 ln_b widen	proved	ln2_digits mem_ln2 mem_ln mem_widen	the kit's stored digits of ln 2 included
+GRKit	grkit-prec/ball.rs	mid_f64	proved	Gaps.sticky steps_nearest below	one rounding, below the normal range too; the last one above it is u64 to f64, taken to be IEEE
+GRKit	grkit-prec/ball.rs	rel_bits	open		a report
+GRKit	grkit-prec/cells.rs	new add*2 sub mul_i64	proved	rebase fixed_exact	steps are still rounded before they are added
+GRKit	grkit-prec/cells.rs	to_fixed to_f64	proved	rebase fixed_exact Gaps.sticky	as long as the value fits; the last rounding is u64 to f64, taken to be IEEE
+GRKit	grkit-prec/cells.rs	from_i128_pow2 from_f64	proved	fits Gaps.fromPow2_spec fixed_exact	what fits is kept, and what does not is refused
+GRKit	grkit-prec/dd.rs	new add_dd neg_dd mul_dd mul_f64 div_dd sqrt_dd exp_dd ln_dd	open		double-double: error-free transforms
+GRKit	grkit-prec/decide.rs	escalate	proved	Tables.escalate	given that each rung is right when it answers
+GRKit	grkit-prec/ell.rs	rf rj rd rc	proved	rf_duplication rj_duplication rf_series rj_series rc_series tail_bounds rc_half	the formulas and the tail bound added to the radius
+GRKit	grkit-prec/ell.rs	reduce e_inc pi_inc pi_c	proved	legendre_E legendre_Pi legendre_K KerrRays.crossing	over the reals
+GRKit	grkit-prec/ell.rs	new at (agm)	proved	certified ratio legendre_K legendre_E legendre_F Theta.nome_eq Theta.quarter Theta.U_cut Theta.T_cut	K, E and the nome inside the balls claimed, wherever the loop stops, and both tails
+GRKit	grkit-prec/ell.rs	sn	proved	Theta.sn_theta Theta.sn_series Theta.S_step Theta.U_cut Theta.T_cut	for every u and 0 ≤ m < 1; the tails added are those the kit adds
+GRKit	grkit-prec/iv.rs	point (from_dyadic)	proved	mem_point steps_nearest below le_up_of_rounds down_le_of_rounds	
+GRKit	grkit-prec/kerr_cf.rs	new radial_period polar_period	proved	radial_bound brackets partial_fractions polar_turning polar_sn srkit:bisect_root KerrRays.crossing	over the reals
+GRKit	grkit-prec/kerr_cf.rs	at mean_dt_dlambda	proved	radial_bound brackets double_pole simple_pole polar_time Theta.sn_theta	over the reals
+GRKit	grkit-prec/lib.rs	bytes u64 i64 f64	plumbing		
+GRKit	grkit-prec/lib.rs	next_up next_down	proved	key_up le_up_of_rounds down_le_of_rounds	the same bit step as grkit-arrival's
+GRKit	grkit-prec/lib.rs	dyadic_to_f64 (below_normal) (subnormal_steps)	proved	steps_nearest steps_up steps_far below Gaps.sticky	the last rounding above the normal range is u64 to f64, taken to be IEEE
+GRKit	grkit-prec/mag.rs	is_zero pow2	plumbing		
+GRKit	grkit-prec/mag.rs	from_u128 cmp_mag add_up sub_down mul_up mul_down div_up mul_2exp sqrt_down sqrt_up	proved	fromU128_up fromU128_down gt_iff Mag.add_up Mag.sub_down Mag.mul_up Mag.mul_down Mag.div_up Mag.val_mul2 Mag.sqrt_down Mag.sqrt_up	integers, no rounding
+GRKit	grkit-prec/mag.rs	from_f64_up pow_up	proved	Mag.from_f64_up Mag.pow_up	integers
+GRKit	grkit-prec/mag.rs	to_f64_up	proved	steps_up below	
+GRKit	grkit-prec/mag.rs	log2	open		a report
+GRKit	grkit-prec/problems.rs	arrival_ticks arrived	proved	radial_light leInt_sound	the logarithm's ball is not covered
+GRKit	grkit-prec/problems.rs	kerr_initial kerr_rk4 kerr_constraints	proved	KerrStep.R_deriv KerrStep.Z_deriv KerrStep.constraints KerrStep.rk4_order	the constraints are 0 on the exact orbit; the Runge–Kutta step meets the conditions of order 4
+GRKit	grkit-prec/real.rs	from_mag mid_ball abs_up_mag inflate_mag endpoints	plumbing		
+GRKit	grkit-prec/real.rs	hull_b is_pos sqrt0_b round_mid	proved	Ball.mem_hull isPos_sound mem_sqrt0 round_mid	
+GRKit	grkit-prec/real.rs	exp_b sin_cos_b atan_b pi_b	proved	mem_exp reduce_ln2 mem_sinCos mem_atan Ball.mem_pi	every value in the ball, wherever the loops stop; that the multiple of ln 2 or π/2 picked in f64 leaves at most 1 is assumed for exp_b and sin_cos_b
+GRKit	grkit-render-gpu/lib.rs	new rays rays_cpu colour compare	unsuited		GPU preview, f32
+GRKit	grkit-render-gpu/merger.rs	preview new rays trace trace_raw colour_rays compare_frames	unsuited		GPU preview, f32
+GRKit	grkit-render-gpu/merger_view.rs	looking pixel to_normal inset focus_inset grkit sample observed tone direct_reference pack f16_bits view params	unsuited		GPU preview, f32
+GRKit	grkit-render/check.rs	run	plumbing		
+GRKit	grkit-render/exact.rs	new*2 sweep far_dir edge*2 light_time eval max_error	unsuited		table built from grkit-schwarzschild, error measured
+GRKit	grkit-render/fan.rs	new colour star_temperature colour_shaded render	unsuited		image loop
+GRKit	grkit-render/grid.rs	build2 build cell cell2	plumbing		
+GRKit	grkit-render/js.rs	hypot2 hypot3 nrm dot cross sub sq rand	plumbing		
+GRKit	grkit-render/json.rs	write render fixed	plumbing		
+GRKit	grkit-render/kerr/cx.rs	new re abs scale	plumbing		
+GRKit	grkit-render/kerr/cx.rs	sqrt	proved	csqrt	over the reals
+GRKit	grkit-render/kerr/disc.rs	new u_at crossing	proved	quartic polar_potential polar_cn KerrRays.crossing mino_four mino_two mino_none none_pos	over the reals
+GRKit	grkit-render/kerr/disc.rs	r_at disc_hit (solve)	proved	Radius.four Radius.two Radius.none correction_order log_deriv srkit:fixed quartic polar_potential	over the reals
+GRKit	grkit-render/kerr/ell.rs	rf rc1 rj	proved	Carlson.Run.carlson_rf Carlson.Run.rj rf_poly rj_poly rc_atan rc_log	over the reals: the truncated series is within 2^-53
+GRKit	grkit-render/kerr/ell.rs	rf_c	part	rfc_duplication	each step for conjugate arguments; not the closing polynomial
+GRKit	grkit-render/kerr/ell.rs	new reduce sncndn (sncndn_red) f pi_c pi_w	proved	certified level bottom sn_from_cs legendre_K Jacobi.descend J_last jacobi_exists J_shift J_pi legendre_F legendre_Pi KerrRays.crossing	over the reals
+GRKit	grkit-render/kerr/quad.rs	integrate	unsuited		Gauss–Kronrod with a heuristic error estimate
+GRKit	grkit-render/kerr/quad.rs	reach	proved	Radius.reach	the panel is exactly as long as the ellipse allows
+GRKit	grkit-render/kerr/quad.rs	gauss gauss_batch	open		the error of the 16-node rule, ρ^−32 from the literature, is tested only
+GRKit	grkit-render/kerr/ray.rs	new*2 alpha omega varpi sig	proved	srkit:horizons station	over the reals
+GRKit	grkit-render/kerr/ray.rs	trace trace_with (along) (radius) (sqrt_r)	part	launch_constants quartic linear_nonneg mino_four mino_two mino_none polar_cn polar_dn polar_complement phi_rate phi_polar remainder_factor Radius.four Radius.two Radius.none none_start g0_sq log_deriv Radius.reach	all but the radial part of φ: there the length of the panels is proved, the error of the rule on them is not
+GRKit	grkit-render/kerr/render.rs	direction render ppm	unsuited		image loop
+GRKit	grkit-render/kerr/roots.rs	roots	proved	ferrari resolvent_root quad quad_complex	over the reals
+GRKit	grkit-render/kerr/shade.rs	new camera sample render ppm g_ppm	unsuited		image loop
+GRKit	grkit-render/merger.rs	build regime stats frame_times sky_colour initial_momenta render render_reference render_path ppm	unsuited		image loop on an approximate metric
+GRKit	grkit-render/merger_map.rs	normal_tetrad	proved	normal_leg Gaps.strip_orth Gaps.unit_leg	given that the slice is spacelike
+GRKit	grkit-render/merger_map.rs	trace arriving cube_dir cube_face_uv cube_dirs towards dir dirs momenta trace_dirs map_momenta sky_map compare_maps scene_binary	unsuited		image loop on an approximate metric
+GRKit	grkit-render/method.rs	lens kerr_camera	plumbing		
+GRKit	grkit-render/optics.rs	parse new n*2	plumbing		
+GRKit	grkit-render/optics.rs	trace_ray disc_edge null_path	unsuited		numerical ray loop
+GRKit	grkit-render/orbit.rs	render	unsuited		image loop
+GRKit	grkit-render/shift.rs	new*4 rgby blackbody_xyz	plumbing		
+GRKit	grkit-render/shift.rs	minus_gtt at zamo static_at energy_per_e*2 v_zamo g_stationary keplerian isco beta_zamo	proved	srkit:stationary_norm srkit:zamo_L srkit:ergosurface frequency v_zamo srkit:kepler_omega srkit:kepler_norm srkit:isco_eq srkit:composeVelocities_eq	over the reals
+GRKit	grkit-render/shift.rs	pixel g emitter	proved	srkit:aberrate_eq srkit:dopplerFactor_eq frequency srkit:kepler_omega srkit:kepler_norm	over the reals
+GRKit	grkit-render/shift.rs	page_thorne	proved	flux_roots flux_bracket flux_integrand omega_slope flux	over the reals
+GRKit	grkit-render/shift.rs	temperature	plumbing		
+GRKit	grkit-render/shift.rs	cie_xyz planck_lambda xyz_to_linear_srgb	unsuited		colour fits and standards
+GRKit	grkit-render/sling.rs	ship_path build frame	unsuited		image loop
+GRKit	grkit-render/table.rs	exact_sweep build far_dir locate	unsuited		table, error measured
+GRKit	grkit-schwarzschild/lib.rs	new m	plumbing		
+GRKit	grkit-schwarzschild/lib.rs	horizon_radius photon_sphere_radius static_rate	proved	physlib:GR.lapse_pos physlib:GR.dVeffNull_eq_zero_iff physlib:GR.redshift_ratio	
+GRKit	grkit-schwarzschild/lib.rs	critical_impact_parameter	proved	physlib:GR.VeffNull_le physlib:GR.no_turning_point_of_lt physlib:GR.photonSphere_forbidden_of_gt	
+GRKit	grkit-schwarzschild/lib.rs	periapsis periapsis_above_photon_sphere	proved	periapsis_root periapsis_above periapsis_gt periapsis_unique	over the reals
+GRKit	grkit-schwarzschild/lib.rs	sweep_from_periapsis_by_quadrature time_from_periapsis time_between (sinh_cosh) (from_excess) (of) (captured_leg) (time_roots)	proved	sweep_integrand_null legCode_eq time_integrand_null relExcess_mem sinh_cosh excess_delta captured_P captured_time near_time	the integrand and its substitutions; the quadrature's own error is not covered
+GRKit	grkit-schwarzschild/lib.rs	sweep_from_periapsis sweep_between deflection	proved	sweep_integrand_null legCode_eq sweep_cubic sweep_closed sweep_down captured_P	over the reals
+GRKit	grkit-schwarzschild/lib.rs	image	part	ray_unique sweepTurning_strictAnti sweepDirect_strictMono turningTotal_strictAnti excess_delta run_spec	one ray per order, over the reals; that the search, root, ends within its steps is tested, not proved
+GRKit	grkit-schwarzschild/lib.rs	launch (launch_inside) (legs_below_apoapsis) (time_inside)	proved	physlib:RayFate.Ray.escapes_of_sub physlib:RayFate.Ray.absorbed_of_sub physlib:RayFate.Ray.absorbed_of_super physlib:RayFate.Ray.escapes_of_super physlib:RayFate.escape_cone	where the ray ends; over the reals
+GRKit	grkit-schwarzschild/lib.rs	impact_parameter isotropic_radius areal_radius isotropic_index	proved	impact_isotropic isotropic_inverse isotropic	over the reals

@@ -20,7 +20,7 @@ Status (23 Dec 2026): public, early. All work is on `claude/dev`; `main` holds o
 
 The Schwarzschild renderers are unchanged by the redshift work; for a shaded Schwarzschild picture use `grkit-render kerr 0 …`.
 
-Also here: `tools/sxs/` (the SXS import script), `site/` (the Pages site and `render.sh`, which re-renders its Kerr pictures), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), and `srkit/` (SRKit as a git submodule).
+Also here: `tools/sxs/` (the SXS import script), `site/` (the Pages site and `render.sh`, which re-renders its Kerr pictures), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), [`lean/`](lean/README.md) (Lean 4 proofs of what the algorithms claim, and a script that holds the code against them), and `srkit/` (SRKit as a git submodule).
 
 ## Build and test
 
@@ -31,7 +31,7 @@ python3 oracle/oracle_check.py --check        # needs mpmath
 cargo run --release -p grkit-render -- kerr 0.9 30 80 512 512 out.bin --fov=40 --ppm=out.ppm
 ```
 
-The GPU crate builds on its own: `cd crates/grkit-render-gpu && cargo run --release --bin kerr-gpu -- 0.9 20 85 1024 1024 --fov=40`. CI (pushes to `claude/**` and pull requests) runs fmt, clippy, the workspace tests, a `wasm32` build of `grkit-schwarzschild` and the oracle check.
+The GPU crate builds on its own: `cd crates/grkit-render-gpu && cargo run --release --bin kerr-gpu -- 0.9 20 85 1024 1024 --fov=40`. CI (pushes to `claude/**` and pull requests) runs fmt, clippy, the workspace tests, a `wasm32` build of `grkit-schwarzschild`, the oracle check, and the comparison of the code with the proofs' formulas; a second workflow checks the proofs when `lean/` changes.
 
 Notes for agents: [AGENTS.md](AGENTS.md). Settled results: `.ai/memory/results/`.
 
