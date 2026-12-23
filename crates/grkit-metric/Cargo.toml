@@ -10,4 +10,5 @@ publish.workspace = true
 repository.workspace = true
 
 [dependencies]
+grkit-num.workspace = true
 libm.workspace = true

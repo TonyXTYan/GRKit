@@ -403,3 +403,54 @@ fn agrees_with_srkit_weak_field_for_the_sun() {
         );
     }
 }
+
+/// Rays that wind round the photon sphere up to twenty times, where `b` equals `b_c` to the last bit and only
+/// `excess` tells them apart. The numbers are mpmath's: the swept azimuth and the time by quadrature of the orbit
+/// equation, the root in `ln(b/b_c − 1)` by the secant method, at 50 to 100 digits.
+#[test]
+fn high_order_images_keep_their_digits() {
+    let s = Schwarzschild::new(1.0);
+    // (r_e, r_o, dphi, order, b/b_c − 1, c Δt)
+    let rows = [
+        (6.0, 30.0, 1.0, 1, 0.025403946527067844, 58.16345144617378),
+        (6.0, 30.0, 1.0, 4, 6.302899330057309e-6, 101.33514852512297),
+        (
+            10.0,
+            1e3,
+            0.5,
+            7,
+            1.7994987284233757e-10,
+            1139.9338758257386,
+        ),
+        (6.0, 30.0, 1.0, 12, 7.665158319340692e-17, 231.9287355005095),
+        (
+            20.0,
+            20.0,
+            3.0,
+            20,
+            2.355409887529914e-28,
+            377.5677760809563,
+        ),
+        (
+            4.0,
+            100.0,
+            2.0,
+            40,
+            9.010811068789975e-56,
+            764.4538767801405,
+        ),
+    ];
+    for (re, ro, dphi, order, excess, time) in rows {
+        let im = s.image(re, ro, dphi, order);
+        // one rounding of the sweep is worth that much, relative, in the excess
+        let tol = 4.0 * f64::EPSILON * (3.0 + im.sweep);
+        assert!((im.excess / excess - 1.0).abs() < tol, "{order}: {im:?}");
+        assert!((im.time / time - 1.0).abs() < 1e-14, "{order}: {im:?}");
+    }
+    // past what binary64 can hold there is no answer, and flat space has one ray only
+    assert!(s.image(6.0, 30.0, 1.0, 240).b.is_nan());
+    assert!(s.image(6.0, 30.0, 1.0, 200).excess > 0.0);
+    let flat = Schwarzschild::new(0.0);
+    assert!(flat.image(5.0, 5.0, 1.0, 1).b.is_nan());
+    assert!((flat.image(5.0, 5.0, 0.1, 0).b / (5.0 * 0.05_f64.cos()) - 1.0).abs() < 1e-14);
+}

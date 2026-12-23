@@ -8,7 +8,7 @@ Status (21 Dec 2026): public, early. All work is on `claude/dev`; `main` holds o
 
 | crate | what it is |
 |---|---|
-| `grkit-num` | Carlson `R_F`, Legendre `K` and `F`, adaptive Gauss–Kronrod, bisection; `no_std`, pure-Rust `libm` |
+| `grkit-num` | Carlson `R_F`, Legendre `K` and `F`, adaptive Gauss–Kronrod, root finding without derivatives (Chandrupatla) and bisection; `no_std`, pure-Rust `libm` |
 | `grkit-schwarzschild` | exact Schwarzschild light rays: deflection, capture, travel time, images, launches from a static observer |
 | `grkit-match` | SRKit's gravity patch for light measured against the exact rays ([docs/lensing-vs-patch.md](docs/lensing-vs-patch.md), [docs/demo-lensing/tables.md](docs/demo-lensing/tables.md)) |
 | [`grkit-metric`](crates/grkit-metric/README.md) | metrics, curvature and geodesics: Kerr, Kerr–Newman, Reissner–Nordström, Kottler, Ellis wormhole; in `f64` or, with `grkit-prec`, at 128 to 1024 bits |
