@@ -2,7 +2,7 @@
 //! with mpmath quadrature straight from the geodesic equations, and checked there against Darwin's closed
 //! form). `m = 1`, times as `c·t`.
 
-use grkit_schwarzschild::Schwarzschild;
+use grkit_schwarzschild::{Fate, Schwarzschild};
 
 const TABLE: &str = include_str!("../../../oracle/oracle.csv");
 
@@ -40,6 +40,23 @@ fn oracle_table() {
                     1e-14,
                 )
             }
+            "launch_sweep_out" | "launch_sweep_in" | "launch_time_out" | "launch_time_in" => {
+                let (r0, sin_psi, end) = (num(f[3]), num(f[4]), num(f[5]));
+                let cos_psi = (1.0 - sin_psi * sin_psi).sqrt();
+                let cos_psi = if f[1].ends_with("out") {
+                    cos_psi
+                } else {
+                    -cos_psi
+                };
+                let (sweep, time) = match s.launch(r0, sin_psi, cos_psi, end) {
+                    Fate::Escapes { sweep, .. } => (sweep, f64::NAN),
+                    Fate::Absorbed { sweep, time, .. } => (sweep, time),
+                };
+                // the sweep goes as −ln|1 − b/b_c|, so the rounding of b is felt 1/|1 − b/b_c| times over
+                let gap = (1.0 - s.impact_parameter(r0, sin_psi) / bc).abs();
+                let got = if f[1].contains("sweep") { sweep } else { time };
+                (got, 4e-15 + 2e-16 / gap)
+            }
             q => panic!("unknown quantity {q}"),
         };
         let err = if value == 0.0 {
@@ -53,5 +70,5 @@ fn oracle_table() {
         );
         rows += 1;
     }
-    assert_eq!(rows, 33);
+    assert_eq!(rows, 63);
 }

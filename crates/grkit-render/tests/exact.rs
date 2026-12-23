@@ -88,9 +88,16 @@ fn edge_and_sweep_table_inside_photon_sphere() {
         edge > 0.5 * PI && (edge - want).abs() < 1e-14,
         "{edge} vs {want}"
     );
-    // SweepTable::new must terminate cleanly rather than hang when no ray escapes via launch()
-    let tab = SweepTable::new(ex, PI, 64);
+    // the rays outside that edge escape, and the table holds their sweeps: none at all straight out
+    let tab = SweepTable::new(ex, PI, 4096);
     assert_eq!(tab.edge(), (edge, EdgeKind::PhotonSphere));
+    assert!(ex.sweep(edge - 1e-9).is_none() && ex.sweep(edge + 1e-9).is_some());
+    assert!(ex.sweep(PI).unwrap().abs() < 1e-14);
+    for k in 1..50 {
+        let theta = edge + (PI - edge) * k as f64 / 50.0;
+        let (got, want) = (tab.eval(theta).unwrap(), ex.sweep(theta).unwrap());
+        assert!((got - want).abs() < 1e-8, "{theta}: {got} vs {want}");
+    }
     // At or inside horizon/surface: NaN edge and clean SweepTable termination
     let inside = Exact::new(Index::new(Model::Gr, m), 0.5 * m, 0.5 * m);
     assert!(inside.edge().0.is_nan());
