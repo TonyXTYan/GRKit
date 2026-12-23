@@ -70,12 +70,11 @@ fn jacobi_and_legendre() {
         let e = rel(j.pi_w(r[2], r[3], r[5], pc), r[6]);
         ww = ww.max(e);
     }
-    // Measured: Π(w) is ~1e-15 except for m within ~1e-10 of 1 (rays near the equatorial plane, η → 0), where
-    // it degrades to ~1e-12 relative. That is far below a pixel, so it is the stated bound rather than a defect.
+    // Π(w) too, which was out by 1e-12 for m within ~1e-10 of 1 while sn and cn came from arcsines
     println!(
         "sn cn dn worst {ws:e} (per unit |u|), F rel {wf:e}, Pi complete rel {wp:e}, Pi(w) {ww:e}"
     );
-    assert!(ws < 1e-14 && wf < 1e-14 && wp < 4e-15 && ww < 2e-12);
+    assert!(ws < 1e-14 && wf < 1e-14 && wp < 4e-15 && ww < 5e-15);
 }
 
 /// For some `m` (e.g. 0.9435) the Landen sequence stalls with `a − b` at one ulp, so `c` never drops below

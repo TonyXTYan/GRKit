@@ -1,5 +1,9 @@
-//! Adaptive Gauss–Kronrod (7–15) quadrature, used only for the bounded remainder of the radial `φ` integral.
+//! Quadrature for the bounded remainder of the radial `φ` integral: 16-node Gauss–Legendre panels ([`gauss`]), whose
+//! ends the integrand's own singularities set ([`reach`]). Adaptive Gauss–Kronrod (7–15) ([`integrate`]) stays for
+//! integrands whose singularities nobody has listed.
 #![allow(clippy::excessive_precision)] // nodes and weights as published (QUADPACK), rounded by the compiler
+
+use super::cx::C64;
 
 const XGK: [f64; 8] = [
     0.991455371120812639206854697526329,
@@ -28,6 +32,28 @@ const WG: [f64; 4] = [
     0.417959183673469387755102040816327,
 ];
 
+/// The positive half of the 16 Gauss–Legendre nodes on `[-1, 1]`, largest first, and their weights (mpmath, 45 digits).
+const XGL: [f64; 8] = [
+    0.989400934991649932596154173450,
+    0.944575023073232576077988415535,
+    0.865631202387831743880467897712,
+    0.755404408355003033895101194847,
+    0.617876244402643748446671764049,
+    0.458016777657227386342419442984,
+    0.281603550779258913230460501460,
+    0.0950125098376374401853193354250,
+];
+const WGL: [f64; 8] = [
+    0.0271524594117540948517805724560,
+    0.0622535239386478928628438369944,
+    0.0951585116824927848099251076022,
+    0.124628971255533872052476282192,
+    0.149595988816576732081501730547,
+    0.169156519395002538189312079030,
+    0.182603415044923588866763667969,
+    0.189450610455068496285396723208,
+];
+
 fn gk<F: FnMut(f64) -> f64>(f: &mut F, a: f64, b: f64) -> (f64, f64) {
     let c = 0.5 * (a + b);
     let h = 0.5 * (b - a);
@@ -45,53 +71,57 @@ fn gk<F: FnMut(f64) -> f64>(f: &mut F, a: f64, b: f64) -> (f64, f64) {
     (k * h, ((k - g) * h).abs())
 }
 
-/// Lanes per batched Gauss–Kronrod panel: the 15 nodes padded to 16.
+/// Lanes per batched panel: the 16 Gauss–Legendre nodes.
 pub const LANES: usize = 16;
+
+/// Half the sum of the axes of the smallest ellipse, in units of the panel, that a singularity may lie on: see [`reach`].
+const KAPPA: f64 = 1.6;
+
+/// How far a panel that starts at `0` may go along the real axis if `f` is singular at `p` (and its conjugate).
+///
+/// The error of the 16-node rule falls like `ρ^−32`, with `ρ` that of the largest ellipse with foci at the panel's ends
+/// inside which `f` is analytic (Trefethen, *Approximation Theory and Approximation Practice*, ch. 19). A point is
+/// outside if the sum of its distances to the ends is above `κ` times the length, `κ = ½(ρ + 1/ρ)`. With one end at 0
+/// and the other at `L` that is a linear equation for `L`. Here `κ = 1.6`, `ρ = 2.85`, `ρ^−32 = 3e−15`.
+#[inline]
+pub fn reach(p: C64) -> f64 {
+    2.0 * (KAPPA * p.abs() - p.re) / (KAPPA * KAPPA - 1.0)
+}
+
+/// `∫_a^b f` by the 16-node Gauss–Legendre rule.
+pub fn gauss<F: FnMut(f64) -> f64>(mut f: F, a: f64, b: f64) -> f64 {
+    let (c, h) = (0.5 * (a + b), 0.5 * (b - a));
+    let mut sum = 0.0;
+    for i in 0..8 {
+        let x = h * XGL[i];
+        sum += WGL[i] * (f(c - x) + f(c + x));
+    }
+    sum * h
+}
+
+/// [`gauss`] with the integrand evaluated a whole panel at a time: `f(x, y)` fills `y[j] = f(x[j])` for all [`LANES`]
+/// lanes. Written as plain lane loops so the compiler can put the lanes in SIMD registers. The sums run in the same
+/// order, so the two agree bit for bit when the batched integrand agrees with `f` lane by lane.
+pub fn gauss_batch<F: FnMut(&[f64; LANES], &mut [f64; LANES])>(mut f: F, a: f64, b: f64) -> f64 {
+    let (c, h) = (0.5 * (a + b), 0.5 * (b - a));
+    let (mut x, mut y) = ([0.0; LANES], [0.0; LANES]);
+    for i in 0..8 {
+        let d = h * XGL[i];
+        x[2 * i] = c - d;
+        x[2 * i + 1] = c + d;
+    }
+    f(&x, &mut y);
+    let mut sum = 0.0;
+    for i in 0..8 {
+        sum += WGL[i] * (y[2 * i] + y[2 * i + 1]);
+    }
+    sum * h
+}
 
 /// `∫_a^b f` to an absolute error of about `tol` (estimated by the Kronrod–Gauss difference), bisecting where
 /// the estimate fails, to depth 40. Returns `(value, error estimate, evaluations)`.
-///
-/// The panels are visited depth first, last pushed first; [`integrate_batch`] visits them in the same order and
-/// sums in the same order, so the two agree bit for bit when the batched integrand agrees with `f` lane by lane.
 pub fn integrate<F: FnMut(f64) -> f64>(mut f: F, a: f64, b: f64, tol: f64) -> (f64, f64, u32) {
     adapt(|lo, hi| gk(&mut f, lo, hi), a, b, tol)
-}
-
-/// [`integrate`] with the integrand evaluated a whole panel at a time: `f(x, y)` fills `y[j] = f(x[j])` for
-/// all [`LANES`] lanes (lane 15 is padding at the panel centre). Written as plain lane loops so the compiler
-/// can put the lanes in SIMD registers; every lane does exactly the scalar arithmetic, in the scalar order.
-pub fn integrate_batch<F: FnMut(&[f64; LANES], &mut [f64; LANES])>(
-    mut f: F,
-    a: f64,
-    b: f64,
-    tol: f64,
-) -> (f64, f64, u32) {
-    adapt(|lo, hi| gk_batch(&mut f, lo, hi), a, b, tol)
-}
-
-fn gk_batch<F: FnMut(&[f64; LANES], &mut [f64; LANES])>(f: &mut F, a: f64, b: f64) -> (f64, f64) {
-    let c = 0.5 * (a + b);
-    let h = 0.5 * (b - a);
-    // lane 0: centre; lanes 1 + 2i, 2 + 2i: c − x_i, c + x_i; lane 15: padding (centre again)
-    let mut x = [c; LANES];
-    for i in 0..7 {
-        let xi = h * XGK[i];
-        x[1 + 2 * i] = c - xi;
-        x[2 + 2 * i] = c + xi;
-    }
-    let mut y = [0.0; LANES];
-    f(&x, &mut y);
-    let fc = y[0];
-    let mut k = WGK[7] * fc;
-    let mut g = WG[3] * fc;
-    for i in 0..7 {
-        let s = y[1 + 2 * i] + y[2 + 2 * i];
-        k += WGK[i] * s;
-        if i % 2 == 1 {
-            g += WG[i / 2] * s;
-        }
-    }
-    (k * h, ((k - g) * h).abs())
 }
 
 fn adapt<P: FnMut(f64, f64) -> (f64, f64)>(
