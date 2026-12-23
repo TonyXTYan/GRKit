@@ -115,7 +115,8 @@ per (sub)pixel, the sky remapped through it. Drawing only: nothing here decides 
   part of `φ` is a Legendre `Π` written with a positive characteristic (shift `χ = ψ − K`), so nothing cancels
   for rays that pass near the axis; `λ = 0` rays add `π` per axis crossing. The radial part of `φ` is
   `f(r_c) G + ∫ (f(r) − f(r_c))/√R` with the near-double root `r_c` subtracted analytically, leaving a bounded
-  integrand for adaptive Gauss–Kronrod (7–15) at `1e-13`.
+  integrand. That is singular only at the other roots of `R` and at the horizons, so 16-node Gauss–Legendre panels
+  sized from those points (`quad::reach`) integrate it to rounding: three panels for most rays, nine at most.
   Why not adaptive f64 integration: its cost grows with the ring order and its error accumulates along the
   orbit; the closed forms cost the same for a direct ray and a fifth-order ring, and every piece has a reference
   to test against.
@@ -166,7 +167,7 @@ Per ray the cost grows slowly with order, because the radial quadrature has to r
 
 A profile (callgrind, one thread, a = 0.9) put about 60 % of a frame's instructions in the radial-`φ` remainder
 quadrature and about 2 % in the Jacobi functions. The Gauss–Kronrod panel is now evaluated a whole panel at a time
-(`quad::integrate_batch`, 16 lanes in plain lane loops that the compiler puts in SIMD registers; SSE2 on x86-64,
+(then `quad::integrate_batch`, 16 lanes in plain lane loops that the compiler puts in SIMD registers; SSE2 on x86-64,
 NEON on Apple silicon), with every lane doing exactly the scalar arithmetic in the scalar order, so nothing changes:
 `tests/kerr_simd.rs` checks the batched and scalar quadratures bit for bit on more than 20 000 rays (five spins,
 four cameras, rays bisected onto the shadow edge), and whole frames were compared byte for byte. The adaptive
@@ -180,8 +181,16 @@ two runs each, about ±3 %):
 | 1 | 3.37 s | 2.46 s | 1.37× |
 | 4 | 0.90 s | 0.62 s | 1.45× |
 
-The remaining cost is still mostly the quadrature (about 190 integrand evaluations per ray). A closed form for the
-radial `φ` (Legendre `Π` of the radial quartic, as for the polar part) would remove it; not done.
+The remaining cost was still mostly the quadrature (about 190 integrand evaluations per ray).
+
+### Panels from the singularities (23 Dec 2026)
+
+The adaptive rule spent those evaluations on finding out where the integrand is sharp, which the roots of `R` and the
+horizons already say. With panels sized from them a ray that reaches the sky takes 48 evaluations as a rule, where the
+adaptive rule took 219 to 336 (`a = 0.9`, `r = 30`; `a = 0.998`, `r = 12`; `a = 0.5`, `r = 300`), and 144 at most in
+20 000 random rays, up to 1e-12 off the shadow's edge (`tests/kerr_simd.rs`, against panels cut in four). A frame of
+those views takes about half the time. The Jacobi functions come from Bulirsch's form of the Landen transformation, with no
+arcsines, which also takes the error of `Π` for `m` near 1 from 1e-12 to 1e-15.
 
 The Schwarzschild renderers (`fan`, `orbit`, `sling`) were left as they are. Their pixel loops are gathers (beam
 grid cells, per-beam nearest matches, the hashed star sky) and their table builds are RK4 ray integrations, neither

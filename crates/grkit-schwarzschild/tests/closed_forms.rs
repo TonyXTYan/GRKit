@@ -454,3 +454,57 @@ fn high_order_images_keep_their_digits() {
     assert!(flat.image(5.0, 5.0, 1.0, 1).b.is_nan());
     assert!((flat.image(5.0, 5.0, 0.1, 0).b / (5.0 * 0.05_f64.cos()) - 1.0).abs() < 1e-14);
 }
+
+/// Captured legs past the photon sphere, `b` down to a part in 10¹² below `b_c`, against mpmath quadrature at 40
+/// digits.
+#[test]
+fn captured_legs_close_to_the_shadow_edge() {
+    let s = Schwarzschild::new(1.0);
+    let bc = s.critical_impact_parameter();
+    // (b, r₁, r₂, sweep, c Δt)
+    let rows = [
+        (
+            5.190956270283926,
+            2.5,
+            30.0,
+            7.327196814000738,
+            66.83157222836064,
+        ),
+        (
+            5.196152370745107,
+            2.2,
+            30.0,
+            19.39012677580001,
+            130.67538165778883,
+        ),
+        (
+            5.196152422701436,
+            3.5,
+            1e3,
+            2.3660997946549874,
+            1017.249602169006,
+        ),
+        (
+            5.196152422701436,
+            2.1,
+            8.0,
+            28.227359583215607,
+            153.9604937222338,
+        ),
+        (
+            2.598076211353316,
+            2.5,
+            1e6,
+            1.1278596375165346,
+            1000028.0433162438,
+        ),
+    ];
+    for (b, r1, r2, sweep, time) in rows {
+        // one rounding of b moves b_c − b by this much, and the logarithm by the same
+        let tol = 1e-14 * sweep + 4.0 * f64::EPSILON * b / (bc - b);
+        let got = s.sweep_between(b, r1, r2);
+        assert!((got - sweep).abs() < tol, "{b}: {got}");
+        let got = s.time_between(b, r1, r2);
+        assert!((got - time).abs() < 1e-14 * time + bc * tol, "{b}: {got}");
+    }
+}

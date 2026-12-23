@@ -3,9 +3,10 @@
 //! * Carlson `R_F` (real and complex arguments), `R_J` and `R_C` by duplication with Carlson's fifth- and
 //!   seventh-order series (Carlson 1995, *Numer. Algorithms* 10, 13–26, Algorithms 1–4; DLMF 19.36.1–2). With
 //!   `r = 2⁻⁵³` the stopping rule `4⁻ⁿ Q < |A|` bounds the truncation by about `r` relative.
-//! * Jacobi `sn`, `cn`, `dn` by the descending Landen (AGM) transformation (Abramowitz & Stegun 16.4), after
-//!   reducing the argument to `[−K, K]`. `dn` is taken as `√(m' + m cn²)`, exact algebraically and accurate when
-//!   `dn` is small.
+//! * `K(m) = π/(2 AGM(1, √m'))` and Jacobi `sn`, `cn`, `dn` from the same arithmetic-geometric means, by the descending
+//!   Landen transformation in Bulirsch's form (1965, *Numer. Math.* 7, 78) after reducing the argument to `[−K, K]`: one
+//!   sine and cosine at the bottom, then only divisions on the way up, no arcsines. `dn` is taken as `√(m' + m cn²)`,
+//!   exact algebraically and accurate when `dn` is small.
 //! * `F(φ | m)` and `Π(n; w | m)` from them, with every parameter passed with its complement (`m` with
 //!   `m' = 1 − m`) so nothing near 1 is formed by subtraction.
 //!
@@ -156,51 +157,65 @@ pub struct Jac {
     pub mc: f64,
     /// `K(m)`
     pub k: f64,
-    land: [(f64, f64); 32], // (a_j, c_j)
+    /// `(aᵢ, bᵢ)` of the arithmetic-geometric mean, from `(1, √m')`
+    land: [(f64, f64); LEVELS],
+    /// how many of them
     nl: usize,
+    /// the mean itself
+    mean: f64,
 }
+
+/// Steps of the mean at most. It takes six for `m' = 1e-10` and eight for `m' = 1e-300`.
+const LEVELS: usize = 12;
 
 impl Jac {
     /// The parameter `m` with its complement `mc` (pass both exactly; `m + mc = 1` to rounding).
     pub fn new(m: f64, mc: f64) -> Self {
-        let k = rf(0.0, mc, 1.0);
-        let mut land = [(0.0, 0.0); 32];
-        let mut a = 1.0;
-        let mut b = mc.sqrt();
+        let mut land = [(0.0, 0.0); LEVELS];
+        let (mut a, mut b) = (1.0, mc.sqrt());
         let mut nl = 0;
-        if m > 0.0 {
-            let mut c = m.sqrt();
-            loop {
-                land[nl] = (a, c);
-                // `nl == 31`: for some `m` rounding leaves `a − b` at one ulp, so `c` stalls just above `1e-16 a`
-                // and the test never passes; stop on the last slot so `land[nl]` is always a computed level
-                // (left at its zero default it gave `0/0` and NaN `sn cn dn` for every `u` at that `m`)
-                if c.abs() <= 1e-16 * a || nl == 31 {
-                    break;
-                }
-                let an = 0.5 * (a + b);
-                c = 0.5 * (a - b);
-                b = (a * b).sqrt();
-                a = an;
-                nl += 1;
+        loop {
+            land[nl] = (a, b);
+            nl += 1;
+            let next = 0.5 * (a + b);
+            // the next gap is the square of this one over 8a, so from here it is below rounding
+            if (a - b).abs() <= 1e-8 * a || nl == LEVELS {
+                a = next;
+                break;
             }
+            b = (a * b).sqrt();
+            a = next;
         }
-        Jac { m, mc, k, land, nl }
+        Jac {
+            m,
+            mc,
+            k: PI / (2.0 * a),
+            land,
+            nl,
+            mean: a,
+        }
     }
 
     /// `(sn, cn, dn)` for `|u| ≤ K` (no reduction).
     fn sncndn_red(&self, u: f64) -> (f64, f64, f64) {
-        if self.nl == 0 {
-            return (libm::sin(u), libm::cos(u), 1.0);
+        let v = self.mean * u;
+        let (s, c) = (libm::sin(v), libm::cos(v));
+        if s == 0.0 {
+            return (s, c, 1.0);
         }
-        let n = self.nl;
-        let mut phi = libm::ldexp(self.land[n].0, n as i32) * u;
-        for j in (1..=n).rev() {
-            let (a, c) = self.land[j];
-            phi = 0.5 * (phi + libm::asin(c / a * libm::sin(phi)));
+        // `t` is cs = cn/sn times the level's mean
+        let mut x = c / s;
+        let mut t = self.mean * x;
+        let mut d = 1.0;
+        for &(a, b) in self.land[..self.nl].iter().rev() {
+            x *= t;
+            t *= d;
+            d = (b + x) / (a + x);
+            x = t / a;
         }
-        let (s, c) = (libm::sin(phi), libm::cos(phi));
-        (s, c, (self.mc + self.m * c * c).sqrt())
+        let sn = libm::copysign(1.0 / (t * t + 1.0).sqrt(), s);
+        let cn = t * sn;
+        (sn, cn, (self.mc + self.m * cn * cn).sqrt())
     }
 
     /// Split `u = 2Kj + u'`, `|u'| ≤ K`.
