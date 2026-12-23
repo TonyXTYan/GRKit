@@ -13,6 +13,7 @@ import GRKitChecks.Jacobi
 import GRKitChecks.Kerr
 import GRKitChecks.KerrRays
 import GRKitChecks.KerrStep
+import GRKitChecks.Legs
 import GRKitChecks.Lensing
 import GRKitChecks.Mean
 import GRKitChecks.Quadrature
