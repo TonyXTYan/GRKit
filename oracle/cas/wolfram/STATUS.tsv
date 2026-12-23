@@ -1,0 +1,9 @@
+# check	state (run, written)	functions it bears on (* for all of the check's)	note
+ELL-1	run	*	elliptic.wl, 23 Dec 2026, on Wolfram Cloud
+ELL-5	run	grkit-num/lib.rs:carlson_rf grkit-render/kerr/ell.rs:rj	elliptic.wl, 23 Dec 2026, on Wolfram Cloud, with 2 of the 6 numbers per function
+ELL-6	run	grkit-num/lib.rs:legendre_k grkit-num/lib.rs:legendre_f grkit-render/kerr/ell.rs:sncndn	elliptic.wl, 23 Dec 2026, on Wolfram Cloud, with 2 of the 6 numbers per function
+CUR-1	run	*	curvature.wl, 23 Dec 2026, on Wolfram Cloud: Kerr, and charge without spin; not both together
+CUR-2	run	*	curvature.wl, 23 Dec 2026, on Wolfram Cloud: Reissner-Nordström and Kottler; not Ellis
+LEN-1	run	*	lensing.wl, 23 Dec 2026, on Wolfram Cloud
+LEN-7	run	grkit-render/shift.rs:page_thorne	page_thorne.wl, 23 Dec 2026, on Wolfram Cloud
+PN-1	run	*	post_newtonian.wl, 23 Dec 2026, on Wolfram Cloud
