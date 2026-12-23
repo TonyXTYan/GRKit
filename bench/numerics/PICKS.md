@@ -57,7 +57,7 @@ nodes there, but each costs an exponential, and those times became twice as slow
 do not use it. So on its own branch the new code keeps 505 bits of `K` and `E` at 1,024 where the old kept 1,012 or more. The
 enclosures are right, only wide; `results/special_wide.csv` shows the same, 504.8 against 997.3. The branch
 `claude/wide-metric-2026-12-23` gives π its full width. With both, the new code keeps 1,015 bits and is still 13 times faster, 6.3 ms
-to 0.48 ms, so the two belong together. Up to 512 bits nothing is lost.
+to 0.48 ms, so the two belong together, and `claude/dev` has both. Up to 512 bits nothing is lost.
 
 ## Old and new code, timed
 

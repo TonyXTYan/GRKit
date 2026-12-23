@@ -1,6 +1,10 @@
 //! The `f64` path, pinned to the bit. The hashes below were taken on commit 6e20781, before the metric code was
 //! made generic over wide number types; any change in any bit of any `f64` (or `Dual<f64>`, `Jet4`) result shows
 //! up here. Everything is IEEE arithmetic and pure-Rust `libm`, so the bits are the same on every platform.
+//!
+//! `ORB` alone was retaken on 23 Dec 2026, when `photon_orbit`, `isco` and `static_photon_sphere` went from bisection
+//! to `grkit_num::root`: they moved by at most 2e-14, relative. With `circular::bisect` put back in those three calls
+//! the old hash, 0x887ba225bdf0fe0d, returned, so nothing else `orbit_bits` covers has moved.
 
 use grkit_metric::circular;
 use grkit_metric::geodesic::{equatorial_deflection, trace};
@@ -292,4 +296,4 @@ impl Metric for CofactorInverse {
 const BL: u64 = 0xecb2_9b5e_7fc8_ef20;
 const KS: u64 = 0x8945_b761_d1c1_49fb;
 const SPH: u64 = 0x1476_bbe3_a6d7_0452;
-const ORB: u64 = 0x887b_a225_bdf0_fe0d;
+const ORB: u64 = 0x5dcd_ad14_6294_54ef;

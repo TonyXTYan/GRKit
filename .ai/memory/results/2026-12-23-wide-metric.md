@@ -1,6 +1,6 @@
 # Wide number types in grkit-metric
 
-Date: 23 Dec 2026. Status: built and tested on `claude/wide-metric-2026-12-23`, not merged; Tony asked for it ("build the wide precision support"), the design choices below are Claude's and await him.
+Date: 23 Dec 2026. Status: built and tested on `claude/wide-metric-2026-12-23`, merged into `claude/dev` the same day; Tony asked for it ("build the wide precision support"), the design choices below are Claude's and await him.
 
 One line: the metric, inverse, connection, curvature and geodesic code runs on `Ball` (certified) and `BigF` (not) at 128 to 1024 bits as well as `f64`, whose bits are unchanged.
 
