@@ -59,7 +59,7 @@
 
 use core::f64::consts::PI;
 use grkit_num::{carlson_rf, integrate, root};
-use libm::{asin, cos, exp, log, sin, sqrt};
+use libm::{asin, asinh, cos, cosh, exp, log, sin, sinh, sqrt};
 
 /// Relative tolerance asked of the quadrature. The Gauss-Kronrod error estimate is pessimistic; measured
 /// errors are near `1e-15` relative (tests).
@@ -393,8 +393,8 @@ impl Schwarzschild {
     /// Coordinate time `c Δt` for a ray of impact parameter `b > b_c` between its periapsis and the finite
     /// radius `r ≥ r_p`. NaN otherwise.
     ///
-    /// `c dt/du = 1/(b u² (1 − 2mu) √P)`. Near the periapsis (out to `2 r_p`) in `w` with `u = u₂ − w²`:
-    /// `2 dw / (b u² (1 − 2mu) √((u − u₁)(c + 2m w²)))`, smooth. Beyond, in `v = ln r`, as the straight part
+    /// `c dt/du = 1/(b u² (1 − 2mu) √P)`. Near the periapsis (out to `2 r_p`) in `s` with `u = u₂ − (c/2m) sinh² s`:
+    /// `2 ds / (b u² (1 − 2mu) √(2m (u − u₁)))`, smooth however close `b` is to `b_c`. Beyond, in `v = ln r`, as the straight part
     /// `r − r_s` (exact) plus the excess `∫ r g dv`, `g = (x/(1 + √(1−x)) + ε√(1−x)) / ((1 − ε)√(1−x))` with
     /// `x = b²(1 − 2m/r)/r²`, `ε = 2m/r`, which has no cancellation. Adaptive Gauss-Kronrod; relative accuracy
     /// about `1e-14` (tests: against the 30-digit oracle and the first-order closed form).
@@ -415,21 +415,19 @@ impl Schwarzschild {
         let rs = if r < 2.0 * o.rp { r } else { 2.0 * o.rp };
         let ys = (rs - o.rp) / (rs * o.rp);
         let u2 = o.u2();
-        let near = integrate(
-            |w| {
+        // w = w₀ sinh s with w₀² = c/2m cancels the last factor, which near b_c is a peak of width w₀ at w = 0
+        let near = if m > 0.0 {
+            let w0 = sqrt(o.c32 / (2.0 * m));
+            let f = |s: f64| {
+                let w = w0 * sinh(s);
                 let u = u2 - w * w;
-                2.0 / (b
-                    * u
-                    * u
-                    * (1.0 - 2.0 * m * u)
-                    * sqrt((u + o.au1) * (o.c32 + 2.0 * m * w * w)))
-            },
-            0.0,
-            sqrt(ys),
-            QUAD_TOL,
-        )
-        .0;
-        if r == rs {
+                2.0 / (b * u * u * (1.0 - 2.0 * m * u) * sqrt(2.0 * m * (u + o.au1)))
+            };
+            integrate(f, 0.0, asinh(sqrt(ys) / w0), QUAD_TOL).0
+        } else {
+            sqrt((r - o.rp) * (r + o.rp)) // a straight line
+        };
+        if r == rs || m == 0.0 {
             return near;
         }
         near + (r - rs) + self.excess_time_log(b, rs, r)
@@ -448,6 +446,45 @@ impl Schwarzschild {
             },
             log(r1),
             log(r2),
+            QUAD_TOL,
+        )
+        .0
+    }
+
+    /// The azimuth (`time = false`) or the excess of the time over `r₂ − r₁` (`true`) on a captured leg, `b ≤ b_c`,
+    /// between `u = ua` and `ub`. `1/√P` peaks at the photon sphere, with a width that shrinks as `b → b_c`:
+    /// `P = A + d² q`, `d = u − 1/3m`, `q = 2m(u + 1/6m)`, `A` constant and `q = 1` at the peak. In `s` with
+    /// `d = √A sinh s` the peak is gone: `du/√P = cosh s ds/√(1 + q sinh² s)`.
+    fn captured_leg(&self, b: f64, ua: f64, ub: f64, time: bool) -> f64 {
+        let m = self.m;
+        let bc = self.critical_impact_parameter();
+        let top = 1.0 / (3.0 * m);
+        let root_a = sqrt((bc - b) * (bc + b)) / (b * bc);
+        if root_a == 0.0 {
+            // b = b_c: finite only on a leg that keeps clear of the photon sphere
+            if (ua - top) * (ub - top) <= 0.0 {
+                return f64::INFINITY;
+            }
+        }
+        let width = root_a.max(1e-9 * top); // at b_c itself any width will do: the leg keeps clear
+        let (sa, sb) = (asinh((ua - top) / width), asinh((ub - top) / width));
+        integrate(
+            |s| {
+                let u = top + width * sinh(s);
+                let root = sqrt(self.p_captured(b, u));
+                let step = width * cosh(s);
+                if time {
+                    // as in `excess_time_log`, with √(1 − x) = b √P
+                    let eps = 2.0 * m * u;
+                    let sq = b * root;
+                    let x = b * b * u * u * (1.0 - eps);
+                    (x / (1.0 + sq) + eps * sq) / ((1.0 - eps) * sq) * step / (u * u)
+                } else {
+                    step / root
+                }
+            },
+            sa,
+            sb,
             QUAD_TOL,
         )
         .0
@@ -476,8 +513,8 @@ impl Schwarzschild {
 
     /// The azimuth swept along a leg of a ray of impact parameter `b` on which `r` is monotone, between radii
     /// `r1` and `r2` (either order; `+∞` allowed). NaN if no such leg exists (a turning point lies between).
-    /// For `b > b_c` the difference of two closed forms; for `b ≤ b_c` by quadrature in `u` with the
-    /// cancellation-free `P`. Legs below the periapsis of a ray with `b > b_c` (inside the photon sphere) are not
+    /// For `b > b_c` the difference of two closed forms; for `b ≤ b_c` by quadrature with the cancellation-free `P`, in a
+    /// variable that keeps the photon sphere's peak flat. Legs below the periapsis of a ray with `b > b_c` (inside the photon sphere) are not
     /// supported (NaN).
     pub fn sweep_between(&self, b: f64, r1: f64, r2: f64) -> f64 {
         let (lo, hi) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
@@ -491,7 +528,10 @@ impl Schwarzschild {
             Some(o) => self.sweep_roots(&o, hi) - self.sweep_roots(&o, lo),
             None => {
                 let (ua, ub) = (if hi.is_infinite() { 0.0 } else { 1.0 / hi }, 1.0 / lo);
-                integrate(|u| 1.0 / sqrt(self.p_captured(b, u)), ua, ub, QUAD_TOL).0
+                if self.m == 0.0 {
+                    return f64::NAN; // b_c = 0, and b > 0 here
+                }
+                self.captured_leg(b, ua, ub, false)
             }
         }
     }
@@ -509,7 +549,19 @@ impl Schwarzschild {
         }
         match Roots::new(self.m, b) {
             Some(o) => self.time_roots(&o, hi) - self.time_roots(&o, lo),
-            None => (hi - lo) + self.excess_time_log(b, lo, hi),
+            None if self.m == 0.0 || b == 0.0 => (hi - lo) + self.excess_time_log(b, lo, hi),
+            None => {
+                // the photon sphere's part in the variable that resolves it, the rest in ln r
+                let split = (6.0 * self.m).clamp(lo, hi);
+                let mut excess = 0.0;
+                if split > lo {
+                    excess += self.captured_leg(b, 1.0 / split, 1.0 / lo, true);
+                }
+                if hi > split {
+                    excess += self.excess_time_log(b, split, hi);
+                }
+                (hi - lo) + excess
+            }
         }
     }
 
