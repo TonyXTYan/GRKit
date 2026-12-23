@@ -18,8 +18,8 @@ or not, through `grkit-prec` (see [its README](../grkit-prec/README.md), "Curved
 | Item | Where |
 |---|---|
 | Shared interface: write g once, generic over the scalar; inverse, ∂g, Γ, Riemann, Ricci, Kretschmann, geodesic RHS follow with exact (forward-mode dual) derivatives | `metric`, `real` |
-| Dormand–Prince 5(4) integrator in `f64`, and Gragg–Bulirsch–Stoer extrapolation (order up to 48) in any scalar with no enclosure; both with events, landing exactly on the end parameter | `ode` |
-| Geodesic tracing with mass-shell and invariant drift; exact equatorial deflection | `geodesic` |
+| Dormand–Prince 5(4) integrator in `f64`; DOP853 8(5,3) in `f64` for long orbits at small tolerances (`integrate_high_order`); Gragg–Bulirsch–Stoer extrapolation (order up to 48) in any scalar with no enclosure. All with events, landing exactly on the end parameter | `ode` |
+| Geodesic tracing with mass-shell and invariant drift (`trace`, and `trace_high_order` for long orbits); exact equatorial deflection | `geodesic` |
 | Circular equatorial orbits for any stationary axisymmetric metric: Ω, E, L, photon orbit, ISCO, static photon sphere, critical impact parameter | `circular` |
 | Kerr–Newman in Boyer–Lindquist (Kerr is Q = 0): horizons, ergosurface, BPT photon orbit and ISCO, Carter's 𝒬, Mino-time separated equations, spherical photon orbits, Bardeen shadow curve | `kerr_newman` |
 | Kerr–Newman in Cartesian Kerr–Schild (regular through the future horizon) and the map from Boyer–Lindquist | `kerr_schild` |
@@ -41,10 +41,11 @@ but its balls prove nothing.
 
 ## Tested
 
-36 tests (`cargo test -p grkit-metric --release`, under a second; debug builds are much slower). The oracle is `oracle/oracle.csv`, made by `oracle/oracle.py` (mpmath at 40 digits, sympy for the polynomials).
+41 tests (`cargo test -p grkit-metric --release`, under a second; debug builds are much slower). The oracle is `oracle/oracle.csv`, made by `oracle/oracle.py` (mpmath at 40 digits, sympy for the polynomials).
 
 | Claim | Check |
 |---|---|
+| long orbits by `ode::integrate_high_order` | its order conditions and measured order; four bound Kerr orbits over 200 radial periods against the closed form, and one in Kottler's metric against a 128-bit run (`tests/high_order.rs`, `grkit-prec/tests/long_orbits.rs`) |
 | `f64` results are unchanged by the wide types | hashes of every tensor, invariant, orbit finder and integrator over about 1,900 metric–point pairs, taken before the change (`tests/f64_bits.rs`) |
 | Field equations | Kerr Ricci-flat (BL and KS); Kerr and RN Kretschmann closed forms; Kerr–Newman Ricci = electrovacuum stress from A = −(Qr/Σ)(dt − a sin²θ dφ); Kottler R_μν = Λg_μν; Ellis R_ll = −2b₀²/(l² + b₀²)² (null energy violated) |
 | Charts | KS det g = −1; Jᵀ g_KS J = g_BL; closed-form inverses equal cofactor inverses |
@@ -67,4 +68,4 @@ but its balls prove nothing.
 - The deflection residual beyond the starting radius is O(M|b|/r_far²); the tests start at 1e8 M, so it is below the tolerance, but its form is from the weak-field integrand, not checked separately.
 - Shadow checks are pointwise (11 points per inclination, 0.2 % offsets); the curve between them is assumed.
 - Ingoing Kerr–Schild coordinates stop at the inner horizon for E > 0 bodies (momentum diverges there, the Cauchy-horizon blueshift), as expected; nothing inside r₋ is tested.
-- Integration accuracy for orbits much longer than tested (thousands of periods) is not measured.
+- Integration accuracy for orbits much longer than tested (200 radial periods here, 1,000 in `bench/numerics`) is not measured.

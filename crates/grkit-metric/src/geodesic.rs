@@ -8,8 +8,9 @@
 //! g^μν p_μ p_ν and Carter's constant are conserved only to the integrator's
 //! tolerance; [`Trace`] reports their worst drift.
 //!
-//! [`trace`] runs in `f64`; [`trace_wide`] runs the same equations in any
-//! [`Approximate`] scalar with a high-order integrator. Neither is certified.
+//! [`trace`] runs in `f64`; [`trace_high_order`] does too, with a pair of
+//! order 8 for long orbits at small tolerances; [`trace_wide`] runs the same equations in any
+//! [`Approximate`] scalar by extrapolation. None is certified.
 //! For a bound Kerr orbit certified at any time, use the closed form in
 //! `grkit-prec` (`kerr_cf`).
 
@@ -45,26 +46,51 @@ pub fn trace<M: Metric>(
     stop: impl FnMut(&[f64; 8]) -> Option<u32>,
     extra: Option<Invariant>,
 ) -> Trace {
+    follow(m, y0, lambda_end, opts, stop, extra, false)
+}
+
+/// [`trace`] by [`ode::integrate_high_order`]: for orbits of many periods
+/// followed at `rtol` 1e-8 or below, in any metric. For a bound Kerr orbit
+/// itself the closed form (`kerr_cf` in `grkit-prec`) needs no steps at all.
+pub fn trace_high_order<M: Metric>(
+    m: &M,
+    y0: [f64; 8],
+    lambda_end: f64,
+    opts: Options,
+    stop: impl FnMut(&[f64; 8]) -> Option<u32>,
+    extra: Option<Invariant>,
+) -> Trace {
+    follow(m, y0, lambda_end, opts, stop, extra, true)
+}
+
+fn follow<M: Metric>(
+    m: &M,
+    y0: [f64; 8],
+    lambda_end: f64,
+    opts: Options,
+    stop: impl FnMut(&[f64; 8]) -> Option<u32>,
+    extra: Option<Invariant>,
+    high_order: bool,
+) -> Trace {
     let split = |y: &[f64; 8]| ([y[0], y[1], y[2], y[3]], [y[4], y[5], y[6], y[7]]);
     let (x0, p0) = split(&y0);
     let n0 = norm_covector(m, &x0, &p0);
     let k0 = extra.map(|f| f(&x0, &p0)).unwrap_or(0.0);
     let mut nd = 0.0f64;
     let mut kd = 0.0f64;
-    let out = ode::integrate(
-        |y| geodesic_rhs(m, y),
-        y0,
-        lambda_end,
-        opts,
-        stop,
-        |_, y| {
-            let (x, p) = split(y);
-            nd = nd.max((norm_covector(m, &x, &p) - n0).abs());
-            if let Some(f) = extra {
-                kd = kd.max((f(&x, &p) - k0).abs());
-            }
-        },
-    );
+    let rhs = |y: &[f64; 8]| geodesic_rhs(m, y);
+    let observe = |_: f64, y: &[f64; 8]| {
+        let (x, p) = split(y);
+        nd = nd.max((norm_covector(m, &x, &p) - n0).abs());
+        if let Some(f) = extra {
+            kd = kd.max((f(&x, &p) - k0).abs());
+        }
+    };
+    let out = if high_order {
+        ode::integrate_high_order(rhs, y0, lambda_end, opts, stop, observe)
+    } else {
+        ode::integrate(rhs, y0, lambda_end, opts, stop, observe)
+    };
     Trace {
         y: out.y,
         lambda: out.lambda,
