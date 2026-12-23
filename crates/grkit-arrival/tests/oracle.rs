@@ -232,3 +232,80 @@ fn wide_clocks_and_overflow() {
 fn libm_atan2(y: f64, x: f64) -> f64 {
     y.atan2(x)
 }
+
+/// Rays whose `3m` is not a float: `(m, r_e, r_o, dphi, order)` and the periapsis as `hi + lo`, good to 25 digits
+/// (mpmath: Gauss-Legendre quadrature of the sweep with `3m` exact, and a root on the periapsis).
+const PERIAPSES: [(f64, f64, f64, f64, u32, f64, f64); 6] = [
+    (
+        3.1554720482000507,
+        19.794846446911336,
+        46.61611402377695,
+        0.16891243114380486,
+        6,
+        9.46760572806689,
+        -6.426924802085225e-16,
+    ),
+    (
+        2.92617098000317,
+        40.43655687917091,
+        62.94574707445034,
+        0.25953907637597456,
+        6,
+        8.779974632944157,
+        4.9285687880001285e-16,
+    ),
+    (
+        3.9973603684453733,
+        16.754287478194925,
+        103.85739428832566,
+        0.8085807209462392,
+        6,
+        11.992912301927833,
+        4.513372324797033e-16,
+    ),
+    (
+        2.092378204430965,
+        20.569557394757204,
+        38.82254748177396,
+        2.609143077209603,
+        6,
+        6.277425627951342,
+        -2.2982653395323075e-16,
+    ),
+    (
+        3.6685195093228176,
+        85.93250844023521,
+        37.994096358238046,
+        2.95775465149808,
+        4,
+        11.015947051823563,
+        -3.847295526932692e-16,
+    ),
+    (
+        5.170043481969805,
+        52.02757497030896,
+        167.79715654473546,
+        1.38897448059096,
+        6,
+        15.511547576136246,
+        4.571650686487781e-16,
+    ),
+];
+
+/// `3m` is enclosed, not rounded: with it rounded, each of these enclosures missed the periapsis by a fraction of
+/// a ULP.
+#[test]
+fn the_periapsis_is_enclosed_where_3m_is_not_a_float() {
+    for (m, r_e, r_o, dphi, order, hi, lo) in PERIAPSES {
+        let rp = image(m, r_e, r_o, dphi, order, 1e-14)
+            .unwrap()
+            .periapsis
+            .unwrap();
+        // the ends are within a few ULP of `hi`, so these differences are exact
+        assert!(
+            rp.lo() - hi <= lo && lo <= rp.hi() - hi,
+            "m {m}: {rp:?} misses {hi} + {lo:e}"
+        );
+        assert!(rp.width() < 1e-13 * hi, "m {m}: {rp:?}");
+    }
+}
