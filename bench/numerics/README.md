@@ -30,13 +30,14 @@ cargo run --release --bin roots_light    # light delay: circles, rides, steered 
 cargo run --release --bin roots_orbit    # Kepler, disc crossings, lensed images, ISCO
 cargo run --release --bin orbits         # two bodies, three bodies, 1PN (about two minutes)
 cargo run --release --bin geodesics      # or one of: mino bl sphere horizon merger
+cargo run --release --bin long_orbits    # GRKit's two steppers as built, and Verner's (about three minutes)
 cargo run --release --bin quadrature
 cargo run --release --bin special
 python3 check_disc.py                    # mpmath's word on the disc crossings
 ```
 
 Each writes CSV files into `results/`, which hold the runs of 23 December 2026: GRKit `claude/dev` at 6e20781, SRKit `main` at
-e43cb08, and SRKit's repaired searches at 9b4e8b2 and e3032d5. `tools/tableaux.py` writes `src/tableaux.rs`.
+e43cb08, and SRKit's repaired searches at 9b4e8b2 and e3032d5; `long_orbits.csv` is later, with pick 13 built. `tools/tableaux.py` writes `src/tableaux.rs`.
 
 The GRKit crates are taken by path, so a run now times the methods picked here as the kit's own. For the old ones, check out 29e0c4e.
 
@@ -55,7 +56,7 @@ The GRKit crates are taken by path, so a run now times the methods picked here a
 * The f64 constants of a ray (its roots) are taken as exact in the quadrature runs, so those errors are the rule's alone.
 * `kerr_phi_rules.csv` makes 48 fixed nodes look enough for the Kerr azimuth. On the renderer's own integrand they are not: see
   PICKS.md.
-* `mino` and `bl` use one bound orbit (`a = 0.9`, `r` from 6 to 10).
+* `mino` and `bl` use one bound orbit (`a = 0.9`, `r` from 6 to 10); `long_orbits` uses five, and one in Kottler's metric.
 * `sphere` ends where the angle is read, and its floor near the critical ray is the rounding of `b` itself.
 * The binary-metric rays use one binary on a circular orbit, 12 M apart, 65 rays.
 * The radial azimuth of a Kerr ray by Carlson's `R_J` is written only for four real roots; captured rays need a complex `R_J`.
