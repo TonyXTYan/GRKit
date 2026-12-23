@@ -1,0 +1,14 @@
+--- orig.cpp	2026-12-19 23:14:23.776898684 +1100
++++ athena-main/src/pgen/gr_torus.cpp	2026-12-19 23:14:23.811199440 +1100
+@@ -421,7 +421,10 @@
+         Real z_bl = r_bl * cth_bl_t;
+         Real amp_rel = 0.0;
+         if (in_torus) {
+-          amp_rel = pert_amp * std::sin(pert_kr * rr_bl) * std::cos(pert_kz * z_bl);
++          amp_rel = pert_amp * (0.48*std::sin(1.33*rr_bl+3*x3+0.55*z_bl)
++             +0.34*std::cos(0.9*rr_bl-5*x3+1.44*z_bl)
++             +0.31*std::sin(2.12*rr_bl+9*x3-0.66*z_bl)
++             +0.24*std::sin(1.51*rr_bl-11*x3-2.3*z_bl));
+         }
+         Real amp_abs = amp_rel * uu3;
+         Real pert_uur = rr_bl / r_bl * amp_abs;

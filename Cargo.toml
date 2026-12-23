@@ -1,0 +1,38 @@
+[workspace]
+members = [
+    "crates/grkit-num",
+    "crates/grkit-schwarzschild",
+    "crates/grkit-match",
+    "crates/grkit-metric",
+    "crates/grkit-arrival",
+    "crates/grkit-prec",
+    "crates/grkit-render",
+    "crates/grkit-methods",
+]
+# SRKit is its own workspace (the submodule); its crates inherit from its root, not from this one.
+exclude = ["srkit", "crates/grkit-render-gpu"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+license = "MIT"
+authors = ["Tony Yan", "Claude Code (Anthropic)"]
+publish = false
+repository = "https://github.com/TonyXTYan/GRKit"
+
+[workspace.dependencies]
+libm = "=0.2.15"
+grkit-num = { path = "crates/grkit-num" }
+grkit-metric = { path = "crates/grkit-metric" }
+grkit-schwarzschild = { path = "crates/grkit-schwarzschild" }
+# SRKit through the submodule, for the weak-field oracle functions (srkit-gr) only.
+srkit-gr = { path = "srkit/crates/srkit-gr" }
+srkit-core = { path = "srkit/crates/srkit-core" }
+# SRKit's own pin, for the exact clocks' integers.
+bnum = { version = "=0.12.0", default-features = false }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1

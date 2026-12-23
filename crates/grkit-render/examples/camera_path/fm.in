@@ -1,0 +1,126 @@
+<comment>
+problem   = Fishbone-Moncrief equilibrium torus
+reference = Fishbone & Moncrief 1976, ApJ 207 962
+configure = -g -b --prob gr_torus --coord=kerr-schild --flux hlle --nghost 3 -omp
+
+<job>
+problem_id = fm_torus  # problem ID: base name of output files
+
+<time>
+cfl_number = 0.78 # factor multiplying shortest cell crossing time
+nlim       = -1   # maximum simulation steps
+tlim = 651.0
+integrator = rk2  # time integration algorithm
+xorder     = 3    # order of spatial reconstruction
+ncycle_out = 25
+
+<output1>
+file_type   = hst      # plaintext history summary
+dt          = 0.5      # time increment between outputs
+data_format = %24.16e  # output precision
+
+<output2>
+file_type = vtk
+variable = prim
+id = prim
+dt = 3.0
+
+<mesh>
+
+# threading (OMP) control
+num_threads = 4
+
+# radial coordinate in global root grid
+nx1 = 48
+x1min = 1.3
+x1max = 30.0
+x1rat = 1.0675778134313862
+ix1_bc = user                # inner boundary
+ox1_bc = user                # outer boundary
+
+# polar coordinate in global root grid
+nx2 = 40
+x2min = 0.63
+x2max = 2.5115926535897932
+x2rat  = 1.0                 # ration of adjacent cell widths
+ix2_bc = outflow
+ox2_bc = outflow
+
+# azimuthal coordinate in global root grid
+nx3 = 64
+x3min  = 0.0                 # minimum
+x3max  = 6.2831853071795862  # maximum
+ix3_bc = periodic            # clockwise boundary
+ox3_bc = periodic            # counterclockwise boundary
+
+# mesh refinement control
+refinement = none
+
+<meshblock>
+nx1 = 48
+nx2 = 40
+nx3 = 16
+
+<coord>
+m = 1.0  # black hole mass M
+a = 0.9
+h = 1.0  # grid compression parameter
+
+<hydro>
+gamma     = 1.4444444444444444  # ratio of specific heats Gamma
+dfloor    = 1.0e-6              # floor on density rho
+pfloor    = 1.0e-8              # floor on gas pressure p_gas
+rho_min   = 1.0e-4              # floor on rho given by rho_min ...
+rho_pow   = -1.5                # ... * r^rho_pow
+pgas_min  = 1.0e-6              # floor on p_gas given by pgas_min ...
+pgas_pow  = -2.5                # ... * r^pgas_pow
+sigma_max = 100.0               # maximum allowed value of 2*p_mag/rho
+beta_min  = 0.001               # minimum allowed value of p_gas/p_mag
+gamma_max = 50.0                # ceiling on normal Lorentz factor gamma
+
+<problem>
+
+# torus parameters
+prograde   = true    # flag indicating disk is prograde
+r_edge = 4.6
+r_peak = 8.5
+l          = 4.428   # constant ang. mom. per unit mass u^t u_phi; only used if r_peak < 0
+r_peak_max = 1000.0  # upper bound on r_peak if setting l and finding r_peak
+rho_max    = 1.0     # scale density to have this value at pressure maximum
+
+# tilt parameter
+tilt_angle = 0.0  # angle (degrees) at which to incline disk spin axis relative to BH spin
+                  # axis (z-axis) in direction of x-axis (theta = pi/2, phi = 0)
+
+# magnetic field configuration
+field_config = density  # "density" for density isocontours, or "loops" for multiple loops
+
+# field_config == density parameters
+pot_r_pow      = 0.0  # vector potential proportional to this power of radius
+pot_rho_pow    = 1.0  # vector potential proportional to this power of density
+pot_rho_cutoff = 0.2  # amount to subtract from density
+
+# field_config == loops parameters
+pot_r_min       = 8.0                 # inner boundary of magnetized region
+pot_r_max       = 25.0                # outer boundary of magnetized region
+pot_r_num       = 1                   # number of loops in radial direction
+pot_theta_min   = 1.3089969389957472  # upper boundary of magnetized region
+pot_theta_num   = 1                   # number of loops in polar direction
+pot_pgas_pow    = 0.5                 # vector potential prop. to this power of p_gas
+pot_pgas_cutoff = 1.0e-8              # amount to subtract from p_gas
+
+# additional magnetic field parameters
+pot_samples = 5       # points per edge to use if numerically integrating potential
+pot_amp = 0.55
+
+# perturbation parameters
+pert_amp = 0.37
+                # (combination of \tilde{u}^r and \tilde{u}^\theta) as fraction of
+                # azimuthal velocity \tilde{u}^\phi
+pert_kr  = 0.0  # cylindrical radial wavenumber of perturbations
+pert_kz  = 0.0  # vertical wavenumber of perturbations
+
+# history file sampling parameters
+num_flux_radii = 2                   # number of radii at which fluxes should be logged
+flux_radius_1 = 1.48
+flux_radius_2  = 6.0                 # second radius to sample

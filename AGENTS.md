@@ -5,19 +5,39 @@
 
 ## Project
 
-GRKit is the general-relativity sibling of SRKit: curved spacetime. Black holes, horizons, photon spheres, geodesics of massive bodies and of light, clocks and observers near a hole, and what such an observer sees (shadows, lensed skies, redshift). Tony asked for it on 15 Dec 2026; the repo is private for now.
+GRKit is the general-relativity sibling of SRKit: curved spacetime. Black holes, horizons, photon spheres, geodesics of massive bodies and of light, clocks and observers near a hole, and what such an observer sees (shadows, lensed skies, redshift). Tony asked for it on 15 Dec 2026; the repo is public since 18 Dec 2026, so name no unreleased private project in its files, commits or site.
 
-**The boundary with SRKit.** SRKit (`TonyXTYan/SRKit`, the submodule `srkit/`) is flat spacetime. Its gravity work, the crate `srkit-gravity` (on SRKit's `claude/gravity-2026-12-15` branch, not yet on `main`), is "a gravity patch to SR, not GR" (Tony, 15 Dec 2026): one global inertial frame, weak fields only, with no horizons, no photon spheres and no strong lensing. Never describe `srkit-gravity` or anything in the SR game or its companion apps as general relativity. Everything that needs curved spacetime belongs here, and is labelled general relativity.
+**The boundary with SRKit.** SRKit (`TonyXTYan/SRKit`, the submodule `srkit/`) is flat spacetime. Its gravity work, the crate `srkit-gravity` (now on SRKit's `main`), is "a gravity patch to SR, not GR" (Tony, 15 Dec 2026): one global inertial frame, weak fields only, with no horizons, no photon spheres and no strong lensing. Never describe `srkit-gravity` or anything in the SR game or its companion apps as general relativity. Everything that needs curved spacetime belongs here, and is labelled general relativity.
 
 SRKit also has `srkit-gr` on `main`: closed-form Schwarzschild, Kerr, weak-field and Hawking scalars, with no geodesics, ray tracing or metric algebra. Whether it moves here is open (see the plan).
 
-## Current phase: plan only, no code
+## Current phase: building on Tony's requests; plan still under review
 
-The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch, for Tony to review. Nothing is built until he says.
+The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch (not merged), for Tony to review. Built so far on `claude/dev`, each on Tony's request (crate list and status in `README.md`, results in `.ai/memory/results/`):
+
+- 17 Dec 2026: exact Schwarzschild lensing tested against SRKit's patch (`grkit-num`, `grkit-schwarzschild`, `grkit-match`; `docs/lensing-vs-patch.md`, `docs/demo-lensing/tables.md`); `grkit-metric` (Kerr, Kerr–Newman, Reissner–Nordström, Kottler, Ellis); `grkit-arrival` (prototype certified arrival on SRKit's integer clocks); `grkit-prec` (number types, closed-form Kerr orbits); `grkit-render` (the demo's lens renderers, then the Kerr camera).
+- 18 Dec 2026: SIMD batching of the Kerr quadrature (bit-identical); `grkit-render-gpu` (WGSL `f32`, outside the workspace and CI, preview-grade); redshift and brightness for the Kerr camera; Antigravity's audit fixes (issues #1–#3) plus a Jacobi `sn cn dn` NaN fix.
+- 21 Dec 2026: `grkit-methods`, one interface tagging every method exact / approximate / data with a tested domain (`docs/methods.md`); superposed boosted Kerr–Schild binaries (approximate), towards a binary merger demo; renderer meta files carry the method tag. Then the first data method: two SXS runs (0180, 0305) from Zenodo, checked against fits, the Kerr QNM and their own energy and kick. Then GRKit's own Kerr QNM solver (Leaver), a TaylorT4 3.5PN inspiral matched to the runs and driving the binary metric, and a merger demo on the Pages site with every regime labelled. Then the merger render made about 4× faster with the frames unchanged bit for bit (`Jet4`, four-lane forward mode for the metric and its derivatives), and an `f32` GPU preview of its rays.
+- 23 Dec 2026: `grkit-metric` on `grkit-prec`'s wide types (`crates/grkit-prec/src/metric.rs`). New metrics must keep the rules under "Writing a metric that stays certified" in `crates/grkit-metric/README.md`, and `tests/f64_bits.rs` pins the `f64` results. Then fixes (launches from inside the photon sphere, the enclosure of 3m in `grkit-arrival`, the inspiral's own-spin flux, `Fixed`'s range, rounding below 2^−1022) and closed forms or better searches for disc crossings, lensed images, circular orbits, the Kerr azimuth, light times, sn cn dn and wide K, E: which method for which job, and why, is in `bench/numerics/PICKS.md`. `oracle/cas/` re-derives formulas in SymPy and compares the compiled code (`python3 oracle/cas/run.py`; not in CI; no Wolfram needed).
+
+Build something new only when Tony asks for it.
+
+Build and test (as CI does):
+
+```sh
+git submodule update --init
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --release --locked
+cargo build -p grkit-schwarzschild --target wasm32-unknown-unknown --release --locked
+python3 oracle/oracle_check.py --check        # needs mpmath
+```
+
+`crates/grkit-render-gpu` is excluded from the workspace (wgpu is heavy and CI has no GPU): build and run it from its own directory (see its README). CI (`.github/workflows/ci.yml`) runs on pushes to `claude/**` and on pull requests, one job, cancelling superseded runs; batch pushes and test locally first. `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on pushes to `main` or `claude/dev` that touch `site/`; `site/render.sh` re-renders its Kerr pictures.
 
 ## SRKit
 
-GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pinned to SRKit `main`. Run `git submodule update --init` after cloning. Rust is pinned by `srkit/rust-toolchain.toml`. A change to SRKit is a commit in the SRKit repository; this repo then moves the submodule.
+GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pinned to a commit of SRKit `main` (e5b54d5, from before `srkit-gravity` landed there; GRKit uses only `srkit-core` and `srkit-gr`). Run `git submodule update --init` after cloning. Rust is pinned to 1.85.1 by `rust-toolchain.toml` (the same pin as SRKit's). A change to SRKit is a commit in the SRKit repository; this repo then moves the submodule.
 
 ## Physics rules
 
@@ -32,8 +52,14 @@ GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pin
 - Work goes on `claude/dev` or a dated topic branch off it (`claude/<topic>-<yyyy-mm-dd>`), merged into `claude/dev` once it works.
 - Review other agents' branches (Codex, Antigravity) before merging, and report per branch what it changes, whether it worked, and what was merged or left out.
 
+## Writing and decision records
+
+- Write docs, comments and other text in British English.
+- Settled decisions go in `.ai/memory/results/<yyyy-mm-dd>-<topic>.md`, each opening with its date and status (e.g. `Date: 18 Dec 2026. Status: settled.`), then a one-line summary, then the decision. Record one only when Tony asks or accepts it, not for mid-discussion work.
+- When a result is superseded, move it to `.ai/memory/deprecated/` and prepend `> DEPRECATED YYYY-MM-DD: superseded by results/<new-file>.md — <reason>`. Never delete memory or deprecated files.
+
 ## AI workspace
 
-- `.ai/memory/MEMORY.md` is the index of active memory files, one line each. Settled decisions go in `.ai/memory/results/`; superseded ones move to `.ai/memory/deprecated/`.
+- `.ai/memory/MEMORY.md` is the index of active memory files, one line each; add a line for every new results file.
 - Session notes and question logs go in `.ai/sessions/<yyyy-mm-dd>-<topic>/`. Open questions are Tony's to decide: recommend, don't settle them.
-- `.ai/coding-workspace.md` and `.ai/user_profile.md` are links into Tony's local `ai-common` folder; they resolve on his Mac only.
+- `.ai/coding-workspace.md` and `.ai/user_profile.md` are links into Tony's local `ai-common` folder; they resolve on his Mac only. Elsewhere, read the same files from a clone of `TonyXTYan/AI-Common-Markdowns` at `$HOME/Documents/GitHub/ai-common`.

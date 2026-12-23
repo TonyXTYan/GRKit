@@ -1,0 +1,21 @@
+[package]
+name = "grkit-render"
+description = "Fast CPU frame renderer for the first-person lensing shots (fan, orbit, slingshot): the demo's Node renderers ported to Rust, multithreaded, with exact Schwarzschild and patch sky tables"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+grkit-schwarzschild.workspace = true
+grkit-match = { path = "../grkit-match" }
+grkit-methods = { path = "../grkit-methods" }
+grkit-metric = { path = "../grkit-metric" }
+libm.workspace = true
+srkit-core.workspace = true
+rayon = "1.10"
+
+[dev-dependencies]

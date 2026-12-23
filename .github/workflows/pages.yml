@@ -1,0 +1,39 @@
+name: Pages
+
+# Publishes site/ (a small landing page with renders) to GitHub Pages from main and claude/dev.
+# Both branches deploy to the same site, so the last push wins.
+on:
+  push:
+    branches: [main, 'claude/dev']
+    paths: ['site/**', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage the site (render.sh stays in the repo, not on the site)
+        run: |
+          mkdir -p _site
+          cp -R site/index.html site/media _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,96 @@
+{
+ "id": "SXS:BBH:0305",
+ "doi": "10.5281/zenodo.13182440",
+ "zenodo_record": 13182440,
+ "licence": "CC-BY-4.0",
+ "attribution": "SXS Collaboration, SXS catalogue of binary black-hole simulations (SpEC); data downsampled for GRKit",
+ "simulation_name": "BBH_SKS_d14.3_q1.22_sA_0_0_0.330_sB_0_0_-0.440/Lev6",
+ "level": "Lev6",
+ "comparison_level": "Lev5",
+ "extrapolation": "N2",
+ "units": "geometric, total mass at the reference time = m1 + m2",
+ "reference_time": 540.0,
+ "mass1": 0.549802229834,
+ "mass2": 0.450213771474,
+ "chi1_z": 0.329976580046,
+ "chi2_z": -0.43994832522,
+ "eccentricity": 0.0008382,
+ "number_of_orbits": 15.168887885,
+ "initial_adm_energy": 0.9923541855108845,
+ "common_horizon_time": 3685.49626787,
+ "remnant_mass": 0.952032939704,
+ "remnant_chi": 0.6920851868180025,
+ "remnant_velocity": [
+  -0.000297055913076,
+  -0.000334747685807,
+  -2.23049871826e-08
+ ],
+ "t_peak": 3692.748009530485,
+ "modes": [
+  "22",
+  "21",
+  "33",
+  "32",
+  "44",
+  "43"
+ ],
+ "checks": {
+  "e_rad_waveform_l_le_8": 0.040023293658255105,
+  "e_rad_waveform_lower_level": 0.04011211697842937,
+  "e_rad_kept_modes": 0.03998767126603238,
+  "adm_minus_remnant": 0.040321245806884454,
+  "husa2016_final_spin": 0.6875093063778566,
+  "husa2016_e_rad_from_infinity": 0.048028560679993205,
+  "one_minus_remnant_over_mi": 0.0479830616039999,
+  "kick_from_waveform": [
+   -0.0002865131054766138,
+   -0.0003437821826916154,
+   6.024761162943048e-09
+  ],
+  "qnm_220_leaver": [
+   0.5557819110480497,
+   -0.08517234578278497
+  ],
+  "qnm_220_package": "qnm 0.4.4 (Leaver continued fraction)",
+  "ringdown_fit_t0": {
+   "10.0": [
+    0.5508567605636716,
+    -0.08336846290424012
+   ],
+   "15.0": [
+    0.5532351997474326,
+    -0.0844606758428376
+   ],
+   "20.0": [
+    0.5545226170628089,
+    -0.08502791632597732
+   ],
+   "25.0": [
+    0.5551873831635896,
+    -0.0853205236090628
+   ],
+   "30.0": [
+    0.5555345162779376,
+    -0.08542557521669165
+   ],
+   "35.0": [
+    0.5557900174118164,
+    -0.08554488706623084
+   ]
+  },
+  "ringdown_fit_t0_20_lower_level": [
+   0.5545475444799649,
+   -0.08503501461793656
+  ],
+  "remnant_mass_lower_level": 0.95202010122,
+  "remnant_chi_lower_level": 0.692102189181001,
+  "interpolation_max_error_rel_peak": {
+   "22": 2.164106193900204e-05,
+   "21": 0.00011810410915596098,
+   "33": 3.1188871794567106e-05,
+   "32": 9.333797409204021e-05,
+   "44": 4.477835698148445e-05,
+   "43": 0.0008369630205946291
+  }
+ }
+}

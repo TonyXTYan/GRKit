@@ -1,11 +1,40 @@
 # GRKit
 
-The general-relativity sibling of [SRKit](https://github.com/TonyXTYan/SRKit): curved spacetime, for black holes, horizons, photon spheres, geodesics and what an observer near a hole sees. SRKit stays flat; its gravity is a patch on special relativity, not general relativity.
+The general-relativity sibling of [SRKit](https://github.com/TonyXTYan/SRKit): curved spacetime, for black holes, horizons, photon spheres, geodesics and what an observer near a hole sees. SRKit stays flat; its gravity (`srkit-gravity`) is a gravity patch to special relativity, not general relativity.
 
-Status: planning. Nothing is built yet.
+Status (23 Dec 2026): public, early. All work is on `claude/dev`; `main` holds only the initial setup. Site with renders: [tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/) (from `site/`, deployed by `.github/workflows/pages.yml` on pushes to `main` or `claude/dev`). Physics numbers are backed by tests and oracles; timings in the crate READMEs are indicative only.
 
-```
+## Crates
+
+| crate | what it is |
+|---|---|
+| `grkit-num` | Carlson `R_F`, Legendre `K` and `F`, adaptive Gauss–Kronrod, root finding without derivatives (Chandrupatla) and bisection; `no_std`, pure-Rust `libm` |
+| `grkit-schwarzschild` | exact Schwarzschild light rays: deflection, capture, travel time, images, launches from a static observer |
+| `grkit-match` | SRKit's gravity patch for light measured against the exact rays ([docs/lensing-vs-patch.md](docs/lensing-vs-patch.md), [docs/demo-lensing/tables.md](docs/demo-lensing/tables.md)) |
+| [`grkit-metric`](crates/grkit-metric/README.md) | metrics, curvature and geodesics: Kerr, Kerr–Newman, Reissner–Nordström, Kottler, Ellis wormhole; in `f64` or, with `grkit-prec`, at 128 to 1024 bits |
+| `grkit-arrival` | prototype: certified Schwarzschild arrival decisions on SRKit's integer clocks |
+| [`grkit-prec`](crates/grkit-prec/README.md) | number types behind one `Scalar` trait (fast and certified), benchmarked; closed-form Kerr orbits, metrics and curvature in certified balls |
+| [`grkit-render`](crates/grkit-render/README.md) | CPU frame renderer: the first-person demo's Schwarzschild lens renderers (`fan`, `orbit`, `sling`), byte-identical to the Node originals; a Kerr camera by Mino-time closed forms (any spin and inclination, moving camera), its quadrature batched for SIMD and bit-identical to scalar; per-pixel redshift `g` and brightness (thin Keplerian Page–Thorne disc, bolometric `g⁴` or blackbody at `gT`) |
+| [`grkit-methods`](crates/grkit-methods/README.md) | one interface for exact, approximate and data methods, each tagged with its domain and predicted error ([docs/methods.md](docs/methods.md)): exact Schwarzschild and Kerr, Born, the SR gravity patch, the thin-lens ring, and two holes by superposed boosted Kerr–Schild metrics (approximate); two SXS numerical-relativity runs as data (CC-BY 4.0); Kerr quasi-normal modes by Leaver's method (exact); TaylorT4 inspiral (approximate); renderer meta files carry the active method's tag |
+| [`grkit-render-gpu`](crates/grkit-render-gpu/README.md) | the Kerr rays in WGSL, `f32`; outside the workspace and CI. Measured on a software adapter (llvmpipe) only: direct image within about 2.5e-5 rad, order 2 about 1.2e-3, order ≥ 3 up to 0.2 rad, so previews only; no redshift |
+
+The Schwarzschild renderers are unchanged by the redshift work; for a shaded Schwarzschild picture use `grkit-render kerr 0 …`.
+
+Also here: `tools/sxs/` (the SXS import script), `site/` (the Pages site and `render.sh`, which re-renders its Kerr pictures), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), and `srkit/` (SRKit as a git submodule).
+
+## Build and test
+
+```sh
 git clone --recurse-submodules https://github.com/TonyXTYan/GRKit
+cargo test --workspace --release
+python3 oracle/oracle_check.py --check        # needs mpmath
+cargo run --release -p grkit-render -- kerr 0.9 30 80 512 512 out.bin --fov=40 --ppm=out.ppm
 ```
 
-Notes for agents: [AGENTS.md](AGENTS.md).
+The GPU crate builds on its own: `cd crates/grkit-render-gpu && cargo run --release --bin kerr-gpu -- 0.9 20 85 1024 1024 --fov=40`. CI (pushes to `claude/**` and pull requests) runs fmt, clippy, the workspace tests, a `wasm32` build of `grkit-schwarzschild` and the oracle check.
+
+Notes for agents: [AGENTS.md](AGENTS.md). Settled results: `.ai/memory/results/`.
+
+## Licence
+
+MIT licence ([`LICENSE`](LICENSE)), the same as SRKit. `grkit-render-gpu` is MIT or Apache-2.0. Code and text were written with [Claude Code](https://claude.com/claude-code).

@@ -1,0 +1,49 @@
+# sympy: dL2/dr numerator / crate polynomial = 3*r
+# sympy: dL2/dr numerator / crate polynomial = r
+id,metric,quantity,params,value,how
+GRM-D01,Kerr,equatorial_deflection,m=1;a=0;q=0;b=8,0.85873001807909526024,mpmath quadrature of orbit integral
+GRM-D02,Kerr,equatorial_deflection,m=1;a=0;q=0;b=20,0.23613599538846990438,mpmath quadrature of orbit integral
+GRM-D03,Kerr,equatorial_deflection,m=1;a=0;q=0;b=100,0.041222539749273651709,mpmath quadrature of orbit integral
+GRM-D04,Kerr,equatorial_deflection,m=1;a=0.5;q=0;b=8,0.74455543757681799231,mpmath quadrature of orbit integral
+GRM-D05,Kerr,equatorial_deflection,m=1;a=0.5;q=0;b=20,0.22860425145707254,mpmath quadrature of orbit integral
+GRM-D06,Kerr,equatorial_deflection,m=1;a=0.5;q=0;b=100,0.041006961776245852632,mpmath quadrature of orbit integral
+GRM-D07,Kerr,equatorial_deflection,m=1;a=0.5;q=0;b=-8,1.0294670849360376269,mpmath quadrature of orbit integral
+GRM-D08,Kerr,equatorial_deflection,m=1;a=0.5;q=0;b=-20,0.24421959357508526283,mpmath quadrature of orbit integral
+GRM-D09,Kerr,equatorial_deflection,m=1;a=0.5;q=0;b=-100,0.041440425288942571724,mpmath quadrature of orbit integral
+GRM-D10,Kerr,equatorial_deflection,m=1;a=0.9;q=0;b=8,0.67601074472539698797,mpmath quadrature of orbit integral
+GRM-D11,Kerr,equatorial_deflection,m=1;a=0.9;q=0;b=20,0.22293748909092692632,mpmath quadrature of orbit integral
+GRM-D12,Kerr,equatorial_deflection,m=1;a=0.9;q=0;b=100,0.040836136056758332312,mpmath quadrature of orbit integral
+GRM-D13,Kerr,equatorial_deflection,m=1;a=0.9;q=0;b=-8,1.2532938661300811109,mpmath quadrature of orbit integral
+GRM-D14,Kerr,equatorial_deflection,m=1;a=0.9;q=0;b=-20,0.25112829543764804434,mpmath quadrature of orbit integral
+GRM-D15,Kerr,equatorial_deflection,m=1;a=0.9;q=0;b=-100,0.041616420446871582939,mpmath quadrature of orbit integral
+GRM-D16,Kerr,equatorial_deflection,m=1;a=0.99;q=0;b=8,0.66256648123762004927,mpmath quadrature of orbit integral
+GRM-D17,Kerr,equatorial_deflection,m=1;a=0.99;q=0;b=20,0.22170340464943900381,mpmath quadrature of orbit integral
+GRM-D18,Kerr,equatorial_deflection,m=1;a=0.99;q=0;b=100,0.04079789864760076238,mpmath quadrature of orbit integral
+GRM-D19,Kerr,equatorial_deflection,m=1;a=0.99;q=0;b=-8,1.3246994558599951353,mpmath quadrature of orbit integral
+GRM-D20,Kerr,equatorial_deflection,m=1;a=0.99;q=0;b=-20,0.25274121323833413914,mpmath quadrature of orbit integral
+GRM-D21,Kerr,equatorial_deflection,m=1;a=0.99;q=0;b=-100,0.041656228206898937959,mpmath quadrature of orbit integral
+GRM-D22,ReissnerNordstrom,equatorial_deflection,m=1;a=0;q=0.5;b=8,0.82522124462038958385,mpmath quadrature of orbit integral
+GRM-D23,ReissnerNordstrom,equatorial_deflection,m=1;a=0;q=0.5;b=20,0.23396779378520751935,mpmath quadrature of orbit integral
+GRM-D24,ReissnerNordstrom,equatorial_deflection,m=1;a=0;q=0.5;b=100,0.041159393077605095866,mpmath quadrature of orbit integral
+GRM-D25,ReissnerNordstrom,equatorial_deflection,m=1;a=0;q=0.9;b=8,0.75581226801788421304,mpmath quadrature of orbit integral
+GRM-D26,ReissnerNordstrom,equatorial_deflection,m=1;a=0;q=0.9;b=20,0.2291405033999802201,mpmath quadrature of orbit integral
+GRM-D27,ReissnerNordstrom,equatorial_deflection,m=1;a=0;q=0.9;b=100,0.041017971077923714269,mpmath quadrature of orbit integral
+GRM-D28,KerrNewman,equatorial_deflection,m=1;a=0.5;q=0.5;b=8,0.7193988042582906906,mpmath quadrature of orbit integral
+GRM-D29,KerrNewman,equatorial_deflection,m=1;a=0.5;q=0.5;b=20,0.22654414435092138667,mpmath quadrature of orbit integral
+GRM-D30,KerrNewman,equatorial_deflection,m=1;a=0.5;q=0.5;b=100,0.040944270521918084415,mpmath quadrature of orbit integral
+GRM-D31,KerrNewman,equatorial_deflection,m=1;a=0.5;q=0.5;b=-8,0.98008184155278611887,mpmath quadrature of orbit integral
+GRM-D32,KerrNewman,equatorial_deflection,m=1;a=0.5;q=0.5;b=-20,0.24193177807655358564,mpmath quadrature of orbit integral
+GRM-D33,KerrNewman,equatorial_deflection,m=1;a=0.5;q=0.5;b=-100,0.041376816670978899929,mpmath quadrature of orbit integral
+GRM-W01,EllisWormhole,deflection,b0=1;b=1.1,1.5022554199624495512,mpmath quadrature in l; equals 2K(b0/b)-pi to 1e-25
+GRM-W02,EllisWormhole,deflection,b0=1;b=2,0.22990805603539884728,mpmath quadrature in l; equals 2K(b0/b)-pi to 1e-25
+GRM-W03,EllisWormhole,deflection,b0=1;b=10,0.0078984694449186668754,mpmath quadrature in l; equals 2K(b0/b)-pi to 1e-25
+GRM-I01,KerrNewman,isco,m=1;a=0.5;q=0.5;prograde=1,3.7320508075688772935,40-digit numerical d E/dr
+GRM-I02,KerrNewman,isco,m=1;a=0.5;q=0.5;prograde=0,7.2051154235083893707,40-digit numerical d E/dr
+GRM-I03,ReissnerNordstrom,isco,m=1;a=0;q=0.5;prograde=1,5.6066434276477040873,40-digit numerical d E/dr
+GRM-I04,Kerr,isco,m=1;a=0.9;q=0;prograde=1,2.3208830417618870968,40-digit numerical d E/dr
+GRM-I05,Kerr,isco,m=1;a=0.9;q=0;prograde=0,8.717352279606489379,40-digit numerical d E/dr
+GRM-I06,Kottler,isco,m=1;lambda=0.0001,6.0691260197467419679,40-digit numerical d E/dr
+GRM-I07,Kottler,isco,m=1;lambda=0.0005,6.5059592676245863293,40-digit numerical d E/dr
+GRM-M01,Kerr,mino_radial_period,m=1;a=0.9;E=0.96;L=2.9;Q=5;mu2=1,2.1332181439112216637,mpmath quadrature between roots of R
+GRM-M02,Kerr,apoapsis,m=1;a=0.9;E=0.96;L=2.9;Q=5;mu2=1,15.197302277537345698,largest root of R
+GRM-M03,Kerr,periapsis,m=1;a=0.9;E=0.96;L=2.9;Q=5;mu2=1,8.5997944801164353643,second root of R

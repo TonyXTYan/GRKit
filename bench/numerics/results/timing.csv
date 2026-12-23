@@ -1,0 +1,34 @@
+kit,job,old_ns,new_ns,old_over_new,old_spread,new_spread
+srkit,"light delay, ride",1060.5,389.8,2.72,0.086,0.050
+srkit,"light delay, steered",3031.9,1212.2,2.50,0.026,0.073
+srkit,"Kepler, e < 0.95",163.9,113.5,1.44,0.048,0.041
+srkit,"Kepler, near periapsis, 1-e 1e-8..0.1",359.3,98.4,3.65,0.035,0.305
+grkit,Kerr ray to the sky,3015.3,1564.9,1.93,0.009,0.026
+grkit,Kerr disc crossing,1276.4,417.5,3.06,0.013,0.041
+grkit,"lensed image, order 0",19855.7,7264.3,2.73,0.027,0.375
+grkit,"lensed image, order 1",25098.1,10101.9,2.48,0.024,0.345
+grkit,"lensed image, order 4",28870.4,12209.4,2.36,0.046,0.376
+grkit,"ISCO, Kerr by the general search",21611.5,5144.4,4.20,0.037,0.572
+grkit,"light time near the photon sphere, turning",4027.0,4018.5,1.00,0.441,0.470
+grkit,"light time near the photon sphere, captured",290669.1,22613.8,12.85,0.084,0.344
+grkit,"light time, ordinary rays",1743.2,1854.5,0.94,0.120,0.407
+grkit,"wide elliptic set-up, 256 bits",334531.9,38403.5,8.71,0.485,0.921
+grkit,"wide elliptic set-up, 512 bits",1270608.5,129222.5,9.83,0.554,0.826
+grkit,"wide elliptic set-up, 1024 bits",6752258.9,573462.4,11.77,0.011,0.800
+grkit,"Kerr frame 480x270, 1 thread",396657722.0,203951838.0,1.94,0.010,0.295
+srkit,"Newtonian pair e=0.2, fixed step, 100 steps an orbit: off 1.4e-3",,15872.0,,,0.688
+srkit,"Newtonian pair e=0.2, fixed step, 1000 steps an orbit: off 1.4e-7",,161708.8,,,0.724
+srkit,"Newtonian pair e=0.2, adaptive, tol 1e-6: off 1.8e-4",,7814.0,,,0.486
+srkit,"Newtonian pair e=0.2, adaptive, tol 1e-9: off 4.1e-8",,11582.4,,,0.481
+srkit,"Newtonian pair e=0.2, adaptive, tol 1e-12: off 1.0e-10",,19531.7,,,0.410
+srkit,"Newtonian pair e=0.9, fixed step, 1000 steps an orbit: off 5.4e-2",,163289.9,,,0.782
+srkit,"Newtonian pair e=0.9, fixed step, 3000 steps an orbit: off 7.8e-4",,490013.0,,,0.798
+srkit,"Newtonian pair e=0.9, fixed step, 30000 steps an orbit: off 7.9e-8",,4948549.6,,,0.552
+srkit,"Newtonian pair e=0.9, adaptive, tol 1e-6: off 6.6e-5",,11628.6,,,0.927
+srkit,"Newtonian pair e=0.9, adaptive, tol 1e-9: off 1.0e-8",,17840.5,,,0.954
+srkit,"Newtonian pair e=0.9, adaptive, tol 1e-12: off 3.8e-12",,26427.1,,,0.562
+srkit,"1PN pair e=0.6, 100 orbits, fixed step, 1000 steps an orbit: off 4.8e-5",,4255288.2,,,0.309
+srkit,"1PN pair e=0.6, 100 orbits, fixed step, 10000 steps an orbit: off 4.8e-9",,36171151.0,,,0.265
+srkit,"1PN pair e=0.6, 100 orbits, adaptive, tol 1e-6: off 6.6e-3",,63682.6,,,0.055
+srkit,"1PN pair e=0.6, 100 orbits, adaptive, tol 1e-9: off 2.3e-6",,131620.3,,,0.028
+srkit,"1PN pair e=0.6, 100 orbits, adaptive, tol 1e-12: off 5.5e-9",,199781.5,,,0.050
