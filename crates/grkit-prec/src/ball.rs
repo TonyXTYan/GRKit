@@ -6,12 +6,17 @@
 //! the new radius, so the enclosure is never lost. The storage is `BUint<W>` (64·W bits), twice the midpoint
 //! precision, so a product of two midpoints is exact before it is truncated.
 //!
-//! - `Ball<4>`: 128-bit midpoint; `Ball<8>`: 256-bit; `Ball<16>`: 512-bit.
+//! - `Ball<4>`: 128-bit midpoint; `Ball<8>`: 256-bit; `Ball<16>`: 512-bit; `Ball<32>`: 1024-bit, the widest the
+//!   stored `ln 2` serves at full precision.
 //! - `sqrt` and `ln` need the whole ball positive (otherwise NaN, which makes every decision `None`).
 //! - `ln` reduces `f ∈ [1, 2)` by 8 square roots and sums the `atanh` series with a bounded remainder; it loses
 //!   about 20 bits of the midpoint's precision (the radius says so honestly).
 //! - Deterministic: integer arithmetic only (the only floating-point use is the correctly rounded IEEE square
 //!   root inside `Mag::sqrt_down`, which is exact-by-specification on every platform).
+
+// `Ball` is `Copy` so that it can serve as a `grkit-metric` scalar; the code here keeps the explicit clones it was
+// written with.
+#![allow(clippy::clone_on_copy)]
 
 use crate::mag::Mag;
 use crate::{Fnv, Scalar};
@@ -21,7 +26,7 @@ use core::cmp::Ordering;
 /// `floor(ln 2 · 2^1150)` in hexadecimal (288 digits), from mpmath at 1200 bits.
 const LN2_HEX: &str = include_str!("ln2_hex.txt");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Ball<const W: usize> {
     pub neg: bool,
     /// 0, or an integer of exactly `P` bits.
@@ -162,8 +167,13 @@ impl<const W: usize> Ball<W> {
         Self::norm(m < 0, from_u128(m.unsigned_abs()), e, Mag::ZERO)
     }
 
-    /// `ln 2`, parsed once at 512 bits and narrowed to this width (radius: a few units in the last place).
+    /// `ln 2`, parsed once at 512 bits (1024 for a wider ball) and narrowed to this width (radius: a few units in
+    /// the last place).
     pub fn ln2() -> Self {
+        if W > 16 {
+            static WIDE: std::sync::OnceLock<Ball<32>> = std::sync::OnceLock::new();
+            return WIDE.get_or_init(Ball::<32>::parse_ln2).widen::<W>();
+        }
         static LN2: std::sync::OnceLock<Ball<16>> = std::sync::OnceLock::new();
         LN2.get_or_init(Ball::<16>::parse_ln2).widen::<W>()
     }
@@ -653,7 +663,7 @@ mod tests {
 /// a deterministic `P`-bit float (truncating rounding) with no error bound. For long integrations, where ball
 /// radii grow far faster than the true error (the dependency or "wrapping" effect), this keeps the precision
 /// and gives up the certificate. Fast-path type: decisions come from the midpoint's sign and can be wrong.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BigF<const W: usize>(pub Ball<W>);
 
 impl<const W: usize> BigF<W> {

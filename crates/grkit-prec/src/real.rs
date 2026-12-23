@@ -8,6 +8,9 @@
 //! - [`Ball<W>`] (the certified path): every function returns a ball that contains the true value for every
 //!   point of the input ball. How each bound is proved is stated on the function.
 
+// See `ball.rs`: the explicit clones date from before `Ball` was `Copy`.
+#![allow(clippy::clone_on_copy)]
+
 use crate::mag::Mag;
 use crate::{Ball, Scalar};
 use core::cmp::Ordering;
@@ -292,16 +295,22 @@ impl<const W: usize> Ball<W> {
         sum.inflate_mag(&pw.abs_up_mag())
     }
 
-    /// `π = 16 atan(1/5) − 4 atan(1/239)` (Machin), computed once at 512 bits and narrowed to this width.
+    /// `π`, computed once at 512 bits (1024 for a wider ball) and narrowed to this width.
     pub fn pi_b() -> Self {
+        if W > 16 {
+            static WIDE: std::sync::OnceLock<Ball<32>> = std::sync::OnceLock::new();
+            return WIDE.get_or_init(Ball::<32>::machin).widen::<W>();
+        }
         static PI: std::sync::OnceLock<Ball<16>> = std::sync::OnceLock::new();
-        PI.get_or_init(|| {
-            let one = Ball::<16>::from_i64(1);
-            let a = one.div_u64(5).atan_series().mul_2exp(4);
-            let b = one.div_u64(239).atan_series().mul_2exp(2);
-            a.sub_b(&b)
-        })
-        .widen::<W>()
+        PI.get_or_init(Ball::<16>::machin).widen::<W>()
+    }
+
+    /// `π = 16 atan(1/5) − 4 atan(1/239)` (Machin).
+    fn machin() -> Self {
+        let one = Self::from_i64(1);
+        let a = one.div_u64(5).atan_series().mul_2exp(4);
+        let b = one.div_u64(239).atan_series().mul_2exp(2);
+        a.sub_b(&b)
     }
 
     /// `√max(x, 0)`.

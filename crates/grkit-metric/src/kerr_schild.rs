@@ -37,14 +37,15 @@ impl KerrSchild {
     }
     /// Kerr–Schild r(x, y, z): r² = ½[ρ² − a² + √((ρ² − a²)² + 4a²z²)].
     pub fn radius<T: Real>(&self, x: &[T; 4]) -> T {
-        let a2 = T::cst(self.a * self.a);
+        let ab = T::Base::cst(self.a);
+        let a2 = T::lift(ab * ab);
         let rho2 = x[1] * x[1] + x[2] * x[2] + x[3] * x[3];
         let d = rho2 - a2;
         let r2 = T::cst(0.5) * (d + (d * d + T::cst(4.0) * a2 * x[3] * x[3]).sqrt());
         r2.sqrt()
     }
     /// L_z = x p_y − y p_x, conserved (axisymmetry).
-    pub fn lz(x: &[f64; 4], p: &[f64; 4]) -> f64 {
+    pub fn lz<T: Real>(x: &[T; 4], p: &[T; 4]) -> T {
         x[1] * p[2] - x[2] * p[1]
     }
 }
@@ -64,7 +65,8 @@ impl Metric for KerrSchild {
             (r * yy - a * xx) / ra,
             zz / r,
         ];
-        let w = T::cst(2.0 * self.m) * r - T::cst(self.q * self.q);
+        let q = T::Base::cst(self.q);
+        let w = T::cst(2.0 * self.m) * r - T::lift(q * q);
         let f = r * r * w / (r * r * r * r + a * a * zz * zz);
         let mut g = [[T::cst(0.0); 4]; 4];
         for i in 0..4 {
@@ -89,13 +91,13 @@ impl Metric for KerrSchild {
 /// axisymmetric spacetime). Returns the point and the Jacobian
 /// J[μ][ν] = ∂x_KS^μ/∂x_BL^ν, which maps vectors BL → KS; covectors go
 /// KS → BL by p_BL = Jᵀ p_KS.
-pub fn bl_to_ks(hole: &KerrNewman, xb: &[f64; 4]) -> ([f64; 4], M4<f64>) {
+pub fn bl_to_ks<T: Real>(hole: &KerrNewman, xb: &[T; 4]) -> ([T; 4], M4<T>) {
     let (r, th, ph) = (xb[1], xb[2], xb[3]);
-    let a = hole.a;
+    let (a, q) = (T::cst(hole.a), T::cst(hole.q));
     let del = hole.delta(r);
-    let w = 2.0 * hole.m * r - hole.q * hole.q;
+    let w = T::cst(2.0 * hole.m) * r - q * q;
     // Cartesian part as a function of (r, θ, φ_K), differentiated by duals.
-    let cart = |r: Dual<f64>, th: Dual<f64>, ph: Dual<f64>| {
+    let cart = |r: Dual<T>, th: Dual<T>, ph: Dual<T>| {
         let s = th.sin();
         let av = Dual::constant(a);
         [
@@ -104,14 +106,14 @@ pub fn bl_to_ks(hole: &KerrNewman, xb: &[f64; 4]) -> ([f64; 4], M4<f64>) {
             r * th.cos(),
         ]
     };
-    let c = |v: f64| Dual::constant(v);
+    let c = |v: T| Dual::constant(v);
     let dr = cart(Dual::var(r), c(th), c(ph));
     let dth = cart(c(r), Dual::var(th), c(ph));
     let dph = cart(c(r), c(th), Dual::var(ph));
     let pos = [xb[0], dr[0].v, dr[1].v, dr[2].v];
     // J = J_cart · J_shift, J_shift: (t, r, θ, φ) → (t_K, r, θ, φ_K).
-    let mut j = [[0.0; 4]; 4];
-    j[0][0] = 1.0;
+    let mut j = [[T::cst(0.0); 4]; 4];
+    j[0][0] = T::cst(1.0);
     j[0][1] = w / del;
     for i in 0..3 {
         // ∂x^i/∂r_BL = ∂x^i/∂r + ∂x^i/∂φ_K · a/Δ

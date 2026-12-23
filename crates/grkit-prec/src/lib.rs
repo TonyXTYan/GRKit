@@ -19,6 +19,9 @@
 //! and Jacobi `sn`, from [`ell`] over the [`real::Real`] functions), so the ball radius grows only linearly in
 //! time: certified after 10^30 orbits.
 //!
+//! Curved spacetime in these types: [`metric`] plugs [`Ball`] and [`BigF`] into `grkit-metric`, so its metrics,
+//! connection, curvature and geodesic equations run at 128 to 1024 bits.
+//!
 //! Decisions. [`Scalar::le_int`] asks "is this value ≤ n?" for an integer n (a clock tick). A fast type always
 //! answers, from its rounded value, and can be wrong near the boundary. A certified type answers only when the
 //! enclosure proves it, and otherwise returns `None` so the caller can raise the precision
@@ -34,6 +37,7 @@ pub mod fast;
 pub mod iv;
 pub mod kerr_cf;
 pub mod mag;
+pub mod metric;
 pub mod problems;
 pub mod real;
 

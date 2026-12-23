@@ -65,7 +65,8 @@ impl StaticSpherical for ReissnerNordstrom {
     const RADIAL: &'static str = "r";
     const NAME: &'static str = "Reissner-Nordstrom (Schwarzschild-like)";
     fn a<T: Real>(&self, r: T) -> T {
-        T::cst(1.0) - T::cst(2.0 * self.m) / r + T::cst(self.q * self.q) / (r * r)
+        let q = T::Base::cst(self.q);
+        T::cst(1.0) - T::cst(2.0 * self.m) / r + T::lift(q * q) / (r * r)
     }
     fn b<T: Real>(&self, r: T) -> T {
         T::cst(1.0) / self.a(r)
@@ -119,7 +120,8 @@ impl StaticSpherical for Kottler {
     const RADIAL: &'static str = "r";
     const NAME: &'static str = "Kottler static (Schwarzschild-like)";
     fn a<T: Real>(&self, r: T) -> T {
-        T::cst(1.0) - T::cst(2.0 * self.m) / r - T::cst(self.lambda / 3.0) * r * r
+        let l3 = T::lift(T::Base::cst(self.lambda) / T::Base::cst(3.0));
+        T::cst(1.0) - T::cst(2.0 * self.m) / r - l3 * r * r
     }
     fn b<T: Real>(&self, r: T) -> T {
         T::cst(1.0) / self.a(r)
@@ -188,7 +190,8 @@ impl StaticSpherical for EllisWormhole {
         T::cst(1.0)
     }
     fn c<T: Real>(&self, l: T) -> T {
-        l * l + T::cst(self.b0 * self.b0)
+        let b0 = T::Base::cst(self.b0);
+        l * l + T::lift(b0 * b0)
     }
 }
 

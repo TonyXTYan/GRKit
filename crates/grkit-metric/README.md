@@ -2,6 +2,9 @@
 
 Exact metrics of stationary spacetimes, their curvature, and their geodesics. `no_std`, `libm` only, deterministic.
 
+The metrics, inverse, connection, curvature, geodesic equations and invariants also run in wide number types, certified
+or not, through `grkit-prec` (see [its README](../grkit-prec/README.md), "Curved spacetime in wide types").
+
 ## Conventions
 
 - Geometrised units, G = c = 1. Mass M, spin a = J/M and charge Q are lengths; Λ is a length⁻². Scale to SI outside the crate.
@@ -15,7 +18,7 @@ Exact metrics of stationary spacetimes, their curvature, and their geodesics. `n
 | Item | Where |
 |---|---|
 | Shared interface: write g once, generic over the scalar; inverse, ∂g, Γ, Riemann, Ricci, Kretschmann, geodesic RHS follow with exact (forward-mode dual) derivatives | `metric`, `real` |
-| Dormand–Prince 5(4) integrator with events, landing exactly on the end parameter | `ode` |
+| Dormand–Prince 5(4) integrator in `f64`, and Gragg–Bulirsch–Stoer extrapolation (order up to 48) in any scalar with no enclosure; both with events, landing exactly on the end parameter | `ode` |
 | Geodesic tracing with mass-shell and invariant drift; exact equatorial deflection | `geodesic` |
 | Circular equatorial orbits for any stationary axisymmetric metric: Ω, E, L, photon orbit, ISCO, static photon sphere, critical impact parameter | `circular` |
 | Kerr–Newman in Boyer–Lindquist (Kerr is Q = 0): horizons, ergosurface, BPT photon orbit and ISCO, Carter's 𝒬, Mino-time separated equations, spherical photon orbits, Bardeen shadow curve | `kerr_newman` |
@@ -24,12 +27,25 @@ Exact metrics of stationary spacetimes, their curvature, and their geodesics. `n
 
 Schwarzschild is `KerrNewman::kerr(m, 0.0)`, `ReissnerNordstrom::new(m, 0.0)` or `Kottler::new(m, 0.0)`; the tests check these give identical components.
 
+## Writing a metric that stays certified
+
+`components<T: Real>` is called with `f64`, dual numbers and, from `grkit-prec`, balls that must enclose the truth. So:
+
+- pass `T::cst` only a stored parameter or a literal; form a², Λ/3 and the like in `T::Base` and `T::lift` them
+  (in `f64` this is the same arithmetic, bit for bit);
+- never branch on `val()`, which is a ball's midpoint; ask `at_least` or `is_zero`, which say only what is proven;
+- take π/2 from `T::half_pi()`.
+
+A metric that breaks these (the binary metric in `grkit-methods` looks up tables by `val()`) is fine in `f64` and `BigF`
+but its balls prove nothing.
+
 ## Tested
 
-30 tests (`cargo test -p grkit-metric --release`, under a second; debug builds are much slower). The oracle is `oracle/oracle.csv`, made by `oracle/oracle.py` (mpmath at 40 digits, sympy for the polynomials).
+36 tests (`cargo test -p grkit-metric --release`, under a second; debug builds are much slower). The oracle is `oracle/oracle.csv`, made by `oracle/oracle.py` (mpmath at 40 digits, sympy for the polynomials).
 
 | Claim | Check |
 |---|---|
+| `f64` results are unchanged by the wide types | hashes of every tensor, invariant, orbit finder and integrator over about 1,900 metric–point pairs, taken before the change (`tests/f64_bits.rs`) |
 | Field equations | Kerr Ricci-flat (BL and KS); Kerr and RN Kretschmann closed forms; Kerr–Newman Ricci = electrovacuum stress from A = −(Qr/Σ)(dt − a sin²θ dφ); Kottler R_μν = Λg_μν; Ellis R_ll = −2b₀²/(l² + b₀²)² (null energy violated) |
 | Charts | KS det g = −1; Jᵀ g_KS J = g_BL; closed-form inverses equal cofactor inverses |
 | Kerr photon orbits, ISCO, circular E | generic finder vs Bardeen–Press–Teukolsky to 1e-12 for a ∈ {0, 0.3, 0.7, 0.9, 0.998}, both senses; vs 40-digit oracle |
