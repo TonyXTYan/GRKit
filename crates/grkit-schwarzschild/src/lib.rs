@@ -59,7 +59,7 @@
 
 use core::f64::consts::PI;
 use grkit_num::{carlson_rf, integrate, root};
-use libm::{asin, asinh, cos, cosh, exp, log, sin, sinh, sqrt};
+use libm::{asin, asinh, cos, exp, expm1, fabs, log, sin, sqrt};
 
 /// Relative tolerance asked of the quadrature. The Gauss-Kronrod error estimate is pessimistic; measured
 /// errors are near `1e-15` relative (tests).
@@ -68,6 +68,14 @@ const QUAD_TOL: f64 = 1e-14;
 /// Impact parameters at or above this many `m` take the deflection from an integral with the `π` taken out
 /// analytically, rather than from `2φ(∞) − π`, which loses about `b/(4m)` ULP to cancellation.
 const DIFFERENCE_FROM: f64 = 20.0;
+
+/// `(sinh s, cosh s)` for one exponential, with full relative accuracy at small `s`.
+fn sinh_cosh(s: f64) -> (f64, f64) {
+    let e = expm1(fabs(s)); // of |s|: 1 + e would lose the digits of exp(s) at large negative s
+    let f = e / (1.0 + e); // 1 − exp(−|s|)
+    let sh = 0.5 * (e + f);
+    (if s < 0.0 { -sh } else { sh }, 1.0 + 0.5 * (e - f))
+}
 
 /// A Schwarzschild spacetime: a non-rotating hole, or the outside of any spherical body, of gravitational
 /// radius `m = GM/c²`.
@@ -394,8 +402,8 @@ impl Schwarzschild {
     /// Coordinate time `c Δt` for a ray of impact parameter `b > b_c` between its periapsis and the finite
     /// radius `r ≥ r_p`. NaN otherwise.
     ///
-    /// `c dt/du = 1/(b u² (1 − 2mu) √P)`. Near the periapsis (out to `2 r_p`) in `s` with `u = u₂ − (c/2m) sinh² s`:
-    /// `2 ds / (b u² (1 − 2mu) √(2m (u − u₁)))`, smooth however close `b` is to `b_c`. Beyond, in `v = ln r`, as the straight part
+    /// `c dt/du = 1/(b u² (1 − 2mu) √P)`. Near the periapsis (out to `2 r_p`) in `w` with `u = u₂ − w²`:
+    /// `2 dw / (b u² (1 − 2mu) √((u − u₁)(c + 2m w²)))`, smooth. Beyond, in `v = ln r`, as the straight part
     /// `r − r_s` (exact) plus the excess `∫ r g dv`, `g = (x/(1 + √(1−x)) + ε√(1−x)) / ((1 − ε)√(1−x))` with
     /// `x = b²(1 − 2m/r)/r²`, `ε = 2m/r`, which has no cancellation. Adaptive Gauss-Kronrod; relative accuracy
     /// about `1e-14` (tests: against the 30-digit oracle and the first-order closed form).
@@ -416,17 +424,17 @@ impl Schwarzschild {
         let rs = if r < 2.0 * o.rp { r } else { 2.0 * o.rp };
         let ys = (rs - o.rp) / (rs * o.rp);
         let u2 = o.u2();
-        // w = w₀ sinh s with w₀² = c/2m cancels the last factor, which near b_c is a peak of width w₀ at w = 0
-        let near = if m > 0.0 {
-            let w0 = sqrt(o.c32 / (2.0 * m));
-            let f = |s: f64| {
-                let w = w0 * sinh(s);
-                let u = u2 - w * w;
-                2.0 / (b * u * u * (1.0 - 2.0 * m * u) * sqrt(2.0 * m * (u + o.au1)))
-            };
-            integrate(f, 0.0, asinh(sqrt(ys) / w0), QUAD_TOL).0
-        } else {
+        // The last factor of P is c + 2m w², a peak of width √(c/2m) at w = 0. The variable that flattens it (w ∝ sinh s)
+        // needs fewer nodes close to b_c, but each costs an exponential: subdivision in w is twice as fast all the same.
+        let near = if m == 0.0 {
             sqrt((r - o.rp) * (r + o.rp)) // a straight line
+        } else {
+            let f = |w: f64| {
+                let u = u2 - w * w;
+                let p = (u + o.au1) * (o.c32 + 2.0 * m * w * w);
+                2.0 / (b * u * u * (1.0 - 2.0 * m * u) * sqrt(p))
+            };
+            integrate(f, 0.0, sqrt(ys), QUAD_TOL).0
         };
         if r == rs || m == 0.0 {
             return near;
@@ -471,9 +479,12 @@ impl Schwarzschild {
         let (sa, sb) = (asinh((ua - top) / width), asinh((ub - top) / width));
         integrate(
             |s| {
-                let u = top + width * sinh(s);
-                let root = sqrt(self.p_captured(b, u));
-                let step = width * cosh(s);
+                let (sh, ch) = sinh_cosh(s);
+                // P from d itself: d = u − 1/3m would come back with the rounding of u, far above √A close to b_c
+                let d = width * sh;
+                let u = top + d;
+                let root = sqrt(root_a * root_a + 2.0 * m * d * d * (d + 1.0 / (2.0 * m)));
+                let step = width * ch;
                 if time {
                     // as in `excess_time_log`, with √(1 − x) = b √P
                     let eps = 2.0 * m * u;
@@ -489,15 +500,6 @@ impl Schwarzschild {
             QUAD_TOL,
         )
         .0
-    }
-
-    /// `P(u)` for `b ≤ b_c`, as `(b_c² − b²)/(b² b_c²) + 2m (u − 1/3m)² (u + 1/6m)`: both terms are `≥ 0` for
-    /// `u ≥ 0`, so nothing cancels near the photon sphere.
-    fn p_captured(&self, b: f64, u: f64) -> f64 {
-        let m = self.m;
-        let bc = 3.0 * sqrt(3.0) * m;
-        let d = u - 1.0 / (3.0 * m);
-        (bc - b) * (bc + b) / (b * b * bc * bc) + 2.0 * m * d * d * (u + 1.0 / (6.0 * m))
     }
 
     /// Whether a leg between `r1 ≤ r2` is allowed for impact parameter `b` with `r` monotone along it, outside
@@ -834,5 +836,23 @@ impl Schwarzschild {
             QUAD_TOL,
         )
         .0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Lost digits at large |s| would keep the quadrature near b_c subdividing down to its limit of 400 intervals.
+    #[test]
+    fn one_exponential_gives_sinh_and_cosh() {
+        for k in -400..=400 {
+            let s = f64::from(k) * 0.0625;
+            let (sh, ch) = super::sinh_cosh(s);
+            assert!(
+                (sh - libm::sinh(s)).abs() <= 6e-16 * libm::sinh(s).abs(),
+                "{s}"
+            );
+            assert!((ch - libm::cosh(s)).abs() <= 6e-16 * libm::cosh(s), "{s}");
+        }
+        assert_eq!(super::sinh_cosh(1e-300).0, 1e-300);
     }
 }
