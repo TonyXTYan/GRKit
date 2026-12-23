@@ -182,7 +182,7 @@ fn circles(out: &mut Vec<String>) {
                     .zip(&tl)
                     .map(|(l, t)| {
                         format!(
-                            "circle,{beta},{},{:.3},{},{},{},{},{:.2}",
+                            "circle,{beta},\"{}\",{:.3},{},{},{},{},{:.2}",
                             l.0,
                             t.mean(),
                             t.q(0.999),
@@ -231,7 +231,7 @@ fn adversary(out: &mut Vec<String>) {
                 }
                 if np > worst { worst = np; at = (p.beta, p.ph, p.x, p.z); }
             }
-            o.push(format!("circle-adversary,climb,{name},,,{worst},{wrong},{tried}, at beta={:?} ph={:?} x={:?} z={:?}", at.0, at.1, at.2, at.3));
+            o.push(format!("circle-adversary,climb,\"{name}\",,,{worst},{wrong},{tried}, at beta={:?} ph={:?} x={:?} z={:?}", at.0, at.1, at.2, at.3));
         }
     })}).collect();
     for h in hs {
@@ -346,7 +346,7 @@ fn trips(out: &mut Vec<String>) {
                     .zip(&tl)
                     .map(|(l, t)| {
                         format!(
-                            "ride,d={d} return={rt},{},{:.3},{},{},{},{},{:.2}",
+                            "ride,d={d} return={rt},\"{}\",{:.3},{},{},{},{},{:.2}",
                             l.0,
                             t.mean(),
                             t.q(0.999),
@@ -548,7 +548,7 @@ fn steered(out: &mut Vec<String>) {
                     .zip(&tl)
                     .map(|(l, t)| {
                         format!(
-                            "steered,beta0={b0},{l},{:.3},{},{},{},{},{:.2}",
+                            "steered,beta0={b0},\"{l}\",{:.3},{},{},{},{},{:.2}",
                             t.mean(),
                             t.q(0.999),
                             t.max(),

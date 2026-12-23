@@ -399,8 +399,10 @@ impl<const W: usize> PReal for CB<W> {
     }
 }
 
-/// K and E together by the AGM: `K = π/2a`, `E = K (1 − Σ 2^(n−1) c_n²)`. The tail after the last level is below
-/// `c²`, which is squared away at every step; the enclosure is widened by it.
+/// K and E together by the AGM: `K = π/2a`, `E = K (1 − Σ 2^(n−1) c_n²)`. After the last level, with `t = c²/a`, the
+/// common limit lies within `t` of `a`: `a − b = c²/(a + b) < t`. The next `c` is below `t/2` and each one after is
+/// squared again, so what is left of the sum is below `2^(n−1) t²`. The enclosures are widened by `t` and by four times
+/// that. (`c²` alone, as first written, is no bound where `a + b < 1`.)
 fn ke_agm<S: PReal>(m: &S) -> (S, S) {
     let one = S::from_i128(1);
     let (mut a, mut b) = (one.clone(), one.sub(m).sqrt());
@@ -414,9 +416,9 @@ fn ke_agm<S: PReal>(m: &S) -> (S, S) {
         s = s.add(&cc.mul2(n - 1));
         let an = a.add(&b).mul2(-1);
         if libm::log2(c.abs_up().to_f64()) < -(S::bits() as f64) / 2.0 - 4.0 {
-            // the common limit lies within c²/a of `an`, and the remaining Σ within 2^(n+1) c⁴
-            a = an.inflate(&cc.abs_up());
-            s = s.inflate(&cc.mul(&cc).mul2(n + 2).abs_up());
+            let c2_over_a = cc.div(&an);
+            a = an.inflate(&c2_over_a.abs_up());
+            s = s.inflate(&c2_over_a.mul(&c2_over_a).mul2(n + 1).abs_up());
             break;
         }
         b = a.mul(&b).sqrt();
