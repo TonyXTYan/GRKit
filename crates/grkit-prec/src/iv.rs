@@ -43,13 +43,14 @@ impl Scalar for Iv {
     }
     fn from_dyadic(m: i128, e: i32) -> Self {
         let x = crate::dyadic_to_f64(m, e);
-        // Exact iff m fits in 53 bits after removing trailing zeros and no under/overflow.
+        // Exact if m fits in 53 bits after removing trailing zeros and there is no under/overflow. The value itself
+        // must be normal, not only the rounded one: (2^53 − 1) · 2^−1075 rounds up to 2^−1022.
         let tz = if m == 0 { 0 } else { m.trailing_zeros() };
         let sig = 128 - (m.unsigned_abs() >> tz).leading_zeros();
-        if sig <= 53 && x.is_finite() && (x != 0.0 || m == 0) && x.abs() >= f64::MIN_POSITIVE {
-            Iv::point(x)
-        } else if m == 0 {
+        if m == 0 {
             Iv::point(0.0)
+        } else if sig <= 53 && x.is_finite() && !crate::below_normal(m.unsigned_abs(), e as i64) {
+            Iv::point(x)
         } else {
             Iv::widen(x, x)
         }
@@ -152,6 +153,23 @@ impl Scalar for Iv {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A value just below the smallest normal number rounds up to it; the interval must still hold the value.
+    #[test]
+    fn a_value_that_rounds_into_the_normal_range_is_not_a_point() {
+        let m = (1i128 << 53) - 1;
+        let x = Iv::from_dyadic(m, -1075);
+        assert!(x.lo < f64::MIN_POSITIVE && x.hi > f64::MIN_POSITIVE);
+        let x = Iv::from_dyadic(-m, -1075);
+        assert!(x.lo < -f64::MIN_POSITIVE && x.hi > -f64::MIN_POSITIVE);
+        // the neighbours that are exact stay points
+        assert_eq!(
+            Iv::from_dyadic(m, -1074),
+            Iv::point(m as f64 * f64::from_bits(1))
+        );
+        assert_eq!(Iv::from_dyadic(1, -1022), Iv::point(f64::MIN_POSITIVE));
+        assert_eq!(Iv::from_dyadic(0, -1075), Iv::point(0.0));
+    }
 
     #[test]
     fn encloses_and_refuses_to_guess() {

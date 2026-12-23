@@ -113,3 +113,42 @@ fn pn_orbit_drives_the_binary_metric() {
     assert!((0.5..2.0).contains(&(e_pn / e_k)), "{e_pn} vs {e_k}");
     assert!(bin.holes[0].path.state(-1.0).0[0].is_nan());
 }
+
+/// a₄ against the binding energy and the flux it comes from (Bohé et al. 2015, eqs. 3.33 and 4.14, for black holes),
+/// re-expanded: with E ∝ 1 + e₂x + e₃x^{3/2} + e₄x² and F ∝ 1 + f₂x + f₃x^{3/2} + f₄x², balance gives
+/// a₄ = f₄ − 3e₄ − 2e₂(f₂ − 2e₂). The self-spin term (1/16) Σ (mᵢ/M)²χᵢ² is part of it.
+#[test]
+fn a4_holds_the_whole_leading_spin_spin_term() {
+    for (m1, m2, chi1, chi2) in [
+        (0.5f64, 0.5, 1.0, 1.0),
+        (0.5, 0.5, 0.9, -0.9),
+        (0.55, 0.45, 0.33, -0.44),
+        (3.0, 0.4, 0.7, 0.2),
+        (1.0, 2.0, 0.0, 0.0),
+    ] {
+        let t = m1 + m2;
+        let (x1, x2) = (m1 / t, m2 / t);
+        let (nu, d) = (x1 * x2, x1 - x2);
+        let s = x1 * x1 * chi1 + x2 * x2 * chi2;
+        let z = x2 * chi2 - x1 * chi1;
+        let e2 = -0.75 - nu / 12.0;
+        let e4 = -27.0 / 8.0 + 19.0 / 8.0 * nu - nu * nu / 24.0 - (2.0 * s + d * z).powi(2);
+        let f2 = -1247.0 / 336.0 - 35.0 / 12.0 * nu;
+        let f4 = -44711.0 / 9072.0
+            + 9271.0 / 504.0 * nu
+            + 65.0 / 18.0 * nu * nu
+            + 8.0 * s * s
+            + 8.0 * d * s * z
+            + (33.0 / 16.0 - 8.0 * nu) * z * z;
+        let want = f4 - 3.0 * e4 - 2.0 * e2 * (f2 - 2.0 * e2);
+        let a = TaylorT4 {
+            m1,
+            m2,
+            chi1,
+            chi2,
+            order: 7,
+        }
+        .coefficients(0.1);
+        assert!((a[4] - want).abs() < 1e-13, "{} against {want}", a[4]);
+    }
+}

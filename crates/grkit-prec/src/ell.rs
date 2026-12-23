@@ -278,7 +278,8 @@ impl<S: Real> Ell<S> {
         let m1 = one.sub(m);
         let k = rf(&zero, &m1, &one);
         let ec = k.sub(&m.div_u(3).mul(&rd(&zero, &m1, &one)));
-        let m_zero = m.to_f64() == 0.0 && m.radius_f64() == 0.0;
+        // m is exactly 0, not merely too small for an f64 (NaN is neither)
+        let m_zero = m.to_f64() == 0.0 && m.radius_f64() == 0.0 && !m.pos() && !m.negv();
         let q = if m_zero {
             zero.clone()
         } else {
@@ -416,6 +417,31 @@ mod tests {
     use crate::{Ball, Scalar};
 
     type B = Ball<8>;
+
+    /// A parameter that is not 0 but far too small for an `f64` still has a nome, `q = m/16 + O(m²)`.
+    #[test]
+    fn a_tiny_parameter_has_a_nome() {
+        for e in [-1070, -1080, -1200, -3000] {
+            let m = B::from_dyadic(3, e);
+            let l = Ell::new(&m);
+            let ratio = l.q.div_b(&m.mul_2exp(-4)).sub_b(&B::from_i64(1));
+            assert!(
+                ratio.le_i64(1) == Some(true) && ratio.abs_up_mag().log2() < -200.0,
+                "2^{e}"
+            );
+            // and sn(u | m) → sin u
+            let u = B::from_f64(0.7);
+            let d = l.sn(&u).sub_b(&u.sin_cos_b().0);
+            assert!(
+                d.abs_up_mag().log2() < -200.0,
+                "2^{e}: {}",
+                d.abs_up_mag().log2()
+            );
+        }
+        assert!(Ell::new(&B::from_i64(0)).q.mid_f64() == 0.0);
+        assert!(Ell::new(&B::nan()).q.mid_f64().is_nan());
+        assert!(Ell::new(&0.0f64).q == 0.0 && Ell::new(&f64::NAN).q.is_nan());
+    }
 
     /// `round(v · 2^200)` in hex with a sign, as a 512-bit ball (the rounding is 2^−201).
     fn parse(tok: &str) -> Ball<16> {

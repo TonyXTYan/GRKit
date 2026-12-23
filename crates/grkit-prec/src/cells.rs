@@ -56,7 +56,12 @@ pub const FRAC: u32 = 128;
 pub struct Fixed(pub BInt<4>);
 
 impl Fixed {
-    /// `m · 2^k` exactly (panics if it does not fit).
+    /// `m · 2^k`: exact when it is a multiple of `2^−128`, with smaller bits truncated toward −∞ (so a tiny
+    /// positive value gives 0 and a tiny negative one `−2^−128`).
+    ///
+    /// # Panics
+    ///
+    /// If the magnitude is `2^127` or more (`−2^127` itself fits), in every build profile.
     pub fn from_i128_pow2(m: i128, k: i32) -> Fixed {
         let mut d = [0u64; 4];
         let u = m as u128;
@@ -67,17 +72,31 @@ impl Fixed {
             d[3] = u64::MAX;
         }
         let v = BInt::<4>::from_bits(bnum::BUint::from_digits(d));
-        let s = FRAC as i32 + k;
-        Fixed(if s >= 0 {
-            v << (s as u32)
+        // bnum shifts by the count modulo 256 in release builds, and never reports bits lost off the top
+        let s = FRAC as i64 + k as i64;
+        Fixed(if s < 0 {
+            v >> (-s).min(255) as u32
+        } else if m == 0 {
+            v
         } else {
-            v >> ((-s) as u32)
+            // bits of m without its sign: 2^n needs n + 1 and −2^n needs n
+            let bits = 128 - if m < 0 { !m } else { m }.leading_zeros() as i64;
+            assert!(
+                bits + s <= 255,
+                "{m} · 2^{k} is out of Fixed's range, ±2^127"
+            );
+            v << s as u32
         })
     }
 
     /// An `f64`, exactly when it is a multiple of `2^−128` (any `f64` of magnitude at least `2^−75`); smaller
     /// bits are truncated toward −∞.
+    ///
+    /// # Panics
+    ///
+    /// If `x` is not finite, or its magnitude is `2^127` (1.7e38) or more (`−2^127` itself fits).
     pub fn from_f64(x: f64) -> Fixed {
+        assert!(x.is_finite(), "{x} has no fixed-point value");
         if x == 0.0 {
             return Fixed(BInt::ZERO);
         }
@@ -147,6 +166,45 @@ mod tests {
         assert_eq!(err_f, 0.0);
         let err_c = c.to_fixed().sub(&exact).to_f64().abs();
         assert!(err_c < 1e-6, "cell error {err_c:e}");
+    }
+
+    /// Far below the grid the shift passes 256 bits: the value must vanish, not wrap round to 1.2e-23.
+    #[test]
+    fn values_below_the_grid_are_truncated() {
+        for x in [1e-40, 1e-77, 1e-100, 1e-115, 1e-300, f64::from_bits(1)] {
+            assert_eq!(Fixed::from_f64(x), Fixed(BInt::ZERO), "{x:e}");
+            assert_eq!(Fixed::from_f64(-x), Fixed(-BInt::ONE), "-{x:e}");
+        }
+        assert_eq!(Fixed::from_i128_pow2(3, i32::MIN), Fixed(BInt::ZERO));
+        assert_eq!(Fixed::from_i128_pow2(0, i32::MAX), Fixed(BInt::ZERO));
+    }
+
+    /// Up to the ends of the range every value is kept, and past them the conversion refuses.
+    #[test]
+    fn values_beyond_the_range_are_refused() {
+        let top = 2f64.powi(127);
+        assert_eq!(Fixed::from_f64(-top).to_f64(), -top);
+        assert_eq!(
+            Fixed::from_f64(crate::next_down(top)).to_f64(),
+            crate::next_down(top)
+        );
+        for x in [
+            top,
+            -crate::next_up(top),
+            1e39,
+            1e40,
+            -1e60,
+            1e80,
+            1e308,
+            f64::INFINITY,
+            f64::NAN,
+        ] {
+            assert!(
+                std::panic::catch_unwind(|| Fixed::from_f64(x)).is_err(),
+                "{x:e}"
+            );
+        }
+        assert!(std::panic::catch_unwind(|| Fixed::from_i128_pow2(1, i32::MAX)).is_err());
     }
 
     #[test]
