@@ -93,8 +93,11 @@ impl KerrNewman {
 
     /// Kerr (q = 0) ISCO, closed form (Bardeen, Press & Teukolsky 1972):
     /// Z₁ = 1 + (1 − χ²)^⅓ [(1 + χ)^⅓ + (1 − χ)^⅓], Z₂ = √(3χ² + Z₁²),
-    /// r = M [3 + Z₂ ∓ √((3 − Z₁)(3 + Z₁ + 2Z₂))], χ = a/M, upper sign
-    /// prograde. NaN if q ≠ 0.
+    /// r = M [3 + Z₂ ∓ √((3 − Z₁)(3 + Z₁ + 2Z₂))], χ = a/M, upper sign for
+    /// an orbit that turns with the hole. `prograde` means an orbit in +φ, as
+    /// in the other closed forms here and in [`crate::circular`]: with the
+    /// hole for a > 0, against it for a < 0. Z₁ and Z₂ are even in χ, so
+    /// the sign has to say it. NaN if q ≠ 0.
     pub fn isco_kerr(&self, prograde: bool) -> f64 {
         if self.q != 0.0 {
             return f64::NAN;
@@ -102,7 +105,7 @@ impl KerrNewman {
         let x = self.a / self.m;
         let z1 = 1.0 + libm::cbrt(1.0 - x * x) * (libm::cbrt(1.0 + x) + libm::cbrt(1.0 - x));
         let z2 = libm::sqrt(3.0 * x * x + z1 * z1);
-        let s = if prograde { -1.0 } else { 1.0 };
+        let s = if prograde == (x >= 0.0) { -1.0 } else { 1.0 };
         self.m * (3.0 + z2 + s * libm::sqrt((3.0 - z1) * (3.0 + z1 + 2.0 * z2)))
     }
 

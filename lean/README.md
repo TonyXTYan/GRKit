@@ -54,10 +54,11 @@ only when the answer is certain. The same for `exp`, `ln`, `sin`, `cos`, `atan`,
 stopping tests fall. The stored digits of `ln 2` are right to the last of the 130 used (`ln2_digits`). `Subnormal.lean`: conversions
 below `2⁻¹⁰²²` round once, and the range test of the fixed-point conversion refuses exactly what does not fit.
 
-**Elliptic integrals** (`Carlson.lean`, `CarlsonSeries.lean`, `Elliptic.lean`, `Mean.lean`, `Legs.lean`), defined as the integrals they are, since Mathlib has none.
+**Elliptic integrals** (`Carlson.lean`, `CarlsonSeries.lean`, `Elliptic.lean`, `Mean.lean`, `Legs.lean`, `Captured.lean`), defined as the integrals they are, since Mathlib has none.
 Duplication is a change of variable (`rf_duplication`, `rj_duplication`); the closing polynomial is within `ε⁶/4` and `3ε⁶`, below
 `2⁻⁵³` at the kit's stopping rules; Legendre's `F, K, E, Π` by `t = sin²φ/sin²θ − 1`; the light sweep in Schwarzschild follows
 (`sweep_cubic`), and so does the azimuth of one leg between two radii, with nothing subtracted (`Legs.sweep_leg`, DLMF 19.29.4).
+For a captured ray the leg is integrated in a variable that flattens the photon sphere's peak (`Captured.captured_leg`, `asinh_gap`).
 `certified`: `K` and `E` from the arithmetic–geometric mean lie in the balls the code returns, wherever its loop stops, for `0 ≤ m < 1`.
 
 **Jacobi's functions and the theta series** (`Jacobi.lean`, `Theta.lean`). Landen's descent; the differential equations fix `sn`, `cn`, `dn`. `sn_theta`:
@@ -98,16 +99,16 @@ Dormand–Prince solution, the 8 up to order 4 for the embedded one, and that it
 
 ## What turned up
 
-`KerrNewman::isco_kerr` ignores the sign of the spin. For `a < 0`, a hole that spins in `−φ`, `photon_orbit_kerr(true)`,
-`circular_energy_kerr(r, true)` and `circular::isco(…, true, …)` all mean orbits in `+φ`, while `isco_kerr(true)` means orbits with the
-spin: at `a = −0.5` it gives 4.233 where `circular::isco` gives 7.555. For `a ≥ 0` they agree. The comparison keeps to
-`a ≥ 0` for these three.
+Two faults in the code, both mended since:
 
-`Schwarzschild::sweep_between` keeps its digits on a short leg only above the critical impact parameter. For `b ≤ b_c` it integrates
-between `1/r₂` and `1/r₁`, whose difference is rounded: at `r₂ = r₁ (1 + 10⁻¹²)` the azimuth is off by a few parts in `10⁴`. The
-comparison takes short legs with `b > b_c`.
+- `KerrNewman::isco_kerr` ignored the sign of the spin. For `a < 0`, a hole that spins in `−φ`, `photon_orbit_kerr(true)`,
+  `circular_energy_kerr(r, true)` and `circular::isco(…, true, …)` all mean orbits in `+φ`, but `isco_kerr(true)` meant orbits with
+  the spin: at `a = −0.5` it gave 4.233 for 7.555. Now `isco_signed` holds for either sign.
+- `Schwarzschild::sweep_between` lost its digits for `b ≤ b_c` when the leg was short in `1/r`: near the hole by a few parts in `10⁴`
+  at `r₂ = r₁ (1 + 10⁻¹²)`, far out by more than the azimuth itself. The end points were subtracted after they had been rounded; now
+  their distance comes from the radii.
 
-Nothing in the code was changed for either.
+One limit left as it is: `time_between`, and `grkit-match`'s `sweep_between` for `b ≤ 2m`, still lose digits on such legs.
 
 ## Checking
 
@@ -133,6 +134,6 @@ tests. `bridge/model.py` is the Lean definitions written out in Python by hand. 
 
 These files were written on 23 December 2026 in `physlib_Relativity`, in
 [`PhysLibRelativity/Kits`](https://github.com/TonyXTYan/physlib_Relativity/tree/cadcb9e/PhysLibRelativity/Kits), and moved here with every statement unchanged.
-`Legs.lean` was written here, when the code gained that formula. The others' history is there, up to commit `cadcb9e`, with the
+`Legs.lean` and `Captured.lean` were written here, as the code gained what they are about. The others' history is there, up to commit `cadcb9e`, with the
 notes on what the proofs turned up: `3m` rounded before it was trusted, a search that could swing for ever, and two conversions
 that rounded twice, all mended since.
