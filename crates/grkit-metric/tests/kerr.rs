@@ -66,6 +66,22 @@ fn photon_orbits_and_isco_match_bpt() {
             }
         }
     }
+    // A hole that spins in −φ: `prograde` still means an orbit in +φ, in every closed form as in `circular`, so the two
+    // sides are those of the mirrored hole, swapped.
+    for a in SPINS {
+        let (h, mirror) = (KerrNewman::kerr(1.0, -a), KerrNewman::kerr(1.0, a));
+        for pro in [true, false] {
+            let ri = isco(&h, pro, h.photon_orbit_kerr(pro) * 1.001, 20.0);
+            assert!(
+                rel(h.isco_kerr(pro), ri) < 1e-12,
+                "a={} pro={pro}: {} vs {ri}",
+                -a,
+                h.isco_kerr(pro)
+            );
+            assert_eq!(h.isco_kerr(pro), mirror.isco_kerr(!pro));
+            assert_eq!(h.photon_orbit_kerr(pro), mirror.photon_orbit_kerr(!pro));
+        }
+    }
     // a → 0: Schwarzschild's 3M, 6M and 3√3 M
     let s = KerrNewman::kerr(1.0, 0.0);
     assert!(rel(photon_orbit(&s, true, 2.1, 10.0), 3.0) < 1e-15);

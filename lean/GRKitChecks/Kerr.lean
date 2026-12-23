@@ -215,6 +215,38 @@ theorem v_zamo {α ϖ ω W : ℝ} (hα : α ≠ 0) :
 
 end Observers
 
+/-! ### The ISCO of a hole that spins either way -/
+
+/-- `isco_kerr` in units of `M`, from the two cube roots. `prograde` asks for an orbit in `+φ`, whichever way the hole turns. -/
+noncomputable def iscoKerr (a p q : ℝ) (prograde : Prop) [Decidable prograde] : ℝ :=
+  let Z₁ := 1 + p * q * (p + q)
+  let Z₂ := √(3 * a * a + Z₁ * Z₁)
+  3 + Z₂ + (if prograde ↔ 0 ≤ a then -1 else 1) * √((3 - Z₁) * (3 + Z₁ + 2 * Z₂))
+
+/-- **`isco_kerr` is the ISCO for both signs of the spin**: at `x = √r` the orbits in `+φ` satisfy `isco_condition` with `a`, those in
+`−φ` with `−a`. -/
+theorem isco_signed {a p q x : ℝ} (ha : |a| ≤ 1) (hp0 : 0 ≤ p) (hq0 : 0 ≤ q) (hp : p ^ 3 = 1 + a) (hq : q ^ 3 = 1 - a)
+    (prograde : Prop) [Decidable prograde] (hx : 0 ≤ x) (hr : x ^ 2 = iscoKerr a p q prograde) :
+    x ^ 4 - 6 * x ^ 2 + 8 * (if prograde then a else -a) * x - 3 * a ^ 2 = 0 := by
+  obtain ⟨hZ, h1, h3⟩ := isco_Z1 hp0 hq0 hp hq
+  simp only [iscoKerr] at hr
+  set Z := 1 + p * q * (p + q)
+  have hY := sq_sqrt (by nlinarith [mul_self_nonneg a, mul_self_nonneg Z] : 0 ≤ 3 * a * a + Z * Z)
+  have hY0 := sqrt_nonneg (3 * a * a + Z * Z)
+  set Y := √(3 * a * a + Z * Z)
+  have hW := sq_sqrt (mul_nonneg (by linarith) (by linarith) : 0 ≤ (3 - Z) * (3 + Z + 2 * Y))
+  have hW0 := sqrt_nonneg ((3 - Z) * (3 + Z + 2 * Y))
+  set W := √((3 - Z) * (3 + Z + 2 * Y))
+  have hY' : Y ^ 2 = 3 * |a| ^ 2 + Z ^ 2 := by rw [hY, sq_abs]; ring
+  have key := isco_eq (abs_nonneg a) ha (by rwa [sq_abs]) h1 h3 hY' hY0 hW hW0
+  rw [sq_abs] at key
+  by_cases h : 0 ≤ a <;> by_cases hpr : prograde <;>
+    simp only [h, hpr, iff_true, iff_false, not_true_eq_false, ite_true, ite_false] at hr ⊢
+  · have := key.1 x hx (by rw [hr]; ring); rw [abs_of_nonneg h] at this; linear_combination this
+  · have := key.2 x hx (by rw [hr]; ring); rw [abs_of_nonneg h] at this; linear_combination this
+  · have := key.2 x hx (by rw [hr]; ring); rw [abs_of_neg (not_le.mp h)] at this; linear_combination this
+  · have := key.1 x hx (by rw [hr]; ring); rw [abs_of_neg (not_le.mp h)] at this; linear_combination this
+
 /-! ### Kerr–Schild radius -/
 
 /-- `KerrSchild::radius`: `r² = ½(k + √(k² + 4a²z²))`, `k = x² + y² + z² − a²`, puts the point on the ellipsoid
