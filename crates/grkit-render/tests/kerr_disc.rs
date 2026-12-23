@@ -255,3 +255,95 @@ fn keplerian_matches_grkit_metric_circular_orbits() {
     println!("worst relative difference {worst:e}");
     assert!(worst < 1e-12);
 }
+
+/// Rays for which Newton's steps in `r_at` bounce between two points for all 200 of them: six in 59 million random
+/// crossings, and all six came back wrong, by 4e-5 to 46% of the radius. The expected radii are the Mino-time
+/// integral `∫ dr/√R` inverted by mpmath at 40 digits, for the `λ`, `η` and time that the path holds.
+#[test]
+fn crossings_are_right_where_newton_bounces() {
+    // spin, camera radius and angle, look direction, crossing number, radius
+    let rays = [
+        (
+            0.999999,
+            42.81904214444437,
+            2.3187002322787333,
+            [
+                -0.995595857718459,
+                -0.08899668633245385,
+                -0.029469949366919594,
+            ],
+            1,
+            1.9874269912680213,
+        ),
+        (
+            0.999999,
+            42.87047159271748,
+            1.0092267963002113,
+            [
+                -0.9955825688184657,
+                0.09075274827798589,
+                -0.02406838891196722,
+            ],
+            1,
+            2.0461744989915713,
+        ),
+        (
+            0.998,
+            40.7882449604674,
+            1.0191917926258565,
+            [
+                -0.9950516575211253,
+                0.09651336296452444,
+                -0.02360867708574617,
+            ],
+            1,
+            2.0609954802015676,
+        ),
+        (
+            0.95,
+            61.860511040147244,
+            1.6402872840329323,
+            [
+                -0.9973797709727195,
+                0.07225906648845293,
+                -0.003495677991929498,
+            ],
+            0,
+            2.5211179363006282,
+        ),
+        (
+            0.999999,
+            22.71656356423564,
+            1.5375686963287034,
+            [
+                -0.9888972163789953,
+                -0.13198699979870684,
+                -0.06827684323407485,
+            ],
+            0,
+            1.8982136066945763,
+        ),
+        (
+            0.95,
+            57.19274425446485,
+            1.339622753145288,
+            [
+                -0.9976759525516761,
+                -0.06393349259883674,
+                -0.02356272955793079,
+            ],
+            0,
+            2.2602648758052567,
+        ),
+    ];
+    for (a, ro, th, d, k, expected) in rays {
+        let hole = Hole::new(a);
+        let st = Station::new(&hole, ro, th);
+        let p = Path::new(&hole, &st, d).unwrap();
+        let r = p.r_at(p.crossing(k).unwrap());
+        assert!(
+            (r / expected - 1.0).abs() < 1e-14,
+            "a {a} ro {ro}: {r} for {expected}"
+        );
+    }
+}

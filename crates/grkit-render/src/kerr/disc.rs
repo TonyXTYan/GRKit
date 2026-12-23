@@ -194,6 +194,10 @@ impl Path {
 
     /// Solve `G(r) = target` for `r ∈ [rl, rh]` (`G` decreasing): Newton in `x = 1/r`, kept inside a bisection
     /// bracket.
+    ///
+    /// The slope `dG/dx = r²/√R` peaks where `R` dips (near the photon orbits) and is unbounded at a turning
+    /// point, so for a few rays Newton bounces between two points on either side of the root while the bracket
+    /// closes on those points and not on the root. After 200 steps the bracket that is left is bisected.
     fn solve(&self, target: f64, rl: f64, rh: f64) -> f64 {
         if target <= 0.0 {
             return rh;
@@ -222,12 +226,23 @@ impl Path {
                 xn = 0.5 * (xl + xh);
             }
             if (xn - x).abs() <= 1e-15 * x || xh - xl <= 1e-15 * xh {
-                x = xn;
-                break;
+                return 1.0 / xn;
             }
             x = xn;
         }
-        1.0 / x
+        // Still bouncing: G - target changes sign across [xl, xh] at every step, so halving closes on the root.
+        loop {
+            x = 0.5 * (xl + xh);
+            // the first two only when xl and xh are neighbouring floats (or not finite), which has no midpoint
+            if !(x > xl && x < xh) || xh - xl <= 1e-15 * xh {
+                return 1.0 / x;
+            }
+            if self.rad.mino(1.0 / x) > target {
+                xh = x;
+            } else {
+                xl = x;
+            }
+        }
     }
 
     /// The first crossing (at most `max_n + 1` of them) whose radius lies in `[r_in, r_out]`: `(n, r)`.
