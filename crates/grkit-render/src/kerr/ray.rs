@@ -205,6 +205,82 @@ impl Radial {
         }
     }
 
+    /// The radius at which [`Radial::mino`] is `g > 0`, on the way in from infinity: the integral inverted in closed
+    /// form by Jacobi functions (Gralla & Lupsasca 2020, *Phys. Rev. D* 101, 044032, App. B).
+    ///
+    /// With real roots the amplitude is measured from the largest of them, `r₄`, so a radius near a turning point is
+    /// found as `r₄` plus something small and keeps its digits. A few roundings in general, more when two roots are
+    /// close and `m → 1`: `Path::r_at` follows it with a Newton step on `mino` itself.
+    pub(crate) fn radius(&self, g: f64) -> f64 {
+        match self.np {
+            0 => {
+                let [r1, r2, r3, r4] = self.reals;
+                let (r31, r42, r32) = (r3 - r1, r4 - r2, r3 - r2);
+                let (r41, r43, r21) = (r4 - r1, r4 - r3, r2 - r1);
+                let den = r31 * r42;
+                let j = Jac::new(r32 * r41 / den, r43 * r21 / den);
+                let (s, _, _) = j.sncndn(0.5 * den.sqrt() * (self.mino(r4) - g));
+                let s2 = s * s;
+                r4 + r43 * r41 * s2 / (r31 - r41 * s2)
+            }
+            1 => {
+                let (r1, r2, p) = (self.reals[0], self.reals[1], self.pairs[0]);
+                let a = ((p.re - r2) * (p.re - r2) + p.im * p.im).sqrt();
+                let b = ((p.re - r1) * (p.re - r1) + p.im * p.im).sqrt();
+                let r21 = r2 - r1;
+                let den = 4.0 * a * b;
+                let m = ((a + b) * (a + b) - r21 * r21) / den;
+                let mc = (r21 * r21 - (a - b) * (a - b)) / den;
+                let j = Jac::new(m, mc);
+                let (s, c, _) = j.sncndn((a * b).sqrt() * (self.mino(r2) - g));
+                // 1 − cn without cancellation
+                let less = if c > 0.0 { s * s / (1.0 + c) } else { 1.0 - c };
+                r2 + a * r21 * less / ((b - a) + (b + a) * c)
+            }
+            _ => {
+                // the pairs are −β ± i a₁ and β ± i a₂ (the quartic has no cubic term); the amplitude is measured from
+                // infinity, round the centre of the wider pair
+                let (a1, a2, be) = (self.pairs[0].im, self.pairs[1].im, self.pairs[1].re);
+                let c1 = ((a1 - a2) * (a1 - a2) + 4.0 * be * be).sqrt();
+                let c2 = ((a1 + a2) * (a1 + a2) + 4.0 * be * be).sqrt();
+                let sum = c1 + c2;
+                let j = Jac::new(
+                    4.0 * c1 * c2 / (sum * sum),
+                    (c2 - c1) * (c2 - c1) / (sum * sum),
+                );
+                let (be, w, sign) = if a2 >= a1 {
+                    (be, a2, -1.0)
+                } else {
+                    (-be, a1, 1.0)
+                };
+                let g0 = sign
+                    * ((4.0 * w * w - (c1 - c2) * (c1 - c2)) / (sum * sum - 4.0 * w * w)).sqrt();
+                let from = j.f(core::f64::consts::FRAC_PI_2 + libm::atan(g0));
+                let (s, c, _) = j.sncndn(from - 0.5 * sum * g);
+                be + w * (s - g0 * c) / (c + g0 * s)
+            }
+        }
+    }
+
+    /// `√R(r)`, `d ln R/dr` and `Σ 1/|r − rᵢ|²`, from the roots, without the cancellation of the expanded quartic near
+    /// one of them, for `r` above every real root.
+    pub(crate) fn sqrt_r(&self, r: f64) -> (f64, f64, f64) {
+        let (mut prod, mut dln, mut sum) = (1.0, 0.0, 0.0);
+        for x in &self.reals[..self.nr] {
+            prod *= r - x;
+            dln += 1.0 / (r - x);
+            sum += 1.0 / ((r - x) * (r - x));
+        }
+        for z in &self.pairs[..self.np] {
+            let d = r - z.re;
+            let m2 = d * d + z.im * z.im;
+            prod *= m2;
+            dln += 2.0 * d / m2;
+            sum += 2.0 / m2;
+        }
+        (prod.max(0.0).sqrt(), dln, sum)
+    }
+
     /// `(r − r_c)/√R(r)` without cancellation, for `r` above every real root.
     fn q(&self, centre: Centre, r: f64) -> f64 {
         let mut prod = 1.0;
