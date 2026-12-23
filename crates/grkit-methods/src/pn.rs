@@ -13,6 +13,11 @@
 //! spin–orbit (k = 3, 5) and leading spin–spin (k = 4). The spin parts of a₆ and a₇ are incomplete in the theory
 //! and are left out here; that is a stated truncation, not an oversight.
 //!
+//! **One departure from (A3).** a₄ also holds `(1/16) Σᵢ (mᵢ/M)² χᵢ²`, the flux that each spin radiates by
+//! itself, at the same 2PN order as the other spin–spin terms: `σ_SS-self` of Mikóczi, Vasúth and Gergely, PRD 71,
+//! 124043 (2005), eq. 9c (arXiv:astro-ph/0504538), `(1/96) Σ (Sᵢ/(mᵢ M))² (6 + sin²κᵢ)` with the spins aligned
+//! (κᵢ = 0). (A3) leaves it out. SymPy and Wolfram get the same term by re-expanding the binding energy and the flux.
+//!
 //! The orbit's harmonic-coordinate separation is `r = M/γ` with `γ = x[1 + (1 − ν/3)x + (1 − 65ν/12)x²]`
 //! (Blanchet, Living Rev. Relativ. 17, 2 (2014), eq. 376, through 2PN; the 3PN term depends on a gauge constant).
 //! The holes sit at `∓(m₂, m₁)/M · r (cos Φ, sin Φ, 0)` about the centre of mass. TaylorT4 is integrated by
@@ -56,7 +61,8 @@ impl TaylorT4 {
         let mt = self.m1 + self.m2;
         let eta = self.m1 * self.m2 / (mt * mt);
         let (c1, c2) = (self.chi1, self.chi2);
-        let chi = c1 * self.m1 / mt + c2 * self.m2 / mt;
+        let (x1c1, x2c2) = (c1 * self.m1 / mt, c2 * self.m2 / mt);
+        let chi = x1c1 + x2c2;
         let cs = c1 + c2;
         let cc = c1 * c2;
         let (e2, e3) = (eta * eta, eta * eta * eta);
@@ -69,7 +75,8 @@ impl TaylorT4 {
             34103.0 / 18144.0
                 + 5.0 * chi * chi
                 + eta * (13661.0 / 2016.0 - cc / 8.0)
-                + 59.0 * e2 / 18.0,
+                + 59.0 * e2 / 18.0
+                + (x1c1 * x1c1 + x2c2 * x2c2) / 16.0,
             -PI * (4159.0 / 672.0 + 189.0 * eta / 8.0)
                 - chi * (31571.0 / 1008.0 - 1165.0 * eta / 24.0)
                 + cs * (21863.0 * eta / 1008.0 - 79.0 * e2 / 6.0)
@@ -152,7 +159,7 @@ impl Method for TaylorT4 {
             evaluation: Evaluation::Integration,
             domain: "x = (MΩ)^{2/3} ≤ 1/6 (separation ≳ 6M); quasi-circular, aligned spins",
             error: "measured against SXS runs (docs/methods.md): GW-phase difference growing towards merger",
-            reference: "Santamaría et al. 2010 (arXiv:1005.3306) eq. A3; Buonanno et al. 2009 (arXiv:0907.0700) eq. 3.6; Blanchet 2014 eq. 376",
+            reference: "Santamaría et al. 2010 (arXiv:1005.3306) eq. A3, with the self-spin term of Mikóczi et al. 2005 (arXiv:astro-ph/0504538) eq. 9c; Buonanno et al. 2009 (arXiv:0907.0700) eq. 3.6; Blanchet 2014 eq. 376",
             params: vec![
                 ("m1", self.m1),
                 ("m2", self.m2),
