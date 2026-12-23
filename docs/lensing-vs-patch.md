@@ -7,14 +7,14 @@ every time is `c t`. Numbers below come from `cargo run --release -p grkit-match
 ## What was built
 
 - **`grkit-num`**: Carlson `R_F` (duplication), Legendre `K` and `F`, adaptive Gauss-Kronrod (G7/K15),
-  bisection. Deterministic, `no_std`, pure-Rust `libm`.
+  root finding on a bracket. Deterministic, `no_std`, pure-Rust `libm`.
 - **`grkit-schwarzschild`**: exact Schwarzschild null geodesics (general relativity). With `u = 1/r`,
   `(du/dφ)² = 2m u³ − u² + 1/b²`. Periapsis and root gaps from a trigonometric form that stays well
   conditioned as `b → b_c = 3√3 m`; swept azimuth from periapsis in one Carlson `R_F` (closed form);
   deflection from infinity `2φ(∞) − π`, or, for `b > 20m`, from an integral with the `π` taken out analytically
   (no cancellation); coordinate time by quadrature after removing the turning-point singularity; captured legs
   (`b ≤ b_c`) with the cubic factored as `(b_c² − b²)/(b²b_c²) + 2m(u − 1/3m)²(u + 1/6m)`; images between two
-  static points of any order (bisection on `b`); launches from a static observer with capture by a photon
+  static points of any order (a root search on `b`, or on `ln(b/b_c − 1)` near the photon sphere); launches from a static observer with capture by a photon
   sphere or a surface of radius `R`.
 - **`grkit-match`**: the patch (flat space, index `n_p = 1 + 2m/ρ`, as in the demo's `nullpath.js` and
   `lens.js`) with its rays in closed form, the demo's first-order (Born) bend, and the comparisons.
@@ -31,7 +31,7 @@ every time is `c t`. Numbers below come from `cargo run --release -p grkit-match
 | Weinberg first-order time | `c t` to `O(m)`; remainder shrinks 100× for 10× smaller `m` | yes |
 | radial `c t = Δr + 2m ln((r₂ − 2m)/(r₁ − 2m))` | time of `b = 0` rays | ≤ 2e-15 |
 | capture `b < max(b_c, R/√(1 − 2m/R))` | launches from `1e8 m` at `±1e-9` of the edge, `R = 0…1000` | exact |
-| image ray sweeps its target; swept azimuth monotone in `b` on both branches | the premise of the bisection | yes |
+| image ray sweeps its target; swept azimuth monotone in `b` on both branches | the premise of the root search | yes |
 | SRKit `srkit-gr`: `deflection_angle`, `shapiro_delay_between` (Sun, SI) | first order agrees; exact − SRKit equals the second-order term `(m²R/r_e r_r)[(15/4)θ/sin θ − 4/(1 + cos θ)]` (Teyssandier & Le Poncin-Lafitte 2008) | remainder at rounding (`1e-4` m of `3e11` m) |
 | patch closed forms vs quadrature; patch series `4ε + 2πε² + (32/3)ε³` | the patch's own rays | ≤ 4e-15 |
 | patch with GR's isotropic index `(1 + m/2ρ)³/(1 − m/2ρ)` | Fermat rays in flat isotropic space reproduce GR's sweep and time | 1e-8 (quadrature limit) |

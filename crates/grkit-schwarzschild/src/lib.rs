@@ -58,8 +58,8 @@
 #![warn(missing_docs)]
 
 use core::f64::consts::PI;
-use grkit_num::{bisect, carlson_rf, integrate};
-use libm::{asin, cos, log, sin, sqrt};
+use grkit_num::{carlson_rf, integrate, root};
+use libm::{asin, cos, exp, log, sin, sqrt};
 
 /// Relative tolerance asked of the quadrature. The Gauss-Kronrod error estimate is pessimistic; measured
 /// errors are near `1e-15` relative (tests).
@@ -81,6 +81,10 @@ pub struct Schwarzschild {
 pub struct Image {
     /// Impact parameter `b = L/E`.
     pub b: f64,
+    /// `b/b_c − 1`, how far outside the shadow's edge the ray passes. A ray that winds round the photon sphere has it
+    /// near `e^−sweep`, which `b` itself cannot show beyond a few turns. For a ray that turns it has full digits, and
+    /// the sweep, periapsis and time come from it; otherwise it is formed from `b`. Not finite for `m = 0`.
+    pub excess: f64,
     /// Azimuth swept by the ray from emitter to observer, radians, `≥ 0`.
     pub sweep: f64,
     /// Periapsis `r_p` if the ray passes one between the ends (it turns), NaN if `r` is monotone along it.
@@ -130,6 +134,8 @@ pub enum Fate {
 #[derive(Clone, Copy, Debug)]
 struct Roots {
     b: f64,
+    /// `b/b_c − 1`
+    excess: f64,
     /// periapsis `1/u₂`
     rp: f64,
     /// `|u₁|`, with `u₁ = 1/r_neg < 0`
@@ -152,7 +158,14 @@ impl Roots {
         if !(b > bc) || !b.is_finite() {
             return None;
         }
-        let delta = (b - bc) / b;
+        Some(Roots::of(b, (b - bc) / b, (b - bc) / bc))
+    }
+    /// The same for `b = b_c (1 + x)`, `x > 0`, which keeps every digit of `x` however close to `b_c` the ray is.
+    fn from_excess(m: f64, x: f64) -> Roots {
+        Roots::of(3.0 * sqrt(3.0) * m * (1.0 + x), x / (1.0 + x), x)
+    }
+    /// From `b`, `δ = (b − b_c)/b` and `b/b_c − 1`.
+    fn of(b: f64, delta: f64, excess: f64) -> Roots {
         let s = asin(sqrt(0.5 * delta));
         let x = 2.0 * s / 3.0;
         let k = 2.0 * b / sqrt(3.0);
@@ -163,13 +176,14 @@ impl Roots {
         let rp_minus_3m = (b / sqrt(3.0)) * (sqrt(3.0) * sin(x) - 2.0 * sh * sh + delta);
         // c = 2m (u3 − u2) = 2m gap/(rp r_in), and 2m/r_in = −rp r_neg/b², so c = gap |r_neg| / b².
         let c32 = gap * (-rneg) / (b * b);
-        Some(Roots {
+        Roots {
             b,
+            excess,
             rp,
             au1: -1.0 / rneg,
             c32,
             rp_minus_3m,
-        })
+        }
     }
     fn u2(&self) -> f64 {
         1.0 / self.rp
@@ -507,12 +521,18 @@ impl Schwarzschild {
     /// Both ends must be outside the photon sphere (`r > 3m`, finite); NaN fields otherwise. The swept azimuth
     /// grows monotonically with `b` along the rays on which `r` is monotone (`0 ≤ b ≤ b_e`, `b_e` the impact
     /// parameter that just grazes the nearer end), then keeps growing as `b` falls back from `b_e` towards
-    /// `b_c` along the rays that turn at a periapsis; so each order has one ray, found by bisection on `b`
-    /// (monotonicity is checked in the tests, not proved here). A surface is not considered: a ray whose
+    /// `b_c` along the rays that turn at a periapsis; so each order has one ray (monotonicity is checked in the tests,
+    /// not proved here), found by a bracketed search without derivatives.
+    ///
+    /// Close to the photon sphere the sweep grows like `−ln(b/b_c − 1)`, so there the search runs in
+    /// `y = ln(b/b_c − 1)`: a nearly straight line, eight or so evaluations, and full digits in [`Image::excess`] for
+    /// the high orders, whose `b` agree with `b_c` to more places than binary64 has. NaN fields once the excess
+    /// itself is below `e^−700` (order 222 and up). A surface is not considered: a ray whose
     /// periapsis lies below a body's surface is blocked, which the caller checks.
     pub fn image(&self, r_e: f64, r_o: f64, dphi: f64, order: u32) -> Image {
         let nan = Image {
             b: f64::NAN,
+            excess: f64::NAN,
             sweep: f64::NAN,
             periapsis: f64::NAN,
             time: f64::NAN,
@@ -535,39 +555,60 @@ impl Schwarzschild {
         let (near, far) = if r_e <= r_o { (r_e, r_o) } else { (r_o, r_e) };
         let b_edge = self.impact_parameter(near, 1.0);
         let phi_edge = self.sweep_from_periapsis(b_edge, far);
-        let (b, turns) = if target <= phi_edge {
-            if target == 0.0 {
-                (0.0, false)
-            } else {
-                (
-                    bisect(
-                        |b| self.sweep_between(b, near, far) - target,
-                        0.0,
-                        b_edge,
-                        true,
-                    ),
-                    false,
-                )
-            }
+        let bc = self.critical_impact_parameter();
+        // the turning ray, if it turns
+        let turned = if target <= phi_edge {
+            None
+        } else if m == 0.0 && target >= PI {
+            return nan; // flat space: a straight line sweeps less than half a turn
         } else {
-            let bc = self.critical_impact_parameter();
-            let f = |b: f64| {
-                self.sweep_from_periapsis(b, r_e) + self.sweep_from_periapsis(b, r_o) - target
+            let miss = |o: &Roots| self.sweep_roots(o, r_e) + self.sweep_roots(o, r_o) - target;
+            let miss_b = |b: f64| Roots::new(m, b).map_or(f64::INFINITY, |o| miss(&o));
+            // far from the photon sphere b is the better variable, near it the logarithm is
+            let split = 2.0 * bc;
+            let o = if b_edge > split && (m == 0.0 || miss_b(split) >= 0.0) {
+                Roots::new(m, root(miss_b, split, b_edge))
+            } else {
+                let miss_y = |y: f64| miss(&Roots::from_excess(m, exp(y)));
+                let top = log((b_edge.min(split) - bc) / bc);
+                // two legs each grow by at least about half of what y falls
+                let mut low = top - target - 2.0;
+                while miss_y(low) < 0.0 && low > -700.0 {
+                    low -= 2.0 + 0.5 * target;
+                }
+                if !(low > -700.0) {
+                    return nan;
+                }
+                Some(Roots::from_excess(m, exp(root(miss_y, low, top))))
             };
-            (bisect(f, bc, b_edge, false), true)
+            if o.is_none() {
+                return nan;
+            }
+            o
         };
-        let (sweep, periapsis, time) = match (turns, Roots::new(m, b)) {
-            (true, Some(o)) => (
+        let turns = turned.is_some();
+        let (b, excess, sweep, periapsis, time) = match turned {
+            Some(o) => (
+                o.b,
+                o.excess,
                 self.sweep_roots(&o, r_e) + self.sweep_roots(&o, r_o),
                 o.rp,
                 self.time_roots(&o, r_e) + self.time_roots(&o, r_o),
             ),
-            (true, None) => return nan,
-            (false, _) => (
-                self.sweep_between(b, near, far),
-                f64::NAN,
-                self.time_between(b, near, far),
-            ),
+            None => {
+                let b = if target == 0.0 {
+                    0.0
+                } else {
+                    root(|b| self.sweep_between(b, near, far) - target, 0.0, b_edge)
+                };
+                (
+                    b,
+                    (b - bc) / bc,
+                    self.sweep_between(b, near, far),
+                    f64::NAN,
+                    self.time_between(b, near, far),
+                )
+            }
         };
         let so = (b * self.static_rate(r_o) / r_o).min(1.0);
         let se = (b * self.static_rate(r_e) / r_e).min(1.0);
@@ -578,6 +619,7 @@ impl Schwarzschild {
         let out_at_emit = !turns && r_e < r_o;
         Image {
             b,
+            excess,
             sweep,
             periapsis,
             time,
