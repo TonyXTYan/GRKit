@@ -28,7 +28,7 @@ What is registered now:
 |---|---|---|---|
 | `schwarzschild` | exact | closed form (Carlson R_F) | b > 3√3 M |
 | `kerr` | exact | integration (DP5, rtol 1e-13) | \|b\| above the photon orbit's b_c for its sense; q = 0 |
-| `schwarzschild-ring` | exact | closed form + bisection | observer outside r = 3M |
+| `schwarzschild-ring` | exact | closed form + root search | observer outside r = 3M |
 | `born` | approximate | closed form, 4M/\|b\| | \|b\| ≥ b_min: 296 M (a = 0), 196 M to 396 M (a = 0.998, prograde to retrograde) |
 | `sr-patch` | approximate | closed form | non-rotating, b ≥ 141 M |
 | `thin-lens-ring` | approximate | closed form, √(4M/ρ_o) | ρ_o ≥ 5422 M |

@@ -283,3 +283,108 @@ fn agrees_with_srkit_weak_field_for_the_sun() {
         );
     }
 }
+
+/// Rays that wind round the photon sphere up to twenty times, where `b` equals `b_c` to the last bit and only
+/// `excess` tells them apart. The numbers are mpmath's: the swept azimuth and the time by quadrature of the orbit
+/// equation, the root in `ln(b/b_c − 1)` by the secant method, at 50 to 100 digits.
+#[test]
+fn high_order_images_keep_their_digits() {
+    let s = Schwarzschild::new(1.0);
+    // (r_e, r_o, dphi, order, b/b_c − 1, c Δt)
+    let rows = [
+        (6.0, 30.0, 1.0, 1, 0.025403946527067844, 58.16345144617378),
+        (6.0, 30.0, 1.0, 4, 6.302899330057309e-6, 101.33514852512297),
+        (
+            10.0,
+            1e3,
+            0.5,
+            7,
+            1.7994987284233757e-10,
+            1139.9338758257386,
+        ),
+        (6.0, 30.0, 1.0, 12, 7.665158319340692e-17, 231.9287355005095),
+        (
+            20.0,
+            20.0,
+            3.0,
+            20,
+            2.355409887529914e-28,
+            377.5677760809563,
+        ),
+        (
+            4.0,
+            100.0,
+            2.0,
+            40,
+            9.010811068789975e-56,
+            764.4538767801405,
+        ),
+    ];
+    for (re, ro, dphi, order, excess, time) in rows {
+        let im = s.image(re, ro, dphi, order);
+        // one rounding of the sweep is worth that much, relative, in the excess
+        let tol = 4.0 * f64::EPSILON * (3.0 + im.sweep);
+        assert!((im.excess / excess - 1.0).abs() < tol, "{order}: {im:?}");
+        assert!((im.time / time - 1.0).abs() < 1e-14, "{order}: {im:?}");
+    }
+    // past what binary64 can hold there is no answer, and flat space has one ray only
+    assert!(s.image(6.0, 30.0, 1.0, 240).b.is_nan());
+    assert!(s.image(6.0, 30.0, 1.0, 200).excess > 0.0);
+    let flat = Schwarzschild::new(0.0);
+    assert!(flat.image(5.0, 5.0, 1.0, 1).b.is_nan());
+    assert!((flat.image(5.0, 5.0, 0.1, 0).b / (5.0 * 0.05_f64.cos()) - 1.0).abs() < 1e-14);
+}
+
+/// Captured legs past the photon sphere, `b` down to a part in 10¹² below `b_c`, against mpmath quadrature at 40
+/// digits.
+#[test]
+fn captured_legs_close_to_the_shadow_edge() {
+    let s = Schwarzschild::new(1.0);
+    let bc = s.critical_impact_parameter();
+    // (b, r₁, r₂, sweep, c Δt)
+    let rows = [
+        (
+            5.190956270283926,
+            2.5,
+            30.0,
+            7.327196814000738,
+            66.83157222836064,
+        ),
+        (
+            5.196152370745107,
+            2.2,
+            30.0,
+            19.39012677580001,
+            130.67538165778883,
+        ),
+        (
+            5.196152422701436,
+            3.5,
+            1e3,
+            2.3660997946549874,
+            1017.249602169006,
+        ),
+        (
+            5.196152422701436,
+            2.1,
+            8.0,
+            28.227359583215607,
+            153.9604937222338,
+        ),
+        (
+            2.598076211353316,
+            2.5,
+            1e6,
+            1.1278596375165346,
+            1000028.0433162438,
+        ),
+    ];
+    for (b, r1, r2, sweep, time) in rows {
+        // one rounding of b moves b_c − b by this much, and the logarithm by the same
+        let tol = 1e-14 * sweep + 4.0 * f64::EPSILON * b / (bc - b);
+        let got = s.sweep_between(b, r1, r2);
+        assert!((got - sweep).abs() < tol, "{b}: {got}");
+        let got = s.time_between(b, r1, r2);
+        assert!((got - time).abs() < 1e-14 * time + bc * tol, "{b}: {got}");
+    }
+}

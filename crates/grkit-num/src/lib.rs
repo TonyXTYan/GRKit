@@ -9,13 +9,13 @@
 //!   `R_F`, for checking against formulas written in Legendre form (Darwin 1959).
 //! * [`integrate`]: adaptive Gauss-Kronrod (7-15) quadrature on a closed interval, for the integrals that have
 //!   no closed form here (coordinate time along a ray).
-//! * [`bisect`]: a root of a monotone function by bisection.
+//! * [`root`]: a root on a bracket without derivatives (Chandrupatla), and [`bisect`], the same by plain bisection.
 //!
 //! ## Numerical contract
 //!
 //! `no_std`, no allocation, no `unsafe`. IEEE 754 binary64 arithmetic and pure-Rust `libm` only, so a result
 //! does not depend on the platform's maths library. Everything is deterministic: the quadrature always
-//! subdivides in the same order, and bisection always takes the same steps.
+//! subdivides in the same order, and a root search always takes the same steps.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -222,10 +222,97 @@ pub fn bisect<F: FnMut(f64) -> f64>(mut f: F, mut lo: f64, mut hi: f64, increasi
     0.5 * (lo + hi)
 }
 
+/// The root of `f` on `[lo, hi]`, where `f > 0` holds at one end only (either one), without derivatives.
+///
+/// Chandrupatla's method (1997, *Adv. Eng. Softw.* 28, 145): the next point comes from the inverse quadratic through
+/// the last three when these are monotone enough for it to be trusted, and from the middle of the bracket otherwise.
+/// Smooth functions take about ten evaluations where [`bisect`] takes fifty-five, and the bracket is never lost.
+///
+/// Stops when the bracket is within `4e-16` of the root, relative, or after 200 steps; returns the end where `|f|` is
+/// smaller. A value that is not a number counts as not positive, so an end where `f` is undefined may stand for that
+/// side. If `f > 0` holds at both ends or at neither, there is nothing to search: the end with the smaller `|f|`.
+/// Deterministic.
+pub fn root<F: FnMut(f64) -> f64>(mut f: F, lo: f64, hi: f64) -> f64 {
+    // [a, b] is the bracket, a the newest point, c the one that left it last
+    let (mut a, mut b) = (hi, lo);
+    let (mut fa, mut fb) = (f(a), f(b));
+    let nearer = |a: f64, fa: f64, b: f64, fb: f64| {
+        if fa.abs() < fb.abs() || fb.is_nan() {
+            a
+        } else {
+            b
+        }
+    };
+    if (fa > 0.0) == (fb > 0.0) {
+        return nearer(a, fa, b, fb);
+    }
+    let mut t = 0.5;
+    for _ in 0..200 {
+        let x = a + t * (b - a);
+        let fx = f(x);
+        let (c, fc);
+        if (fx > 0.0) == (fa > 0.0) {
+            (c, fc) = (a, fa);
+        } else {
+            (c, fc) = (b, fb);
+            (b, fb) = (a, fa);
+        }
+        (a, fa) = (x, fx);
+        let least = 4e-16 * nearer(a, fa, b, fb).abs() / (b - a).abs();
+        // the negation also catches a bracket of no width
+        if !(least <= 0.5) || fa == 0.0 {
+            break;
+        }
+        let xi = (a - b) / (c - b);
+        let phi = (fa - fb) / (fc - fb);
+        // both false for a NaN
+        t = if phi * phi < xi && (1.0 - phi) * (1.0 - phi) < 1.0 - xi {
+            fa / (fb - fa) * fc / (fb - fc) + (c - a) / (b - a) * fa / (fc - fa) * fb / (fc - fb)
+        } else {
+            0.5
+        };
+        if t.is_nan() {
+            t = 0.5;
+        }
+        t = t.max(least).min(1.0 - least);
+    }
+    nearer(a, fa, b, fb)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use core::f64::consts::PI;
+
+    #[test]
+    fn roots_without_derivatives() {
+        // (function, bracket, root): rising, falling, flat at the root, a pole beside it, undefined at one end
+        type Case = (fn(f64) -> f64, f64, f64, f64);
+        let cases: [Case; 6] = [
+            (|x| x * x - 2.0, 0.0, 2.0, core::f64::consts::SQRT_2),
+            (|x| 2.0 - x * x, 0.0, 2.0, core::f64::consts::SQRT_2),
+            (|x| libm::exp(x) - 1e6, 0.0, 700.0, 13.815510557964274),
+            (|x| 1.0 / x - 1e3, 1e-9, 1.0, 1e-3),
+            (|x| sqrt(x - 1.0) - 0.1, 0.0, 3.0, 1.01),
+            (|x| x - 1e-20, 0.0, 1.0, 1e-20),
+        ];
+        for (k, (f, lo, hi, want)) in cases.into_iter().enumerate() {
+            let mut n = 0;
+            let r = root(
+                |x| {
+                    n += 1;
+                    f(x)
+                },
+                lo,
+                hi,
+            );
+            assert!((r / want - 1.0).abs() < 3e-15, "case {k}: {r}");
+            assert!(n <= 40, "case {k}: {n} evaluations");
+        }
+        // no change of sign: the nearer end
+        assert_eq!(root(|x| x + 1.0, 0.0, 1.0), 0.0);
+        assert_eq!(root(|x| x - 2.0, 0.0, 1.0), 1.0);
+    }
 
     #[test]
     fn rf_special_values() {

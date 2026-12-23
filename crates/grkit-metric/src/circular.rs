@@ -15,6 +15,7 @@
 
 use crate::metric::{Metric, M4};
 use crate::real::{Dual, Real};
+use grkit_num::root;
 
 const HALF_PI: f64 = core::f64::consts::FRAC_PI_2;
 
@@ -74,26 +75,50 @@ pub fn bisect(mut lo: f64, mut hi: f64, mut inside: impl FnMut(f64) -> bool) -> 
     0.5 * (lo + hi)
 }
 
+/// The root of `f` on `[lo, hi]`, which must be positive at `hi` and not at
+/// `lo` (undefined there will do), by `grkit_num::root`: about a dozen
+/// evaluations, where [`bisect`] takes fifty-five for the same digits.
+fn outside_from(lo: f64, hi: f64, mut f: impl FnMut(f64) -> f64) -> f64 {
+    let (mut at_lo, mut at_hi) = (f64::NAN, f64::NAN);
+    let r = root(
+        |r| {
+            let v = f(r);
+            if r == lo {
+                at_lo = v;
+            } else if r == hi {
+                at_hi = v;
+            }
+            v
+        },
+        lo,
+        hi,
+    );
+    if at_lo > 0.0 || !(at_hi > 0.0) {
+        return f64::NAN;
+    }
+    r
+}
+
 /// Equatorial circular photon orbit in `[lo, hi]`: the root of N. `lo`
 /// must be inside the orbit (N ≥ 0 or undefined) and `hi` outside (N < 0).
 pub fn photon_orbit<M: Metric>(m: &M, prograde: bool, lo: f64, hi: f64) -> f64 {
-    bisect(lo, hi, |r| !(norm_n(m, r, prograde) < 0.0))
+    outside_from(lo, hi, |r| -norm_n(m, r, prograde))
 }
 
 /// Innermost stable circular orbit in `[lo, hi]`: the root of dE/dr. `lo`
 /// is between the photon orbit and the ISCO, `hi` outside the ISCO.
 pub fn isco<M: Metric>(m: &M, prograde: bool, lo: f64, hi: f64) -> f64 {
-    bisect(lo, hi, |r| !(de_dr(m, r, prograde) > 0.0))
+    outside_from(lo, hi, |r| de_dr(m, r, prograde))
 }
 
 /// For a static metric: the photon sphere is the extremum of the impact
 /// parameter of circular light, b²(r) = g_φφ/(−g_tt) on the equator.
 /// Returns the root of d(b²)/dr in `[lo, hi]` (inside: decreasing).
 pub fn static_photon_sphere<M: Metric>(m: &M, lo: f64, hi: f64) -> f64 {
-    bisect(lo, hi, |r| {
+    outside_from(lo, hi, |r| {
         let g: M4<Dual<f64>> = m.components(&eq_point(Dual::var(r)));
         let b2 = g[3][3] / (-g[0][0]);
-        !(b2.d > 0.0)
+        b2.d
     })
 }
 

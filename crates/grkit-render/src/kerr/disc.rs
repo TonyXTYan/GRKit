@@ -4,8 +4,8 @@
 //! crossings are the zeros of `u = cos θ = √u₊ cn(ψ₀ + s κ τ | m)`, i.e. `ψ = (2j + 1) K`, so the crossing times are
 //! evenly spaced, `τₙ = τ₀ + 2nK/κ`, with no integration. Vortical rays (`η < 0`) never cross. The radius at a
 //! crossing inverts the radial Mino time: on each leg of the path `G(r) = ∫_r^∞ dr/√R` (Carlson's `R_F`, as in
-//! `trace`) is monotone, and `G(r) = target` is solved by Newton's method in `x = 1/r` with a bisection bracket
-//! (`dG/dx = r²/√R`). Rays that fall into the hole are followed down to the outer horizon, so the disc is drawn in
+//! `trace`) is monotone, and inverts in closed form: `r` is a rational function of `sn²` or `cn` (`Radial::radius`).
+//! One Newton step in `x = 1/r` (`dG/dx = r²/√R`) takes off the rounding of the elliptic functions. Rays that fall into the hole are followed down to the outer horizon, so the disc is drawn in
 //! front of the shadow as well.
 //!
 //! Supported for cameras outside the photon region (`r > 4`, where `trace`'s classification of a ray as escaping,
@@ -38,7 +38,6 @@ pub struct Path {
     /// whether it reaches infinity
     pub escapes: bool,
     rad: Radial,
-    coef: [f64; 3],
     ro: f64,
     rp: f64,
     m_ro: f64,
@@ -135,7 +134,6 @@ impl Path {
             total,
             escapes,
             rad,
-            coef: [ca, cb, cc],
             ro,
             rp: hole.rp,
             m_ro,
@@ -187,24 +185,36 @@ impl Path {
         }
     }
 
-    fn big_r(&self, r: f64) -> f64 {
-        let [ca, cb, cc] = self.coef;
-        ((r * r + ca) * r + cb) * r + cc
-    }
-
-    /// Solve `G(r) = target` for `r ∈ [rl, rh]` (`G` decreasing): Newton in `x = 1/r`, kept inside a bisection
-    /// bracket.
+    /// Solve `G(r) = target` for `r ∈ [rl, rh]` (`G` decreasing): the closed form, then Newton in `x = 1/r`, kept
+    /// inside a bisection bracket.
+    ///
+    /// A step `d` leaves the error `½ |G''/G'| d²`, with `G''/G' = ½ r² R'/R − 2r` in `x`, and in the next order no
+    /// more than about `r⁴ d³ Σ 1/|r − rᵢ|²`, which is what is left at a dip of `R`. Once both are below the rounding of
+    /// `x` the step is the last. The first one usually is.
+    ///
+    /// The closed form loses digits where two roots of `R` nearly meet (rays that wind round a photon orbit). `G'`
+    /// peaks there, and Newton alone can bounce between two points on either side of the root while the bracket closes
+    /// on those points and not on the root: after 60 steps the bracket that is left is bisected.
     fn solve(&self, target: f64, rl: f64, rh: f64) -> f64 {
         if target <= 0.0 {
             return rh;
         }
         let (mut xl, mut xh) = (if rh.is_finite() { 1.0 / rh } else { 0.0 }, 1.0 / rl);
-        // a first guess from G ≈ 1/r at large r, inside the bracket
-        let mut x = target.clamp(xl, xh);
-        if x <= xl || x >= xh {
-            x = 0.5 * (xl + xh);
+        let mut x = 1.0 / self.rad.radius(target);
+        if x.is_nan() {
+            // G ≈ 1/r at large r
+            x = target;
         }
-        for _ in 0..200 {
+        if x <= xl || x >= xh {
+            // at an end to rounding, or lost
+            let end = if x <= xl { xl } else { xh };
+            x = if (x - end).abs() <= 1e-9 * end {
+                end
+            } else {
+                0.5 * (xl + xh)
+            };
+        }
+        for _ in 0..60 {
             let r = 1.0 / x;
             let f = self.rad.mino(r) - target;
             if f > 0.0 {
@@ -212,22 +222,38 @@ impl Path {
             } else {
                 xl = x;
             }
-            let br = self.big_r(r);
-            let mut xn = if br > 0.0 {
-                x - f * br.sqrt() / (r * r)
-            } else {
-                f64::NAN
-            };
+            let (sq, dln, sum) = self.rad.sqrt_r(r);
+            let d = f * sq / (r * r);
+            // a turning point has no slope: only a value at rounding counts there
+            let real = sq > 0.0 || f.abs() <= 4.0 * f64::EPSILON * target;
+            let dr = r * r * d;
+            let left = ((0.25 * dln - 1.0 / r).abs() + dr.abs() * sum) * dr * d;
+            // before the bracket is looked at: at the root itself the step rounds onto the end of it
+            if real && (d.abs() <= 1e-15 * x || left.abs() <= 1e-16 * x) {
+                return 1.0 / (x - d).clamp(xl, xh);
+            }
+            let mut xn = x - d;
             if !(xn > xl && xn < xh) {
                 xn = 0.5 * (xl + xh);
             }
-            if (xn - x).abs() <= 1e-15 * x || xh - xl <= 1e-15 * xh {
-                x = xn;
-                break;
+            if xh - xl <= 1e-15 * xh {
+                return 1.0 / xn;
             }
             x = xn;
         }
-        1.0 / x
+        // Still bouncing: G - target changes sign across [xl, xh] at every step, so halving closes on the root.
+        loop {
+            x = 0.5 * (xl + xh);
+            // the first two only when xl and xh are neighbouring floats (or not finite), which has no midpoint
+            if !(x > xl && x < xh) || xh - xl <= 1e-15 * xh {
+                return 1.0 / x;
+            }
+            if self.rad.mino(1.0 / x) > target {
+                xh = x;
+            } else {
+                xl = x;
+            }
+        }
     }
 
     /// The first crossing (at most `max_n + 1` of them) whose radius lies in `[r_in, r_out]`: `(n, r)`.
@@ -240,5 +266,108 @@ impl Path {
             }
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::roots::Roots;
+    use super::*;
+
+    /// The radius against plain bisection of the Mino time, for random rays from every kind of root set, half of them
+    /// aimed at the edge of the shadow, where the closed form is at its worst.
+    #[test]
+    fn radius_by_the_closed_form_and_by_bisection() {
+        let mut seed = 5u64;
+        let mut u = || {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (seed >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let (mut n, mut worst, mut alone, mut kinds) = (0, 0.0_f64, 0.0_f64, [0; 3]);
+        while n < 20_000 {
+            let a = if u() < 0.3 {
+                1.0 - libm::pow(10.0, -6.0 * u())
+            } else {
+                u()
+            };
+            let hole = Hole::new(a);
+            let ro = 4.5 * libm::pow(10.0, 3.0 * u());
+            let st = Station::new(&hole, ro, 0.02 + 3.1 * u());
+            let sc = 3.0 * libm::pow(10.0, -1.7 * u()) * 2.0 / (0.1 * ro).max(1.0);
+            let mut d = [-1.0, sc * (u() - 0.5), sc * (u() - 0.5)];
+            if u() < 0.5 {
+                // bisect along the screen between a ray that falls in and one that does not
+                let (mut l, mut h) = (0.0, 12.0 / ro);
+                let (c, s) = (d[1], d[2]);
+                let q = (c * c + s * s).sqrt();
+                let steps = (50.0 * u()) as u32;
+                for _ in 0..steps {
+                    let t = 0.5 * (l + h);
+                    d = [-1.0, c / q * t, s / q * t];
+                    match Path::new(&hole, &st, unit(d)) {
+                        Some(p) if p.escapes => h = t,
+                        _ => l = t,
+                    }
+                }
+            }
+            let Some(p) = Path::new(&hole, &st, unit(d)) else {
+                continue;
+            };
+            let (target, rl, rh) = match p.legs {
+                Legs::Turn { lo, t_turn } => (p.m_ro + t_turn * u(), lo, ro),
+                _ => (p.m_ro + p.total * u(), p.rp, ro),
+            };
+            if !target.is_finite() {
+                continue;
+            }
+            let (mut xl, mut xh) = (1.0 / rh, 1.0 / rl);
+            for _ in 0..200 {
+                let x = 0.5 * (xl + xh);
+                if !(x > xl && x < xh) {
+                    break;
+                }
+                if p.rad.mino(1.0 / x) > target {
+                    xh = x;
+                } else {
+                    xl = x;
+                }
+            }
+            let want = 2.0 / (xl + xh);
+            // How far the Mino time itself strays from smooth near there: one rounding, or much more just inside a
+            // photon orbit, where two roots almost meet. That moves the radius by √R times as much.
+            let slope = 1.0 / p.rad.sqrt_r(want).0;
+            let mut noise = f64::EPSILON * target;
+            for k in -8..=8 {
+                let r = want * (1.0 + 4e-15 * k as f64);
+                noise = noise.max((p.rad.mino(r) - target + (r - want) * slope).abs());
+            }
+            let slip = f64::EPSILON + noise / slope / want;
+            worst = worst.max((p.solve(target, rl, rh) / want - 1.0).abs() / slip);
+            alone = alone.max((p.rad.radius(target) / want - 1.0).abs());
+            kinds[match roots_of(&p) {
+                Roots::Four(_) => 0,
+                Roots::Two(..) => 1,
+                Roots::None(..) => 2,
+            }] += 1;
+            n += 1;
+        }
+        println!("{kinds:?} rays; {worst:.1} roundings; closed form alone {alone:.1e}");
+        assert!(worst < 20.0, "{worst} roundings");
+        assert!(kinds.iter().all(|&k| k > 20), "{kinds:?}");
+    }
+
+    fn unit(d: [f64; 3]) -> [f64; 3] {
+        let n = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        d.map(|x| x / n)
+    }
+
+    fn roots_of(p: &Path) -> Roots {
+        // the constants are the ray's own; `a` comes back from the horizon, `r₊(2 − r₊) = a²`
+        let a2 = p.rp * (2.0 - p.rp);
+        let (lam, eta) = (p.lambda, p.eta);
+        let la = lam * lam - 2.0 * lam * a2.sqrt() + a2;
+        roots(a2 - eta - lam * lam, 2.0 * (eta + la), -a2 * eta)
     }
 }
