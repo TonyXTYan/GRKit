@@ -331,6 +331,45 @@ impl Schwarzschild {
         2.0 * sqrt(y2) * carlson_rf(a, bb, c)
     }
 
+    /// The azimuth between radii `lo ≤ hi` of a ray that turns at `o`, neither below its periapsis. The two sweeps from the
+    /// periapsis agree to all their digits on a short leg far out, so nothing is subtracted here: with `s₁ = u − u₁`,
+    /// `s₂ = u₂ − u` and `s₃ = c + 2m s₂`, Carlson's form for an integral between two ordinary points (DLMF 19.29.4) gives
+    ///
+    /// ```text
+    /// ∫ du/√(s₁s₂s₃) = 2 R_F(U₁₂², U₁₃², U₂₃²),   U_ij = (√(s_i s_j) √s_k' + √(s_i' s_j') √s_k)/(u_lo − u_hi),
+    /// ```
+    ///
+    /// the primes marking the outer end and `k` the third index.
+    fn sweep_leg(&self, o: &Roots, lo: f64, hi: f64) -> f64 {
+        let (lo, hi) = (o.snap(lo), o.snap(hi));
+        if !(lo >= o.rp) {
+            return f64::NAN;
+        }
+        // 1/lo − 1/hi, from the radii
+        let du = if hi.is_infinite() {
+            1.0 / lo
+        } else {
+            (hi - lo) / hi / lo
+        };
+        if du == 0.0 {
+            return 0.0;
+        }
+        let roots = |r: f64| {
+            let (u, y2) = if r.is_infinite() {
+                (0.0, o.u2())
+            } else {
+                (1.0 / r, (r - o.rp) / (r * o.rp))
+            };
+            [sqrt(u + o.au1), sqrt(y2), sqrt(o.c32 + 2.0 * self.m * y2)]
+        };
+        let (x, y) = (roots(lo), roots(hi));
+        let pair = |i: usize, j: usize, k: usize| {
+            let v = (x[i] * x[j] * y[k] + y[i] * y[j] * x[k]) / du;
+            v * v
+        };
+        2.0 * carlson_rf(pair(0, 1, 2), pair(0, 2, 1), pair(1, 2, 0))
+    }
+
     /// The same azimuth as [`Schwarzschild::sweep_from_periapsis`], by quadrature instead of the closed form: an
     /// independent check (tests), with `u = u₂ − w²` removing the end singularity:
     /// `φ = ∫₀^{√(u₂−u)} 2 dw / √((u − u₁)(c + 2m w²))`. Finite `r` only.
@@ -516,7 +555,7 @@ impl Schwarzschild {
 
     /// The azimuth swept along a leg of a ray of impact parameter `b` on which `r` is monotone, between radii
     /// `r1` and `r2` (either order; `+∞` allowed). NaN if no such leg exists (a turning point lies between).
-    /// For `b > b_c` the difference of two closed forms; for `b ≤ b_c` by quadrature with the cancellation-free `P`, in a
+    /// For `b > b_c` one closed form, good to rounding however short the leg is; for `b ≤ b_c` by quadrature with the cancellation-free `P`, in a
     /// variable that keeps the photon sphere's peak flat. Legs below the periapsis of a ray with `b > b_c` (inside the photon sphere) are not
     /// supported (NaN).
     pub fn sweep_between(&self, b: f64, r1: f64, r2: f64) -> f64 {
@@ -528,7 +567,7 @@ impl Schwarzschild {
             return 0.0;
         }
         match Roots::new(self.m, b) {
-            Some(o) => self.sweep_roots(&o, hi) - self.sweep_roots(&o, lo),
+            Some(o) => self.sweep_leg(&o, lo, hi),
             None => {
                 let (ua, ub) = (if hi.is_infinite() { 0.0 } else { 1.0 / hi }, 1.0 / lo);
                 if self.m == 0.0 {

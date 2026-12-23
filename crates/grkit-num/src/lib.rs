@@ -154,10 +154,15 @@ const CAP: usize = 400;
 /// `rel_tol · |result|` (and below `1e-300`), or 400 intervals are in use. The estimate is the usual
 /// `|K15 − G7|`, which overstates the error of a smooth integrand by orders of magnitude; the tests check the
 /// result against closed forms. `f` must be finite on `[a, b]` (an integrable singularity at an end should be
-/// removed by a change of variable first). Returns `(result, error_estimate)`; deterministic.
+/// removed by a change of variable first). With `a > b` it is minus the integral from `b` to `a`. Returns
+/// `(result, error_estimate)`; deterministic.
 pub fn integrate<F: FnMut(f64) -> f64>(mut f: F, a: f64, b: f64, rel_tol: f64) -> (f64, f64) {
     if a == b {
         return (0.0, 0.0);
+    }
+    if a > b {
+        let (v, e) = integrate(f, b, a, rel_tol);
+        return (-v, e);
     }
     let mut lo = [0.0f64; CAP];
     let mut hi = [0.0f64; CAP];
@@ -349,6 +354,9 @@ mod tests {
         let (v, _) = integrate(|x| eps / (x * x + eps * eps), -1.0, 1.0, 1e-13);
         let exact = 2.0 * libm::atan(1.0 / eps);
         assert!((v - exact).abs() < 1e-12 * exact, "{v} {exact}");
+        // the other way round it is minus that, refined just as far
+        let (back, e) = integrate(|x| eps / (x * x + eps * eps), 1.0, -1.0, 1e-13);
+        assert!(back == -v && e >= 0.0, "{back} {v}");
     }
 
     #[test]
