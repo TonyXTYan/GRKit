@@ -187,6 +187,126 @@ fn capture_threshold() {
     }
 }
 
+/// From inside the photon sphere: the fate, its sweep and its turning point against the orbit equation
+/// `u'' = 3m u² − u` stepped by RK4 from the launch, which knows nothing of `b_c` or the roots.
+#[test]
+fn launches_from_inside_the_photon_sphere() {
+    let s = Schwarzschild::new(1.0);
+    let bc = s.critical_impact_parameter();
+    let (mut out, mut back, mut down) = (0, 0, 0);
+    for r0 in [2.01, 2.2, 2.5, 2.8, 2.99, 3.0] {
+        for k in 1..60 {
+            let psi = PI * k as f64 / 60.0;
+            let (sin_psi, cos_psi) = psi.sin_cos();
+            let b = s.impact_parameter(r0, sin_psi);
+            if (b / bc - 1.0).abs() < 1e-3 {
+                continue;
+            }
+            // (u, du/dφ) at launch: tan ψ = r √(1 − 2m/r) dφ/dr, and u = 1/r
+            let mut y = [1.0 / r0, -cos_psi / sin_psi * (1.0 - 2.0 / r0).sqrt() / r0];
+            let (mut phi, h) = (0.0, 1e-4);
+            let slope = |y: [f64; 2]| [y[1], 3.0 * y[0] * y[0] - y[0]];
+            let along = |y: [f64; 2], k: [f64; 2], h: f64| [y[0] + h * k[0], y[1] + h * k[1]];
+            // to u = 0 (infinity) or u = 1/2 (the horizon); the last step is shortened by its overshoot
+            while y[0] > 0.0 && y[0] < 0.5 {
+                let k1 = slope(y);
+                let k2 = slope(along(y, k1, 0.5 * h));
+                let k3 = slope(along(y, k2, 0.5 * h));
+                let k4 = slope(along(y, k3, h));
+                for i in 0..2 {
+                    y[i] += h / 6.0 * (k1[i] + 2.0 * k2[i] + 2.0 * k3[i] + k4[i]);
+                }
+                phi += h;
+            }
+            let escapes = y[0] <= 0.0;
+            phi -= (y[0] - if escapes { 0.0 } else { 0.5 }) / y[1];
+            let got = match s.launch(r0, sin_psi, cos_psi, 0.0) {
+                Fate::Escapes {
+                    sweep, periapsis, ..
+                } => {
+                    out += 1;
+                    assert!(escapes && periapsis.is_nan(), "r0 {r0} psi {psi}");
+                    sweep
+                }
+                Fate::Absorbed {
+                    sweep,
+                    radius,
+                    time,
+                    ..
+                } => {
+                    if cos_psi > 0.0 {
+                        back += 1;
+                    } else {
+                        down += 1;
+                    }
+                    assert!(!escapes && radius == 2.0 && time == f64::INFINITY);
+                    sweep
+                }
+            };
+            assert!(
+                (got - phi).abs() < 1e-7 * (1.0 + phi),
+                "r0 {r0} psi {psi}: {got} vs {phi}"
+            );
+        }
+    }
+    assert!(out > 60 && back > 50 && down > 150, "{out} {back} {down}");
+}
+
+/// Edges of the launches from inside the photon sphere: straight out and in, the critical ray, a surface, input
+/// outside the domain, and continuity across `r0 = 3m`.
+#[test]
+fn launches_from_inside_the_photon_sphere_at_the_edges() {
+    let s = Schwarzschild::new(1.0);
+    let bc = s.critical_impact_parameter();
+    // straight out it escapes, sweeping nothing
+    let Fate::Escapes { b, sweep, .. } = s.launch(2.5, 0.0, 1.0, 0.0) else {
+        panic!("the outward radial ray escapes from any r > 2m")
+    };
+    assert_eq!((b, sweep), (0.0, 0.0));
+    // straight in it lands on a surface after r + 2m ln(r − 2m) between the two
+    let Fate::Absorbed { radius, time, .. } = s.launch(2.5, 0.0, -1.0, 2.25) else {
+        panic!("absorbed")
+    };
+    assert_eq!(radius, 2.25);
+    assert!(rel(time, 0.25 + 2.0 * 2.0f64.ln()) < 1e-14, "{time}");
+    // either side of the edge of the cone of escape, π − asin(b_c √(1 − 2m/r)/r) from the inward radial
+    let edge = (bc * 0.2f64.sqrt() / 2.5).asin();
+    for (d, escapes) in [(-1e-12, true), (1e-12, false)] {
+        let (sin_psi, cos_psi) = (edge + d).sin_cos();
+        let fate = s.launch(2.5, sin_psi, cos_psi, 0.0);
+        assert_eq!(matches!(fate, Fate::Escapes { .. }), escapes, "{fate:?}");
+        let (Fate::Escapes { sweep, .. } | Fate::Absorbed { sweep, .. }) = fate;
+        assert!(sweep > 20.0 && sweep < 40.0, "{sweep}");
+    }
+    // on the critical ray itself, out of the photon sphere's own circle: for ever
+    let circle = s.launch(3.0, bc * (1.0f64 / 3.0).sqrt() / 3.0, 0.0, 0.0);
+    let (Fate::Escapes { sweep, .. } | Fate::Absorbed { sweep, .. }) = circle;
+    assert!(sweep > 15.0, "{circle:?}");
+    // from a hair either side of 3m the same ray does the same
+    for (sin_psi, cos_psi) in [(0.6, 0.8), (0.6, -0.8)] {
+        let sweep = |r0| {
+            let (Fate::Escapes { sweep, .. } | Fate::Absorbed { sweep, .. }) =
+                s.launch(r0, sin_psi, cos_psi, 0.0);
+            sweep
+        };
+        let (below, at, above) = (sweep(3.0 - 1e-9), sweep(3.0), sweep(3.0 + 1e-9));
+        assert!((below - at).abs() < 1e-9 && (above - at).abs() < 1e-9);
+    }
+    // at or below the horizon or the surface nothing is launched
+    for (r0, surface) in [
+        (2.0, 0.0),
+        (1.5, 0.0),
+        (2.5, 2.5),
+        (2.5, 2.8),
+        (f64::NAN, 0.0),
+    ] {
+        assert!(matches!(
+            s.launch(r0, 0.5, 0.75f64.sqrt(), surface),
+            Fate::Absorbed { b, radius, .. } if b.is_nan() && radius.is_nan()
+        ));
+    }
+}
+
 /// Images: the swept azimuth is monotone in `b` on each branch (the premise of the bisection), the ray found
 /// sweeps the target, and the observed direction is the local one, `sin θ = b √(1 − 2m/r)/r`.
 #[test]

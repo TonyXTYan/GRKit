@@ -112,11 +112,12 @@ pub enum Fate {
         /// Azimuth swept from launch to infinity, radians.
         sweep: f64,
     },
-    /// The ray ends on the body's surface, or at the horizon.
+    /// The ray ends on the body's surface, or at the horizon (or, on the critical ray from inside the photon
+    /// sphere, never leaves it).
     Absorbed {
         /// Impact parameter.
         b: f64,
-        /// Where it ends: the surface radius, or `2m` for the horizon.
+        /// Where it ends: the surface radius, or `2m` for the horizon (`3m` for that critical ray).
         radius: f64,
         /// Azimuth swept from launch to the end, radians.
         sweep: f64,
@@ -588,25 +589,37 @@ impl Schwarzschild {
         }
     }
 
-    /// The fate of a ray launched by a static observer at `r0` (outside the photon sphere and the surface) at
-    /// angle `ψ` from the outward radial, `(sin ψ ≥ 0, cos ψ)`, past a body of surface radius `surface`
-    /// (`≤ 2m` for a black hole: the ray then ends at the horizon).
+    /// The fate of a ray launched by a static observer at `r0` (outside the horizon and the surface) at angle `ψ`
+    /// from the outward radial, `(sin ψ ≥ 0, cos ψ)`, past a body of surface radius `surface` (`≤ 2m` for a
+    /// black hole: the ray then ends at the horizon). Any other input gives [`Fate::Absorbed`] with every field
+    /// NaN.
     ///
-    /// `b = r0 sin ψ / √(1 − 2m/r0)`. An outgoing ray escapes (outside the photon sphere nothing turns it back).
-    /// An ingoing ray escapes if it turns at a periapsis above the surface (`b > b_c` and `r_p > R`), and is
-    /// absorbed otherwise: from far away, capture is `b < max(b_c, R/√(1 − 2m/R))`, the second term counting
-    /// only for `R > 3m`.
+    /// `b = r0 sin ψ / √(1 − 2m/r0)`. Outside the photon sphere an outgoing ray escapes, since nothing turns it
+    /// back, and an ingoing ray escapes if it turns at a periapsis above the surface (`b > b_c` and `r_p > R`),
+    /// and is absorbed otherwise: from far away, capture is `b < max(b_c, R/√(1 − 2m/R))`, the second term
+    /// counting only for `R > 3m`.
+    ///
+    /// At or inside the photon sphere it is the other way about. The barrier `(dr/dφ)² = r⁴ P(1/r) = 0` is met only
+    /// for `b > b_c`, from below, at the apoapsis `r_a = 1/u₃ < 3m`. So an ingoing ray is always absorbed, an
+    /// outgoing one escapes if `b < b_c`, and one with `b > b_c` climbs to `r_a` and falls back; its `sweep` and
+    /// `time` count both legs. The directions that escape are the cone `sin ψ < b_c √(1 − 2m/r0)/r0` about the
+    /// outward radial. At exactly `b = b_c` an outgoing ray winds on to the photon sphere for ever: it is given as
+    /// absorbed at `radius = 3m`, with infinite `sweep` and `time`. Relative accuracy about `1e-14`, but for the
+    /// rounding of `b` itself near `b_c`, which moves the sweep by about `ε/|1 − b/b_c|` (tests: a 40-digit oracle).
     pub fn launch(&self, r0: f64, sin_psi: f64, cos_psi: f64, surface: f64) -> Fate {
         let m = self.m;
         let b = self.impact_parameter(r0, sin_psi);
         let end = if surface > 2.0 * m { surface } else { 2.0 * m };
-        if !(r0 > 3.0 * m && r0 > end && b >= 0.0) {
+        if !(r0 > end && b >= 0.0) {
             return Fate::Absorbed {
                 b: f64::NAN,
                 radius: f64::NAN,
                 sweep: f64::NAN,
                 time: f64::NAN,
             };
+        }
+        if !(r0 > 3.0 * m) {
+            return self.launch_inside(r0, b, cos_psi >= 0.0, end);
         }
         if cos_psi >= 0.0 {
             return Fate::Escapes {
@@ -631,5 +644,101 @@ impl Schwarzschild {
             sweep: self.sweep_between(b, end, r0),
             time: self.time_between(b, end, r0),
         }
+    }
+
+    /// [`Schwarzschild::launch`] from `end < r0 ≤ 3m`, `end ≥ 2m`.
+    fn launch_inside(&self, r0: f64, b: f64, outgoing: bool, end: f64) -> Fate {
+        let r_ph = 3.0 * self.m;
+        if let Some(o) = Roots::new(self.m, b) {
+            let (sweep, time) = self.legs_below_apoapsis(&o, r0, outgoing, end);
+            return Fate::Absorbed {
+                b,
+                radius: end,
+                sweep,
+                time,
+            };
+        }
+        if b == self.critical_impact_parameter() && (outgoing || r0 == r_ph) {
+            return Fate::Absorbed {
+                b,
+                radius: r_ph,
+                sweep: f64::INFINITY,
+                time: f64::INFINITY,
+            };
+        }
+        if outgoing {
+            // in two parts, so that the peak of 1/√P at the photon sphere, which grows as b → b_c, is at their ends
+            return Fate::Escapes {
+                b,
+                periapsis: f64::NAN,
+                sweep: self.sweep_between(b, r0, r_ph) + self.sweep_between(b, r_ph, f64::INFINITY),
+            };
+        }
+        Fate::Absorbed {
+            b,
+            radius: end,
+            sweep: self.sweep_between(b, end, r0),
+            time: self.time_inside(b, end, r0),
+        }
+    }
+
+    /// Azimuth and coordinate time for a ray with `b > b_c` inside the photon sphere, from `r0` (up to the
+    /// apoapsis `r_a = 1/u₃` first, if `outgoing`) down to `end`.
+    ///
+    /// With `u = u₃ + w²`, `P = 2m (u − u₁)(u − u₂)(u − u₃)` gives `dφ = 2 dw/√((u − u₁)(c + 2m w²))`,
+    /// `c = 2m (u₃ − u₂)`: smooth through the turning point, with nothing cancelling. `c dt = dφ/(b u² (1 − 2mu))`.
+    /// The leg up is `w` from `w(r0)` to 0, the leg down from 0 to `w(end)`.
+    fn legs_below_apoapsis(&self, o: &Roots, r0: f64, outgoing: bool, end: f64) -> (f64, f64) {
+        let m = self.m;
+        // Vieta: u₁ u₂ u₃ = −1/(2m b²)
+        let u3 = o.rp / (2.0 * m * o.b * o.b * o.au1);
+        // 0 at the apoapsis, and for a radius that rounding put above it
+        let w = |r: f64| sqrt((1.0 / r - u3).max(0.0));
+        let dphi = |w: f64| {
+            let u = u3 + w * w;
+            2.0 / sqrt((u + o.au1) * (o.c32 + 2.0 * m * w * w))
+        };
+        let dt = |w: f64| {
+            let u = u3 + w * w;
+            dphi(w) / (o.b * u * u * (1.0 - 2.0 * m * u))
+        };
+        let (w0, w1) = (w(r0), w(end));
+        let total = |f: &dyn Fn(f64) -> f64| {
+            if outgoing {
+                2.0 * integrate(f, 0.0, w0, QUAD_TOL).0 + integrate(f, w0, w1, QUAD_TOL).0
+            } else {
+                integrate(f, w0, w1, QUAD_TOL).0
+            }
+        };
+        let time = if end > 2.0 * m {
+            total(&dt)
+        } else {
+            f64::INFINITY
+        };
+        (total(&dphi), time)
+    }
+
+    /// Coordinate time `c Δt` for `b ≤ b_c` between `r1 < r2 ≤ 3m`, `+∞` for `r1 = 2m`: `∫ r dv/√(b² P)` in
+    /// `v = ln(r − 2m)`, with [`Schwarzschild::p_captured`]'s sum for `b² P = 1 − b²(1 − 2m/r)/r²`.
+    fn time_inside(&self, b: f64, r1: f64, r2: f64) -> f64 {
+        let m = self.m;
+        if r1 <= 2.0 * m {
+            return f64::INFINITY;
+        }
+        let bc = self.critical_impact_parameter();
+        integrate(
+            |v| {
+                let r = 2.0 * m + libm::exp(v);
+                let u = 1.0 / r;
+                let d = u - 1.0 / (3.0 * m);
+                let p = (bc - b) * (bc + b) / (bc * bc)
+                    + 2.0 * m * b * b * d * d * (u + 1.0 / (6.0 * m));
+                r / sqrt(p)
+            },
+            log(r1 - 2.0 * m),
+            log(r2 - 2.0 * m),
+            QUAD_TOL,
+        )
+        .0
     }
 }

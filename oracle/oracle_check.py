@@ -13,7 +13,7 @@ Run: python3 oracle/oracle_check.py           (rewrite the CSV)
      python3 oracle/oracle_check.py --check   (recompute and compare with the CSV in the repository)
 """
 import sys, csv, os
-from mpmath import mp, mpf, sqrt, quad, pi, cos, acos, asin, ellipk, ellipf, findroot, inf
+from mpmath import mp, mpf, sqrt, quad, pi, cos, acos, asin, ellipk, ellipf, findroot, polyroots, linspace, inf
 
 mp.dps = 40
 M = mpf(1)
@@ -54,6 +54,31 @@ def between(b, r1, r2, kind):
         k = b / x**2 if kind == "phi" else 1 / (1 - 2 * M / x)
         return k / sqrt(F(x, b))
     return quad(g, [r1, r2])
+
+
+def below_apoapsis(b, r, kind):
+    """∫ from r up to the apoapsis r_a < 3m of a ray with b > b_c inside the photon sphere, dφ or c dt.
+
+    r_a is the middle root of r³ − b²r + 2mb². With r = r_a − s², r³F(r) = s²(b² − 3r_a² + 3r_a s² − s⁴) exactly.
+    """
+    ra = sorted(mp.re(x) for x in polyroots([1, 0, -b**2, 2 * M * b**2], maxsteps=200, extraprec=200))[1]
+    def g(s):
+        x = ra - s * s
+        k = b / x**2 if kind == "phi" else 1 / (1 - 2 * M / x)
+        return 2 * k * x * sqrt(x) / sqrt(b**2 - 3 * ra**2 + 3 * ra * s * s - s**4)
+    return quad(g, linspace(0, sqrt(ra - r), 9))
+
+
+def launch_inside(r0, sin_psi, end, up, kind):
+    """A static observer's ray from end < r0 < 3m, cos ψ > 0 if up: its azimuth, or time, to where it ends."""
+    b = r0 * sin_psi / sqrt(1 - 2 * M / r0)
+    if b > BC:
+        down, first = below_apoapsis(b, end, kind), below_apoapsis(b, r0, kind)
+        return down + first if up else down - first
+    if up:
+        cuts = [r0, 3 * M - (3 * M - r0) / 100, 3 * M, 3 * M + mpf("0.01"), 4 * M, 10 * M, inf]
+        return quad(lambda x: b / x**2 / sqrt(F(x, b)), cuts)
+    return quad(lambda x: (b / x**2 if kind == "phi" else 1 / (1 - 2 * M / x)) / sqrt(F(x, b)), linspace(end, r0, 9))
 
 
 def deflection(b):
@@ -114,6 +139,19 @@ def rows():
         b = image_b(re, ro, target, target > edge)
         out.append(("GR-06", "image_b", f"r_e={re} r_o={ro} dphi={dphi} order={order}", re, ro,
                     f"{dphi}:{order}", b))
+    # GR-07/08: launches from inside the photon sphere. sin ψ is exact in binary; b_c is at sin ψ = b_c √(1−2/r)/r,
+    # 0.9295 at r = 2.5, 0.5353 at 2.125 and 0.9990 at 2.9375. The end is the horizon, or a surface at 2.0625.
+    for r0, sin_psi in [("2.5", "0"), ("2.5", "0.5"), ("2.5", "0.875"), ("2.5", "0.9296875"), ("2.5", "0.96875"), ("2.125", "0.5"),
+                        ("2.125", "0.75"), ("2.9375", "0.75"), ("2.9375", "0.9990234375")]:
+        r0, sin_psi = mpf(r0), mpf(sin_psi)
+        captured = r0 * sin_psi / sqrt(1 - 2 * M / r0) > BC
+        for up in (True, False):
+            way = "out" if up else "in"
+            at = f"r={r0} sin_psi={sin_psi} {way}"
+            out.append(("GR-07", f"launch_sweep_{way}", at, r0, sin_psi, 2 * M, launch_inside(r0, sin_psi, 2 * M, up, "phi")))
+            if captured or not up:
+                end = mpf("2.0625")
+                out.append(("GR-08", f"launch_time_{way}", f"{at} surface={end}", r0, sin_psi, end, launch_inside(r0, sin_psi, end, up, "t")))
     return out
 
 
