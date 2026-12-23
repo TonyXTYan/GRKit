@@ -38,6 +38,8 @@ python3 check_disc.py                    # mpmath's word on the disc crossings
 Each writes CSV files into `results/`, which hold the runs of 23 December 2026: GRKit `claude/dev` at 6e20781, SRKit `main` at
 e43cb08, and SRKit's repaired searches at 9b4e8b2 and e3032d5. `tools/tableaux.py` writes `src/tableaux.rs`.
 
+The GRKit crates are taken by path, so a run now times the methods picked here as the kit's own. For the old ones, check out 29e0c4e.
+
 ## What is in `src`
 
 | File | Holds |

@@ -109,8 +109,24 @@ impl Div for Dd {
     }
 }
 impl Real for Dd {
+    type Base = Dd;
     fn cst(x: f64) -> Self {
         Dd { hi: x, lo: 0.0 }
+    }
+    fn lift(x: Dd) -> Self {
+        x
+    }
+    fn half_pi() -> Self {
+        Dd {
+            hi: core::f64::consts::FRAC_PI_2,
+            lo: 6.123233995736766e-17,
+        }
+    }
+    fn at_least(self, o: Self) -> Option<bool> {
+        Some(self.hi > o.hi || (self.hi == o.hi && self.lo >= o.lo))
+    }
+    fn is_zero(self) -> bool {
+        self.hi == 0.0 && self.lo == 0.0
     }
     fn val(self) -> f64 {
         self.hi
@@ -174,8 +190,21 @@ impl Neg for Cnt {
     }
 }
 impl Real for Cnt {
+    type Base = Cnt;
     fn cst(x: f64) -> Self {
         Cnt(x)
+    }
+    fn lift(x: Cnt) -> Self {
+        x
+    }
+    fn half_pi() -> Self {
+        Cnt(core::f64::consts::FRAC_PI_2)
+    }
+    fn at_least(self, o: Self) -> Option<bool> {
+        Some(self.0 >= o.0)
+    }
+    fn is_zero(self) -> bool {
+        self.0 == 0.0
     }
     fn val(self) -> f64 {
         self.0
