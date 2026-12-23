@@ -7,12 +7,14 @@ CI does not build it.
 `docs/methods.md` compares *physical* approximations (Born, 1PN, exact). This compares *numerical* methods that aim at the
 same exact answer.
 
+**[PICKS.md](PICKS.md)** has the outcome: the method picked for each job, the old and new code timed, and what checked each pick.
+
 ## How a method is judged
 
 * **True error** against a reference that shares no code with the candidate: 200 to 320-bit arithmetic (MPFR), a closed form
   in 256-bit balls, or two different integrators in double-double that agree with each other.
 * **Work**, counted in evaluations of the function, force or integrand (iterations and rejected steps included). Wall time is
-  recorded only for the wide-precision table, and decides nothing.
+  recorded only for the wide-precision table and, once the picks were built, by `timing/`, which overturned one choice (see PICKS.md).
 * **Failures and the worst case**, not only the mean.
 * **Truncation against rounding**: each explicit run is replayed with the same steps in double-double. What the replay still
   gets wrong is truncation; the rest is rounding.
@@ -49,6 +51,8 @@ e43cb08, and SRKit's repaired searches at 9b4e8b2 and e3032d5. `tools/tableaux.p
 ## Limits
 
 * The f64 constants of a ray (its roots) are taken as exact in the quadrature runs, so those errors are the rule's alone.
+* `kerr_phi_rules.csv` makes 48 fixed nodes look enough for the Kerr azimuth. On the renderer's own integrand they are not: see
+  PICKS.md.
 * `mino` and `bl` use one bound orbit (`a = 0.9`, `r` from 6 to 10).
 * `sphere` ends where the angle is read, and its floor near the critical ray is the rounding of `b` itself.
 * The binary-metric rays use one binary on a circular orbit, 12 M apart, 65 rays.
