@@ -1,6 +1,6 @@
 [package]
 name = "grkit-probe"
-description = "Prints GRKit's own values for oracle/cas: one call per input line. Not part of the workspace, the build or CI"
+description = "Prints GRKit's own values for oracle/cas and lean/bridge: one call per input line. Not part of the workspace, the build or CI"
 version = "0.0.0"
 edition = "2021"
 license = "MIT"
@@ -14,6 +14,8 @@ grkit-metric = { path = "../../../crates/grkit-metric" }
 grkit-prec = { path = "../../../crates/grkit-prec" }
 grkit-render = { path = "../../../crates/grkit-render" }
 grkit-methods = { path = "../../../crates/grkit-methods" }
+grkit-arrival = { path = "../../../crates/grkit-arrival" }
+srkit-core = { path = "../../../srkit/crates/srkit-core" }
 
 # its own workspace, so the kit's build never sees it
 [workspace]
