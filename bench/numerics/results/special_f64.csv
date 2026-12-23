@@ -1,0 +1,19 @@
+function,range of m,method,mean ops,worst rel error (ulp of 2^-53),median
+K,0.01 to 0.99,Carlson R_F (the kit),177,5.6,1.05
+K,0.01 to 0.99,AGM,31,3.6,0.60
+F,0.01 to 0.99,Carlson R_F (the kit),121,5.4,1.05
+F,0.01 to 0.99,Bulirsch el1 (Landen on tan),83,4.1,0.72
+sn cn dn,0.01 to 0.99,Landen with asin (the kit),295,3013.5,1.89
+sn cn dn,0.01 to 0.99,Bulirsch (Landen without library calls),136,2463.8,2.12
+K,1-m from 1e-15 to 1e-2,Carlson R_F (the kit),242,5.7,1.05
+K,1-m from 1e-15 to 1e-2,AGM,51,4.6,0.82
+F,1-m from 1e-15 to 1e-2,Carlson R_F (the kit),136,5.5,1.04
+F,1-m from 1e-15 to 1e-2,Bulirsch el1 (Landen on tan),116,6.5,0.90
+sn cn dn,1-m from 1e-15 to 1e-2,Landen with asin (the kit),453,616044.1,2.63
+sn cn dn,1-m from 1e-15 to 1e-2,Bulirsch (Landen without library calls),188,802.0,2.30
+K,m from 1e-15 to 1e-2,Carlson R_F (the kit),171,5.1,1.33
+K,m from 1e-15 to 1e-2,AGM,13,2.2,0.44
+F,m from 1e-15 to 1e-2,Carlson R_F (the kit),119,5.9,1.05
+F,m from 1e-15 to 1e-2,Bulirsch el1 (Landen on tan),51,3.1,0.58
+sn cn dn,m from 1e-15 to 1e-2,Landen with asin (the kit),163,2118.1,1.27
+sn cn dn,m from 1e-15 to 1e-2,Bulirsch (Landen without library calls),85,1606.8,1.60

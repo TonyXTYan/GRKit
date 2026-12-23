@@ -1,0 +1,143 @@
+case,parameter,method,mean evals,p99.9,max,wrong,cases,median error,worst error
+kepler,e uniform to 0.9,SRKit main (16 Newton steps),4.280,7,7,0,100000,4.314e-17,5.646e-16
+kepler,e uniform to 0.9,SRKit repaired (steps held to M ± e),4.250,7,7,0,100000,4.308e-17,5.646e-16
+kepler,e uniform to 0.9,Newton in a bracket (SRKit main),6.226,55,58,0,100000,4.413e-17,7.521e-16
+kepler,e uniform to 0.9,Newton in a bracket; then bisection (repaired),6.226,55,58,0,100000,4.413e-17,7.521e-16
+kepler,e uniform to 0.9,Newton in a bracket; step tested first,4.374,10,19,0,100000,4.303e-17,3.934e-16
+kepler,e uniform to 0.9,Newton; step must halve (rtsafe),7.125,55,56,0,100000,4.474e-17,7.521e-16
+kepler,e uniform to 0.9,Newton held to the minmax interval,4.374,10,19,0,100000,4.303e-17,3.934e-16
+kepler,e uniform to 0.9,Brent,6.905,10,12,0,100000,5.259e-17,8.360e-16
+kepler,e uniform to 0.9,Chandrupatla,7.391,10,11,0,100000,5.041e-17,1.783e-15
+kepler,e uniform to 0.9,ITP,10.712,22,34,0,100000,4.349e-17,5.520e-16
+kepler,e uniform to 0.9,TOMS 748,6.760,10,13,0,100000,5.578e-17,6.389e-15
+kepler,e uniform to 0.9,Ridders,11.193,16,16,0,100000,5.210e-17,1.335e-15
+kepler,e uniform to 0.9,Bisection,49.253,51,51,0,100000,1.524e-16,4.965e-15
+kepler,e uniform to 0.9,Newton in a bracket; step tested first; residual without cancellation,4.374,10,19,0,100000,5.179e-17,2.951e-16
+kepler,e uniform to 0.9,Markley; one shot,1.000,1,1,0,100000,4.653e-17,5.646e-16
+kepler,e uniform to 0.9,Markley; one shot; residual without cancellation,1.000,1,1,0,100000,5.324e-17,2.822e-16
+kepler,e uniform to 0.9,Markley start; then Newton without cancellation,2.959,3,8,0,100000,5.194e-17,3.222e-16
+kepler,1-e = 1e-8 to 1e-1; any M,SRKit main (16 Newton steps),5.511,16,16,1018,100000,4.145e-17,5.326e7
+kepler,1-e = 1e-8 to 1e-1; any M,SRKit repaired (steps held to M ± e),4.982,10,16,0,100000,4.153e-17,4.902e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Newton in a bracket (SRKit main),11.816,56,58,0,100000,6.026e-17,3.062e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Newton in a bracket; then bisection (repaired),11.816,56,58,0,100000,6.026e-17,3.062e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Newton in a bracket; step tested first,5.423,13,20,0,100000,4.145e-17,3.062e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Newton; step must halve (rtsafe),14.142,56,58,0,100000,7.019e-17,3.933e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Newton held to the minmax interval,5.424,13,59,0,100000,4.145e-17,3.062e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Brent,8.205,14,28,0,100000,4.253e-17,3.497e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Chandrupatla,8.989,13,23,0,100000,4.294e-17,2.626e-15
+kepler,1-e = 1e-8 to 1e-1; any M,ITP,11.413,26,45,0,100000,4.834e-17,3.497e-15
+kepler,1-e = 1e-8 to 1e-1; any M,TOMS 748,8.475,13,26,0,100000,9.418e-17,4.369e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Ridders,14.907,18,26,0,100000,5.627e-17,3.497e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Bisection,50.326,51,51,0,100000,1.366e-16,4.369e-15
+kepler,1-e = 1e-8 to 1e-1; any M,Newton in a bracket; step tested first; residual without cancellation,5.417,13,20,0,100000,4.643e-17,3.572e-16
+kepler,1-e = 1e-8 to 1e-1; any M,Markley; one shot,1.000,1,1,0,100000,4.080e-17,1.418e-14
+kepler,1-e = 1e-8 to 1e-1; any M,Markley; one shot; residual without cancellation,1.000,1,1,0,100000,4.174e-17,5.023e-16
+kepler,1-e = 1e-8 to 1e-1; any M,Markley start; then Newton without cancellation,3.200,5,8,0,100000,4.736e-17,5.408e-16
+kepler,1-e = 1e-8 to 1e-1; near periapsis,SRKit main (16 Newton steps),9.802,16,16,15485,100000,1.726e-13,3.627e14
+kepler,1-e = 1e-8 to 1e-1; near periapsis,SRKit repaired (steps held to M ± e),8.830,19,20,0,100000,2.330e-14,5.951e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Newton in a bracket (SRKit main),9.748,88,100,0,100000,2.610e-14,4.463e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Newton in a bracket; then bisection (repaired),9.766,88,144,0,100000,2.610e-14,4.463e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Newton in a bracket; step tested first,9.356,88,151,0,100000,2.610e-14,4.463e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Newton; step must halve (rtsafe),13.577,59,61,0,100000,2.630e-14,4.465e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Newton held to the minmax interval,11.405,60,60,0,100000,2.663e-14,4.463e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Brent,14.016,71,89,0,100000,9.299e-14,5.015e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Chandrupatla,15.616,69,93,0,100000,8.943e-14,1.179e-8
+kepler,1-e = 1e-8 to 1e-1; near periapsis,ITP,18.937,55,55,0,100000,6.007e-14,6.147e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,TOMS 748,15.457,65,81,8,100000,5.384e-14,1.203e-5
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Ridders,20.460,87,99,0,100000,2.305e-14,4.465e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Bisection,51.000,51,51,12,100000,4.461e-13,8.949e-6
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Newton in a bracket; step tested first; residual without cancellation,6.747,19,20,0,100000,4.613e-17,5.205e-16
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Markley; one shot,1.000,1,1,0,100000,2.488e-14,6.742e-9
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Markley; one shot; residual without cancellation,1.000,1,1,0,100000,4.796e-17,5.025e-16
+kepler,1-e = 1e-8 to 1e-1; near periapsis,Markley start; then Newton without cancellation,2.249,8,8,0,100000,4.582e-17,4.345e-16
+kepler,1-e = 1e-16 to 1e-8; near periapsis,SRKit main (16 Newton steps),14.133,16,16,67260,100000,2.986e-2,9.197e19
+kepler,1-e = 1e-16 to 1e-8; near periapsis,SRKit repaired (steps held to M ± e),15.831,33,34,15997,100000,3.410e-9,2.760e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Newton in a bracket (SRKit main),22.574,100,100,15908,100000,3.613e-9,3.078e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Newton in a bracket; then bisection (repaired),22.736,139,151,15923,100000,3.601e-9,3.078e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Newton in a bracket; step tested first,22.681,151,151,15923,100000,3.601e-9,3.078e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Newton; step must halve (rtsafe),26.192,61,64,15926,100000,3.601e-9,3.078e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Newton held to the minmax interval,27.917,60,60,15923,100000,3.601e-9,3.078e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Brent,29.592,95,103,16038,100000,3.670e-9,4.174e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Chandrupatla,29.816,74,89,17233,100000,3.713e-9,4.174e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,ITP,33.494,55,55,16293,100000,3.428e-9,5.000e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,TOMS 748,33.092,94,121,16701,100000,3.948e-9,5.000e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Ridders,30.318,91,98,27802,100000,4.118e-9,1.008e0
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Bisection,51.000,51,51,21957,100000,4.771e-9,4.736e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Newton in a bracket; step tested first; residual without cancellation,12.718,33,35,0,100000,4.757e-17,4.012e-16
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Markley; one shot,1.000,1,1,15982,100000,3.843e-9,2.923e-1
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Markley; one shot; residual without cancellation,1.000,1,1,0,100000,4.494e-17,4.523e-16
+kepler,1-e = 1e-16 to 1e-8; near periapsis,Markley start; then Newton without cancellation,2.013,5,8,0,100000,4.641e-17,3.741e-16
+universal kepler,ellipse e to 0.999,srkit-gravity (bracket; then rtsafe from its middle),10.444,58,62,0,100000,1.679e-16,3.656e-14
+universal kepler,ellipse e to 0.999,Newton from a better guess; kit's search as fallback,7.431,69,74,0,100000,1.657e-16,3.656e-14
+universal kepler,ellipse e to 0.999,Laguerre-Conway n=5 from a better guess; kit's search as fallback,4.237,25,73,0,100000,1.649e-16,3.656e-14
+universal kepler,hyperbola e 1.001 to 10,srkit-gravity (bracket; then rtsafe from its middle),10.532,69,72,0,100000,1.777e-16,9.646e-14
+universal kepler,hyperbola e 1.001 to 10,Newton from a better guess; kit's search as fallback,5.007,71,78,0,100000,1.753e-16,9.646e-14
+universal kepler,hyperbola e 1.001 to 10,Laguerre-Conway n=5 from a better guess; kit's search as fallback,3.523,70,78,0,100000,1.753e-16,9.646e-14
+kerr disc crossing,random rays,Newton in a bracket (SRKit main),6.106,56,100,2,600000,2.220e-16,3.929e-1
+kerr disc crossing,random rays,Newton in a bracket; then bisection (repaired),6.106,56,150,0,600000,2.220e-16,2.665e-15
+kerr disc crossing,random rays,Newton in a bracket; step tested first,5.006,21,151,0,600000,2.220e-16,2.665e-15
+kerr disc crossing,random rays,Newton; step must halve (rtsafe),6.518,56,57,0,600000,2.220e-16,1.998e-15
+kerr disc crossing,random rays,Newton held to the minmax interval,5.009,21,60,0,600000,2.220e-16,2.665e-15
+kerr disc crossing,random rays,Brent,8.209,12,17,0,600000,2.220e-16,2.943e-12
+kerr disc crossing,random rays,Chandrupatla,8.473,18,31,0,600000,2.220e-16,3.050e-13
+kerr disc crossing,random rays,ITP,12.559,55,56,0,600000,0.000e0,5.285e-13
+kerr disc crossing,random rays,TOMS 748,8.284,12,22,0,600000,2.220e-16,2.355e-10
+kerr disc crossing,random rays,Ridders,12.645,18,23,0,600000,2.220e-16,1.354e-13
+kerr disc crossing,random rays,Bisection,50.760,51,51,0,600000,2.220e-16,1.616e-10
+kerr disc crossing,random rays,Closed form (Jacobi sn or cn),2.000,2,2,0,600000,6.661e-16,5.329e-10
+kerr disc crossing,random rays,Closed form; then one Newton step,3.000,3,3,0,600000,2.220e-16,3.331e-15
+kerr disc crossing,six recorded failures,Newton in a bracket (SRKit main),100.000,100,100,6,6,4.573e-1,4.583e-1
+kerr disc crossing,six recorded failures,Newton in a bracket; then bisection (repaired),150.333,151,151,0,6,2.220e-16,1.110e-15
+kerr disc crossing,six recorded failures,Newton in a bracket; step tested first,150.833,151,151,0,6,2.220e-16,6.661e-16
+kerr disc crossing,six recorded failures,Newton; step must halve (rtsafe),15.833,18,54,0,6,4.441e-16,8.882e-16
+kerr disc crossing,six recorded failures,Newton held to the minmax interval,57.333,58,59,0,6,2.220e-16,1.110e-15
+kerr disc crossing,six recorded failures,Brent,10.167,12,13,0,6,2.220e-16,6.661e-16
+kerr disc crossing,six recorded failures,Chandrupatla,9.333,10,10,0,6,2.220e-16,8.882e-16
+kerr disc crossing,six recorded failures,ITP,11.667,13,14,0,6,2.220e-16,8.882e-16
+kerr disc crossing,six recorded failures,TOMS 748,9.167,10,10,0,6,2.220e-16,6.661e-16
+kerr disc crossing,six recorded failures,Ridders,11.333,13,13,0,6,2.220e-16,8.882e-16
+kerr disc crossing,six recorded failures,Bisection,51.000,51,51,0,6,2.220e-16,6.661e-16
+kerr disc crossing,six recorded failures,Closed form; then one Newton step,3.000,3,3,0,6,1.110e-16,6.661e-16
+lensed image,order 1,GRKit image() (bisection in b to the last bit),53.477,55,55,0,1000,1.247e-15,1.378e-14
+lensed image,order 1,Brent in b,13.958,17,17,0,1000,9.714e-16,1.301e-14
+lensed image,order 1,Chandrupatla in b,12.731,16,16,0,1000,9.369e-16,1.130e-14
+lensed image,order 1,ITP in b,54.743,57,57,0,1000,1.402e-15,2.181e-14
+lensed image,order 1,TOMS 748 in b,19.684,29,29,0,1000,1.535e-15,3.202e-14
+lensed image,order 1,Ridders in b,18.917,23,24,0,1000,9.777e-16,2.280e-14
+lensed image,order 1,Bisection in b,51.595,53,53,0,1000,1.554e-15,2.306e-14
+lensed image,order 1,Chandrupatla in ln(b/bc-1),10.313,15,16,0,1000,5.068e-16,2.363e-15
+lensed image,order 1,Brent in ln(b/bc-1),9.401,14,14,0,1000,5.919e-16,2.627e-15
+lensed image,order 2,GRKit image() (bisection in b to the last bit),53.535,55,55,0,1000,2.204e-14,3.389e-13
+lensed image,order 2,Brent in b,18.485,22,22,0,1000,1.565e-14,2.202e-13
+lensed image,order 2,Chandrupatla in b,17.655,21,21,0,1000,1.477e-14,1.831e-13
+lensed image,order 2,ITP in b,55.481,57,57,0,1000,2.867e-14,5.563e-13
+lensed image,order 2,TOMS 748 in b,30.269,34,34,0,1000,5.089e-14,6.145e-13
+lensed image,order 2,Ridders in b,24.399,27,27,0,1000,1.961e-14,4.448e-13
+lensed image,order 2,Bisection in b,51.820,53,53,0,1000,3.251e-14,5.563e-13
+lensed image,order 2,Chandrupatla in ln(b/bc-1),9.106,12,12,0,1000,7.820e-16,3.978e-15
+lensed image,order 2,Brent in ln(b/bc-1),8.160,11,11,0,1000,8.630e-16,3.997e-15
+lensed image,order 4,GRKit image() (bisection in b to the last bit),53.596,55,55,0,1000,1.093e-11,2.377e-10
+lensed image,order 4,Brent in b,26.723,30,30,0,1000,7.480e-12,1.567e-10
+lensed image,order 4,Chandrupatla in b,26.463,30,30,0,1000,7.641e-12,1.567e-10
+lensed image,order 4,ITP in b,55.525,57,57,0,1000,1.707e-11,2.536e-10
+lensed image,order 4,TOMS 748 in b,39.393,42,42,0,1000,2.271e-11,3.819e-10
+lensed image,order 4,Ridders in b,31.564,33,33,0,1000,1.030e-11,4.064e-10
+lensed image,order 4,Bisection in b,51.885,53,53,0,1000,1.654e-11,3.013e-10
+lensed image,order 4,Chandrupatla in ln(b/bc-1),8.385,11,11,0,1000,1.528e-15,8.549e-15
+lensed image,order 4,Brent in ln(b/bc-1),7.568,10,10,0,1000,1.571e-15,7.580e-15
+lensed image,order 8,GRKit image() (bisection in b to the last bit),53.467,55,55,0,1000,3.133e-6,6.458e-5
+lensed image,order 8,Brent in b,36.835,38,38,0,1000,2.355e-6,4.488e-5
+lensed image,order 8,Chandrupatla in b,43.006,46,46,0,1000,2.521e-6,6.458e-5
+lensed image,order 8,ITP in b,55.426,57,57,0,1000,4.149e-6,8.270e-5
+lensed image,order 8,TOMS 748 in b,39.904,42,42,0,1000,5.910e-6,9.448e-5
+lensed image,order 8,Ridders in b,36.915,39,39,0,1000,2.658e-6,8.192e-5
+lensed image,order 8,Bisection in b,51.762,53,53,0,1000,4.805e-6,9.448e-5
+lensed image,order 8,Chandrupatla in ln(b/bc-1),7.758,10,10,0,1000,3.082e-15,1.517e-14
+lensed image,order 8,Brent in ln(b/bc-1),7.060,8,8,0,1000,3.285e-15,1.520e-14
+isco any metric,Kerr a to 0.998,GRKit circular::isco (bisection to the last bit),55.105,58,58,0,800,4.441e-16,1.865e-14
+isco any metric,Kerr a to 0.998,Brent,14.203,23,23,0,800,4.441e-16,1.876e-14
+isco any metric,Kerr a to 0.998,Chandrupatla,13.158,21,23,0,800,4.441e-16,1.898e-14
+isco any metric,Kerr a to 0.998,ITP,54.179,57,57,0,800,4.441e-16,1.898e-14
+isco any metric,Kerr a to 0.998,TOMS 748,18.637,33,36,0,800,4.441e-16,1.843e-14
+isco any metric,Kerr a to 0.998,Ridders,16.492,30,32,0,800,4.441e-16,1.876e-14
+isco any metric,Kerr a to 0.998,Bisection,51.304,54,54,0,800,4.441e-16,1.887e-14
