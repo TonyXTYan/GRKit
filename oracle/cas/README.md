@@ -4,7 +4,7 @@ A second, independent route beside the Lean proofs. Lean proves a formula about 
 
 ```sh
 python3 -m pip install sympy mpmath
-python3 oracle/cas/run.py            # builds the probe, runs everything, about 20 s on four cores
+python3 oracle/cas/run.py            # builds the probe, runs everything, about a minute on four cores
 python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 ```
 
@@ -16,21 +16,15 @@ python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 | `checks/kerr.py` | `KER`: a camera ray's constants and potentials from the Kerr metric, the radial and polar integrals, disc crossings, the quartic, bound orbits |
 | `checks/curvature.py` | `CUR`: Ricci and Kretschmann of every metric, Kerr–Schild coordinates, a boosted hole, the spline |
 | `checks/lensing.py` | `LEN`: weak-field bends to third order, Schwarzschild's azimuth, SRKit's patch, rings and dark discs, the thin disc's flux, circular orbits |
+| `checks/methods.py` | the methods that replaced searches. `NUM-6`: a root without derivatives. `ELL-7`, `ELL-8`: Jacobi functions and complete integrals from arithmetic-geometric means, with the bounds. `KER-10`, `KER-11`: disc radii in closed form, azimuths in panels sized by the singularities, rays that graze the photon orbits. `LEN-10`: images up to order 205, captured rays by the photon sphere |
 | `checks/post_newtonian.py` | `PN`: TaylorT4's coefficients from the binding energy and the flux, the orbit's radius |
 | `checks/wide_types.py` | `NUM`: every ball holds the true value, double-doubles stay in their 106 bits, fixed point is exact, the arrival ladder decides rightly |
 
 What is taken from the literature and not derived here: the post-Newtonian binding energy and flux themselves (sources in the file). What is only numerical: a check with `code=` and no `sympy=`.
 
-## Known faults these checks point at
+## Limits these checks point at
 
-They print a note and do not fail, so that the kit can be fixed on its own branch. The note goes when the fault does.
-
-- **`TaylorT4::coefficients`, a₄** leaves out `(1/16) Σ (mᵢ/M)²χᵢ²`, the 2PN flux from each spin's own field (Mikóczi, Vasúth & Gergely 2005, eq. 9c). The equation the kit follows (Santamaría et al. 2010, A3) leaves it out too. Largest for spins of 1: 1/32 at equal masses, where it moves the wave's phase by 0.08 rad between x = 0.05 and 1/6 (a leading-order estimate); 0.01 rad for SXS:BBH:0305.
-- **`Fixed::from_f64`** shifts by the wrong amount below 2⁻³³² or so in a release build (`1e-100` becomes `1.16e-23`; a debug build panics), and wraps silently above 2¹²⁷ (`1e40` becomes `1.3e38`), where its description promises a panic. Only the benchmark calls it.
-- **`dyadic_to_f64`** is described as correctly rounded for any input, but rounds twice when the result is below 2⁻¹⁰²², so it can be one step (4.9e-324) off.
-- **`Mag::to_f64_up`** rounds to nearest, not up, below 2⁻¹⁰²². Reports only.
-
-Limits, not faults: `shift::isco` loses figures at small spin (1e-8 at worst, near |a| = 1e-8), `ell::rj` when its last argument is far below the others (1e-13; no caller does that), `Jac::pi_w` within 1e-12 of m = 1 (2e-12), and double-doubles beyond about 1e±300.
+Limits, not faults: `shift::isco` loses figures at small spin (1e-8 at worst, near |a| = 1e-8), `ell::rj` when its last argument is far below the others (1e-13; no caller does that), and double-doubles beyond about 1e±300.
 
 ## Wolfram
 
@@ -49,8 +43,10 @@ wolframscript -file oracle/cas/wolfram/run.wl
 
 | Lean status | all | sympy | code | sympy or code | wolfram written | wolfram run |
 |---|---|---|---|---|---|---|
-| proved | 124 | 1 | 13 | 13 | 0 | 0 |
+| proved | 124 | 1 | 13 | 13 | 1 | 1 |
 | part | 10 | 5 | 6 | 6 | 0 | 0 |
-| open | 119 | 61 | 118 | 118 | 19 | 19 |
+| open | 119 | 62 | 118 | 118 | 21 | 21 |
 | unsuited | 121 | 3 | 3 | 3 | 2 | 2 |
 | plumbing | 82 | 0 | 0 | 0 | 0 | 0 |
+
+The map was drawn before the methods of `checks/methods.py` existed, so 17 functions checked here are not in it yet.

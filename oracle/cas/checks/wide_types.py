@@ -3,6 +3,7 @@
 The arithmetic itself (rounding directions, error-free transformations) is proved in Lean on a model of the types.
 What that cannot see is the compiled code, the constants and the elementary functions, which are tried here against
 exact fractions and against mpmath at 1,300 bits."""
+import subprocess
 from fractions import Fraction as Q
 
 import mpmath as mp
@@ -133,12 +134,13 @@ def cells(t):
         t.true(f"mul_i64{v}", int(g[3]) == x * v[2])
         t.true(f"to_f64{v}", float(g[4]) == (float(Q(x, one))))
     # below 2^−204 the conversion shifts by 256 bits or more, and above 2^127 bits fall off the top
-    bad = [(x, float(kit("fixed", [[x, 0.0, 1]])[0][4])) for x in (1e-100, 1e40)]
-    for x, y in bad:
-        want = 0.0 if x < 1 else None
-        if y == want or (want is None and y != y):
-            continue
-        t.note(f"KNOWN FAULT, found here: Fixed::from_f64({x}) = {y} in a release build ({'should be 0' if x < 1 else 'should refuse: the documented panic does not come'})")
+    t.true("from_f64(1e-100) is 0", float(kit("fixed", [[1e-100, 0.0, 1]])[0][4]) == 0.0)
+    for x in (1e40, -1e40):
+        try:
+            kit("fixed", [[x, 0.0, 1]])
+            t.true(f"from_f64({x}) is refused", False)
+        except subprocess.CalledProcessError:
+            t.true(f"from_f64({x}) is refused", True)
     for _ in range(100):
         x = R.choice([-1, 1]) * logu(R, -5, 30)
         steps = [R.choice([-1, 1]) * logu(R, -9, 9) for _ in range(20)]

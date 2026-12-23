@@ -16,7 +16,8 @@ use grkit_prec::{decide, ell as pell, Ball, Dd, Iv, Scalar};
 use grkit_render::kerr::cx::C64;
 use grkit_render::kerr::disc::Path;
 use grkit_render::kerr::ell::{self as rell, Jac};
-use grkit_render::kerr::ray::{trace, Fate, Hole, Station};
+use grkit_render::kerr::quad;
+use grkit_render::kerr::ray::{trace, trace_with, Fate, Hole, Quad, Station};
 use grkit_render::kerr::roots::{roots, Roots};
 use grkit_render::shift;
 use grkit_schwarzschild::Schwarzschild;
@@ -105,6 +106,11 @@ fn balls<const W: usize>(op: &str, a: &[f64]) -> Out {
                 ball(&e.pi_inc(&at, &b(2))),
                 ball(&e.pi_c(&b(2))),
             ]
+        }
+        "ellq" => {
+            // m: K, E, the nome
+            let e = pell::Ell::new(&b(0));
+            vec![ball(&e.k), ball(&e.ec), ball(&e.q)]
         }
         "kerr_cf" => {
             let o = KerrOrbit {
@@ -204,6 +210,45 @@ fn call(name: &str, w: &[&str]) -> Out {
             let pic = j.pi_c(a[4], a[5]);
             f(&[j.k, s, c, d, j.f(a[3]), pic, j.pi_w(a[4], a[5], a[2], pic)])
         }
+        "ellq" => {
+            // the f64 version of the wide code
+            let e = pell::Ell::<f64>::new(&a[0]);
+            f(&[e.k, e.ec, e.q])
+        }
+        "num.root" => {
+            // which function, its parameter, lo, hi -> the root and the evaluations
+            let (k, p, mut n) = (a[0] as i32, a[1], 0);
+            let r = grkit_num::root(
+                |x| {
+                    n += 1;
+                    match k {
+                        0 => x.powi(3) - p,
+                        1 => x.exp() - p,
+                        2 => p - x.ln(),
+                        3 => (x - p).atan(),
+                        4 => (x - p).powi(9),
+                        5 => 1.0 / x - p,
+                        6 => (x - p).sqrt() - 0.1,
+                        7 => (x - p).signum(),
+                        _ => (x - p).tanh() + 1e-3 * (x - p),
+                    }
+                },
+                a[2],
+                a[3],
+            );
+            f(&[r, n as f64])
+        }
+        "gauss" => {
+            // power, a, b: ∫ x^power; then with a pole: re, im, a, b: ∫ dx/((x − re)² + im²)
+            if a.len() == 3 {
+                f(&[quad::gauss(|x| x.powi(a[0] as i32), a[1], a[2])])
+            } else {
+                f(&[
+                    quad::gauss(|x| 1.0 / ((x - a[0]).powi(2) + a[1] * a[1]), a[2], a[3]),
+                    quad::reach(C64::new(a[0], a[1])),
+                ])
+            }
+        }
         "roots" => match roots(a[0], a[1], a[2]) {
             Roots::Four(r) => f(&[4.0, r[0], 0.0, r[1], 0.0, r[2], 0.0, r[3], 0.0]),
             Roots::Two(r, z) => f(&[2.0, r[0], 0.0, r[1], 0.0, z.re, z.im, z.re, -z.im]),
@@ -240,6 +285,30 @@ fn call(name: &str, w: &[&str]) -> Out {
                     f(&v)
                 }
             }
+        }
+        "edge" => {
+            // as "trace", then the same with every panel in four, and radii along the path
+            let h = Hole::new(a[0]);
+            let (st, d) = (Station::new(&h, a[1], a[2]), [a[3], a[4], a[5]]);
+            let (fate, t) = trace(&h, &st, d);
+            let (_, u) = trace_with(&h, &st, d, Quad::Fine);
+            let esc = !matches!(fate, Fate::Captured);
+            let mut v = vec![
+                f64::from(u8::from(esc)),
+                t.lambda,
+                t.eta,
+                t.g,
+                t.phi_r,
+                u.phi_r,
+                t.evals as f64,
+            ];
+            if let Some(p) = Path::new(&h, &st, d) {
+                v.push(p.total);
+                for q in &a[6..] {
+                    v.push(p.r_at(q * p.total));
+                }
+            }
+            f(&v)
         }
         "page_thorne" => f(&[shift::page_thorne(a[0], a[1]), shift::isco(a[0])]),
         "disc_t" => {
@@ -428,7 +497,7 @@ fn call(name: &str, w: &[&str]) -> Out {
         }
         "schw.image" => {
             let m = Schwarzschild::new(a[0]).image(a[1], a[2], a[3], a[4] as u32);
-            f(&[m.b, m.sweep, m.time])
+            f(&[m.b, m.sweep, m.time, m.excess, m.periapsis])
         }
         // grkit-prec
         "ball" => match w[0] {
