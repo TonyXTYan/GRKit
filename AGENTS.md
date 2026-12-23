@@ -31,7 +31,11 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --release --locked
 cargo build -p grkit-schwarzschild --target wasm32-unknown-unknown --release --locked
 python3 oracle/oracle_check.py --check        # needs mpmath
+python3 lean/bridge/compare.py                # needs mpmath: the code against the formulas proved in lean/
+python3 lean/scripts/coverage.py              # the proofs' coverage map against the source
 ```
+
+`lean/` holds Lean proofs of what the algorithms claim ([lean/README.md](lean/README.md)). A change to a formula there means a change in `lean/bridge/model.py` and in the Lean file it copies; a new public function deserves a row in `lean/coverage.tsv`.
 
 `crates/grkit-render-gpu` is excluded from the workspace (wgpu is heavy and CI has no GPU): build and run it from its own directory (see its README). CI (`.github/workflows/ci.yml`) runs on pushes to `claude/**` and on pull requests, one job, cancelling superseded runs; batch pushes and test locally first. `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on pushes to `main` or `claude/dev` that touch `site/`; `site/render.sh` re-renders its Kerr pictures.
 
