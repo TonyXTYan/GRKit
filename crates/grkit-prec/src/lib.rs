@@ -131,7 +131,8 @@ pub fn next_down(x: f64) -> f64 {
     -next_up(-x)
 }
 
-/// `m · 2^e` rounded to the nearest `f64` (ties to even), correctly rounded for any `i128`.
+/// `m · 2^e` rounded to the nearest `f64` (ties to even), correctly rounded for any `i128`, subnormal results
+/// included.
 pub fn dyadic_to_f64(m: i128, e: i32) -> f64 {
     if m == 0 {
         return 0.0;
@@ -139,6 +140,10 @@ pub fn dyadic_to_f64(m: i128, e: i32) -> f64 {
     let neg = m < 0;
     let mut a = m.unsigned_abs();
     let mut e = e as i64;
+    if below_normal(a, e) {
+        let r = f64::from_bits(subnormal_steps(a, e, false));
+        return if neg { -r } else { r };
+    }
     // Keep 64 significant bits with a sticky bit, then let the u64 -> f64 conversion round once.
     let bits = 128 - a.leading_zeros() as i64;
     if bits > 64 {
@@ -157,5 +162,109 @@ pub fn dyadic_to_f64(m: i128, e: i32) -> f64 {
         -r
     } else {
         r
+    }
+}
+
+/// Is `a · 2^e` (`a > 0`) below `2^−1022`, the smallest normal `f64`? There `f64`s sit on the fixed grid of step
+/// `2^−1074`, so a value rounded to 53 bits first and scaled afterwards would be rounded twice.
+pub(crate) fn below_normal(a: u128, e: i64) -> bool {
+    127 - (a.leading_zeros() as i64) + e < -1022
+}
+
+/// `a · 2^e` below `2^−1022`, in steps of `2^−1074`, rounded once: up, or to nearest with ties to even. The count
+/// is the bit pattern of the `f64` (`2^52` steps are `2^−1022`, whose pattern is also `2^52`).
+pub(crate) fn subnormal_steps(a: u128, e: i64, up: bool) -> u64 {
+    let s = -1074 - e;
+    if s <= 0 {
+        return (a << -s) as u64;
+    }
+    let (q, rest, half) = if s < 128 {
+        (a >> s, a & ((1 << s) - 1), 1u128 << (s - 1))
+    } else {
+        // a < 2^s, so only a's own size against half a step matters
+        (0, a, if s == 128 { 1 << 127 } else { u128::MAX })
+    };
+    let carry = if up {
+        rest != 0
+    } else {
+        rest > half || (rest == half && q & 1 == 1)
+    };
+    q as u64 + carry as u64
+}
+
+#[cfg(test)]
+mod rounding_tests {
+    use super::*;
+    use crate::mag::Mag;
+
+    /// `m · 2^e` with `e ≥ −1300` as an integer count of `2^−1300`, to compare values exactly.
+    fn exact(m: u128, e: i64) -> bnum::BUint<8> {
+        let d = [m as u64, (m >> 64) as u64, 0, 0, 0, 0, 0, 0];
+        bnum::BUint::from_digits(d) << (e + 1300) as u32
+    }
+
+    fn cases() -> impl Iterator<Item = (u128, i64)> {
+        // SplitMix64; mantissas of 1 to 126 bits, half of them next to a tie on the 2^−1074 grid
+        let mut z = 2026u64;
+        let mut next = move || {
+            z = z.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut x = z;
+            x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            x ^ (x >> 31)
+        };
+        (0..40_000).map(move |i| {
+            if i % 2 == 0 {
+                let bits = 1 + next() % 126;
+                let wide = ((next() as u128) << 64) | next() as u128;
+                let m = (wide >> (128 - bits)) | 1;
+                (m, -1200 + (next() % 130) as i64)
+            } else {
+                let k = 1 + next() % 40;
+                let tie = (((next() % (1 << 50)) as u128) << k) | (1 << (k - 1));
+                let m = (tie << 30) + (next() % 3) as u128 - 1;
+                (m.max(1), -1074 - k as i64 - 30)
+            }
+        })
+    }
+
+    /// Below `2^−1022` the result must be the grid point nearest the exact value, ties to even. Rounding to 53 bits
+    /// first, then again onto the grid, was up to 0.75 of a step off.
+    #[test]
+    fn subnormal_results_are_rounded_once() {
+        let mut seen = 0;
+        for (m, e) in cases().filter(|&(m, e)| below_normal(m, e)) {
+            seen += 1;
+            let r = dyadic_to_f64(m as i128, e as i32);
+            assert_eq!(dyadic_to_f64(-(m as i128), e as i32), -r);
+            let (x, step) = (exact(m, e), exact(1, -1074));
+            let got = exact(r.to_bits() as u128, -1074);
+            let off = if got > x { got - x } else { x - got };
+            let twice = off << 1u32;
+            assert!(
+                twice < step || (twice == step && r.to_bits() % 2 == 0),
+                "{m} · 2^{e} -> {r:e}"
+            );
+        }
+        assert!(seen > 20_000);
+        assert_eq!(dyadic_to_f64(1, -1075), 0.0); // half a step: a tie, to even
+        assert_eq!(dyadic_to_f64(3, -1076), f64::from_bits(1));
+        assert_eq!(dyadic_to_f64(i128::MIN, -1202), 0.0); // half a step again, shifted by 128 bits
+        assert_eq!(dyadic_to_f64(i128::MAX, -1201), f64::from_bits(1));
+        assert_eq!(dyadic_to_f64((1 << 53) - 1, -1075), f64::MIN_POSITIVE);
+    }
+
+    /// An upper bound must not come back below the value it bounds, at any size.
+    #[test]
+    fn subnormal_bounds_are_rounded_up() {
+        for (m, e) in cases().filter(|&(m, e)| below_normal(m, e)) {
+            let b = Mag::from_u128(m, e, true);
+            let r = b.to_f64_up();
+            let (x, got) = (exact(b.m as u128, b.e), exact(r.to_bits() as u128, -1074));
+            assert!(got >= x && got - x < exact(1, -1074), "{b:?} -> {r:e}");
+        }
+        assert_eq!(Mag::pow2(-5000).to_f64_up(), f64::from_bits(1));
+        assert_eq!(Mag::pow2(-1074).to_f64_up(), f64::from_bits(1));
+        assert_eq!(Mag::pow2(-1022).to_f64_up(), f64::MIN_POSITIVE);
     }
 }
