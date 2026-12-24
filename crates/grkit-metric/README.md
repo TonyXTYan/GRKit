@@ -7,8 +7,8 @@ or not, through `grkit-prec` (see [its README](../grkit-prec/README.md), "Curved
 
 ## Conventions
 
-- Geometrised units, G = c = 1. Mass M, spin a = J/M and charge Q are lengths; Λ is a length⁻². Scale to SI outside the crate.
-- Signature (−, +, +, +). Coordinates are named by each metric (`Metric::COORDS`, `Metric::CHART`).
+- Geometrised units, G = c = 1. Mass M, spin a = J/M and charge Q are lengths; Λ is a length⁻². Scale to SI outside the crate: SRKit's `systems::UnitSystem` does it, and keeps G's error out of a mass given as GM.
+- Signature (−, +, +, +), Riemann and Ricci as in Misner, Thorne & Wheeler; `conventions` gives the factor for any other choice. Coordinates are named by each metric (`Metric::COORDS`, `Metric::CHART`).
 - Geodesics are Hamilton's equations for H = ½ g^{μν} p_μ p_ν with covariant momenta, so H = −μ²/2 (μ² = 1 timelike, 0 null). For timelike orbits λ is proper time; E = −p_t, L_z = p_φ.
 - Impact parameter b = L_z/E, positive for light moving with the hole's rotation (prograde).
 - Carter's constant 𝒬 = p_θ² + cos²θ (a²(μ² − E²) + L_z²/sin²θ), so 𝒬 = 0 in the equatorial plane.
@@ -24,6 +24,8 @@ or not, through `grkit-prec` (see [its README](../grkit-prec/README.md), "Curved
 | Kerr–Newman in Boyer–Lindquist (Kerr is Q = 0): horizons, ergosurface, BPT photon orbit and ISCO, Carter's 𝒬, Mino-time separated equations, spherical photon orbits, Bardeen shadow curve | `kerr_newman` |
 | Kerr–Newman in Cartesian Kerr–Schild (regular through the future horizon) and the map from Boyer–Lindquist | `kerr_schild` |
 | Static spherical metrics from A, B, C: Reissner–Nordström, Kottler (Schwarzschild–de Sitter), Ellis–Bronnikov wormhole | `spherical` |
+| Holes with measured mass, spin and charge; the metric, curvature and geodesics at an uncertain point; Monte Carlo ([docs/measured.md](../../docs/measured.md)) | `measured` |
+| The three free signs, and what each tensor becomes in another text's choice | `conventions` |
 
 Schwarzschild is `KerrNewman::kerr(m, 0.0)`, `ReissnerNordstrom::new(m, 0.0)` or `Kottler::new(m, 0.0)`; the tests check these give identical components.
 
@@ -41,7 +43,7 @@ but its balls prove nothing.
 
 ## Tested
 
-41 tests (`cargo test -p grkit-metric --release`, under a second; debug builds are much slower). The oracle is `oracle/oracle.csv`, made by `oracle/oracle.py` (mpmath at 40 digits, sympy for the polynomials).
+51 tests and 2 examples in the documentation (`cargo test -p grkit-metric --release`, under a second; debug builds are much slower). The oracle is `oracle/oracle.csv`, made by `oracle/oracle.py` (mpmath at 40 digits, sympy for the polynomials).
 
 | Claim | Check |
 |---|---|
@@ -62,6 +64,8 @@ but its balls prove nothing.
 | Kerr–Newman | horizons, ergosurface, photon-orbit residual r² − 3Mr + 2Q² ± 2a√(Mr − Q²) at the found root; ISCO vs oracle; 6 deflection rows; 𝒬 conserved |
 | Kottler | both horizons; photon sphere 3M for all Λ; static radius (3M/Λ)^⅓; ISCO quartic (sympy) and oracle; stable orbits vanish at ΛM² = 36/15⁴; light orbits identical to Schwarzschild's |
 | Ellis wormhole | α = 2K(b₀/b) − π (derived in the source) vs quadrature to 1e-25 and integration to 1e-11; throat is the photon sphere; b < b₀ passes through, b > b₀ turns at √(b² − b₀²) |
+| Spreads | r₊ and ISCO slopes by hand and in SymPy; curvature and a 150 M Kerr orbit with an uncertain start against displaced `f64` runs; near a horizon, near χ = 1 and near the critical ray the flag comes up and the Monte Carlo counts the draws with no answer (`tests/measured.rs`, `oracle/cas` `MEA-1`) |
+| Signs | the whole curvature code run on −g for four metrics; Einstein's equation for a charge's field in all eight conventions; SymPy on Kerr–Newman (`CNV-1`) |
 
 ## Inferred, not tested
 

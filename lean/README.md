@@ -22,7 +22,7 @@ functions that have no row yet.
 
 | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|
-| 223 | 15 | 22 | 86% | 85 | 120 |
+| 223 | 15 | 24 | 85% | 92 | 120 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
