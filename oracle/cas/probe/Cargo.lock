@@ -72,6 +72,7 @@ version = "0.1.0"
 dependencies = [
  "grkit-num",
  "libm",
+ "srkit-uncertain",
 ]
 
 [[package]]
@@ -157,5 +158,13 @@ name = "srkit-core"
 version = "0.3.0"
 dependencies = [
  "bnum",
+ "libm",
+ "srkit-uncertain",
+]
+
+[[package]]
+name = "srkit-uncertain"
+version = "0.3.0"
+dependencies = [
  "libm",
 ]

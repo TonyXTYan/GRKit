@@ -6,6 +6,8 @@ mod algorithms;
 
 use grkit_match as gm;
 use grkit_methods::{binary, lens, pn};
+use grkit_metric::conventions::{Conventions, Object};
+use grkit_metric::measured::MeasuredHole;
 use grkit_metric::metric::{christoffel, kretschmann, ricci, riemann, Metric};
 use grkit_metric::ode::Options;
 use grkit_metric::{circular, geodesic, kerr_schild, spherical};
@@ -23,6 +25,7 @@ use grkit_render::kerr::ray::{trace, trace_with, Fate, Hole, Quad, Station};
 use grkit_render::kerr::roots::{roots, Roots};
 use grkit_render::shift;
 use grkit_schwarzschild::Schwarzschild;
+use srkit_core::uncertain::Uncertain;
 use std::io::{BufRead, Write};
 
 type Out = Vec<String>;
@@ -380,6 +383,30 @@ fn call(name: &str, w: &[&str]) -> Out {
             let p = a[3] > 0.0;
             let ph = circular::photon_orbit(&k, p, a[4], a[5]);
             f(&[ph, circular::isco(&k, p, ph * 1.0001, a[5])])
+        }
+        "measured" => {
+            // M chi, their covariance (MM Mχ χχ) | horizon, ISCO, photon orbit: value σ bias each; correlation of the first two
+            let x = Uncertain::correlated([a[0], a[1]], [[a[2], a[3]], [a[3], a[4]]]).expect("cov");
+            let t = MeasuredHole::from_spin(x[0], x[1])
+                .through(|h| [h.horizons().0, h.isco_kerr(true), h.photon_orbit_kerr(true)]);
+            let mut o = vec![];
+            for u in t.out {
+                o.extend([u.v, u.sigma(), u.bias()]);
+            }
+            o.push(t.out[0].correlation(&t.out[1]));
+            f(&o)
+        }
+        "signs" => {
+            // S1 S2 S3 | Riemann, lowered, Ricci, scalar, metric
+            let c = Conventions::from_signs(a[0] > 0.0, a[1] > 0.0, a[2] > 0.0);
+            let all = [
+                Object::Riemann,
+                Object::RiemannLowered,
+                Object::Ricci,
+                Object::RicciScalar,
+                Object::Metric,
+            ];
+            f(&all.map(|o| c.sign(o)))
         }
         "mino" => {
             // m a q e l carter mu2 | r θ | λ
