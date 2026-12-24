@@ -16,6 +16,7 @@ python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 | `checks/kerr.py` | `KER`: a camera ray's constants and potentials from the Kerr metric, the radial and polar integrals, disc crossings, the quartic, bound orbits |
 | `checks/curvature.py` | `CUR`: Ricci and Kretschmann of every metric, Kerr–Schild coordinates, a boosted hole, the spline |
 | `checks/lensing.py` | `LEN`: weak-field bends to third order, Schwarzschild's azimuth, SRKit's patch, rings and dark discs, the thin disc's flux, circular orbits |
+| `checks/measured.py` | `MEA`: slopes and correlation of a hole's radii from its mass and spin. `CNV`: every tensor worked out from −g, and the signs of Riemann and Ricci from their definitions |
 | `checks/methods.py` | the methods that replaced searches. `NUM-6`: a root without derivatives. `ELL-7`, `ELL-8`: Jacobi functions and complete integrals from arithmetic-geometric means, with the bounds. `KER-10`, `KER-11`: disc radii in closed form, azimuths in panels sized by the singularities, rays that graze the photon orbits. `LEN-10`: images up to order 205, captured rays by the photon sphere |
 | `checks/post_newtonian.py` | `PN`: TaylorT4's coefficients from the binding energy and the flux, the orbit's radius |
 | `checks/wide_types.py` | `NUM`: every ball holds the true value, double-doubles stay in their 106 bits, fixed point is exact, the arrival ladder decides rightly |
@@ -39,14 +40,14 @@ wolframscript -file oracle/cas/wolfram/run.wl
 
 ## The count
 
-`python3 oracle/cas/run.py --count lean/coverage.tsv` sets these checks beside the coverage map of the Lean proofs in [`lean/`](../../lean/README.md). On 23 Dec 2026, for GRKit's functions:
+`python3 oracle/cas/run.py --count lean/coverage.tsv` sets these checks beside the coverage map of the Lean proofs in [`lean/`](../../lean/README.md). On 24 Dec 2026, for GRKit's functions:
 
 | Lean status | all | sympy | code | sympy or code | wolfram written | wolfram run |
 |---|---|---|---|---|---|---|
-| proved | 238 | 65 | 117 | 118 | 18 | 18 |
+| proved | 241 | 65 | 117 | 118 | 18 | 18 |
 | part | 19 | 12 | 14 | 14 | 5 | 5 |
-| open | 19 | 3 | 17 | 17 | 2 | 2 |
+| open | 24 | 5 | 18 | 19 | 2 | 2 |
 | unsuited | 120 | 3 | 3 | 3 | 2 | 2 |
-| plumbing | 85 | 0 | 3 | 3 | 0 | 0 |
+| plumbing | 92 | 3 | 7 | 7 | 0 | 0 |
 
 Private functions that the map names are counted. `Ball::from_f64` and `excess_time_log` are checked here and not in it.

@@ -12,3 +12,8 @@ repository.workspace = true
 [dependencies]
 grkit-num.workspace = true
 libm.workspace = true
+srkit-uncertain.workspace = true
+
+[dev-dependencies]
+# units, for the example and the tests that start from SI
+srkit-core.workspace = true
