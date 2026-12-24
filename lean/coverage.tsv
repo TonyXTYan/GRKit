@@ -33,6 +33,8 @@ GRKit	grkit-methods/sxs.rs	data_dir cubic4 at hdot2 centre load shipped mode str
 GRKit	grkit-metric/circular.rs	omega norm_n energy_momentum photon_impact bisect	proved	circular_omega circular_E_L srkit:bisect_bracket	any stationary metric with an axis; over the reals
 GRKit	grkit-metric/circular.rs	photon_orbit isco static_photon_sphere (outside_from)	part	run_spec static_photon photon_condition physlib:GR.stable_iff	grkit-num's root: a sign change stays in the bracket; that it is the orbit wanted is proved for the closed forms only
 GRKit	grkit-metric/circular.rs	de_dr	proved	dual_ring dual_div dual_functions	by dual numbers
+GRKit	grkit-metric/conventions.rs	from_signs signs	plumbing		
+GRKit	grkit-metric/conventions.rs	sign factor	open		worked out in SymPy on Kerr–Newman (oracle/cas, CNV-1), and by running the curvature code on −g
 GRKit	grkit-metric/geodesic.rs	trace trace_high_order trace_wide equatorial_deflection	open		conserved quantities along the flow
 GRKit	grkit-metric/kerr_newman.rs	new kerr energy lz	plumbing		
 GRKit	grkit-metric/kerr_newman.rs	delta horizons horizons_in ergosurface photon_orbit_kerr photon_orbit_residual isco_kerr circular_energy_kerr carter radial_potential polar_potential mino_rhs spherical_photon_constants shadow_point	proved	srkit:horizons srkit:ergosurface inverse srkit:photon_orbit photon_residual isco_signed srkit:kepler_E_L separation potentials carter_conserved mino_t_phi spherical_photon shadow_beta	over the reals
@@ -40,6 +42,7 @@ GRKit	grkit-metric/kerr_newman.rs	integrate_mino integrate_mino_high_order	open
 GRKit	grkit-metric/kerr_schild.rs	new kerr boyer_lindquist	plumbing		
 GRKit	grkit-metric/kerr_schild.rs	radius	proved	kerrSchild_radius	over the reals
 GRKit	grkit-metric/kerr_schild.rs	lz bl_to_ks	proved	Gaps.bl_to_ks_metric Gaps.lz_eq	over the reals
+GRKit	grkit-metric/measured.rs	new from_spin through through_with monte_carlo	plumbing		the propagation is SRKit's srkit-uncertain, proved in its lean/
 GRKit	grkit-metric/metric.rs	det inverse metric_derivatives christoffel norm_covector raise lower complete_momentum geodesic_rhs	proved	inverse_spec dual_ring dual_div dual_functions christoffel_spec norm_conserved lower_raise Tensor.complete_momentum killing	any metric; over the reals
 GRKit	grkit-metric/metric.rs	metric_jet geodesic_rhs_jet	part	norm_conserved dual_ring	the same maths; the four-slot jet is not written out
 GRKit	grkit-metric/metric.rs	riemann ricci kretschmann	part	christoffel_spec dual_ring dual_functions	the connection and its derivatives; the contractions are the definitions, copied by eye

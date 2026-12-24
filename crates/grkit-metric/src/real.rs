@@ -10,7 +10,7 @@
 //!
 //! - a rounded `f64` must not enter as if it were exact, so constants that
 //!   need arithmetic (a², Λ/3) are formed in [`Real::Base`] and lifted;
-//! - a branch that changes the answer asks [`Real::ge`] or [`Real::is_zero`],
+//! - a branch that changes the answer asks [`Real::at_least`] or [`Real::is_zero`],
 //!   which answer only what the enclosure proves, never [`Real::val`];
 //! - irrational constants come from the type ([`Real::half_pi`]).
 //!
