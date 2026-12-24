@@ -67,7 +67,7 @@ fn an_isco_near_extremal_spin_is_not_linear() {
     let [m, chi] = Uncertain::independent([1.0, 0.99], [0.0, 0.004]);
     let h = MeasuredHole::from_spin(m, chi);
     let t = h.through(|h| [h.isco_kerr(true)]);
-    assert!(!t.is_linear(0), "{:?}", t.cubic);
+    assert!(!t.is_linear(0), "{:?}", t.higher);
     let mut buf = vec![0.0; 100_000];
     // the closed form goes on past χ = 1, where there is no horizon, so ask for one
     let isco = |h: KerrNewman, []: [f64; 0]| {
