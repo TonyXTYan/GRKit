@@ -135,6 +135,7 @@ impl Flash {
     ///
     /// Its `(r² dr/dλ)²/r` is the cubic `E²r³ + (a²E² − L²)r + 2(L − aE)²`, nowhere below 0 where the light can be. It has one lowest
     /// point at `r > 0` or none. If the cubic is below 0 there, that is a wall: light outside it cannot fall in, and light inside cannot get out.
+    /// If it is just 0, that is where light goes round for ever, and light on its way there never arrives: it does not get away either.
     pub fn escapes(&self, a: f64, r: f64) -> bool {
         let (e, l) = (self.energy, self.momentum);
         if !(e > 0.0) {
@@ -143,13 +144,13 @@ impl Flash {
         let fall = l * l - a * a * e * e;
         let lowest = sqrt((fall / (3.0 * e * e)).max(0.0));
         let b = l - a * e;
-        let wall = fall > 0.0 && lowest * (e * e * lowest * lowest - fall) + 2.0 * b * b <= 0.0;
+        let there = lowest * (e * e * lowest * lowest - fall) + 2.0 * b * b;
         // the lowest point can lie inside the horizon, and then it holds nothing up
-        let wall = wall && lowest > KerrNewman::kerr(1.0, a).horizons().0;
+        let any = fall > 0.0 && lowest > KerrNewman::kerr(1.0, a).horizons().0;
         if self.out < 0.0 {
-            wall && lowest < r
+            any && there < 0.0 && lowest < r
         } else {
-            !(wall && lowest > r)
+            !(any && there <= 0.0 && lowest > r)
         }
     }
 }
@@ -160,8 +161,10 @@ pub fn brink(a: f64) -> (f64, f64) {
     let s = 1.0 + sqrt(1.0 - a);
     (2.0 * s, s * s)
 }
-/// The most that can come back from a hole of spin `a`, and from where: a capsule on the brink that has just begun to fall in,
-/// split at the last place from which its flash gets away.
+/// The most that a capsule split like this can bring back from a hole of spin `a`, and from where: one on the brink that has just
+/// begun to fall in, split at the last place from which its flash gets away. Above 1 from a spin of 0.7667. It is a bound that is come
+/// near to and not reached, as the flash from the very place goes round for ever. It is less than `(1 + √(2/r))/2` at the light's own
+/// circular orbit, which no flash reaches from here, and says nothing of other ways to draw on the spin.
 pub fn best(a: f64) -> (f64, f64) {
     let (l, at) = brink(a);
     let gets = |r: f64| {

@@ -132,8 +132,8 @@ fn no_other_direction_brings_more() {
 /// Whether a flash gets away by the cubic is what becomes of it when its way is followed.
 #[test]
 fn it_gets_away_as_the_path_does() {
-    let (mut kept, mut lost) = (0, 0);
-    for a in SPINS {
+    let of = |a: f64| {
+        let (mut kept, mut lost) = (0, 0);
         for c in capsules(a).into_iter().step_by(7) {
             let flashes = c.split().unwrap();
             for (i, f) in flashes.iter().enumerate() {
@@ -166,7 +166,16 @@ fn it_gets_away_as_the_path_does() {
                 }
             }
         }
-    }
+        (kept, lost)
+    };
+    // thousands of ways, so each spin has a thread to itself
+    let (kept, lost) = std::thread::scope(|s| {
+        SPINS
+            .map(|a| s.spawn(move || of(a)))
+            .map(|it| it.join().unwrap())
+            .iter()
+            .fold((0, 0), |(k, l), it| (k + it.0, l + it.1))
+    });
     assert!(kept > 1000 && lost > 1000, "{kept} {lost}");
 }
 /// What is worth less than nothing never comes out.
@@ -213,7 +222,7 @@ fn the_brink_is_where_it_should_be() {
     }
 }
 
-/// The best that a hole can give back: more with more spin, nothing gained below a spin of 1/√2, and (1 + √2)/2 at the most.
+/// The best that a hole can give back: more with more spin, nothing gained below a spin of 0.7667, and (1 + √2)/2 at the most.
 #[test]
 fn the_best_of_each_hole() {
     let mut before = 0.0;
@@ -231,11 +240,10 @@ fn the_best_of_each_hole() {
             "{a} {r} {round}"
         );
         assert_eq!(back > 1.0, r < 2.0);
-        if a <= FRAC_1_SQRT_2 {
-            assert!(back < 1.0);
-        }
         before = back;
     }
+    assert!(best(0.7666).0 < 1.0 && best(0.7667).0 > 1.0);
+    assert!((best(0.9).0 - 1.05516).abs() < 1e-5 && (best(0.998).0 - 1.18031).abs() < 1e-5);
     assert!((best(1.0 - 1e-12).0 - 0.5 * (1.0 + SQRT_2)).abs() < 1e-5);
     // and it is the best: no capsule of those above does better
     for a in SPINS {
@@ -283,6 +291,22 @@ fn the_horizon_never_shrinks() {
 }
 fn horizon(a: f64) -> f64 {
     a / (2.0 * KerrNewman::kerr(1.0, a).horizons().0)
+}
+
+/// Light aimed just so that it winds up on the circle where light goes round never gets away, from outside or from inside. With
+/// a = 9/16 that circle is at r = 9/4 and b = 63/16, all of them exact in binary.
+#[test]
+fn light_that_goes_round_for_ever_does_not_get_away() {
+    let a = 0.5625;
+    let flash = |by: f64, out: f64| Flash {
+        energy: 1.0,
+        momentum: 3.9375 * by,
+        out,
+    };
+    assert!((KerrNewman::kerr(1.0, a).photon_orbit_kerr(true) - 2.25).abs() < 1e-14);
+    assert!(!flash(1.0, -1.0).escapes(a, 4.0) && !flash(1.0, 1.0).escapes(a, 2.0));
+    assert!(flash(1.0 + 1e-12, -1.0).escapes(a, 4.0) && !flash(1.0 - 1e-12, -1.0).escapes(a, 4.0));
+    assert!(!flash(1.0 + 1e-12, 1.0).escapes(a, 2.0) && flash(1.0 - 1e-12, 1.0).escapes(a, 2.0));
 }
 
 /// The limit: from the most spin there can be 1 − 1/√2 comes out, and a player who makes no mistake stays well under it.

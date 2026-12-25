@@ -23,7 +23,7 @@ function big(v) {
 function story({ phase, playing, last, capsule, over, can, spare, throws, light, towns }) {
   if (!playing) return "It is playing by itself now. Press the picture to take over.";
   if (phase === "over") return over === "spent"
-    ? "The hole hardly spins any more. What is left of it can never be taken out, by this or by any other way."
+    ? `A split could now win ${percent(can.best - 1)} at the most, too little to go on. The hole still spins, but this trick needs more. Cleverer ones could go further, down to the mass that is locked in for good.`
     : "All your convoys to spare are down the hole. It is heavier than you found it, and still has spin to give.";
   if (phase === "fall") {
     if (capsule.lost) return "Too late. From here even light, sent the best way, falls in.";
@@ -35,7 +35,7 @@ function story({ phase, playing, last, capsule, over, can, spare, throws, light,
     ? "All of it went in. The hole keeps the mass, but it also took up the turn that the convoy had, and spins faster. That can be had out again."
     : "All of it went in. The hole keeps the mass. It took up the turn that the convoy had as well, but it is no faster for it.";
   if (phase === "told") return {
-    gain: `${praise(last)}. This hole could have given ${percent(can.best)} at the very best.`,
+    gain: `${praise(last)}. The best split of all here would have given ${percent(can.best)}.`,
     loss: "Less came back than went out. Only inside the ergosphere can the hole be made to pay.",
     missed: "Split so far out, both halves of the light went by the hole.",
     by: "Aimed wide, the convoy swings round and comes back by itself. Nothing won, nothing lost.",
@@ -153,7 +153,7 @@ export default define({
       figure: [String(towns), towns === 1 ? "lamp of 100 lit" : "lamps of 100 lit"],
       rows: [
         ["The hole's spin", `${(100 * hole.spin).toFixed(1)}% of the most there can be`],
-        ["The most that it can give back now", percent(can.best)],
+        ["The most that a split can bring back now", percent(can.best)],
         ["Its mass", `${(100 * hole.mass).toFixed(1)}% of what it was`],
         ["Wasted, and locked in for good", `${(100 * now.wasted).toFixed(1)}%`],
         [`Your power, from a hole of ${SUNS} Suns`, power > 0 ? `${big(power * SUNS * YEARS)} years of all that the world uses` : "none yet"],
@@ -162,7 +162,7 @@ export default define({
   },
   notes: [
     ["Why more comes back", "Round a spinning hole space itself is dragged along. In the ergosphere nothing can stand still, and there light can have less than no energy, as counted from far away. One flash of such light falls in. The hole then has less mass than before, and the other flash carries the difference out. Roger Penrose found this way in 1969."],
-    ["What is exact", "The ways of the capsules and of the light are geodesics of Kerr's solution. A capsule turns wholly into two flashes, back to back in its own frame, sent the way that pays best. Then what comes back is ½ + ½√(2/r) of its mc² for a split at r GM/c², whatever the spin: all of it at r = 2, the edge, and never more than 120.7%."],
+    ["What is exact", "The ways of the capsules and of the light are geodesics of Kerr's solution. A capsule turns wholly into two flashes, back to back in its own frame, sent the way that pays best. Then the better one is worth ½ + ½√(2/r) of its mc² for a split at r GM/c², whatever the spin: all of it at r = 2, the edge, and never more than 120.7%. It comes back only if it gets away, and that does depend on the spin. From this hole the best is 118.0%, and below 77% of the most spin there is nothing to win."],
     ["The limit", "No process can shrink the horizon. That locks in at least 1/√2 of the mass, so no more than 29.3% can ever come out, from a hole that spins as fast as can be. This one starts at 99.8%, with 27.1% to give. Each throw also wastes some, and shallow ones waste the most. A player without a fault lights about 80 lamps, unless they find out what a swallowed convoy is good for."],
     ["What is idealised", `Matter that turns into two clean flashes is better engineering than anyone has. A convoy weighs ${100 * SHARE}% of the hole, but its capsules are followed as if they weighed nothing, one like the other, and the hole changes only afterwards. Gravitational waves are left out. A hole that is fed is kept at 99.8% spin at the most, which is about where a real one would stop.`],
   ],

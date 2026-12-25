@@ -191,7 +191,7 @@ export function draw(c, state) {
     const { drawn, wasted } = frame.books.at(-1);
     const lines = [
       frame.towns > LAMPS ? `All ${LAMPS} lamps, and ${frame.towns - LAMPS} over` : `${lamps(frame.towns)} lit`,
-      frame.over === "spent" ? "The hole is spent: it hardly spins any more" : "No convoy left: the hole has had them all",
+      frame.over === "spent" ? "The hole is spent: too little spin for this trick" : "No convoy left: the hole has had them all",
       `${(100 * drawn).toFixed(1)}% of its mass drawn from its spin, ${(100 * wasted).toFixed(1)}% wasted`,
       frame.record ? "Your best so far" : frame.best ? `Your best: ${frame.best}` : "",
     ];

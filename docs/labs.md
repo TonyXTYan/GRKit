@@ -131,10 +131,11 @@ rules, `labs/parts/station-view.js` the pictures.
 
 **How to play.** Drag to aim, let go to throw, press again to split. In the blue circle, the ergosphere, more comes back than was thrown, and the deeper the better. A throw to the right of the *brink* comes back by
 itself. One to the left of it falls in unless it is split, and it gets deeper, so the best throws are those that are lost if nobody acts. The ring round the number closes at the last chance. A lamp stands for a
-thousandth of the hole's first mass. The game ends when the hole is spent or has swallowed three convoys.
+thousandth of the hole's first mass. The game ends when the hole is spent or has swallowed three convoys. Spent is a rule of the game and no law of nature: the
+best split would bring back 103% or less. The hole then still has about 85% of the most spin, and some 12% of its mass could be had by ways that waste less.
 
 **Why it pays.** This is Penrose's process with light. The capsule has energy 1 (its mc², thrown as if from rest far away). It turns wholly into two flashes, back to back and equal in its own frame. With u its
-velocity and n a unit vector across it, they are k₁ = (u + n)/2 and k₂ = (u − n)/2. Far away a flash is worth −k·∂ₜ. The part of ∂ₜ across u has the length √(1 + g_tt) = √(2/r) on the equator, whatever the spin and
+velocity and n a unit vector across it, they are k₁ = (u + n)/2 and k₂ = (u − n)/2. Far away a flash is worth −k·∂ₜ, if it gets there. The part of ∂ₜ across u has the length √(1 + g_tt) = √(2/r) on the equator, whatever the spin and
 whichever way the capsule moves. So with n straight against it
 
     E₁ = ½ (1 + √(2/r)),   E₂ = ½ (1 − √(2/r)).
@@ -142,7 +143,9 @@ whichever way the capsule moves. So with n straight against it
 At r = 2, the edge of the ergosphere, E₁ is all that was thrown. Further in, E₂ < 0 falls into the hole, which then has less mass. At r = 1, the horizon of a hole that spins as fast as can be, E₁ is (1 + √2)/2 = 120.7%.
 
 **Why not always the deepest.** A flash that starts inwards comes back only if it has a turning point ahead, outside the horizon. With b = L₁ − aE₁ that is a root of E₁²r³ + (a²E₁² − L₁²)r + 2b². For a hole at 99.8% of
-the most spin the best is 118.0%, at 90% it is 106.7%, and below 1/√2 = 71% nothing is gained at all, because there light cannot turn round inside the ergosphere. Outside it the weaker flash can get away where the better one does not, and then the game counts what really comes back and what really fell.
+the most spin the best is 118.0%, at 90% it is 105.5%, and below 76.7% nothing is gained at all. That is the best of this one way of splitting. Two rounder numbers
+overstate it: E₁ at the light's own circular orbit would be 106.7% at 90%, and 1/√2 = 71% is the spin at which that orbit comes into the ergosphere. The flash sent back here starts inwards, and it turns only from
+further out than that. Outside the ergosphere the weaker flash can get away where the better one does not, and then the game counts what really comes back and what really fell.
 
 **The limit.** What falls in has E ≥ Ω L, with Ω = a/2r₊ the rate of the horizon. So M_irr = M√((1 + √(1 − a²))/2) never falls, and at most 1 − 1/√2 = 29.3% of a hole's mass can come out. The hole of the game starts at 99.8%, with
 27.1% to give. Shallow splits take the spin and bring little: most of what is lost to the player is not eaten but wasted, as growth of M_irr. The chart shows it.
