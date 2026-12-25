@@ -142,7 +142,7 @@ whichever way the capsule moves. So with n straight against it
 At r = 2, the edge of the ergosphere, E₁ is all that was thrown. Further in, E₂ < 0 falls into the hole, which then has less mass. At r = 1, the horizon of a hole that spins as fast as can be, E₁ is (1 + √2)/2 = 120.7%.
 
 **Why not always the deepest.** A flash that starts inwards comes back only if it has a turning point ahead, outside the horizon. With b = L₁ − aE₁ that is a root of E₁²r³ + (a²E₁² − L₁²)r + 2b². For a hole at 99.8% of
-the most spin the best is 118.0%, at 90% it is 106.7%, and below 1/√2 = 71% nothing is gained at all, because there light cannot turn round inside the ergosphere.
+the most spin the best is 118.0%, at 90% it is 106.7%, and below 1/√2 = 71% nothing is gained at all, because there light cannot turn round inside the ergosphere. Outside it the weaker flash can get away where the better one does not, and then the game counts what really comes back and what really fell.
 
 **The limit.** What falls in has E ≥ Ω L, with Ω = a/2r₊ the rate of the horizon. So M_irr = M√((1 + √(1 − a²))/2) never falls, and at most 1 − 1/√2 = 29.3% of a hole's mass can come out. The hole of the game starts at 99.8%, with
 27.1% to give. Shallow splits take the spin and bring little: most of what is lost to the player is not eaten but wasted, as growth of M_irr. The chart shows it.

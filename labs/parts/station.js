@@ -12,6 +12,7 @@ const SPIN = 0.998;
 const SPENT = 1.03; // a hole that cannot give back more than this at its best is spent
 export const AIMS = [1.9, 3.3]; // the angular momentum that a capsule can be sent off with, in GM/c² of the hole now
 const FIRST = 2.3; // where the aim stands at first: wide of the hole, so that it comes back by itself
+export const HELP = ["none", "light", "full"]; // on the way down, from the least
 export const PACES = { calm: 0.65, usual: 1, quick: 1.4 };
 // seconds
 const [TELL, FEED, CLOSE] = [1.7, 2.2, 1];
@@ -74,6 +75,7 @@ export class Station {
   #fresh() {
     this.hole = { mass: 1, spin: SPIN, locked: gr.station(SPIN).locked };
     this.first = this.hole.locked;
+    this.eased = this.params.help;
     Object.assign(this, {
       l: this.playing ? FIRST : 2.07, power: 0, fed: 0, throws: 0, marks: [], books: [], lamps: new Array(LAMPS).fill(null), smudges: [], last: null, fall: null, light: null,
       over: null, record: false, was: this.hole, best: best.get(this.#kind),
@@ -81,7 +83,11 @@ export class Station {
     this.#book();
     this.#turn("aim");
   }
-  get #kind() { return `${this.params.help} ${this.params.pace}`; }
+  /** A game counts as one with the most help that it has had. */
+  #ease() {
+    if (HELP.indexOf(this.params.help) > HELP.indexOf(this.eased)) this.eased = this.params.help;
+  }
+  get #kind() { return `${this.eased} ${this.params.pace}`; }
   /** The books after each throw: where the first mass of the hole and what it was fed have gone. */
   #book() {
     const { mass, locked } = this.hole;
@@ -107,7 +113,11 @@ export class Station {
   get towns() { return Math.floor(this.power / TOWN + 1e-9); }
   set(params, changed) {
     this.params = params;
-    if (changed.every((k) => k === "help")) return true;
+    if (changed.every((k) => k === "help")) {
+      this.#ease();
+      this.best = best.get(this.#kind);
+      return true;
+    }
     this.t = 0;
     this.#fresh();
     return true;
@@ -152,7 +162,7 @@ export class Station {
     this.fall = fall;
     this.#turn("fall");
   }
-  /** What a split at `r` would do, `r` in the units of the picture; `gets` is whether the better flash gets away. */
+  /** What a split at `r` would do, `r` in the units of the picture; `gets` is whether the better flash gets away. Far out the other can, where it does not. */
   #worth({ spin, mass, l }, r, outwards) {
     const it = gr.split(spin, l, r / mass, outwards);
     return { ...it, gets: it.back > 0.5 };
@@ -174,8 +184,10 @@ export class Station {
       it.at = it.at.map((v) => now + v * quick);
       return it;
     };
-    this.light = { r, phi, t: this.t, back: it.back, one: go(0), two: go(1), best: this.can.best };
-    if (!it.gets) return this.#swallow();
+    // `one` comes back, and `two` falls in, or goes by as well
+    const [one, two] = it.back > 0 && !it.gets ? [1, 0] : [0, 1];
+    this.light = { r, phi, t: this.t, back: it.back, one: go(one), two: go(two) };
+    if (!(it.back > 0)) return this.#swallow();
     this.hole = gr.after(this.hole, SHARE, it);
     const kind = it.back > 1 + 1e-9 ? "gain" : "loss";
     const quality = this.can.best > 1 ? (it.back - 1) / (this.can.best - 1) : 0;
@@ -308,8 +320,12 @@ export class Station {
         const worth = this.#worth(fall, now.r, outwards);
         it.capsule.back = worth.back;
         if (worth.gets && now.r < 3.6) {
-          const way = gr.flash(fall.spin, fall.l, now.r / fall.mass, { outwards, away: RING / fall.mass, rows: 450 });
-          it.capsule.thread = { r: way.r.map((v) => v * fall.mass), phi: way.phi, n: way.n };
+          // most of a frame's work, so it is done no more than 30 times a second
+          if (fall.thread && Math.abs(t - fall.thread.t) < 0.03) it.capsule.thread = fall.thread;
+          else {
+            const way = gr.flash(fall.spin, fall.l, now.r / fall.mass, { outwards, away: RING / fall.mass, rows: 450 });
+            it.capsule.thread = fall.thread = { t, from: now.phi, r: way.r.map((v) => v * fall.mass), phi: way.phi, n: way.n };
+          }
         }
       }
       if (light && phase !== "fall") it.light = { ...light, split: light.t };

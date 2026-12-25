@@ -40,12 +40,22 @@ export function layout({ w, h, room, frame }) {
 const at = (f, r, phi) => [f.x + f.size * r * Math.cos(phi), f.y - f.size * r * Math.sin(phi)];
 const onRail = ({ rail }, l) => rail.from + rail.long * share(l, ...AIMS);
 
-/** A soft light round a point, made of discs, because there can be a hundred. */
-function halo(c, x, y, r, colour) {
+/** Many equal dots in one go, because a browser takes its time over each. */
+function dots(c, points, r, colour) {
+  c.beginPath();
+  for (const [x, y] of points) {
+    c.moveTo(x + r, y);
+    c.arc(x, y, r, 0, 2 * Math.PI);
+  }
+  c.fillStyle = colour;
+  c.fill();
+}
+/** A soft light round points, made of discs. */
+function halo(c, points, r, colour) {
   const was = c.globalAlpha;
   for (const [size, alpha] of [[1, 0.1], [0.6, 0.16], [0.34, 0.3]]) {
     c.globalAlpha = was * alpha;
-    disc(c, x, y, r * size, colour);
+    dots(c, points, r * size, colour);
   }
   c.globalAlpha = was;
 }
@@ -86,25 +96,25 @@ export function draw(c, state) {
   const red = rated(theme, 0);
 
   // a few stars that stand still, so that going in and out can be seen
+  const stars = Array.from({ length: 70 }, (_, i) => at(f, 3.6 + 15 * ((i * 0.754877) % 1), 2 * Math.PI * ((i * 0.56984) % 1)))
+    .filter(([sx, sy]) => sx > 0 && sx < w && sy > 0 && sy < f.rail.y - 26);
   c.globalAlpha = 0.35;
-  for (let i = 0; i < 70; i++) {
-    const [r, a] = [3.6 + 15 * ((i * 0.754877) % 1), 2 * Math.PI * ((i * 0.569840) % 1)];
-    const [sx, sy] = at(f, r, a);
-    if (sx > 0 && sx < w && sy > 0 && sy < f.rail.y - 26) disc(c, sx, sy, i % 5 ? 0.7 : 1.1, theme.grain);
-  }
+  dots(c, stars, 0.8, theme.grain);
   c.globalAlpha = 1;
 
   // where nothing can stand still: dust goes round in it because space does
   const ergo = 2 * shown.mass * size;
   disc(c, x, y, ergo, theme.veil(theme.light ? 0.06 : 0.09));
-  for (const { r, phi, turning } of frame.dust) {
-    const inside = r < 2 * shown.mass;
-    const long = Math.min(turning * 1.5, 0.8);
-    c.globalAlpha = inside ? 0.55 : 0.5 * (1 - share(r, 2, 4));
+  for (const [least, most, alpha, colour, width] of [[0, 2, 0.55, theme.grain, 1.1], [2, 2.6, 0.38, theme.bar, 0.9], [2.6, 3.3, 0.24, theme.bar, 0.9], [3.3, 9, 0.1, theme.bar, 0.9]]) {
     c.beginPath();
-    c.arc(x, y, r * size, -phi, -phi + long);
-    c.strokeStyle = inside ? theme.grain : theme.bar;
-    c.lineWidth = inside ? 1.1 : 0.9;
+    for (const { r, phi, turning } of frame.dust) {
+      if (r < least * shown.mass || r >= most * shown.mass) continue;
+      c.moveTo(x + r * size * Math.cos(phi), y - r * size * Math.sin(phi));
+      c.arc(x, y, r * size, -phi, -phi + Math.min(turning * 1.5, 0.8));
+    }
+    c.globalAlpha = alpha;
+    c.strokeStyle = colour;
+    c.lineWidth = width;
     c.stroke();
   }
   c.globalAlpha = 1;
@@ -112,7 +122,7 @@ export function draw(c, state) {
 
   // the hole, and what fell in and is still seen to go round with it
   const swell = phase === "fed" ? 1 + 0.05 * Math.sin(Math.PI * share(t, since, since + 0.5)) : 1;
-  if (!theme.light) halo(c, x, y, edge * size * 1.35, theme.veil(0.5));
+  if (!theme.light) halo(c, [[x, y]], edge * size * 1.35, theme.veil(0.5));
   disc(c, x, y, edge * size * swell, NIGHT.black, theme.light ? NIGHT.black : theme.bar, 1.4);
   for (const it of frame.smudges) {
     c.globalAlpha = 0.9 * (1 - share(t, it.t, it.t + 20));
@@ -129,15 +139,19 @@ export function draw(c, state) {
   if (round < 1.5 * Math.hypot(w, h)) {
     disc(c, x, y, round, null, theme.line, 1);
     const big = Math.max(size * 0.13, 1.6);
+    const [dark, steady] = [[], []];
     frame.lamps.forEach((lit, i) => {
       const [lx, ly] = at(f, RING, (2 * Math.PI * i) / LAMPS);
       if (lx < -20 || lx > w + 20 || ly < -20 || ly > h + 20) return;
-      const on = lit !== null && t >= lit;
-      if (!on) return disc(c, lx, ly, big * 0.62, theme.trough);
+      if (lit === null || t < lit) return dark.push([lx, ly]);
       const fresh = 1 - share(t, lit, lit + 0.7);
-      halo(c, lx, ly, big * (3.4 + 6 * fresh), lamp(theme));
+      if (!fresh) return steady.push([lx, ly]);
+      halo(c, [[lx, ly]], big * (3.4 + 6 * fresh), lamp(theme));
       disc(c, lx, ly, big * (1 + 0.5 * fresh), lamp(theme));
     });
+    dots(c, dark, big * 0.62, theme.trough);
+    halo(c, steady, big * 3.4, lamp(theme));
+    dots(c, steady, big, lamp(theme));
   }
   const [px, py] = at(f, RING, DOWN);
   if (phase === "aim" || phase === "over") {
@@ -282,7 +296,7 @@ function falling(c, { frame, theme, hands }, f, { small, red }) {
     if (phase === "fed") {
       c.globalAlpha = 1 - share(t, frame.since, frame.since + 0.8);
       const [x, y] = at(f, capsule.r, DOWN + capsule.phi);
-      halo(c, x, y, 16, red);
+      halo(c, [[x, y]], 16, red);
       disc(c, x, y, 3.5, red);
       c.globalAlpha = 1;
     }
@@ -299,13 +313,13 @@ function falling(c, { frame, theme, hands }, f, { small, red }) {
   if (thread && frame.help !== "none") {
     // where the light would go, from here and now
     const line = [];
-    for (let i = 0; i < thread.n; i++) line.push(at(f, thread.r[i], DOWN + capsule.phi + thread.phi[i]));
+    for (let i = 0; i < thread.n; i++) line.push(at(f, thread.r[i], DOWN + thread.from + thread.phi[i]));
     c.globalAlpha = capsule.back > 1 ? 0.8 : 0.4 * (1 - share(capsule.r, 2.6, 3.6));
     polyline(c, line, colour, 1.3);
     c.globalAlpha = 1;
   }
   const [x, y] = at(f, capsule.r, DOWN + capsule.phi);
-  halo(c, x, y, small ? 17 : 22, colour);
+  halo(c, [[x, y]], small ? 17 : 22, colour);
   disc(c, x, y, small ? 4.5 : 5.5, capsule.lost ? red : theme.strong);
   const deep = capsule.r < 3.4;
   if (!deep) return;
@@ -326,7 +340,7 @@ function falling(c, { frame, theme, hands }, f, { small, red }) {
     c.stroke();
   }
   words(c, said, f.x, f.y + (capsule.lost ? 6 : 2), { size: capsule.lost ? 0.7 * big : big, colour: capsule.lost ? rated(ink, 0) : capsule.back > 1 ? ink.apart[0] : ink.ink, weight: "500" });
-  if (!capsule.lost) words(c, "if split now", f.x, f.y + 20, { size: 12, colour: ink.soft });
+  if (!capsule.lost) words(c, "if split", f.x, f.y + 20, { size: 12, colour: ink.soft });
   if (hands && playing && throws <= 2 && !capsule.lost) words(c, "Press to split it", f.x, f.rail.y, { size: small ? 16 : 18, colour: theme.strong });
 }
 
@@ -339,7 +353,7 @@ function shining(c, { frame, theme }, f, { small, red }) {
   if (s < 1) {
     c.globalAlpha = 1 - s;
     disc(c, x, y, 6 + 70 * smooth(s), null, theme.strong, 3 * (1 - s) + 0.6);
-    halo(c, x, y, 46 * (1 - s) + 6, theme.strong);
+    halo(c, [[x, y]], 46 * (1 - s) + 6, theme.strong);
     c.globalAlpha = 1;
   }
   const { one, two } = light;
@@ -362,7 +376,7 @@ function shining(c, { frame, theme }, f, { small, red }) {
   trail(c, f, one, now, { from: rowAt(one, t - 0.35), turn, colour, width: small ? 3 : 4 });
   if (phase === "light") {
     const [lx, ly] = at(f, now.r, turn + now.phi);
-    halo(c, lx, ly, small ? 20 : 28, colour);
+    halo(c, [[lx, ly]], small ? 20 : 28, colour);
     disc(c, lx, ly, small ? 4 : 5, theme.strong);
   }
   c.globalAlpha = 1;

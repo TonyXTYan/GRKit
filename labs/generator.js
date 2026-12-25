@@ -107,10 +107,10 @@ export default define({
   tab: "Energy generator",
   kind: "games",
   line: "Split a capsule at the last moment, and a spinning hole gives back more than you threw.",
-  thumb: { from: 1.2, to: 13.2, seconds: 12, fade: 0.5 },
+  thumb: { from: 1.4, to: 10.4, seconds: 9, fade: 0.5 },
   backends: ["js"],
   params: {
-    help: choice("Help on the way down", [["full", "The brink and the last chance"], ["light", "Only where the light would go"], ["none", "None"]], "full", { look: true, note: "Your best is kept for each of these." }),
+    help: choice("Help on the way down", [["full", "The brink and the last chance"], ["light", "Only where the light would go"], ["none", "None"]], "full", { note: "Your best is kept for each of these." }),
     pace: choice("Pace", Object.keys(PACES).map((k) => [k, { calm: "Calm", usual: "Usual", quick: "Quick" }[k]]), "usual"),
   },
   clock: { unit: "s", pace: () => 1, step: 0.5, hold: false },

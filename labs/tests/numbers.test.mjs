@@ -6,7 +6,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./page.mjs";
 import { demos, find } from "../all.js";
+import { Recorder, themes } from "../kit/draw.js";
+import * as gr from "../kit/gr.js";
 import { Run } from "../kit/run.js";
+import { Station } from "../parts/station.js";
 
 const DEGREE = Math.PI / 180;
 const start = (name, params = {}, t = 0) => {
@@ -456,6 +459,39 @@ test("generator: a hole fed when it is tired spins faster, and one that is playe
   assert.ok(Math.abs(plain.towns - 79) <= 1 && plain.throws === 16, JSON.stringify(plain));
   const fed = game(true);
   assert.ok(fed.towns >= 100 && fed.spins.length === 2 && fed.spins.every((v) => v > 0), JSON.stringify(fed));
+});
+
+test("generator: far out the weaker flash can get away where the better one falls in, and the hole gets only what fell", () => {
+  const it = new Station({ help: "full", pace: "usual" });
+  it.begin();
+  it.hole = { mass: 1, spin: 0.9, locked: gr.station(0.9).locked }; // as after a few throws
+  it.aim(1.9);
+  it.throw();
+  const { at, r } = it.fall;
+  it.advance(at[r.findIndex((v) => v < 3)]);
+  const now = it.frame().capsule.r;
+  it.cut();
+  const { light, last, hole } = it.frame();
+  near(light.back, (1 - Math.sqrt(2 / now)) / 2, 1e-9, "the weaker one comes back");
+  assert.deepEqual([last.kind, it.fed, light.one.end, light.two.end], ["loss", 0, "away", "swallowed"]);
+  near(hole.mass, 1 + 0.05 * (1 - light.back), 1e-12, "the hole's mass");
+});
+
+test("generator: help can be changed in the middle of a throw, and the best goes by the most that a game has had", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.set({ help: "none" });
+  assert.equal(run.frame.help, "none");
+  run.act("throw");
+  run.advance(1.5);
+  const drawn = (help) => {
+    run.set({ help });
+    const c = new Recorder("x");
+    run.demo.pictures.stage.still(c, { frame: run.frame, params: run.params, t: run.t, w: 600, h: 400, theme: themes.dark, keep: {}, room: 0, ratio: 1 });
+    return c.svg(600, 400).length;
+  };
+  assert.ok(drawn("none") < drawn("light"), "the light's way is drawn only with help");
+  assert.ok(run.t > 1.4, "and the game goes on");
 });
 
 test("every lab has notes, a line and a still of its own", () => {
