@@ -21,6 +21,6 @@ node "$here/check.mjs"
 "$TEXCAST/tools/texcast" -m slides -S -A mov,width=1280,fps=30,hold=0 -o "$work/build" "$here/intro.tex"
 cp "$work/build/intro.pdf" "$work/build/intro.html" "$out/"
 ground="drawbox=y=ih-2:h=2:color=0x07080c:t=fill"      # the filmed page shows a light line under the slide, and the film has no edge on ours
-ffmpeg -hide_banner -loglevel error -y -i "$work/build/intro.mov" -an -vf "$ground" -c:v libx264 -preset veryslow -crf 27 -tune animation -refs 4 -level 4.0 -pix_fmt yuv420p -movflags +faststart "$out/intro.mp4"
+ffmpeg -hide_banner -loglevel error -y -i "$work/build/intro.mov" -an -vf "$ground" -c:v libx264 -preset veryslow -crf 28 -tune animation -refs 4 -level 4.0 -pix_fmt yuv420p -movflags +faststart "$out/intro.mp4"
 ffmpeg -hide_banner -loglevel error -y -i "$work/build/intro.mov" -vf "$ground" -frames:v 1 -q:v 3 "$out/intro.jpg"
 ls -l "$out"

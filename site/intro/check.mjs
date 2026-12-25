@@ -1,7 +1,7 @@
 // What the intro's picture claims, worked out a second way: node site/intro/check.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { T, G, UP, LAND, HANG, applePlace, profile, slope, step, point, PATH, DS, MEET, NEAR, FAR, TUNNEL, ROUND, THROAT, HOLE, bore } = createRequire(import.meta.url)("./apple.js");
+const { T, G, UP, LAND, HANG, applePlace, profile, slope, step, point, PATH, DS, MEET, NEAR, FAR, TUNNEL, ROUND, on, THROUGH, through, EACH, SIZE, THROAT, HOLE, bore } = createRequire(import.meta.url)("./apple.js");
 const { sin, cos, PI, hypot, abs, sqrt } = Math;
 
 const at = ([th, ph]) => point(th, ph);
@@ -41,8 +41,16 @@ for (const over of [[0, NEAR, 0, FAR], [NEAR, PI, FAR, PI]]) {     // and the tw
   round = Math.min(round, s);
 }
 assert.ok(TUNNEL.length < 0.87 * round, `through: ${TUNNEL.length}, round: ${round}`);
-const drawn = (ROUND.length - 1) * DS;           // the way that the white dot takes
-assert.ok(far(at(ROUND.at(-1)), at([FAR, PI])) < 0.02 && abs(drawn - round) < 0.03, `the dot goes ${drawn}, the shortest is ${round}`);
+//    The ant outside takes a geodesic from where it stands to the far mouth. Both go equally far, so equally fast: the first is out by then, and they
+//    stand head to head. The first one's way is measured along its points, not along the tunnel's curve.
+const outside = (ROUND.length - 1) * DS, turning = ROUND.map(([th, , psi]) => profile(th)[0] * sin(psi));
+assert.ok(turning.every((c) => abs(c - turning[0]) < 1e-6) && far(at(ROUND.at(-1)), at([FAR, PI])) < 0.01, "a geodesic, to the far mouth");
+assert.ok(THROUGH.length < 0.7 * outside && THROUGH.length < 0.95 * round, `through ${THROUGH.length}, outside ${outside}`);
+let gone = 0;
+for (let i = 1; i <= 4000; i++) gone += far(through((EACH * i) / 4000).p, through((EACH * (i - 1)) / 4000).p);
+assert.ok(abs(gone - EACH) < 0.01, `the first ant goes ${gone} while the other goes ${EACH}`);
+const meeting = on(ROUND, EACH), apart = far(through(EACH).p, point(meeting.th, meeting.ph));
+assert.ok(abs(apart - SIZE) < 0.02 && EACH > THROUGH.length + HOLE, `they stop ${apart} apart, outside`);
 
 // 4. The tunnel is as wide as Ellis's: r(l)^2 = b^2 + (k l)^2, narrowest in its middle and as wide as the hole at both ends.
 assert.ok(abs(bore(0) - HOLE) < 1e-9 && abs(bore(TUNNEL.length) - HOLE) < 1e-9 && abs(bore(TUNNEL.length / 2) - THROAT) < 1e-9);
@@ -57,4 +65,4 @@ for (const i of [1, 2, 3]) assert.ok(abs(gaps[i] / gaps[0] - (2 * i + 1)) < 1e-6
 assert.ok(UP < sqrt(2 * G * (LAND - HANG[1])), "and it bounces less high than it fell");
 
 console.log(`The ants walk ${(PATH.length * DS).toFixed(2)} radii along geodesics (Clairaut's constant to ${drift.toExponential(0)}), from ${gap[0].toFixed(2)} apart to 0, and meet ${(MEET * 180 / PI).toFixed(0)}° from the stem.`);
-console.log(`Through the apple: ${TUNNEL.length.toFixed(2)} radii. The shortest way round: ${round.toFixed(2)}.`);
+console.log(`Through the apple: ${THROUGH.length.toFixed(2)} radii. Round it, for the other ant: ${outside.toFixed(2)}. The shortest way round between the mouths: ${round.toFixed(2)}.`);

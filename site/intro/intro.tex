@@ -5,13 +5,14 @@
 \documentclass[aspectratio=169]{beamer}
 \usepackage[short]{texcast}
 \begin{document}
-\begin{tcslide}[name=intro,steps=6,layout=plain,transition=none,dark=keep]{}
+\begin{tcslide}[name=intro,steps=7,layout=plain,transition=none,dark=keep]{}
   \Component[in=page,width=160,height=90,script=apple.js,
     params={t=0},
-    at={2}{t=1.4,duration=1.4,ease=linear},    % lines draw a head, and an apple above it
-    at={3}{t=3,duration=1.6,ease=linear},      % it falls, and we go in on its outline
-    at={4}{t=4.35,duration=1.35,ease=linear},  % which sweeps round into a surface, for two ants
-    at={5}{t=6.25,duration=1.9,ease=linear},   % side by side and parallel, they walk straight on, and meet
-    at={6}{t=10,duration=3.75,ease=linear}]{apple}  % through, sooner than round; and there it began
+    at={2}{t=1.4,duration=1.4,ease=linear},      % lines draw a head, and an apple above it
+    at={3}{t=3,duration=1.6,ease=linear},        % it falls, and we go in on its outline
+    at={4}{t=4.6,duration=1.6,ease=linear},      % which sweeps round into a surface, for two ants
+    at={5}{t=7.3,duration=2.7,ease=linear},      % side by side and parallel, they walk straight on, and meet
+    at={6}{t=13.7,duration=6.4,ease=linear},   % one goes through and one goes round, and they meet again
+    at={7}{t=16.6,duration=2.9,ease=linear}]{apple}  % the name; and there it began
 \end{tcslide}
 \end{document}
