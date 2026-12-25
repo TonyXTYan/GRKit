@@ -455,12 +455,13 @@ pub extern "C" fn gr_merger_way() -> usize {
             .collect::<Vec<_>>()
     })
 }
-/// What a shader needs of an eye: its time and place, its axes, its four lowered axes, tan of half its view, then of the binary both masses, both spins
-/// over mass, both radii of capture, the same three of the remnant, and when the one turns into the other: 37 numbers.
+/// What a shader needs of an eye: its time and place, its axes, its four lowered axes, then of the binary both masses, both spins
+/// over mass, both radii of capture, the same three of the remnant, and when the one turns into the other: 36 numbers. `far` is how
+/// far it hovers from the middle.
 #[no_mangle]
-pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64) -> usize {
+pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64, far: f64) -> usize {
     kept(|c| {
-        let (eye, m) = (merger::eye(c, t, tilt, turn), &c.model);
+        let (eye, m) = (merger::eye(c, t, tilt, turn, far), &c.model);
         let (one, two) = (c.catches(BLEND[0]), c.catches(BLEND[1]));
         [eye.t]
             .into_iter()
@@ -468,7 +469,6 @@ pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64) -> usize {
             .chain(eye.axes.concat())
             .chain(eye.lower.concat())
             .chain([
-                merger::HALF,
                 m.m1,
                 m.m2,
                 m.chi1 * m.m1,
@@ -484,12 +484,21 @@ pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64) -> usize {
             .collect::<Vec<_>>()
     })
 }
-/// Where each ray of a picture came from: a direction, or three zeros for a hole.
+/// Where each ray of a picture came from: a direction, or three zeros for a hole. `half` is tan of half of what the picture's lesser side shows.
 #[no_mangle]
-pub extern "C" fn gr_merger_rays(t: f64, tilt: f64, turn: f64, w: u32, h: u32, fine: f64) -> usize {
+pub extern "C" fn gr_merger_rays(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
     kept(|c| {
-        let eye = merger::eye(c, t, tilt, turn);
-        merger::look(c, &eye, w as usize, h as usize, fine)
+        let eye = merger::eye(c, t, tilt, turn, far);
+        merger::look(c, &eye, w as usize, h as usize, half, fine)
             .into_iter()
             .flat_map(|it| match it {
                 Came::Sky(d) => d,
@@ -500,11 +509,20 @@ pub extern "C" fn gr_merger_rays(t: f64, tilt: f64, turn: f64, w: u32, h: u32, f
 }
 /// The same as a picture: `w × h` pixels RGBA at [`gr_pixels`]. Gives 1, or 0 without a binary.
 #[no_mangle]
-pub extern "C" fn gr_merger_look(t: f64, tilt: f64, turn: f64, w: u32, h: u32, fine: f64) -> usize {
+pub extern "C" fn gr_merger_look(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
     MERGER.with_borrow(|k| {
         let Some((_, c)) = k else { return 0 };
-        let eye = merger::eye(c, t, tilt, turn);
-        let rays = merger::look(c, &eye, w as usize, h as usize, fine);
+        let eye = merger::eye(c, t, tilt, turn, far);
+        let rays = merger::look(c, &eye, w as usize, h as usize, half, fine);
         PALETTE.with(|p| {
             let p = p.get_or_init(Palette::default);
             PIXELS.with_borrow_mut(|px| {

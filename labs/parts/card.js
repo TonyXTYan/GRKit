@@ -5,12 +5,12 @@
 import * as gr from "../kit/gr.js";
 import { VERTEX, program } from "./lens-view.js";
 
-const CLOUDS = [1024, 512]; // pixels of the map of the sky
-const SLICE = 32; // rows of it that are worked out at once
-const STARS = 128; // stars in a row of their texture
-const HEAT = { from: 100, to: 1e6, n: 1024 }; // K, for the table of blackbodies
-const MOVING = 14; // milliseconds that a picture may take while things move
-const RESTING = 25; // and a strip of one that stands still
+export const CLOUDS = [1024, 512]; // pixels of the map of the sky
+export const SLICE = 32; // rows of it that are worked out at once
+export const STARS = 128; // stars in a row of their texture
+export const HEAT = { from: 100, to: 1e6, n: 1024 }; // K, for the table of blackbodies
+export const MOVING = 14; // milliseconds that a picture may take while things move
+export const RESTING = 25; // and a strip of one that stands still
 const SETTLED = 150; // milliseconds without a change after which it counts as standing still
 
 /** GLSL for the light of the sky from a direction, its frequency changed by `g`. It needs the four samplers of SAMPLERS. */
@@ -209,7 +209,7 @@ class Card {
   }
 }
 /** Rows of the map of clouds, four numbers a pixel. */
-function clouds(row, rows) {
+export function clouds(row, rows) {
   const three = gr.clouds(...CLOUDS, row, rows);
   const four = new Float32Array((4 * three.length) / 3);
   for (let i = 0, j = 0; i < three.length; i += 3, j += 4) four.set([three[i], three[i + 1], three[i + 2], 1], j);
@@ -247,11 +247,12 @@ function sorted(list) {
  * The windows of a `kind`, `{ x, y, w, h }` in points and whatever else it asks for, of the scene `what`, in the best quality that this device has,
  * as an image for all of the picture. Null where the lab has to use GRKit's own pixels, and undefined where it has to for a moment only.
  * A slow card draws fewer pixels while things move. Once nothing has moved for a moment, it works out every pixel of the screen, a strip at a time:
- * `state.again` asks for the picture to be drawn once more, and `state.keep` holds what is there so far.
+ * `state.again` asks for the picture to be drawn once more, and `state.keep` holds what is there so far. `other` draws in place of WebGL 2 if it is given,
+ * with the same `ready`, `draw`, `finer` and `whole` as a Card.
  */
-export function drawn(kind, state, windows, what) {
+export function drawn(kind, state, windows, what, other = null) {
   if (state.still || typeof document === "undefined" || !hasCard()) return null;
-  const card = Card.get(kind);
+  const card = other ?? Card.get(kind);
   if (!card) return null;
   const { keep, again, w, h } = state;
   if (!card.ready()) {

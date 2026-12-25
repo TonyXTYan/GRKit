@@ -145,19 +145,20 @@ export function mergerWay() {
   const all = out(x.gr_merger_way());
   return { from: all[0], step: all[1], rows: all.subarray(2) };
 }
-/** An eye at the moment `t` of the signal, and the binary, as a shader needs them. */
-export function mergerScene(t, tilt, turn) {
-  const n = out(x.gr_merger_scene(t, tilt, turn));
+/** An eye at the moment `t` of the signal, `far` from the middle, and the binary, as a shader needs them. */
+export function mergerScene({ t, tilt, turn, far }) {
+  const n = out(x.gr_merger_scene(t, tilt, turn, far));
   const three = (k) => [n[k], n[k + 1], n[k + 2]];
-  const [half, m1, m2, a1, a2, edge1, edge2, m, a, edge, from, to] = n.slice(25);
-  return { t: n[0], at: three(1), ahead: three(4), right: three(7), up: three(10), lower: [13, 16, 19, 22].map(three), half, m: [m1, m2], a: [a1, a2], edge: [edge1, edge2], left: [m, a, edge], blend: [from, to] };
+  const [m1, m2, a1, a2, edge1, edge2, m, a, edge, from, to] = n.slice(25);
+  return { t: n[0], at: three(1), ahead: three(4), right: three(7), up: three(10), lower: [13, 16, 19, 22].map(three), m: [m1, m2], a: [a1, a2], edge: [edge1, edge2], left: [m, a, edge], blend: [from, to] };
 }
-/** The picture that such an eye sees, and where each ray of it came from: three numbers each, zeros for a hole. */
-export function mergerLook(t, tilt, turn, w, h, fine = 0.15) {
-  x.gr_merger_look(t, tilt, turn, w, h, fine);
+/** The picture that such an eye sees, and where each ray of it came from: three numbers each, zeros for a hole. `half` is tan of half of what the lesser
+ *  side shows, and `fine` the steps of a ray as a share of the distance to the nearer hole. */
+export function mergerLook({ t, tilt, turn, far, half }, w, h, fine = 0.15) {
+  x.gr_merger_look(t, tilt, turn, far, half, w, h, fine);
   return new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * w * h).slice();
 }
-export const mergerRays = (t, tilt, turn, w, h, fine) => out(x.gr_merger_rays(t, tilt, turn, w, h, fine));
+export const mergerRays = ({ t, tilt, turn, far, half }, w, h, fine) => out(x.gr_merger_rays(t, tilt, turn, far, half, w, h, fine));
 /** A run of numerical relativity laid over the signal: what it was made for, the mismatch, and its strain times distance. */
 export const RUNS = ["SXS:BBH:0180", "SXS:BBH:0305"];
 export function simulated(which, tilt = 0, turn = 0) {

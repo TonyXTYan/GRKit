@@ -1,12 +1,10 @@
 //! Two black holes that merge, for the lab: `grkit-methods`' [`Coalescence`], what of its signal reaches an observer, and pictures of it.
 
-use grkit_methods::coalescence::{Came, Coalescence, Eye};
+use grkit_methods::coalescence::{Came, Coalescence, Eye, FARTHEST};
 use std::f64::consts::PI;
 
-/// How far the eye is from the middle, in units of the total mass, and tan of half the lesser side of its view.
-pub const EYE: f64 = 40.0;
-/// See [`EYE`].
-pub const HALF: f64 = 0.34;
+/// From where to where the eye may hover, in units of the total mass from the middle: further in there is no room beside the holes as they begin.
+pub const REACH: [f64; 2] = [20.0, FARTHEST];
 /// How long after the peak a lab goes on.
 pub const AFTER: f64 = 90.0;
 /// Steps of a ray, as a share of the distance to the nearer hole.
@@ -152,13 +150,14 @@ pub fn redshift(mpc: f64) -> f64 {
     0.5 * (low + high)
 }
 
-/// The eye for the moment `t` of the signal.
-pub fn eye(c: &Coalescence, t: f64, tilt: f64, turn: f64) -> Eye {
-    c.eye(EYE, tilt, turn, Coalescence::arrives(t, EYE))
+/// The eye for the moment `t` of the signal, hovering `far` from the middle, or as near to that as [`REACH`] has it.
+pub fn eye(c: &Coalescence, t: f64, tilt: f64, turn: f64, far: f64) -> Eye {
+    let far = far.clamp(REACH[0], REACH[1]);
+    c.eye(far, tilt, turn, Coalescence::arrives(t, far))
 }
-/// What each pixel of a picture `w` by `h` ends on, row by row from the top. The lesser side is `2 HALF` wide at the distance 1.
-pub fn look(c: &Coalescence, eye: &Eye, w: usize, h: usize, fine: f64) -> Vec<Came> {
-    let by = 2.0 * HALF / w.min(h) as f64;
+/// What each pixel of a picture `w` by `h` ends on, row by row from the top. The lesser side is `2 half` wide at the distance 1.
+pub fn look(c: &Coalescence, eye: &Eye, w: usize, h: usize, half: f64, fine: f64) -> Vec<Came> {
+    let by = 2.0 * half / w.min(h) as f64;
     (0..w * h)
         .map(|i| {
             let x = by * ((i % w) as f64 + 0.5 - 0.5 * w as f64);

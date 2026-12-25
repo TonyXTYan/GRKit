@@ -37,8 +37,13 @@ pub const BLEND: [f64; 2] = [0.0, 30.0];
 pub const MARGIN: f64 = 1.08;
 /// Beyond this distance a ray has left, M.
 pub const SKY: f64 = 150.0;
-/// A ray that has been under way for longer is taken as captured, M.
-pub const OLDEST: f64 = 300.0;
+/// A ray that has been under way for longer than the eye's distance and this is taken as captured, M.
+pub const OLDEST: f64 = 260.0;
+/// And so is one that has been for longer than the eye's distance and this, and is then within twice the radius of capture, M: it has gone round a hole
+/// several times, and does not come away any more.
+pub const HANGS: f64 = 60.0;
+/// How far an eye may be from the middle so that all of its light's way is known, M.
+pub const FARTHEST: f64 = 120.0;
 
 type V3 = [f64; 3];
 fn dot(a: &V3, b: &V3) -> f64 {
@@ -88,15 +93,15 @@ fn step<T: Real>(u: T) -> T {
 }
 
 impl Coalescence {
-    /// `orbits` rounds before the peak of the signal, and `after` M after it, with 300 M more before for the light that is still on
-    /// its way. `ratio` = m₁/m₂ ≥ 1. `None` where [`PhenomD`] does not hold.
+    /// `orbits` rounds before the peak of the signal, and `after` M after it, with 400 M more before for the light that is still on
+    /// its way to an eye as far off as [`FARTHEST`]. `ratio` = m₁/m₂ ≥ 1. `None` where [`PhenomD`] does not hold.
     pub fn new(ratio: f64, chi1: f64, chi2: f64, orbits: f64, after: f64) -> Option<Coalescence> {
         let model = PhenomD::new(ratio, chi1, chi2)?;
         let start = model.signal(orbits, after).from;
         let mut more = 2.0;
         let signal = loop {
             let s = model.signal(orbits + more, after);
-            if s.from <= start - OLDEST - 20.0 {
+            if s.from <= start - OLDEST - FARTHEST - 20.0 {
                 break s;
             }
             more *= 1.5;
@@ -411,6 +416,7 @@ impl Coalescence {
         });
         let mut t = eye.t;
         let mut two = self.two(t);
+        let far = libm::sqrt(dot(&x, &x));
         for _ in 0..4000 {
             let near = |k: usize| {
                 let d = [x[0] - two.at[k][0], x[1] - two.at[k][1], x[2]];
@@ -419,9 +425,8 @@ impl Coalescence {
             let (da, db) = (near(0), near(1));
             let [ca, cb] = self.catches(t);
             let age = eye.t - t;
-            // a ray that has hung about close to a hole for long does not come away any more
-            let k = if age > 80.0 { 2.0 } else { 1.0 };
-            if da < k * ca || db < k * cb || age > OLDEST {
+            let k = if age > far + HANGS { 2.0 } else { 1.0 };
+            if da < k * ca || db < k * cb || age > far + OLDEST {
                 return Came::Hole;
             }
             let (d1, k1, _) = flow(&two, &x, &p);

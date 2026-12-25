@@ -7,13 +7,13 @@ import { fileURLToPath } from "node:url";
 import * as gr from "../kit/gr.js";
 import { stock } from "../parts/card.js";
 import { VERTEX } from "../parts/lens-view.js";
-import { FINE, fragment, uniforms, wayOf } from "../parts/merger-view.js";
+import { STEPS, fragment, uniforms, wayOf } from "../parts/merger-view.js";
 
 await gr.load();
 const [W, H] = [96, 64];
 const pairs = [{ ratio: 1, chi: [0, 0], rounds: 8 }, { ratio: 35.6 / 30.6, chi: [0, 0], rounds: 8 }, { ratio: 4, chi: [0.8, -0.5], rounds: 8 }, { ratio: 10, chi: [-0.7, 0.85], rounds: 8 }];
 const times = [["start", 0], ["9 M before", -9], ["at the peak", 0], ["15 M after", 15], ["60 M after", 60]];
-const cases = pairs.flatMap((binary) => times.map(([when, t], k) => ({ binary, when, t: k ? t : gr.merger(binary).start, tilt: [1.2, 0.4, 1.5, 0.9, 1.35][k], turn: 0.7 * k })));
+const cases = pairs.flatMap((binary) => times.map(([when, t], k) => ({ binary, when, t: k ? t : gr.merger(binary).start, tilt: [1.2, 0.4, 1.5, 0.9, 1.35][k], turn: 0.7 * k, far: 40, half: 0.34, fine: STEPS.usual })));
 const packed = ({ w, h, parts, data }) => ({ w, h, parts, data: Buffer.from(data.buffer).toString("base64") });
 const textures = Object.fromEntries(Object.entries(stock()).map(([name, it]) => [name, packed(it)]));
 
@@ -37,8 +37,8 @@ for (const binary of pairs) {
   if (binary === pairs[0]) console.error(said.stderr.toString().trim());
   const all = new Float32Array(said.stdout.buffer.slice(said.stdout.byteOffset, said.stdout.byteOffset + said.stdout.length));
   here.forEach((c, k) => {
-    const own = gr.mergerRays(c.t, c.tilt, c.turn, W, H, FINE / 3);
-    const pixels = gr.mergerLook(c.t, c.tilt, c.turn, W, H, FINE / 3);
+    const own = gr.mergerRays(c, W, H, STEPS.usual / 3);
+    const pixels = gr.mergerLook(c, W, H, STEPS.usual / 3);
     const [turns, paints] = [[], []];
     let other = 0;
     for (let j = 0; j < H; j++) {
