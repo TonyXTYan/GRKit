@@ -74,6 +74,11 @@ class Passing {
     const all = which(p);
     if (!this.heard) {
       this.heard = Object.fromEntries(all.map((k) => [k, gr.hear(k, { worse: (this.spec.event && GW170814.worse[k]) || 1, seed: p.noise === "on" ? p.sample : 0 })]));
+      // the pitch at which the wave is strongest
+      const s = gr.spectrumOf();
+      let k = 0;
+      for (let i = 2; i < s.length; i += 2) if (s[i + 1] > s[k + 1]) k = i;
+      this.pitch = s[k];
       this.fresh = true;
     }
     const [from, to] = [wave.from - EARTH * 1.1, wave.to + EARTH * 1.1];
@@ -86,7 +91,7 @@ class Passing {
     }
     const finer = !this.found && t > PASSED;
     this.fresh = false;
-    return { t, now, from, to, wave, drawing: this.drawing, spec: this.spec, all, heard: this.heard, found: t > PASSED ? this.found : null, finer };
+    return { t, now, from, to, wave, drawing: this.drawing, spec: this.spec, all, heard: this.heard, pitch: this.pitch, found: t > PASSED ? this.found : null, finer };
   }
 }
 const PASSED = 0.8; // of the run: by then the wave is through, and what is left is for the question of where it came from
@@ -114,13 +119,13 @@ const suns = (v) => `${two(v)} ${v === 1 ? "Sun" : "Suns"}`;
 const hertz = (f) => (f >= 0.995 ? `${two(f)} Hz` : `${two(1000 * f)} mHz`);
 const verdict = (e) => (e.ratio < 0.3 ? "nothing" : e.ratio < 4 ? "lost in the noise" : e.ratio < HEARD ? "a hint" : "heard");
 
-function story({ t, wave, all, heard, found, finer, spec: it }, p) {
+function story({ t, wave, all, heard, pitch, found, finer, spec: it }, p) {
   if (!wave) return "This line is too short to make a wave.";
   const loud = all.filter((k) => heard[k].ratio >= HEARD);
   const names = (list) => list.map((k) => gr.EARS[k]).join(list.length > 2 ? ", " : " and ");
   if (t < 0.02) return it.event ? "A real one: two black holes that merged, heard on 14 August 2017." : "A hypothetical source: two masses that follow your line and its mirror image. Nothing known could move them so.";
   if (t <= PASSED) {
-    if (wave.to - wave.from > 10 * EARTH) return "The wave is longer than the Earth, so all of it is stretched and squeezed at once.";
+    if (pitch * 4 * EARTH < 1) return "The wave is more than twice as long as the Earth is wide, so all of it is stretched and squeezed at once.";
     return "The wave goes through the Earth at the speed of light. Each detector gets it at a moment of its own.";
   }
   if (!loud.length) {

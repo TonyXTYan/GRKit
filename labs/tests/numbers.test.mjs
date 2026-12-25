@@ -729,6 +729,21 @@ test("message: one line is for LIGO or for LISA, as it goes fast or slowly", () 
   near(slow.frame.wave.size / fast.frame.wave.size / (4000 / 0.15), 1, 1e-6);
 });
 
+test("message: only a wave longer than the Earth is said to squeeze all of it at once", () => {
+  const { presets } = find("message");
+  const says = (params) => told(start("message", params, 0.5)).story;
+  for (const name of ["For LIGO", "SOS", "GW170814"]) assert.match(says(presets[name]), /at the speed of light/, name);
+  assert.match(says(presets["The same line, for LISA"]), /at once/);
+  // seven rounds make fourteen waves: 25 000 km long, which is twice the Earth, at 14 / 1.19 s
+  const run = drawnRound({ lasts: 1.1 });
+  run.seek(0.5);
+  assert.match(told(run).story, /at the speed of light/);
+  near(run.frame.pitch, 14 / 1.1, 0.6);
+  run.set({ lasts: 1.3 });
+  run.seek(0.5);
+  assert.match(told(run).story, /at once/);
+});
+
 test("message: GW170814 is heard, and found, as it was", () => {
   const heardAll = (preset) => {
     const run = start("message", find("message").presets[preset], 1);
