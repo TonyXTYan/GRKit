@@ -33,12 +33,14 @@ jobs:
         run: labs/tools/build_site.sh "$RUNNER_TEMP/site"
       - name: What the labs say, against sums done another way, and what their pages do
         run: node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
-      - name: The lens's shader against the closed form
+      - name: The shaders, in single precision, against GRKit in double
         run: |
           sudo apt-get install -y -q libegl1 libgles2 libgl1-mesa-dri > /dev/null
           python3 -m venv "$RUNNER_TEMP/gl" && . "$RUNNER_TEMP/gl/bin/activate"
           pip install -q moderngl==5.13.0 numpy
-          node labs/tools/check_shader.mjs
+          node labs/tools/check_shader.mjs & lens=$!
+          node labs/tools/check_trip_shader.mjs
+          wait "$lens"
       - name: Get the browsers
         run: |
           mkdir "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"

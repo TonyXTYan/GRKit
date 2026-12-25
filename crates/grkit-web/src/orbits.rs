@@ -284,6 +284,61 @@ impl Throw {
         let e = sqrt(c * c + s * s);
         [p, e, if e > 0.0 { atan2(s, c) } else { 0.0 }]
     }
+
+    /// `n` points `[x, y]` of that cone within `reach` of the centre, in order, the throw starting at `(r, 0)`.
+    ///
+    /// With `q = p/(1 + e)` the closest distance, `α = 2/r − v²` and `s` running from the closest point both ways,
+    ///
+    /// `x = q − s²C(αs²)`,  `y = √p s S(αs²)`,  `|x, y| = q + e s²C(αs²)`,
+    ///
+    /// with `S(z) = sin√z/√z` and `C(z) = (1 − cos√z)/z`. It has no exception: `p = 0` is a throw straight out or in, whose
+    /// ellipse is a line, and `α ≤ 0` one that is not kept.
+    pub fn newton_path(&self, reach: f64, n: usize) -> Vec<[f64; 2]> {
+        let [p, e, turn] = self.newton();
+        let alpha = 2.0 / self.r - self.speed * self.speed;
+        let q = p / (1.0 + e);
+        let out = |s: f64| {
+            let half = stumpff(0.25 * alpha * s * s);
+            0.5 * s * s * half * half // C(z) = S(z/4)²/2
+        };
+        // once round, or as far as asked for
+        let whole = if alpha > 0.0 {
+            PI / sqrt(alpha)
+        } else {
+            f64::INFINITY
+        };
+        let (mut low, mut high) = (0.0, whole.min(1.0 + 2.0 * reach));
+        if q + e * out(high) > reach {
+            for _ in 0..80 {
+                let s = 0.5 * (low + high);
+                if q + e * out(s) > reach {
+                    high = s;
+                } else {
+                    low = s;
+                }
+            }
+            high = low;
+        }
+        let (c, d) = (cos(turn), sin(turn));
+        (0..n)
+            .map(|i| {
+                let s = high * (2.0 * i as f64 / (n.max(2) - 1) as f64 - 1.0);
+                let (x, y) = (q - out(s), sqrt(p) * s * stumpff(alpha * s * s));
+                [c * x - d * y, d * x + c * y]
+            })
+            .collect()
+    }
+}
+
+/// `sin√z/√z`, which below 0 is `sinh√−z/√−z`.
+fn stumpff(z: f64) -> f64 {
+    if z.abs() < 1e-3 {
+        1.0 - z / 6.0 * (1.0 - z / 20.0 * (1.0 - z / 42.0))
+    } else if z > 0.0 {
+        sin(sqrt(z)) / sqrt(z)
+    } else {
+        libm::sinh(sqrt(-z)) / sqrt(-z)
+    }
 }
 
 /// The energy at which a body of angular momentum `l` would stand still at `r` for a moment: it cannot be where this is

@@ -258,24 +258,16 @@ function draw(c, state) {
   };
   const way = params.heading >= 0 ? 0 : 1;
 
-  // Newton's cone for the same throw
-  if (params.newton === "on" && params.speed > 0) {
-    const { p, e, turn } = facts.newton;
-    const points = [];
-    for (let k = 0; k <= 240; k++) {
-      const a = (2 * Math.PI * k) / 240;
-      const r = p / (1 + e * Math.cos(a - turn));
-      if (r > 0 && r < 400) points.push(from(f, r, start + a));
-      else if (points.length && points.at(-1)) points.push(null);
-    }
-    let run = [];
-    for (const q of [...points, null]) {
-      if (q) run.push(q);
-      else {
-        if (run.length > 1) polyline(c, run, theme.rule, 1.25, [2, 5]);
-        run = [];
-      }
-    }
+  // the same throw in Newton's gravity, as far as the picture goes
+  if (params.newton === "on") {
+    const reach = (2 * Math.hypot(w, h)) / f.size;
+    if (keep.throw !== frame.path || keep.newtonTo !== reach) Object.assign(keep, { throw: frame.path, newtonTo: reach, newton: gr.newton(thrown(params), reach, 241) });
+    const [cs, sn] = [Math.cos(start), Math.sin(start)];
+    const line = Array.from({ length: keep.newton.length / 2 }, (_, k) => {
+      const [x, y] = [keep.newton[2 * k], keep.newton[2 * k + 1]];
+      return [f.x + f.size * (cs * x - sn * y), f.y - f.size * (sn * x + cs * y)];
+    });
+    polyline(c, line, theme.rule, 1.25, [2, 5]);
   }
 
   // the hole and its landmarks

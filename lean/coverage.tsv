@@ -27,7 +27,7 @@ GRKit	grkit-exotic/hole.rs	ray*3 batch	unsuited		steppers for pictures, and wrap
 GRKit	grkit-exotic/outburst.rs	new	plumbing		
 GRKit	grkit-exotic/outburst.rs	surface first_light u_at t_at widest (lit)	open		SymPy (EXO-3), not Lean
 GRKit	grkit-exotic/outburst.rs	ray*2 table	unsuited		steps and a table for a clip
-GRKit	grkit-exotic/paint.rs	sky other_sky surface ship trip colour tone picture repaint develop ppm (ball)	unsuited		colours
+GRKit	grkit-exotic/paint.rs	clouds mottle stock sky other_sky surface ship trip colour tone picture repaint develop ppm (ball)	unsuited		colours
 GRKit	grkit-exotic/voyage.rs	new hit	plumbing		
 GRKit	grkit-exotic/voyage.rs	stop speed place (approach) (follow) (wind)	open		the flat inside, the ray equations and the speed's law: SymPy (EXO-5), not Lean
 GRKit	grkit-exotic/voyage.rs	optics optics_until hamilton aboard seen	unsuited		steppers for pictures, compared with each other
@@ -118,7 +118,7 @@ GRKit	grkit-render-gpu/merger_view.rs	looking pixel to_normal inset focus_inset 
 GRKit	grkit-render-gpu/exotic.rs	new rays	unsuited		f32 previews
 GRKit	grkit-render/check.rs	run	plumbing		
 GRKit	grkit-render/exact.rs	new*2 sweep far_dir edge*2 light_time eval max_error	unsuited		table built from grkit-schwarzschild, error measured
-GRKit	grkit-render/fan.rs	new colour star_temperature colour_shaded render	unsuited		image loop
+GRKit	grkit-render/fan.rs	new stars colour star_temperature colour_shaded render	unsuited		image loop
 GRKit	grkit-render/grid.rs	build2 build cell cell2	plumbing		
 GRKit	grkit-render/js.rs	hypot2 hypot3 nrm dot cross sub sq rand	plumbing		
 GRKit	grkit-render/json.rs	write render fixed	plumbing		
@@ -178,7 +178,7 @@ GRKit	grkit-web/lens.rs	new raised thin_ring	plumbing
 GRKit	grkit-web/lens.rs	edge beta image spread bend	open		β = π − sweep, with the sweep of grkit-schwarzschild, proved there; compared with its image and a quadrature
 GRKit	grkit-web/lens.rs	theta table path	unsuited		a table for a picture, compared with the closed form, and points to draw
 GRKit	grkit-web/orbits.rs	hole momentum turns places	plumbing		
-GRKit	grkit-web/orbits.rs	facts newton barrier circular_speed slow_advance	open		constants of motion and textbook formulas; compared with SRKit's closed forms and quadratures, not Lean
+GRKit	grkit-web/orbits.rs	facts newton newton_path barrier circular_speed slow_advance	open		constants of motion and textbook formulas; compared with SRKit's closed forms and quadratures, not Lean
 GRKit	grkit-web/orbits.rs	follow	unsuited		a stepper, compared with the closed form of grkit-prec
 GRKit	grkit-web/trip.rs	trip eye camera told	plumbing		
 GRKit	grkit-web/trip.rs	look	unsuited		pictures, compared with Hamilton's equations

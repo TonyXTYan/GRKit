@@ -87,6 +87,39 @@ test("orbits: the path that is drawn turns by that much between its closest poin
   for (let i = 1; i < lows.length; i++) near(lows[i] - lows[i - 1] - 2 * Math.PI, schwarzschild(20, 0.2, Math.PI / 2).advance, 2e-3);
 });
 
+test("orbits: the dotted orbit is Newton's, also for a ship thrown straight out, straight in or not at all", async () => {
+  const gr = await import("../kit/gr.js");
+  for (const [r, speed, degrees] of [[20, 0.2, 90], [20, 0.25, 40], [20, 0.25, -130], [20, 0.2, 0], [20, 0.2, 180], [12, 0, 180], [20, 0.4, 20], [20, Math.sqrt(0.1), 75], [20, 0.5, 0]]) {
+    const heading = degrees * DEGREE;
+    const reach = 45;
+    const flat = gr.newton({ a: 0, r, speed, heading }, reach, 1201);
+    const points = Array.from({ length: 1201 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
+    const off = (x, y) => Math.min(...points.slice(1).map(([bx, by], i) => { // from the nearest piece of the line
+      const [ax, ay] = points[i];
+      const [dx, dy] = [bx - ax, by - ay];
+      const s = Math.min(Math.max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0), 1);
+      return Math.hypot(ax + s * dx - x, ay + s * dy - y);
+    }));
+    // the same throw by Newton's law alone, in small steps of leapfrog
+    let [x, y, u, w] = [r, 0, speed * Math.cos(heading), speed * Math.sin(heading)];
+    let far = 0;
+    for (let i = 0, h = 0.02; i < 40000; i++) {
+      const pull = (h / 2) / Math.hypot(x, y) ** 3;
+      [u, w] = [u - pull * x, w - pull * y];
+      [x, y] = [x + h * u, y + h * w];
+      const back = (h / 2) / Math.hypot(x, y) ** 3;
+      [u, w] = [u - back * x, w - back * y];
+      const d = Math.hypot(x, y);
+      if (d < 0.5 || d > 0.98 * reach) break;
+      far = Math.max(far, d);
+      if (i % 500 === 0) assert.ok(off(x, y) < 0.01, `${[r, speed, degrees]}: ${x}, ${y} is off the line by ${off(x, y)}`);
+    }
+    const top = 1 / (1 / r - speed ** 2 / 2); // how far one thrown straight out gets
+    if (degrees === 0 || degrees === 180) near(Math.max(...points.map((p) => Math.hypot(...p))), top > 0 ? top : reach, 1e-6 * reach);
+    assert.ok(points.every((p) => p.every(Number.isFinite)));
+  }
+});
+
 test("orbits: the innermost stable orbit is Bardeen, Press and Teukolsky's, and a tap decides there", () => {
   for (const spin of [0, 0.3, 0.7, 0.95]) {
     const z1 = 1 + Math.cbrt(1 - spin * spin) * (Math.cbrt(1 + spin) + Math.cbrt(1 - spin));
@@ -213,18 +246,18 @@ test("trip: under way the ship is seen slowed by 1 + v from behind, and the dest
   for (const v of [2, 3]) {
     const run = start("trip", { v, length: 24, show: "all" });
     // light from a ship that recedes at v comes slowed by 1 + v, whatever v is
-    run.seek(1.5 + 2 + 5 + (24 / v) * (1 + v) * 0.6);
+    run.seek(2 + 5 + (24 / v) * (1 + v) * 0.6);
     const cruise = run.readings;
     assert.ok(cruise.origin_ship > 2 && cruise.origin_ship < run.frame.stop - 2);
     near(cruise.origin_ship_g, 1 / (1 + v), 0.03, "from the origin");
     // from aboard, light from ahead meets the ship at 1 + v times the rate at which it left, a little less for one off to the side
-    run.seek(1.5 + 3);
+    run.seek(3);
     assert.ok(run.readings.ahead_destination_g > 0.9 * (1 + v) && run.readings.ahead_destination_g < 1 + v, `${run.readings.ahead_destination_g}`);
-    run.seek(1.5 + 6);
+    run.seek(6);
     assert.ok((run.readings.astern_origin_g ?? 0) < 0.005, "what little light keeps up from behind is reddened to nothing");
     assert.equal(row(run, "The origin's clock"), "not seen");
   }
-  const slow = start("trip", { v: 0.8, length: 16, show: "all" }, 1.5 + 8);
+  const slow = start("trip", { v: 0.8, length: 16, show: "all" }, 8);
   assert.ok(slow.readings.astern_origin !== undefined, "below the speed of light it does");
 });
 

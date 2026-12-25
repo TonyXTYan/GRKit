@@ -14,8 +14,9 @@ pub mod lens;
 pub mod orbits;
 pub mod trip;
 
+use grkit_exotic::camera::{cross, Lens};
 use grkit_exotic::paint::Palette;
-use grkit_exotic::voyage::{Seen, Voyage, What};
+use grkit_exotic::voyage::{Eye, Seen, Voyage, What};
 use grkit_warp::Flow;
 use std::cell::{OnceCell, RefCell};
 
@@ -90,7 +91,7 @@ pub extern "C" fn gr_orbit(
         ),
     }
 }
-/// [`orbits::Throw::facts`], then Newton's `[p, e, φ₀]` and the advance by `6π/p`: ten numbers, or none.
+/// [`orbits::Throw::facts`], and the advance by `6π/p`: seven numbers, or none.
 #[no_mangle]
 pub extern "C" fn gr_facts(a: f64, r: f64, speed: f64, heading: f64) -> usize {
     let throw = orbits::Throw {
@@ -102,10 +103,9 @@ pub extern "C" fn gr_facts(a: f64, r: f64, speed: f64, heading: f64) -> usize {
     match throw.facts() {
         None => give([]),
         Some(f) => {
-            let [p, e, turn] = throw.newton();
             let slow = orbits::slow_advance(f.near, f.far);
             give([
-                f.energy, f.momentum, f.near, f.far, f.advance, f.period, p, e, turn, slow,
+                f.energy, f.momentum, f.near, f.far, f.advance, f.period, slow,
             ])
         }
     }
@@ -113,6 +113,17 @@ pub extern "C" fn gr_facts(a: f64, r: f64, speed: f64, heading: f64) -> usize {
 #[no_mangle]
 pub extern "C" fn gr_circular_speed(a: f64, r: f64, with: u32) -> f64 {
     orbits::circular_speed(a, r, with != 0)
+}
+/// [`orbits::Throw::newton_path`]: `n` points, x and y of each.
+#[no_mangle]
+pub extern "C" fn gr_newton(a: f64, r: f64, speed: f64, heading: f64, reach: f64, n: u32) -> usize {
+    let throw = orbits::Throw {
+        a,
+        r,
+        speed,
+        heading,
+    };
+    give(throw.newton_path(reach, n as usize).concat())
 }
 /// [`orbits::barrier`] at `n` radii, evenly from `from` to `to`.
 #[no_mangle]
@@ -190,6 +201,111 @@ fn voyage(v: f64, length: f64, natario: u32) -> Option<Voyage> {
         Flow::Alcubierre
     };
     trip::trip(v, length, flow)
+}
+/// What a shader needs of the scene, for one view: the eye's place (not a number aboard), the camera's axes, ahead, to the right and up, tan of
+/// half of its width, the two worlds with their radii, and the bubble's inside, outside, ship, ramp and stop: 26 numbers.
+#[no_mangle]
+pub extern "C" fn gr_scene(v: f64, length: f64, view: u32) -> usize {
+    let (Some(s), Some(&who)) = (voyage(v, length, 0), trip::View::ALL.get(view as usize)) else {
+        return give([]);
+    };
+    let eye = match trip::eye(&s, who) {
+        Eye::At(p) => p,
+        Eye::Traveller => [f64::NAN; 3],
+    };
+    let cam = trip::camera(who, 16, 9, 1);
+    let Lens::Flat(fov) = cam.lens else {
+        return give([]);
+    };
+    let worlds = s
+        .worlds
+        .iter()
+        .flat_map(|w| [w.at[0], w.at[1], w.at[2], w.radius]);
+    let axes = [cam.look, cross(&cam.look, &cam.up), cam.up].concat();
+    give(
+        eye.into_iter()
+            .chain(axes)
+            .chain([libm::tan(0.5 * fov.to_radians())])
+            .chain(worlds)
+            .chain([s.inner, s.outer, s.ship, s.ramp, s.stop()]),
+    )
+}
+/// What each ray of a view ends on, to hold a shader against: what (0 dark, 1 sky, 2 ship, 3 origin, 4 destination), when its light left, the
+/// frequency ratio and the direction, six numbers for each pixel.
+#[no_mangle]
+pub extern "C" fn gr_hits(
+    v: f64,
+    length: f64,
+    natario: u32,
+    view: u32,
+    t: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
+    let (Some(s), Some(&who)) = (
+        voyage(v, length, natario),
+        trip::View::ALL.get(view as usize),
+    ) else {
+        return give([]);
+    };
+    let (cam, eye) = (
+        trip::camera(who, w as usize, h as usize, 1),
+        trip::eye(&s, who),
+    );
+    give((0..cam.rays()).filter_map(|i| cam.ray(i)).flat_map(|d| {
+        let q = s.optics_until(t, eye, &d, fine, 1.0 / trip::UNSEEN);
+        [
+            q.what as u32 as f64,
+            q.left,
+            q.g,
+            q.dir[0],
+            q.dir[1],
+            q.dir[2],
+        ]
+    }))
+}
+/// The clouds of the sky and the ink of the balls as a map, `w` by `h` for all directions, longitude −180° to 180° across and latitude −90° to 90° up:
+/// luminance, temperature over 10⁴ K, and the brightness of a ball, for `rows` rows from `row`.
+#[no_mangle]
+pub extern "C" fn gr_clouds(w: u32, h: u32, row: u32, rows: u32) -> usize {
+    use std::f64::consts::PI;
+    PALETTE.with(|p| {
+        let p = p.get_or_init(Palette::default);
+        give((row..(row + rows).min(h)).flat_map(|j| {
+            let (s, c) = libm::sincos(PI * ((j as f64 + 0.5) / h as f64 - 0.5));
+            (0..w).flat_map(move |i| {
+                let (y, x) = libm::sincos(PI * (2.0 * (i as f64 + 0.5) / w as f64 - 1.0));
+                let d = [c * x, c * y, s];
+                let [lum, t] = p.clouds(&d);
+                [lum, 1e-4 * t, p.mottle(&d)]
+            })
+        }))
+    })
+}
+/// The sky's stars, five numbers each: direction, brightness, temperature. In order of cells of 2° by 2°.
+#[no_mangle]
+pub extern "C" fn gr_stars() -> usize {
+    PALETTE.with(|p| {
+        let stars = p.get_or_init(Palette::default).stock().0.stars();
+        give(
+            stars
+                .iter()
+                .flat_map(|s| [s.0[0], s.0[1], s.0[2], s.1, s.2]),
+        )
+    })
+}
+/// Blackbodies at `n` temperatures from `from` to `to` K, evenly in the logarithm: linear sRGB over its luminance, and ln of that.
+#[no_mangle]
+pub extern "C" fn gr_blackbody(from: f64, to: f64, n: u32) -> usize {
+    PALETTE.with(|p| {
+        let bb = p.get_or_init(Palette::default).stock().1;
+        let step = libm::log(to / from) / (n.max(2) - 1) as f64;
+        give((0..n).flat_map(|i| {
+            let [r, g, b, y] = bb.rgby(from * libm::exp(step * i as f64));
+            [r / y, g / y, b / y, libm::log(y)]
+        }))
+    })
 }
 /// Where the ship is and how fast it goes at `n` times, evenly from `from` to `to`; before them the time of the stop.
 #[no_mangle]

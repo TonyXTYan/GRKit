@@ -215,6 +215,46 @@ fn newton_and_the_barrier() {
     assert!((barrier(0.0, 4.0, 7.0) - want).abs() < 1e-14);
 }
 
+/// The points of Newton's orbit are on its cone, reach its ends, and make a line for a throw straight out.
+#[test]
+fn newton_drawn() {
+    for (speed, degrees) in [
+        (0.2, 90.0),
+        (0.25, 40.0),
+        (0.25, -130.0),
+        (0.1f64.sqrt(), 75.0),
+        (0.6, 110.0),
+    ] {
+        let s = throw(0.0, 20.0, speed, degrees);
+        let [p, e, turn] = s.newton();
+        let line = s.newton_path(60.0, 101);
+        for [x, y] in &line {
+            let r = x.hypot(*y);
+            assert!(r <= 60.0 * (1.0 + 1e-12));
+            let known = r + e * (x * turn.cos() + y * turn.sin());
+            assert!(
+                (known - p).abs() < 1e-11 * (1.0 + r),
+                "{speed} {degrees}: {known} {p}"
+            );
+        }
+        let r = line.iter().map(|[x, y]| x.hypot(*y));
+        let far = if e < 1.0 {
+            (p / (1.0 - e)).min(60.0)
+        } else {
+            60.0
+        };
+        assert!((r.fold(0.0, f64::max) - far).abs() < 1e-9 * far);
+    }
+    for degrees in [0.0, 180.0] {
+        let line = throw(0.0, 20.0, 0.2, degrees).newton_path(60.0, 101);
+        let far = 1.0 / (0.05 - 0.02);
+        assert!(line
+            .iter()
+            .all(|[x, y]| y.abs() < 1e-6 && (-1e-9..=far + 1e-9).contains(x)));
+        assert!((line[0][0] - far).abs() < 1e-9 && line[50][0].abs() < 1e-9);
+    }
+}
+
 #[test]
 fn nonsense_is_refused() {
     for s in [
