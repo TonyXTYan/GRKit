@@ -1,4 +1,0 @@
-# Where the site's newer media come from: the folder site/ of this repository at this commit. Change it here and nowhere else.
-repository https://github.com/TonyXTYan/GRKit
-branch assets
-commit 10185f153850531d3cc5a7593be6ba35c3a2f724
