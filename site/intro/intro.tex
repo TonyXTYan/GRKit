@@ -1,0 +1,17 @@
+% intro.tex: the intro on GRKit's front page, a TeXCast deck of one slide (https://github.com/TonyXTYan/TeXCast).
+% apple.js draws it; its only parameter is t, in seconds. Each step below plays one beat of the story, and the PDF has a page for the
+% end of each, which makes it the storyboard. The steps are cut where little moves: a film stands still for one picture between two.
+% README.md in this folder says how to build the film.
+\documentclass[aspectratio=169]{beamer}
+\usepackage[short]{texcast}
+\begin{document}
+\begin{tcslide}[name=intro,steps=6,layout=plain,transition=none,dark=keep]{}
+  \Component[in=page,width=160,height=90,script=apple.js,
+    params={t=0},
+    at={2}{t=1.6,duration=1.6,ease=linear},    % an apple falls on a head
+    at={3}{t=4.1,duration=2.5,ease=linear},    % side by side and parallel, two ants walk straight on, and meet
+    at={4}{t=5.95,duration=1.85,ease=linear},  % they cut a way in
+    at={5}{t=7.8,duration=1.85,ease=linear},   % and come out on the other side, sooner than round it
+    at={6}{t=9.4,duration=1.6,ease=linear}]{apple}  % where the orchard is again, before the apple fell
+\end{tcslide}
+\end{document}
