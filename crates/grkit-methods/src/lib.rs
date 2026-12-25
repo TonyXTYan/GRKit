@@ -25,9 +25,11 @@
 #![warn(missing_docs)]
 
 pub mod binary;
+pub mod coalescence;
 pub mod json;
 pub mod lens;
 pub mod method;
+pub mod phenom_d;
 pub mod pn;
 pub mod pn_match;
 pub mod qnm;
