@@ -18,6 +18,7 @@ mkdir -p "$out/lab/kit" "$out/lab/parts"
 
 # the front page with its pictures and films
 cp "$root/site/index.html" "$out/"
+mkdir "$out/intro" && cp "$root"/site/intro/{apple,live}.js "$out/intro/"     # the intro that one can play with
 assets="${2:-}"
 if [[ -z "$assets" ]]; then
   assets="$work/assets"
