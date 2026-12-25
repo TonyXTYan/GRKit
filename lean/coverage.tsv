@@ -142,3 +142,11 @@ GRKit	grkit-schwarzschild/lib.rs	sweep_from_periapsis sweep_between deflection (
 GRKit	grkit-schwarzschild/lib.rs	image	part	ray_unique sweepTurning_strictAnti sweepDirect_strictMono turningTotal_strictAnti excess_delta run_spec	one ray per order, over the reals; that the search, root, ends within its steps is tested, not proved
 GRKit	grkit-schwarzschild/lib.rs	launch (launch_inside) (legs_below_apoapsis) (time_inside)	proved	physlib:RayFate.Ray.escapes_of_sub physlib:RayFate.Ray.absorbed_of_sub physlib:RayFate.Ray.absorbed_of_super physlib:RayFate.Ray.escapes_of_super physlib:RayFate.escape_cone	where the ray ends; over the reals
 GRKit	grkit-schwarzschild/lib.rs	impact_parameter isotropic_radius areal_radius isotropic_index	proved	impact_isotropic isotropic_inverse isotropic	over the reals
+GRKit	grkit-warp/bubble.rs	alcubierre natario	plumbing		
+GRKit	grkit-warp/bubble.rs	beta wind	open		Natário's flow has no divergence: SymPy (oracle/cas, WRP-2), not Lean
+GRKit	grkit-warp/light.rs	null_momentum horizon_radius horizon_rate axis_time axis_lead dust_drag	open		E = ω(1 + w·n) and the horizon's rate: SymPy (WRP-3) and tests, not Lean
+GRKit	grkit-warp/light.rs	mach_cone mach_cone_from (generator)	open		the linearised start and Mach's angle: SymPy (WRP-3); that the traced surface bounds every signal is tested, not proved
+GRKit	grkit-warp/light.rs	follow sight	open		conserved quantities along the flow
+GRKit	grkit-warp/matter.rs	einstein stress strain expansion energy_density null_energy_axial total_energy	open		SymPy, for any profile (WRP-2), not Lean
+GRKit	grkit-warp/shape.rs	new*2	plumbing		
+GRKit	grkit-warp/shape.rs	(f) (radial) (wall_integral) (bend_integral) (sinh2)	open		SymPy and mpmath (WRP-1), not Lean
