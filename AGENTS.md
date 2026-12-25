@@ -42,7 +42,7 @@ python3 lean/scripts/coverage.py              # the proofs' coverage map against
 
 ## SRKit
 
-GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pinned to a commit of SRKit `main` (GRKit uses only `srkit-core`, `srkit-gr` and `srkit-uncertain`). For now the pin is 104b4f8 on SRKit's branch `claude/units-uncertainty-2026-12-24`, which adds `srkit-uncertain`: move it to `main` once that is merged there. Run `git submodule update --init` after cloning. Rust is pinned to 1.85.1 by `rust-toolchain.toml` (the same pin as SRKit's). A change to SRKit is a commit in the SRKit repository; this repo then moves the submodule. The proofs in `lean/` take SRKit's `lean/` and `physlib_Relativity` through Lake, pinned apart from the submodule in `lean/lakefile.toml` and `lean/lake-manifest.json`: that SRKit pin is a commit of `claude/dev` (35350ac) until SRKit's `main` has a `lean/` folder. Its library code is the submodule's without `srkit-uncertain`, `systems.rs` and `conventions.rs`.
+GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pinned to a commit of SRKit `main` (GRKit uses only `srkit-core`, `srkit-gr` and `srkit-uncertain`). Run `git submodule update --init` after cloning. Rust is pinned to 1.85.1 by `rust-toolchain.toml` (the same pin as SRKit's). A change to SRKit is a commit in the SRKit repository; this repo then moves the submodule. The proofs in `lean/` take SRKit's `lean/` and `physlib_Relativity` through Lake, pinned apart from the submodule in `lean/lakefile.toml` and `lean/lake-manifest.json`: keep that SRKit pin at the submodule's commit.
 
 ## Physics rules
 
