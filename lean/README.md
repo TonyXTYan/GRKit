@@ -20,16 +20,18 @@ binary64 numbers that the code computes with. There is no `sorry`, and no axiom 
 `python3 lean/scripts/coverage.py` counts it, checks that each theorem and function named exists, and lists the public
 functions that have no row yet.
 
-| proved | part | open | coverage | plumbing | unsuited |
-|---|---|---|---|---|---|
-| 223 | 15 | 95 | 67% | 120 | 147 |
+| | proved | part | open | coverage | plumbing | unsuited |
+|---|---|---|---|---|---|---|
+| without `grkit-exotic` | 259 | 26 | 25 | 84% | 101 | 122 |
+| `grkit-exotic` | 0 | 0 | 23 | 0% | 19 | 25 |
+| all | 259 | 26 | 48 | 78% | 120 | 147 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
 loops and GPU previews, where a test is the right check. Coverage is proved / (proved + part + open). Most of the open ones are of
 low value: double-double arithmetic, for which the kit claims no bound; drivers of adaptive integrators; two weak-deflection
-series. The 29 of `grkit-bridges` (closed forms), the 19 of `grkit-warp` (toy warp bubbles) and the 23 of `grkit-exotic` (their pictures) are new
-(25 December 2026): derived in SymPy, with no Lean proof yet.
+series; following a ray or a body, whose conserved quantities are proved and whose steps are not. The 23 of `grkit-exotic`
+(pictures of white holes and warp bubbles) are new: derived in SymPy, with no Lean proof yet.
 
 ## What is proved
 
@@ -84,6 +86,19 @@ angle is monotone in the impact parameter on both branches, and its bend, `4x + 
 variables that keep light times near the photon sphere free of cancellation. All 17 order conditions for the propagated
 Dormand–Prince solution, the 8 up to order 4 for the embedded one, and that it fails at order 5.
 
+**DOP853** (`HighOrder.lean`; `grkit-metric/ode.rs`). `order8`: on the decimals in the source every one of the 200 order conditions up to order 8 holds to
+`5 × 10⁻¹⁶`; `error5`, `error3`: the two error rows vanish up to order 5 and order 3. In whole numbers, by Lean's kernel, over every rooted tree.
+
+**White holes and throats** (`Kruskal.lean`, `RadialFall.lean`, `Throats.lean`; `grkit-bridges`). `pullback`: `−F dU dV` is Schwarzschild's metric. `regions`: no causal
+curve joins the two exteriors, and none enters the white hole. The body that leaves one hole and falls into the other falls freely all the
+way, horizons included (`cycloid_radius`, `cycloid_fall`, `cycloid_null`). With charge, the time to a radius in its three forms (`free`, `bound`, `just_bound`).
+For any throat, the matter is conserved (`balance`) and breaks the null energy condition where the sphere is smallest, whatever the clocks do (`null_energy`).
+
+**Warp bubbles** (`Warp.lean`; `grkit-warp`, a toy geometry). `null_momentum`, from which every shift follows; Natário's flow has no divergence (`divergence_free`); both
+flows' energy density is nowhere positive (`energy_density`, `never_positive`); the horizon's rate, the Mach cone's start and angle, the profiles.
+
+**Signs** (`Conventions.lean`). Which product of Misner, Thorne and Wheeler's three signs each object changes by, from how it is built.
+
 ## Assumed, or not covered
 
 - **Hypotheses.** That processor and compiler follow IEEE 754 round-to-nearest (`Arith`). For `exp`, `sin` and `cos` of a ball: that the
@@ -95,7 +110,7 @@ Dormand–Prince solution, the 8 up to order 4 for the embedded one, and that it
   in the Kerr tracer, which is a quadrature.
 - **Cited.** Butcher's theorem behind order conditions; Gragg's, that the midpoint rule errs in even powers only.
 - `f64` rounding outside `grkit-arrival` and `grkit-prec`.
-- That the metrics solve Einstein's equations.
+- That the metrics solve Einstein's equations, and what matter a throat or a bubble needs: SymPy, from the curvature (`oracle/cas`).
 - The JavaScript and GLSL copies of the renderers.
 
 ## What turned up
@@ -135,6 +150,6 @@ tests. `bridge/model.py` is the Lean definitions written out in Python by hand. 
 
 These files were written on 23 December 2026 in `physlib_Relativity`, in
 [`PhysLibRelativity/Kits`](https://github.com/TonyXTYan/physlib_Relativity/tree/cadcb9e/PhysLibRelativity/Kits), and moved here with every statement unchanged.
-`Legs.lean` and `Captured.lean` were written here, as the code gained what they are about. The others' history is there, up to commit `cadcb9e`, with the
+`Legs.lean`, `Captured.lean`, `HighOrder.lean`, `Kruskal.lean`, `RadialFall.lean`, `Throats.lean`, `Warp.lean` and `Conventions.lean` were written here, as the code gained what they are about. The others' history is there, up to commit `cadcb9e`, with the
 notes on what the proofs turned up: `3m` rounded before it was trusted, a search that could swing for ever, and two conversions
 that rounded twice, all mended since.
