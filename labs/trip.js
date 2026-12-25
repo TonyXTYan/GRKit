@@ -26,7 +26,7 @@ class Trip {
   heavy = true;
   constructor(p) {
     this.p = p;
-    this.level = USUAL;
+    this.level = this.last = USUAL; // for one that moves, and of the last picture
     this.again = 0; // how often it has been asked for the time where it is
     this.end = lasts(p);
     this.pace = this.end / 22;
@@ -48,23 +48,24 @@ class Trip {
   }
   frame() {
     const { p, path, t, again } = this;
-    const auto = p.detail === "auto" && !hasCard();
+    const own = p.detail === "auto";
     const top = SIZES.length - 1;
-    const level = p.detail !== "auto" ? LEVELS[p.detail] : !auto ? TOLD : again ? Math.min(Math.max(this.level + again, USUAL + again - 1), top) : this.level;
+    const finer = (from) => Math.min(Math.max(from + 1, USUAL), top);
+    const level = (this.last = !own ? LEVELS[p.detail] : again ? finer(this.last) : hasCard() ? TOLD : this.level);
     const [w, h] = SIZES[level];
     const from = performance.now();
     const seen = {};
     for (const view of SHOWN[p.show]) seen[view] = gr.look({ v: p.v, length: p.length, natario: p.flow === "natario", view, t, w, h });
     const took = performance.now() - from;
     // as fine as this device can do thirty times a second or so
-    if (auto && !again) this.level = Math.min(Math.max(level + (took > 60 ? -1 : took < 16 ? 1 : 0), 0), top - 1);
-    // and finer by steps while it stands still, for as long as the next step will not take too long
-    const next = SIZES[Math.min(Math.max(this.level + again + 1, USUAL + again), top)];
-    const more = auto && level < top && (took * next[0] * next[1]) / (w * h) < LONGEST;
+    if (own && !again && !hasCard()) this.level = Math.min(Math.max(level + (took > 60 ? -1 : took < 16 ? 1 : 0), 0), top - 1);
+    // and whether the next step, for one that stands still, will not take too long
+    const next = SIZES[finer(level)];
+    const more = own && level < top && (took * next[0] * next[1]) / (w * h) < LONGEST;
     const u = Math.min(Math.max((t - path.from) / (path.to - path.from), 0), 1) * (path.place.length - 1);
     const i = Math.min(Math.floor(u), path.place.length - 2);
     const now = (list) => list[i] + (list[i + 1] - list[i]) * (u - i);
-    return { t, seen, more, end: this.end, place: now(path.place), speed: now(path.speed), stop: path.stop, path };
+    return { t, seen, finer: more, end: this.end, place: now(path.place), speed: now(path.speed), stop: path.stop, path };
   }
 }
 
@@ -207,6 +208,8 @@ function draw(c, state) {
   const windows = views.map((view, k) => ({ view, x: gap + (k % across) * (cw + gap), y: top + Math.floor(k / across) * (ch + gap), w: cw, h: ch }));
   const trip = { v: params.v, length: params.length, natario: params.flow === "natario", t: frame.t };
   const card = params.detail === "auto" ? windowsOn(state, windows, trip) : null;
+  // Without a card these are GRKit's own pixels. The view asks for them once more when nothing has moved for a moment (kit/mount.js).
+  if (card === null && !state.still) frame.more = frame.finer;
   if (card) { // the windows alone: between them and under the chart is the page's own paper
     const [kx, ky] = [card.width / w, card.height / state.h];
     for (const one of windows) c.drawImage(card, one.x * kx, one.y * ky, one.w * kx, one.h * ky, one.x, one.y, one.w, one.h);
