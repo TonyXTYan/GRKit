@@ -4,6 +4,7 @@ members = [
     "crates/grkit-schwarzschild",
     "crates/grkit-match",
     "crates/grkit-metric",
+    "crates/grkit-bridges",
     "crates/grkit-arrival",
     "crates/grkit-prec",
     "crates/grkit-render",
@@ -26,6 +27,7 @@ repository = "https://github.com/TonyXTYan/GRKit"
 libm = "=0.2.15"
 grkit-num = { path = "crates/grkit-num" }
 grkit-metric = { path = "crates/grkit-metric" }
+grkit-bridges = { path = "crates/grkit-bridges" }
 grkit-schwarzschild = { path = "crates/grkit-schwarzschild" }
 # SRKit through the submodule: the weak-field oracle functions (srkit-gr), clocks and units (srkit-core).
 srkit-gr = { path = "srkit/crates/srkit-gr" }
