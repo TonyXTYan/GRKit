@@ -5,6 +5,7 @@
 //! `grkit_render::fan::Sky`, so a GPU frame and a CPU frame differ only through the rays. The `f64` CPU renderer
 //! is the oracle: [`compare`] measures the GPU against it ray by ray. Unboosted cameras only (`beta = 0`).
 
+pub mod exotic;
 pub mod merger;
 pub mod merger_view;
 

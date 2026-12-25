@@ -86,6 +86,19 @@ The llvmpipe timings (for example 0.19 s against 0.53 s for the `f64` CPU render
 cloud cores) say only that the `f32` kernel is cheap per ray; they say nothing about a real GPU. Not measured on
 any GPU yet. Don't take any numbers seriously.
 
+## White hole and warp bubble (`exotic-gpu`, 25 Dec 2026)
+
+`src/exotic.wgsl` steps the rays of [`grkit-exotic`](../grkit-exotic/README.md) in `f32`: the planar path round a white hole, charged or not, and ray optics through a warp
+bubble, with the steps of its `f64` lanes. The momentum of a ray through the bubble is kept at length 1 and the logarithm of what is taken off gives the shift, because it can grow past what
+`f32` holds. Directions come from the CPU in `f64`, colours are mixed there.
+
+```
+cargo run --release --bin exotic-gpu -- 1920 1080 [--ppm=DIR]
+```
+
+prints each scene's time and its difference from the `f64` engines. On llvmpipe no ray ended on something else than in `f64`, and the median error was 2e-8 to 5e-7 rad; tables and caveats in
+[docs/exotic-views.md](../../docs/exotic-views.md). Not run on a real GPU.
+
 ## Merger rays (`merger-gpu`, 21 Dec 2026)
 
 A port of `grkit_render::merger`'s backward rays to WGSL `f32` (`src/merger.wgsl`): the superposed boosted
