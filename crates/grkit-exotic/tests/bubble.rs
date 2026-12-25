@@ -198,3 +198,21 @@ fn at_rest_nothing_happens() {
         }
     }
 }
+
+/// Light with `E = 0` that never meets the bubble is left as it was: `g` is 1, not 0/0.
+#[test]
+fn no_energy_no_meeting() {
+    for flow in [Flow::Alcubierre, Flow::Natario] {
+        let f = Flight::new(2.0, flow, 1.0, 1.5, 0.4, Eye::Outside([3.0, 4.0, 0.0])).unwrap();
+        let d = [-0.5, 0.75f64.sqrt(), 0.0];
+        assert_eq!(f.energy(&d.map(|c| -c)), 0.0);
+        let hits = [
+            batch(&f, &[d], 20.0).0[0],
+            hamilton::ray(&f, &d, 1e-9).hit,
+            reference::ray(&f, &d),
+        ];
+        for h in hits {
+            assert!(h.fate == Fate::Sky && (h.g - 1.0).abs() < 1e-15, "{h:?}");
+        }
+    }
+}

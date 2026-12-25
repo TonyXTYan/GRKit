@@ -122,6 +122,14 @@ impl Flight {
             g: 1.0 / size,
         }
     }
+    /// Light that never met the bubble. Said outright, since `E` may be 0 here.
+    fn untouched(n: &[f64; 3]) -> Hit {
+        Hit {
+            fate: Fate::Sky,
+            dir: n.map(|c| -c),
+            g: 1.0,
+        }
+    }
     fn sky(&self, e: f64, n: &[f64; 3]) -> Hit {
         Hit {
             fate: Fate::Sky,
@@ -300,7 +308,7 @@ pub mod optics {
             if i < m {
                 open[i] = live;
                 if !live {
-                    out[i] = f.sky(e[i], &dir);
+                    out[i] = Flight::untouched(&dir);
                 }
             } else {
                 // idle lane: anywhere harmless
@@ -391,7 +399,7 @@ pub mod hamilton {
                 }
                 None => {
                     return Traced {
-                        hit: f.sky(e, &n),
+                        hit: Flight::untouched(&n),
                         null: 0.0,
                         steps: 0,
                     }

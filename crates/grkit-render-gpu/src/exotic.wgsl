@@ -135,10 +135,6 @@ fn first(x: vec3<f32>, c: vec3<f32>, r: f32) -> f32 {
     if (d < 0.0) { return -1.0; }
     return (dot(x, x) - r * r) / (-xc + sqrt(d));
 }
-fn sky(e: f32, n: vec3<f32>, steps: f32) -> Hit {
-    return Hit(vec4(-n, SKY), vec4((1.0 - P.v * n.x) / e, steps, 0.0, 0.0));
-}
-
 fn bubble(d: vec3<f32>) -> Hit {
     let n0 = -d;
     var x = P.eye.xyz;
@@ -149,7 +145,7 @@ fn bubble(d: vec3<f32>) -> Hit {
         e = 1.0 - P.v * n0.x;
         let c = vec3(P.v, 0.0, 0.0) - n0;
         let s = first(x, c, P.outer);
-        if (s < 0.0) { return sky(e, n0, 0.0); }
+        if (s < 0.0) { return Hit(vec4(-n0, SKY), vec4(1.0, 0.0, 0.0, 0.0)); }
         x += c * s;
     }
     var y = Ray(x, n0);
