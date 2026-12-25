@@ -71,7 +71,7 @@ export function paint(g, svg, faces, layer) {
 /** The film's clock: `BEATS` of apple.js says how fast each beat of the story goes in the cut that the page plays. Both ways, in seconds. */
 export function clock(beats) {
   const at = [[0, 0]]; for (const [until, long] of beats) at.push([until, at.at(-1)[1] + long]);
-  const go = (from, to) => (x) => { const i = clamp(at.findIndex((p) => p[from] >= x), 1, at.length - 1), [a, b] = [at[i - 1], at[i]]; return a[to] + (b[to] - a[to]) * clamp((x - a[from]) / (b[from] - a[from]), 0, 1); };
+  const go = (from, to) => (x) => { const i = max(1, at.findIndex((p) => p[from] >= min(x, at.at(-1)[from]))), [a, b] = [at[i - 1], at[i]]; return a[to] + (b[to] - a[to]) * clamp((x - a[from]) / (b[from] - a[from]), 0, 1); };
   return { long: at.at(-1)[1], story: go(1, 0), film: go(0, 1) };
 }
 
@@ -172,7 +172,7 @@ export function live(box, apple, { at = 0, playing = true } = {}) {
     else return;
     e.preventDefault();
   });
-  slider.addEventListener("input", () => { film = +slider.value; playing = false; ask(); });
+  slider.addEventListener("input", () => { film = min(time.long, +slider.value); playing = false; ask(); });
   play.addEventListener("click", turn);
   again.addEventListener("click", () => { hand.yaw = hand.tilt = 0; move(FROM); });
   new ResizeObserver(ask).observe(canvas);

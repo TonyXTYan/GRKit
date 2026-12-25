@@ -342,6 +342,8 @@ for (const name of ["webkit", "chromium"]) {
       await canvas.screenshot({ path: join(shots, `live-moved-${screen}-${name}.png`) });
       const all = new Set(); for (let t = 0; t <= long; t += 0.5) all.add(await to(t));
       assert.ok(all.size > 30, `every moment has its own picture: ${all.size}`);
+      const ends = await page.evaluate(async (long) => { const { clock } = await import("./intro/live.js"), { story } = clock(GRKitApple.BEATS.map((b) => [b[0], b[2]])); return [story(0), story(long), story(long + 1), GRKitApple.T.end]; }, long);
+      assert.deepEqual(ends, [0, ends[3], ends[3], ends[3]], "the slider's ends are the story's");
       await to(film + 6);
       await canvas.screenshot({ path: join(shots, `live-later-${screen}-${name}.png`) });
       await row.first().click();
