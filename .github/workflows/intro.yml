@@ -1,0 +1,39 @@
+# Builds the film at the top of the front page from its LaTeX source (site/intro/), when that changes, and keeps it as the run's artifact.
+# What the page plays is the copy on the branch assets-only.
+name: Intro
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['site/intro/**', '.github/workflows/intro.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: intro-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  film:
+    name: The film, from its source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: LaTeX, Poppler, librsvg and ffmpeg (the runner has Chrome and Node)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+            texlive-luatex texlive-pictures texlive-fonts-recommended latexmk poppler-utils librsvg2-bin python3-pypdf ffmpeg > /dev/null
+      - run: site/intro/build.sh "$RUNNER_TEMP/intro"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: intro
+          path: ${{ runner.temp }}/intro
+          retention-days: 14
+      - name: The film and its poster, in the log, for a reader who can't fetch the artifact
+        run: |
+          cd "$RUNNER_TEMP/intro"
+          for f in intro.mp4 intro.jpg intro-30.mp4 intro-20.mp4 intro-15.mp4; do echo "FILE $f $(sha256sum < "$f" | cut -c1-64)"; base64 -w 100000 "$f" | sed "s/^/PART $f /"; done
