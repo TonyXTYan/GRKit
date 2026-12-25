@@ -135,7 +135,7 @@ const HANDS = {
       if (i === 1) await page.screenshot({ path: join(shots, `${title}-deep.png`) });
       await press();
       await says("The red half|Too late|All of it went in");
-      await says("This hole could have given|All of it went in");
+      await says("The best split of all here|All of it went in");
       if (i === 1) await page.screenshot({ path: join(shots, `${title}-lamps.png`) });
       const now = await lamps();
       console.log(`    generator: throw ${i + 1}, ${now} lamps`);
