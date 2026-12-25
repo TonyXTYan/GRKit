@@ -7,7 +7,7 @@ import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { ring } from "./kit/sound.js";
 import { hasCard } from "./parts/card.js";
-import { gpu, leave } from "./parts/merger-gpu.js";
+import { gpu, hasGpu, leave } from "./parts/merger-gpu.js";
 import { STEPS, windowOn } from "./parts/merger-view.js";
 
 await gr.load();
@@ -101,12 +101,14 @@ class Fall {
     if (own && hasCard() && !again) return { ...frame, finer: true };
     const top = SIZES.length - 1;
     const finer = (from) => Math.min(Math.max(from + 1, USUAL), top);
-    const level = (this.last = own ? (again ? finer(this.last) : this.level) : LEVELS[p.detail]);
+    // where WebGPU draws without WebGL 2 beside it, these are only for the moment before it does, or for when it fails
+    const soon = p.detail === "auto" && !again && hasGpu();
+    const level = (this.last = own ? (again ? finer(this.last) : soon ? 0 : this.level) : LEVELS[p.detail]);
     const [w, h] = SIZES[level];
     const from = performance.now();
     frame.sky = { w, h, pixels: gr.mergerLook(eyeOf(p, t), w, h, STEPS[p.steps]) };
     const took = performance.now() - from;
-    if (own && !again) this.level = Math.min(Math.max(level + (took > 130 ? -1 : took < 35 ? 1 : 0), 0), USUAL - 1);
+    if (own && !again && !soon) this.level = Math.min(Math.max(level + (took > 130 ? -1 : took < 35 ? 1 : 0), 0), USUAL - 1);
     const next = SIZES[finer(level)];
     frame.finer = own && level < top && (took * next[0] * next[1]) / (w * h) < LONGEST;
     return frame;
@@ -381,7 +383,7 @@ function draw(c, state) {
   const fine = STEPS[params.steps];
   const by = ["auto", "webgl"].includes(params.detail);
   const scene = { binary, fine, ...eye };
-  const best = params.detail === "auto" && !state.still && hasCard() ? gpu(keep, state.again) : null;
+  const best = params.detail === "auto" && !state.still ? gpu(keep, state.again) : null;
   const own = best ? windowOn(state, sky, scene, best) : null; // null until the first has come
   const card = by ? own ?? windowOn(state, sky, scene) : null;
   c.fillStyle = "#000000";

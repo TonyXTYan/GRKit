@@ -460,6 +460,14 @@ export class Card {
     return sheet.canvas;
   }
 }
+/** Whether this thread's browser has an adapter for WebGPU, as far as is known yet: it is asked at the first call. For a simulation, which may be in a worker. */
+export function hasGpu() {
+  if (hasGpu.is === undefined) {
+    hasGpu.is = false;
+    globalThis.navigator?.gpu?.requestAdapter().then((it) => (hasGpu.is = Boolean(it)), () => {});
+  }
+  return hasGpu.is;
+}
 let rows = 0; // of the clouds that are on the device
 let first; // the tracer that the cards are made from: undefined until it is known whether there is one, and null if not
 let why = null;

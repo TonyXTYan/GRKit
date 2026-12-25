@@ -461,6 +461,37 @@ if (!only || only === "chromium") {
     }
     await context.close();
   }
+  // and where there is WebGPU but no WebGL 2, it is WebGPU that draws and not the processor
+  {
+    const page = await browser.newPage({ ...SCREENS.desktop, colorScheme: "dark" });
+    page.on("pageerror", (e) => trouble.push(e.message));
+    await page.addInitScript(() => {
+      for (const it of [HTMLCanvasElement, OffscreenCanvas]) {
+        const { getContext } = it.prototype;
+        it.prototype.getContext = function (kind, ...rest) {
+          return kind.startsWith("webgl") ? null : getContext.call(this, kind, ...rest);
+        };
+      }
+    });
+    try {
+      await page.goto(`${base}embed/merger/?time=465&play=off`, { waitUntil: "load" });
+      const rays = () => page.evaluate(async () => {
+        const { gpu } = await import(performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js")).name);
+        return gpu.why() ?? gpu.last?.rays ?? 0;
+      });
+      for (let i = 0; i < 60 && !(await rays()); i++) await page.waitForTimeout(500);
+      await rests(page, 3000);
+      const now = await rays();
+      assert.equal(await page.evaluate(() => document.createElement("canvas").getContext("webgl2")), null);
+      assert.ok(now > 1e5, `WebGPU draws every pixel: ${now}`);
+      console.log(`    merger, without WebGL 2: ${now} rays by WebGPU`);
+      await page.screenshot({ path: join(shots, "merger-webgpu-alone.png") });
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ merger with WebGPU and without WebGL 2: ${e.message}`);
+    }
+    await page.close();
+  }
   await browser.close();
 }
 server.close();

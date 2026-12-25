@@ -251,8 +251,8 @@ function sorted(list) {
  * with the same `ready`, `draw`, `finer` and `whole` as a Card.
  */
 export function drawn(kind, state, windows, what, other = null) {
-  if (state.still || typeof document === "undefined" || !hasCard()) return null;
-  const card = other ?? Card.get(kind);
+  if (state.still || typeof document === "undefined") return null;
+  const card = other ?? (hasCard() ? Card.get(kind) : null);
   if (!card) return null;
   const { keep, again, w, h } = state;
   if (!card.ready()) {
