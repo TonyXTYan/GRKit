@@ -17,3 +17,6 @@ BRI-5	run	grkit-bridges/wormhole.rs:energy grkit-bridges/wormhole.rs:ellis_throu
 WRP-1	run	*	warp.wl, 25 Dec 2026, on Wolfram Cloud
 WRP-2	run	grkit-warp/matter.rs:energy_density grkit-warp/bubble.rs:beta	warp.wl, 25 Dec 2026, on Wolfram Cloud: the energy density of both flows
 WRP-3	run	grkit-warp/light.rs:mach_cone_from	warp.wl, 25 Dec 2026, on Wolfram Cloud: the rate at the horizon
+EXO-1	run	grkit-exotic/hole.rs:launch	exotic.wl, 25 Dec 2026, on Wolfram Cloud: the path from the geodesic equation, not the photon sphere or the chart
+EXO-2	run	grkit-exotic/hole.rs:quartic_integral	exotic.wl, 25 Dec 2026, on Wolfram Cloud: random quartics
+EXO-3	run	grkit-exotic/hole.rs:dust_shift grkit-exotic/outburst.rs:surface	exotic.wl, 25 Dec 2026, on Wolfram Cloud

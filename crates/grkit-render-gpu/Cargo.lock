@@ -336,6 +336,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-bridges"
+version = "0.1.0"
+dependencies = [
+ "grkit-metric",
+ "grkit-num",
+ "libm",
+]
+
+[[package]]
+name = "grkit-exotic"
+version = "0.1.0"
+dependencies = [
+ "grkit-bridges",
+ "grkit-metric",
+ "grkit-num",
+ "grkit-prec",
+ "grkit-render",
+ "grkit-warp",
+ "libm",
+ "rayon",
+]
+
+[[package]]
 name = "grkit-match"
 version = "0.1.0"
 dependencies = [
@@ -371,6 +394,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-prec"
+version = "0.1.0"
+dependencies = [
+ "bnum",
+ "grkit-metric",
+ "libm",
+]
+
+[[package]]
 name = "grkit-render"
 version = "0.1.0"
 dependencies = [
@@ -388,8 +420,10 @@ name = "grkit-render-gpu"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "grkit-exotic",
  "grkit-methods",
  "grkit-render",
+ "grkit-warp",
  "libm",
  "pollster",
  "rayon",
@@ -400,6 +434,15 @@ dependencies = [
 name = "grkit-schwarzschild"
 version = "0.1.0"
 dependencies = [
+ "grkit-num",
+ "libm",
+]
+
+[[package]]
+name = "grkit-warp"
+version = "0.1.0"
+dependencies = [
+ "grkit-metric",
  "grkit-num",
  "libm",
 ]

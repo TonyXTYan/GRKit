@@ -2,10 +2,12 @@ name: Pages
 
 # Publishes site/ (a small landing page with renders) to GitHub Pages from main and claude/dev.
 # Both branches deploy to the same site, so the last push wins.
+# The pictures and clips live on the branch assets-only (its own root, no shared history). assets-only.lock pins one commit
+# of it, so a push there changes nothing until the lock points at it. Only plain files come from it: nothing in it runs.
 on:
   push:
     branches: [main, 'claude/dev']
-    paths: ['site/**', '.github/workflows/pages.yml']
+    paths: ['site/**', assets-only.lock, tools/site_assets.py, '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,10 +28,24 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Stage the site (render.sh stays in the repo, not on the site)
+      - name: Read the pinned assets-only commit
+        id: assets
         run: |
-          mkdir -p _site
-          cp -R site/index.html site/media _site/
+          commit=$(python3 -I tools/site_assets.py lock)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - name: Check out the pictures and clips
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.assets.outputs.commit }}
+          path: .assets-only
+          persist-credentials: false
+          sparse-checkout: media
+      - name: Stage the site
+        run: |
+          mkdir _site
+          cp site/index.html _site/
+          python3 -I tools/site_assets.py place .assets-only _site
+          python3 -I tools/site_assets.py check _site
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

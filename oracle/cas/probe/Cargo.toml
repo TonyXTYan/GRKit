@@ -16,6 +16,7 @@ grkit-prec = { path = "../../../crates/grkit-prec" }
 grkit-render = { path = "../../../crates/grkit-render" }
 grkit-methods = { path = "../../../crates/grkit-methods" }
 grkit-warp = { path = "../../../crates/grkit-warp" }
+grkit-exotic = { path = "../../../crates/grkit-exotic" }
 grkit-arrival = { path = "../../../crates/grkit-arrival" }
 srkit-core = { path = "../../../srkit/crates/srkit-core" }
 

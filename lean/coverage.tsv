@@ -16,6 +16,21 @@ GRKit	grkit-bridges/wormhole.rs	new*2	plumbing
 GRKit	grkit-bridges/wormhole.rs	energy horizon shape shape_function null_energy*2 cross_freely light_angle ellis_through_angle	proved	Throats.energy Throats.compact Throats.horizon Throats.shape Throats.shape_function Throats.null_energy by_parts bounce_integral Throats.free Throats.light_angle ellis_angle	quadrature error by its own estimate
 GRKit	grkit-bridges/wormhole.rs	matter tide	part	Throats.balance Throats.tide Throats.null_energy	conserved, and no tide without matter; that they are the curvature is SymPy (oracle/cas, BRI-4)
 GRKit	grkit-bridges/wormhole.rs	cross_at_speed	open		the definition of a speed, by quadrature
+GRKit	grkit-exotic/bubble.rs	new*2 bubble at	plumbing		
+GRKit	grkit-exotic/bubble.rs	unseen energy entry ship_hit (drag) (far) (sky)	open		E, the shifts and both gradients: SymPy (oracle/cas, EXO-4), not Lean
+GRKit	grkit-exotic/bubble.rs	batch ray*3	unsuited		steppers for pictures, compared with a wide-float reference
+GRKit	grkit-exotic/camera.rs	cross dot unit ray rays directions	plumbing		
+GRKit	grkit-exotic/hit.rs	angle spread compare	plumbing		
+GRKit	grkit-exotic/hole.rs	neutral charged a	plumbing		
+GRKit	grkit-exotic/hole.rs	photon_radius b_edge edge launch enters dust_shift sweep*2 disc_shifts tortoise start (quartic_integral)	open		SymPy and mpmath (EXO-1 to EXO-3), not Lean
+GRKit	grkit-exotic/hole.rs	ray*3 batch	unsuited		steppers for pictures, and wrappers
+GRKit	grkit-exotic/outburst.rs	new	plumbing		
+GRKit	grkit-exotic/outburst.rs	surface first_light u_at t_at widest (lit)	open		SymPy (EXO-3), not Lean
+GRKit	grkit-exotic/outburst.rs	ray*2 table	unsuited		steps and a table for a clip
+GRKit	grkit-exotic/paint.rs	sky other_sky surface ship trip colour tone picture repaint develop ppm (ball)	unsuited		colours
+GRKit	grkit-exotic/voyage.rs	new hit	plumbing		
+GRKit	grkit-exotic/voyage.rs	stop speed place (approach) (follow) (wind)	open		the flat inside, the ray equations and the speed's law: SymPy (EXO-5), not Lean
+GRKit	grkit-exotic/voyage.rs	optics optics_until hamilton	unsuited		steppers for pictures, compared with each other
 GRKit	grkit-match/lib.rs	new index	plumbing		
 GRKit	grkit-match/lib.rs	impact_parameter turning_radius sweep_from_turning sweep_between time_from_turning time_between deflection capture_impact_parameter born_bend	proved	patch_turning patch_sweep patch_time patch_deflection born_bend	SRKit's gravity patch, not GR; over the reals
 GRKit	grkit-match/lib.rs	sweep_from_turning_by_quadrature	proved	Gaps.sweep_quadrature Gaps.sweep_argument	the integral is the closed form; quadrature error by its own estimate
@@ -100,6 +115,7 @@ GRKit	grkit-prec/real.rs	exp_b sin_cos_b atan_b pi_b	proved	mem_exp reduce_ln2 m
 GRKit	grkit-render-gpu/lib.rs	new rays rays_cpu colour compare	unsuited		GPU preview, f32
 GRKit	grkit-render-gpu/merger.rs	preview new rays trace trace_raw colour_rays compare_frames	unsuited		GPU preview, f32
 GRKit	grkit-render-gpu/merger_view.rs	looking pixel to_normal inset focus_inset grkit sample observed tone direct_reference pack f16_bits view params	unsuited		GPU preview, f32
+GRKit	grkit-render-gpu/exotic.rs	new rays	unsuited		f32 previews
 GRKit	grkit-render/check.rs	run	plumbing		
 GRKit	grkit-render/exact.rs	new*2 sweep far_dir edge*2 light_time eval max_error	unsuited		table built from grkit-schwarzschild, error measured
 GRKit	grkit-render/fan.rs	new colour star_temperature colour_shaded render	unsuited		image loop
