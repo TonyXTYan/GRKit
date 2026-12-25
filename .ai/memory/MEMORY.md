@@ -2,11 +2,20 @@
 
 Index of active memory files. One line per file.
 
-- [Subagent models](feedback_subagent_models.md) — run subagents on Sonnet or Opus to spare the newest model's weekly allowance (Tony, 17 Nov 2026); balance Opus and Sonnet and vary the effort per job (22 Nov). Copied from The-Special-Relativity-Game.
+## How to work
+
+- [Subagent models](feedback_subagent_models.md) — run subagents on Sonnet or Opus to spare the newest model's weekly allowance (Tony, 17 Nov 2026); balance Opus and Sonnet and vary the effort per job (22 Nov).
+
+## In use or built, not settled (`project_*.md`)
+
+- [Certified arrival prototype](project_certified-arrival-prototype.md) — `grkit-arrival`: Schwarzschild light time enclosed in f64 intervals and decided against SRKit's integer ticks (17 Dec 2026, prototype, merged into `claude/dev`); its interval type should give way to `grkit-prec`'s.
+- [grkit-metric conventions](project_metric-conventions.md) — geometrised units, (−,+,+,+), generic Metric trait with dual-number derivatives (17 Dec 2026, recommended, awaiting Tony).
+- [Uncertainty, units and signs](project_uncertainty-units-conventions.md) — measured holes and points with correlations kept (`grkit-metric` `measured.rs`, on SRKit's `srkit-uncertain`), unit systems in SRKit, MTW's three signs in `conventions.rs`; `f64` bits unchanged (24 Dec 2026, built and merged, design awaiting Tony).
+
+## Results (`results/`)
+
 - [Exact lensing vs the patch](results/2026-12-17-exact-lensing-vs-patch.md) — exact Schwarzschild light built (17 Dec 2026); patch bend within 1% for b > 140m, no photon sphere; matching rule isotropic radius; recommendation on the exact index pending Tony.
-- [Certified arrival prototype](results/2026-12-17-certified-arrival-prototype.md) — `grkit-arrival`: Schwarzschild light time enclosed in f64 intervals and decided against SRKit's integer ticks (17 Dec 2026, prototype, merged into `claude/dev`); its interval type should give way to `grkit-prec`'s.
 - [Demo lens star vs exact GR](results/2026-12-17-demo-lens-star-vs-gr.md) — the first-person demo's lens star measured against exact rays by viewpoint and angle; tables in `docs/demo-lensing/tables.md` (17 Dec 2026, measured).
-- [grkit-metric conventions](results/2026-12-17-grkit-metric-conventions.md) — geometrised units, (−,+,+,+), generic Metric trait with dual-number derivatives (17 Dec 2026, recommended, awaiting Tony).
 - [grkit-render](results/2026-12-17-grkit-render.md) — the demo's three lens renderers ported to multithreaded Rust, byte-identical to Node, about 8× faster on 4 cores; closed-form sweep tables with tested bounds (17 Dec 2026, settled).
 - [Kerr camera](results/2026-12-17-kerr-render.md) — Kerr per-pixel rays in grkit-render by Mino-time closed forms, any spin and inclination, moving camera, ring-order cap; tested against mpmath, a = 0 Schwarzschild, the Bardeen shadow and grkit-metric; 1024² in 1.2 s on 4 cores (17 Dec 2026, settled).
 - [SIMD and GPU for the Kerr renderer](results/2026-12-18-render-simd-gpu.md) — bit-identical batched quadrature, 1.4× (18 Dec 2026, settled); WGSL f32 kernel measured on llvmpipe against the f64 oracle, preview-grade only, real GPU unmeasured.
@@ -17,6 +26,6 @@ Index of active memory files. One line per file.
 - [QNM solver and PN inspiral](results/2026-12-21-qnm-pn.md) — Kerr QNMs by Leaver's method, equal to the `qnm` package to 1e-11 (5e-9 at a = 0.99); TaylorT4 3.5PN within 0.03 rad of SXS:BBH:0180 to Mω₂₂ = 0.12, driving the binary metric (21 Dec 2026, built).
 - [Merger demo](results/2026-12-21-merger-demo.md) — SXS:BBH:0305 rendered with every regime labelled (approximate PN superposition, approximate merger band, exact Kerr remnant, SXS strain as data) on the Pages site (21 Dec 2026, built).
 - [Merger render speed-up](results/2026-12-21-merger-speed.md) — `Jet4` one-pass metric derivatives, spline lookup, per-pixel threads: about 4× faster, bit-identical to the reference on whole frames; WGSL f32 merger kernel measured on llvmpipe, preview-grade (21 Dec 2026, built).
+- [Real-time merger flight](results/2026-12-21-merger-realtime.md) — one sky map per event for the normal observer, so turning and boosts are exact and free; maps within 8e-5 rad (median) of the `f64` reference on a software GPU, speed on a real GPU unmeasured (21 Dec 2026, built, merged into `claude/dev`).
 - [Wide types in grkit-metric](results/2026-12-23-wide-metric.md) — metric, connection, curvature and geodesic equations on certified balls and big floats at 128 to 1024 bits, `f64` bits unchanged; stepped geodesics uncertified by type (23 Dec 2026, built, merged into `claude/dev`).
-- [Uncertainty, units and signs](results/2026-12-24-uncertainty-units-conventions.md) — measured holes and points with correlations kept (`grkit-metric` `measured.rs`, on SRKit's `srkit-uncertain`), unit systems in SRKit, MTW's three signs in `conventions.rs`; `f64` bits unchanged (24 Dec 2026, built, not merged, design awaiting Tony).
-- [2026-12-26 History rewritten without the videos](results/2026-12-26-history-without-videos.md): commit ids from 18 December on changed; never merge or push from a clone made before 26 December.
+- [History rewritten without the videos](results/2026-12-26-history-without-videos.md) — commit ids from 18 December on changed; never merge or push from a clone made before 26 December.
