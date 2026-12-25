@@ -301,19 +301,23 @@ if (!only || only === "chromium") {
           console.log(`    merger, ${screen}: a still sky took ${took.toFixed(1)} s, ${it.rays} rays`);
           await page.screenshot({ path: join(shots, `merger-webgpu-${screen}.png`) });
         }
+        else assert.deepEqual(await by(), { card: false, why: null }, "and WebGL 2 the other");
+        await page.locator("canvas").first().screenshot({ path: join(shots, `merger-${detail}-${screen}.png`) });
         pictures.push(await sky());
       }
       const [one, other] = pictures;
       assert.equal(one.length, other.length);
-      let [far, sum] = [0, 0];
+      let [far, sum, any, lit] = [0, 0, 0, 0];
       for (let i = 0; i < one.length; i += 4) {
         const d = Math.max(...[0, 1, 2].map((k) => Math.abs(one[i + k] - other[i + k])));
         sum += d;
         if (d > 24) far++;
+        if (d) any++;
+        if (one[i] + one[i + 1] + one[i + 2] > 30) lit++;
       }
       const n = one.length / 4;
-      console.log(`    merger, ${screen}: WebGPU against WebGL 2: ${(sum / n).toFixed(2)} of 255 on average, ${((100 * far) / n).toFixed(2)}% of the pixels off by more than 24`);
-      assert.ok(sum / n < 2 && far / n < 0.02, "both draw the same sky");
+      console.log(`    merger, ${screen}: WebGPU against WebGL 2: ${(sum / n).toFixed(2)} of 255 on average, ${((100 * far) / n).toFixed(2)}% of the pixels off by more than 24, ${((100 * any) / n).toFixed(1)}% off at all; ${((100 * lit) / n).toFixed(0)}% of them are lit`);
+      assert.ok(sum / n < 2 && far / n < 0.02 && lit / n > 0.1, "both draw the same sky");
       await page.goto(`${base}lab/merger/`, { waitUntil: "load" });
       await page.waitForTimeout(6000);
       const before = await row(page, "Now");
@@ -322,7 +326,7 @@ if (!only || only === "chromium") {
       const now = await row(page, "Now");
       const ms = (text) => parseFloat(text.match(/([\d.]+) m?s before/)?.[1] ?? "0");
       console.log(`    merger, ${screen}: ${before}; other holes, and it goes on: ${now}; ${JSON.stringify(await by())}`);
-      assert.match(await words(page), /24\.\d Suns, spin/);
+      assert.match(await words(page), /25\.\d Suns, spin/);
       assert.ok(ms(now) > 0, now);
       await page.screenshot({ path: join(shots, `merger-webgpu-playing-${screen}.png`) });
       assert.ok((await by()).card, "it still draws");
