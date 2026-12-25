@@ -303,6 +303,7 @@ export class View {
   #acts = null; // what it was told to do last
   #owed = 0; // time played that the run has not been given yet
   #rest = 0;
+  #came = 0; // when the last frame did
   #held = false;
   #waiting = [];
   #sounds = false;
@@ -692,6 +693,7 @@ export class View {
   #receive({ frame, params, t, end, pace, real, sample, fresh, took, using, failed }) {
     if (this.#gone.signal.aborted) return;
     this.#busy = false;
+    this.#came = performance.now();
     if (failed) throw new Error(failed);
     const was = this.shown;
     this.#at = t;
@@ -768,6 +770,11 @@ export class View {
           this.#due.reset = true;
         }
       } else this.#owed = Math.min(this.#owed + seconds * this.pace * this.speed, this.demo.clock.most ?? Infinity);
+      this.#ask();
+    }
+    // A picture that has stood still for a moment, and says that it could be finer, is worked out once more.
+    if (!this.playing && !this.pressed && !this.#held && !this.#busy && this.#goal === null && this.shown?.frame.more && performance.now() - this.#came > 150) {
+      this.#goal = this.shown.t;
       this.#ask();
     }
     for (const it of this.#shown) it.tick(seconds);

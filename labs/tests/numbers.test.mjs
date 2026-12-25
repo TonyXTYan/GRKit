@@ -297,6 +297,21 @@ test("trip: the ship is at the destination while its old light still shows it wa
   }
 });
 
+test("trip: without a graphics card a picture that stands still gets finer by steps, and one that moves does not wait for that", () => {
+  const run = start("trip", { show: "origin" });
+  for (let i = 0; i < 3; i++) (run.advance(0.4), void run.frame);
+  const wide = [run.frame.seen.origin.w];
+  while (run.frame.more && wide.length < 9) {
+    run.seek(run.t); // as a view does that has stood still for a moment
+    wide.push(run.frame.seen.origin.w);
+  }
+  assert.ok(wide.length > 1 && wide.length < 9, `${wide}`);
+  for (let i = 1; i < wide.length; i++) assert.ok(wide[i] > wide[i - 1], `finer each time: ${wide}`);
+  const clock = run.frame.seen.origin.ship.left;
+  run.advance(0.1);
+  assert.ok(run.frame.seen.origin.w < wide.at(-1), "once it moves it is quick again");
+  assert.ok(Math.abs(run.frame.seen.origin.ship.left - clock) < 0.2);
+});
 test("every lab has notes, a line and a still of its own", () => {
   assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip"]);
   for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);

@@ -39,6 +39,17 @@ const CHANGES = {
   "kit/saving.js": [['import { SPEEDS, form, part } from "./advanced.js";\n', `import { SPEEDS, form, part } from "./advanced.js";\n${name("./brand.js")}`], ["`qmkit-${demo.name}", "`${NAME}-${demo.name}", "all"]],
   "page.js": [['import { movable } from "./apart.js";\n', `import { movable } from "./apart.js";\n${name("./kit/brand.js")}`], ["`qmkit-${name}`", "`${NAME}-${name}`", "all"]], // both sites share one store
   "embed.js": [['import { advanced } from "./kit/advanced.js";\n', `import { advanced } from "./kit/advanced.js";\n${name("./kit/brand.js")}`], ["`QMKit, ${demo.name}", "`${NAME}, ${demo.name}"]],
+  // A picture that stands still may get finer: a frame says with `more` that its simulation can do better.
+  "kit/mount.js": [
+    ["  #rest = 0;\n  #held", "  #rest = 0;\n  #came = 0; // when the last frame did\n  #held"],
+    ["    this.#busy = false;\n    if (failed)", "    this.#busy = false;\n    this.#came = performance.now();\n    if (failed)"],
+    ["    for (const it of this.#shown) it.tick(seconds);\n", `    // A picture that has stood still for a moment, and says that it could be finer, is worked out once more.
+    if (!this.playing && !this.pressed && !this.#held && !this.#busy && this.#goal === null && this.shown?.frame.more && performance.now() - this.#came > 150) {
+      this.#goal = this.shown.t;
+      this.#ask();
+    }
+    for (const it of this.#shown) it.tick(seconds);\n`],
+  ],
   // Another folder.
   "tools/look.mjs": [['"../demos/kit/', '"../kit/', "all"]],
   "tools/thumbs.mjs": [['"../demos/', '"../', "all"], ["demos/thumbs/", "labs/thumbs/", "all"], ["node tools/thumbs.mjs", "node labs/tools/thumbs.mjs", "all"]],
