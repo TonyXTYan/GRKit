@@ -189,7 +189,10 @@ function draw(c, state) {
   const windows = views.map((view, k) => ({ view, x: gap + (k % across) * (cw + gap), y: top + Math.floor(k / across) * (ch + gap), w: cw, h: ch }));
   const trip = { v: params.v, length: params.length, natario: params.flow === "natario", t: frame.t };
   const card = params.detail === "auto" ? windowsOn(state, windows, trip, { still: frame.still }) : null;
-  if (card) c.drawImage(card, 0, 0, w, state.h);
+  if (card) { // the windows alone: between them and under the chart is the page's own paper
+    const [kx, ky] = [card.width / w, card.height / state.h];
+    for (const one of windows) c.drawImage(card, one.x * kx, one.y * ky, one.w * kx, one.h * ky, one.x, one.y, one.w, one.h);
+  }
   for (const one of windows) window_(c, { ...one, small }, one.view, frame, theme, card ? null : (keep[one.view] ??= {}));
   chart(c, box, frame, params, theme, small);
 }
@@ -250,11 +253,11 @@ function chart(c, { left, right, top, bottom }, frame, params, theme, small) {
   const Y = (x) => bottom - ((x + OFF) / (L + 2 * OFF)) * (bottom - top);
   c.font = `12px ${SANS}`;
   c.textBaseline = "alphabetic";
-  c.textAlign = "center";
   const every = end > 45 ? 10 : 5;
   for (let k = 0; k < end; k += every) {
     polyline(c, [[X(k), top], [X(k), bottom]], theme.line, 1);
     c.fillStyle = theme.soft;
+    c.textAlign = k ? "center" : "left"; // clear of the names beside the chart
     c.fillText(k ? String(k) : "t = 0", X(k), bottom + 14);
   }
   const eyes = { origin: -OFF, destination: L + OFF };
