@@ -35,6 +35,12 @@
   ul.labs .picture > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   ul.labs video { opacity: 0; } /* until it plays, the still under it shows */
   ul.labs video.on { opacity: 1; }
+  .top { display: grid; gap: 14px 32px; align-items: center; }
+  @media (min-width: 800px) { .top { grid-template-columns: minmax(0, 1fr) minmax(0, 500px); } }
+  #intro { position: relative; border: 0; background: none; } /* its ground is the page's, so it has no edge */
+  #intro video { aspect-ratio: 16 / 9; object-fit: cover; background: #07080c; cursor: pointer;
+    mask: linear-gradient(90deg, #0000, #000 5%, #000 95%, #0000), linear-gradient(#0000, #000 2%, #000 98%, #0000); mask-composite: intersect; } /* a browser may show its dark a shade off the page's */
+  #intro button { position: absolute; right: 8px; bottom: 8px; color: #fff; background: rgba(7, 8, 12, 0.72); }
   .motion { font: inherit; font-size: 0.85rem; color: #b4bacb; background: none; border: 1px solid #333a4d; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
   #trip figcaption { display: grid; gap: 8px; padding: 14px 18px 16px; }
   #trip h3 { margin: 0; color: #fff; font-size: 1.1rem; }
@@ -68,8 +74,17 @@
 </head>
 <body>
 <main>
-  <h1>GRKit</h1>
-  <p>GRKit is the general-relativity sibling of <a href="https://github.com/TonyXTYan/SRKit">SRKit</a>. It models orbits, light and what a moving observer sees near a black hole. The <a href="https://github.com/TonyXTYan/GRKit">Rust library</a> computes Schwarzschild and Kerr light rays using closed forms based on elliptic integrals.</p>
+  <header class="top">
+    <div>
+      <h1>GRKit</h1>
+      <p>GRKit is the general-relativity sibling of <a href="https://github.com/TonyXTYan/SRKit">SRKit</a>. It models orbits, light and what a moving observer sees near a black hole. The <a href="https://github.com/TonyXTYan/GRKit">Rust library</a> computes Schwarzschild and Kerr light rays using closed forms based on elliptic integrals.</p>
+    </div>
+    <figure id="intro">
+      <video muted playsinline preload="none" width="1280" height="720" poster="media/intro.jpg" src="media/intro.mp4"
+             aria-label="An animation without words, in thin lines. An apple falls on the head of a man in a wig. Its outline sweeps round into a surface. Two ants on it set off side by side and parallel, walk straight ahead and meet all the same. A hole opens. One ant takes the tunnel through the apple, the other walks round the outside, and they meet again on the other side. With them, one after another, come the acceleration of free fall, 9.8 metres per second squared, the geodesic equation and the metric of a wormhole. At the end come the name GRKit and its address, github.com/TonyXTYan/GRKit."></video>
+      <button class="motion" type="button" hidden>Pause</button>
+    </figure>
+  </header>
 
   <section id="labs" aria-labelledby="labs-title">
     <h2 id="labs-title">Labs</h2>
@@ -281,10 +296,30 @@
 })();
 </script>
 <script>
+// The intro plays by itself, twice, while it is on screen, and rests on its last picture, which is its first. Someone who asked their system for
+// less motion gets that picture alone, and can play it. So can anyone whose browser won't start it. Made in site/intro/.
+{
+  const film = document.querySelector("#intro video"), button = document.querySelector("#intro button");
+  let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches, seen = false, rounds = 0;
+  const show = () => { button.textContent = wanted ? "Pause" : film.ended ? "Play again" : "Play"; };
+  const follow = () => {
+    if (wanted && seen) film.play().catch((e) => { if (e.name === "NotAllowedError") { wanted = false; show(); } });
+    else film.pause();
+    show();
+  };
+  const turn = () => { wanted = !wanted; if (wanted) rounds = film.ended ? 1 : 0; follow(); };
+  film.addEventListener("ended", () => { wanted = ++rounds < 2; follow(); });
+  film.addEventListener("click", turn);
+  button.addEventListener("click", turn);
+  new IntersectionObserver(([it]) => { seen = it.isIntersecting; follow(); }, { threshold: 0.25 }).observe(film);
+  button.hidden = false;
+}
+</script>
+<script>
 // A lab's thumbnail is fetched and plays only while it is on screen, over a still that stays where a browser will not play it. Someone who
 // asked their system for less motion gets the stills. The button is for everyone else, or to change that.
 {
-  const button = document.querySelector(".motion");
+  const button = document.querySelector("#labs .motion");
   const videos = document.querySelectorAll(".labs video");
   const seen = new Set();
   let moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;

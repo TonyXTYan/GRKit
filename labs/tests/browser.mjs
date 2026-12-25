@@ -286,6 +286,49 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
   }
   await browser.close();
 }
+// The intro of the front page (site/intro/), in WebKit and in Chrome itself, since Playwright's Chromium can't play MP4: it starts by itself, moves nothing
+// on the page as it does, plays twice, rests and plays again when asked. Someone who asked for less motion gets its first picture, until they press Play.
+for (const [name, options] of [["webkit", {}], ["chromium", { channel: "chrome" }]]) {
+  if (only && only !== name) continue;
+  const browser = await playwright[name].launch(options);
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    const page = await browser.newPage({ ...SCREENS.phone, reducedMotion });
+    page.on("pageerror", (e) => trouble.push(e.message));
+    const film = () => page.evaluate(() => { const f = document.querySelector("#intro video"); return { at: f.currentTime, long: f.duration, stopped: f.paused, below: document.querySelector("#labs").offsetTop }; });
+    const button = page.locator("#intro button"), says = (text) => page.waitForFunction((t) => document.querySelector("#intro button").textContent === t, text, { timeout: 20000 });
+    try {
+      await page.goto(base, { waitUntil: "commit" });
+      await button.waitFor();
+      const first = await film();
+      await page.waitForTimeout(2500);
+      const now = await film();
+      assert.equal(now.below, first.below, "nothing jumps when it comes");
+      if (reducedMotion === "reduce") {
+        assert.ok(now.stopped && now.at === 0, `less motion, and yet ${JSON.stringify(now)}`);
+        await button.click();
+        await page.waitForTimeout(1500);
+      }
+      const on = await film();
+      assert.ok(!on.stopped && on.at > 0.5, `it plays: ${JSON.stringify(on)}`);
+      await page.locator("#intro").screenshot({ path: join(shots, `intro-${reducedMotion}-${name}.png`) });
+      await button.click();
+      assert.ok((await film()).stopped, "Pause stops it");
+      await button.click();
+      for (let round = 0; round < 2; round++) await page.evaluate(() => new Promise((done) => { const f = document.querySelector("#intro video"); f.addEventListener("ended", done, { once: true }); f.currentTime = f.duration - 0.4; }));
+      await says("Play again");
+      await button.click();
+      await page.waitForTimeout(1200);
+      const again = await film();
+      assert.ok(!again.stopped && again.at > 0.3 && again.at < 3, `and again from its start: ${JSON.stringify(again)}`);
+      console.log(`  ✓ the intro, ${name}, ${reducedMotion}: ${on.long.toFixed(1)} s, at ${on.at.toFixed(1)} s when looked at`);
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ the intro, ${name}, ${reducedMotion}: ${e.message}`);
+    }
+    await page.close();
+  }
+  await browser.close();
+}
 // Where there is no WebGL at all GRKit draws every window itself, coarsely while it plays and finer by steps once it is paused.
 if (!only || only === "chromium") {
   const browser = await playwright.chromium.launch({ args: ["--disable-3d-apis"] });
