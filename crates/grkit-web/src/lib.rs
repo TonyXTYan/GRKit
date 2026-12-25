@@ -1,6 +1,6 @@
 //! GRKit in a browser, for the labs on the site (`labs/`).
 //!
-//! [`orbits`], [`lens`] and [`trip`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
+//! [`orbits`], [`lens`], [`trip`] and [`generator`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
 //! JavaScript: a plain C ABI without generated glue, as SRKit's is. Numbers go in as `f64`, and what comes back is the return value or
 //! lies in a buffer: numbers at [`gr_out`], pixels at [`gr_pixels`]. Both move when they grow, so their addresses are asked for after
 //! each call. The module imports nothing. `labs/kit/gr.js` is the other side.
@@ -10,6 +10,7 @@
 // `!(x > 0)` deliberately catches NaN, and a call from JavaScript has as many arguments as it has numbers.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 
+pub mod generator;
 pub mod lens;
 pub mod orbits;
 pub mod trip;
@@ -366,4 +367,67 @@ pub extern "C" fn gr_look(
         *slot = Some(Kept { size, seen, rgb });
         n
     })
+}
+
+// --- the energy generator -------------------------------------------------------------------------------------------------
+
+fn capsule(a: f64, l: f64, r: f64, out: u32) -> generator::Capsule {
+    generator::Capsule {
+        a,
+        l,
+        r,
+        out: out != 0,
+    }
+}
+fn way(it: Option<(Vec<orbits::Row>, orbits::End)>) -> usize {
+    match it {
+        None => give([]),
+        Some((rows, end)) => give(
+            [end as u32 as f64]
+                .into_iter()
+                .chain(rows.iter().flat_map(|w| [w.t, w.r, w.far])),
+        ),
+    }
+}
+/// A hole for the station: the angular momentum of a capsule on the [brink](generator::brink) and where it goes round, the
+/// [most](generator::best) that can come back and from where, and the share of its mass that is [locked in](generator::irreducible).
+#[no_mangle]
+pub extern "C" fn gr_station(a: f64) -> usize {
+    let ((l, at), (back, from)) = (generator::brink(a), generator::best(a));
+    give([l, at, back, from, generator::irreducible(a)])
+}
+/// [`generator::Capsule::path`]: how it ends, then the faraway time, the radius and the faraway azimuth of each row.
+#[no_mangle]
+pub extern "C" fn gr_capsule(a: f64, l: f64, r: f64, out: u32, away: f64, rows: u32) -> usize {
+    way(capsule(a, l, r, out).path(away, rows as usize))
+}
+/// [`generator::Capsule::light`], as [`gr_capsule`].
+#[no_mangle]
+pub extern "C" fn gr_flash(
+    a: f64,
+    l: f64,
+    r: f64,
+    out: u32,
+    which: u32,
+    away: f64,
+    rows: u32,
+) -> usize {
+    way(capsule(a, l, r, out).light(which as usize, away, rows as usize))
+}
+/// [`generator::Capsule::outcome`]: what comes back, and the energy and angular momentum that the hole gets.
+#[no_mangle]
+pub extern "C" fn gr_split(a: f64, l: f64, r: f64, out: u32) -> usize {
+    give(capsule(a, l, r, out).outcome().into_iter().flatten())
+}
+/// [`generator::Hole::after`]: its mass and spin, and the [mass locked in it](generator::Hole::locked).
+#[no_mangle]
+pub extern "C" fn gr_after(mass: f64, spin: f64, share: f64, energy: f64, momentum: f64) -> usize {
+    let it = generator::Hole { mass, spin }.after(share, energy, momentum);
+    give([it.mass, it.spin, it.locked()])
+}
+/// [`generator::dragged`] at `n` radii, evenly from `from` to `to`.
+#[no_mangle]
+pub extern "C" fn gr_dragged(a: f64, from: f64, to: f64, n: u32) -> usize {
+    let step = (to - from) / (n.max(2) - 1) as f64;
+    give((0..n).map(|i| generator::dragged(a, from + step * i as f64)))
 }

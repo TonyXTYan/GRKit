@@ -115,6 +115,47 @@ test("trip: the chart takes it to any moment, and only a press on the chart does
   assert.match(words(), /sees the ship twice/);
 });
 
+test("generator: a press takes over, a drag aims and throws, and the next press splits", async () => {
+  await open("generator");
+  assert.match(words(), /playing by itself/);
+  const at = (x) => ({ clientX: x, clientY: 90, pointerId: 1, pointerType: "touch", button: 0, buttons: 1 });
+  const press = (x) => (canvas().fire("pointerdown", at(x)), canvas().fire("pointerup", at(x)));
+  press(100);
+  await run(3);
+  assert.match(words(), /Aim the convoy/);
+  assert.equal(view.readings.throws, 0, "the press that takes over throws nothing");
+  const { l } = view.shown.frame;
+  canvas().fire("pointerdown", at(100));
+  await run(1);
+  canvas().fire("pointermove", at(90));
+  await run(2);
+  assert.ok(view.shown.frame.l < l, "to the left is closer");
+  canvas().fire("pointerup", at(90));
+  await run(2);
+  assert.equal(view.shown.frame.phase, "fall");
+  await run(200, () => /Now it pays/.test(words()));
+  await run(3);
+  canvas().fire("pointerdown", at(90));
+  canvas().fire("pointerup", at(90));
+  await run(2);
+  assert.equal(view.shown.frame.phase, "light");
+  await run(40, () => view.shown.frame.phase === "told");
+  assert.ok(view.readings.towns > 0);
+  // a tap that skips the pause does not throw again by itself
+  press(100);
+  await run(3);
+  assert.deepEqual([view.shown.frame.phase, view.readings.throws], ["aim", 1]);
+  // and by keys
+  const key = (name) => canvas().fire("keydown", { key: name });
+  const before = view.shown.frame.l;
+  key("ArrowRight");
+  await run(2);
+  assert.ok(view.shown.frame.l > before);
+  key(" ");
+  await run(2);
+  assert.equal(view.shown.frame.phase, "fall");
+});
+
 test("a time gives the same whether it is reached at once or in pieces, forwards or back", () => {
   for (const demo of demos) {
     const to = Number.isFinite(new Run(demo, {}, {}).end) ? new Run(demo, {}, {}).end / 3 : 7;
