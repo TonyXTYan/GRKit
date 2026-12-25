@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the intro of the front page from this folder: the film, and its poster.
-#     site/intro/build.sh OUT        writes OUT/intro.mp4 and OUT/intro.jpg (its first picture, and its last)
+#     site/intro/build.sh OUT        writes OUT/intro.mp4, OUT/intro.jpg (its first picture, and its last) and the shorter cuts, OUT/intro-30.mp4, -20 and -15
 # Needs LuaLaTeX and Beamer, Poppler, librsvg, Node.js, ffmpeg and Chrome (README.md). TeXCast is taken from GitHub at the commit below, or
 # from the folder that TEXCAST names.
 set -euo pipefail
@@ -21,6 +21,8 @@ node "$here/check.mjs"
 "$TEXCAST/tools/texcast" -m slides -S -A mov,width=1280,fps=30,hold=0 -o "$work/build" "$here/intro.tex"
 cp "$work/build/intro.pdf" "$work/build/intro.html" "$out/"
 ground="drawbox=y=ih-2:h=2:color=0x07080c:t=fill"      # the filmed page shows a light line under the slide, and the film has no edge on ours
-ffmpeg -hide_banner -loglevel error -y -i "$work/build/intro.mov" -an -vf "$ground" -c:v libx264 -preset veryslow -crf 28 -tune animation -refs 4 -level 4.0 -pix_fmt yuv420p -movflags +faststart "$out/intro.mp4"
+encode() { ffmpeg -hide_banner -loglevel error -y -i "$work/build/intro.mov" -an -vf "$1" -c:v libx264 -preset veryslow -crf 28 -tune animation -refs 4 -level 4.0 -pix_fmt yuv420p -movflags +faststart "$out/$2"; }
+encode "$ground" intro.mp4
+for cut in 30 20 15; do encode "setpts='$(node "$here/pace.mjs" "$cut")',fps=30,$ground" "intro-$cut.mp4"; done
 ffmpeg -hide_banner -loglevel error -y -i "$work/build/intro.mov" -vf "$ground" -frames:v 1 -q:v 3 "$out/intro.jpg"
 ls -l "$out"

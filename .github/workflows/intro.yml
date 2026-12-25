@@ -36,4 +36,4 @@ jobs:
       - name: The film and its poster, in the log, for a reader who can't fetch the artifact
         run: |
           cd "$RUNNER_TEMP/intro"
-          for f in intro.mp4 intro.jpg; do echo "FILE $f $(sha256sum < "$f" | cut -c1-64)"; base64 -w 100000 "$f" | sed "s/^/PART $f /"; done
+          for f in intro.mp4 intro.jpg intro-30.mp4 intro-20.mp4 intro-15.mp4; do echo "FILE $f $(sha256sum < "$f" | cut -c1-64)"; base64 -w 100000 "$f" | sed "s/^/PART $f /"; done

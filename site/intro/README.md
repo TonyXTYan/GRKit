@@ -7,6 +7,7 @@ It is a deck of one slide in [TeXCast](https://github.com/TonyXTYan/TeXCast), La
 - `intro.tex` is the slide. Its ten steps are the beats of the story, with their lengths in seconds.
 - `apple.js` draws the picture for any time `t`, as SVG, with a small camera of its own for the surface. TeXCast plays it in the browser and films it, and sets a still for each step in the PDF, which makes the PDF the storyboard.
 - `letters.py` turns the formulas, the name and the address, set by LaTeX, into the outlines that `apple.js` draws. Run it after changing one.
+- `pace.mjs` makes the shorter cuts, of 30, 20 and 15 seconds: the same film, its beats played faster and its rests kept shorter.
 - `check.mjs` checks what the picture claims.
 
 The look, lines that draw themselves and one figure turning into the next, follows the animations that [Manim](https://github.com/ManimCommunity/manim) makes. The drawing is original.
@@ -28,6 +29,6 @@ The tunnel is a picture of a slice of that metric, at one time and through the m
 
     site/intro/build.sh /tmp/intro
 
-This writes `intro.mp4`, its poster `intro.jpg`, the storyboard `intro.pdf`, and `intro.html`, which plays by itself in a browser (press the right arrow for each beat). It fetches TeXCast at a fixed commit. It needs LuaLaTeX with Beamer, latexmk, Poppler, librsvg, pypdf, Node.js, ffmpeg and Chrome; `.github/workflows/intro.yml` has the packages for Ubuntu, and builds the film on GitHub whenever this folder changes (artifact "intro").
+This writes `intro.mp4`, its poster `intro.jpg`, the shorter cuts (`intro-30.mp4`, `intro-20.mp4`, `intro-15.mp4`), the storyboard `intro.pdf`, and `intro.html`, which plays by itself in a browser (press the right arrow for each beat). It fetches TeXCast at a fixed commit. It needs LuaLaTeX with Beamer, latexmk, Poppler, librsvg, pypdf, Node.js, ffmpeg and Chrome; `.github/workflows/intro.yml` has the packages for Ubuntu, and builds the film on GitHub whenever this folder changes (artifact "intro").
 
 The page plays the copy on the branch `assets-only`: put a new film there and move the lock, as [`../README.md`](../README.md) says.
