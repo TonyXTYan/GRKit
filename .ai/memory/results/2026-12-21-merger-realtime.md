@@ -1,10 +1,10 @@
 # Real-time merger flight: sky maps
 
-Date: 21 Dec 2026. Status: built on `claude/merger-realtime-2026-12-21`, not merged; measured on a software GPU only.
+Date: 21 Dec 2026. Status: built and merged into `claude/dev`; measured on a software GPU only.
 Details: `crates/grkit-render/README.md` ("Sky maps for real-time flight") and `crates/grkit-render-gpu/README.md`
 ("Sky maps and views for real-time flight").
 
-- Asked by Tony (21 Dec 2026): fly around the merger in real time like demo_GRKit_first_person; then "Start building
+- Asked by Tony (21 Dec 2026): fly around the merger in real time like a first-person demo; then "Start building
   both in your cloud. but no speed test on mac yet." (both: rails maps and live GPU flight).
 - Design: one sky map per event for the normal observer (cube plus an inset on the binary), so turning and boosts are
   exact and free (rotation, aberration, Doppler); only moving through spacetime needs a new map.

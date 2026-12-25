@@ -111,6 +111,40 @@ const HANDS = {
     assert.ok(Math.abs(parseFloat(stay) - parseFloat(now.match(/t ([\d.]+)$/)[1])) < 0.11, `${stay} and ${now}`);
     await page.waitForTimeout(1500);
   },
+  /** Plays a few throws as a careful person would: aims a little closer than the brink, and splits half a second after it begins to pay. */
+  generator: async (page, title) => {
+    const canvas = page.locator(".demo .stage canvas").first();
+    await canvas.scrollIntoViewIfNeeded();
+    const press = async () => {
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + 0.5 * box.width, box.y + 0.4 * box.height);
+      await page.mouse.down();
+      await page.mouse.up();
+    };
+    const says = (what, most = 15000) => page.waitForFunction((it) => new RegExp(it).test(document.querySelector(".demo").innerText), what, { timeout: most, polling: 30 });
+    const lamps = async () => parseInt(await page.locator(".demo .figure b").innerText(), 10);
+    await press();
+    await says("Aim the convoy");
+    assert.equal(await lamps(), 0, "a new game");
+    const wide = (await canvas.boundingBox()).width;
+    let before = 0;
+    for (const [i, by] of [-34, 6, 6].entries()) { // points of the rail, on which 1 is 1.4 / 380 or a little more
+      await drag(page, [0.5, 0.45], [0.5 + by / wide, 0.45]);
+      await says("Now it pays");
+      await page.waitForTimeout(500);
+      if (i === 1) await page.screenshot({ path: join(shots, `${title}-deep.png`) });
+      await press();
+      await says("The red half|Too late|All of it went in");
+      await says("The best split of all here|All of it went in");
+      if (i === 1) await page.screenshot({ path: join(shots, `${title}-lamps.png`) });
+      const now = await lamps();
+      console.log(`    generator: throw ${i + 1}, ${now} lamps`);
+      assert.ok(now >= before, "lamps stay lit");
+      before = now;
+      await says("The richest throws|Aim a little|The slower|getting tired");
+    }
+    assert.ok(before >= 5, `${before} lamps after three throws`);
+  },
 };
 
 const trouble = [];
@@ -163,7 +197,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         assert.ok(one.length > 4000, "there is something in the picture");
         const card = lab === "lens" ? `, WebGL 2: ${await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")))}` : "";
         console.log(`    ${lab}: ${frames.toFixed(0)} frames a second on this machine${card}`);
-        await HANDS[lab](page);
+        await HANDS[lab](page, `${lab}-${screen}-${name}`);
         assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|did not load/);
       });
       if (screen === "phone") {
