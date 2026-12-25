@@ -50,8 +50,8 @@ async function drag(page, from, to) {
   await page.mouse.up();
   await page.waitForTimeout(400);
 }
-/** How sharp the first window of the trip is: the steepest thousandth of the steps from one pixel to the next, of 255. A picture blown up from fewer pixels has no steep ones. */
 const SHARP = 90; // about 125 with every pixel of the screen, about 30 with a sixteenth of them
+/** How sharp the first window of the trip is: the steepest thousandth of the steps from one pixel to the next, of 255. A picture blown up from fewer pixels has no steep ones. */
 const steepest = (page) => page.evaluate(() => {
   const it = document.querySelector("canvas");
   const [w, h] = [Math.floor(it.width * 0.44), Math.floor(it.height * 0.15)];
