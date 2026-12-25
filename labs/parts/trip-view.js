@@ -12,6 +12,9 @@ const STARS = 128; // stars in a row of their texture
 const HEAT = { from: 100, to: 1e6, n: 1024 }; // K, for the table of blackbodies
 /** Steps for the time in which the fastest light crosses the wall, as `fine` is for gr.look. */
 export const FINE = 8;
+const MOVING = 14; // milliseconds that a picture may take while things move
+const RESTING = 25; // and a strip of one that stands still
+const SETTLED = 150; // milliseconds without a change after which it counts as standing still
 
 /** `test`: 1 gives out what a ray ends on, when its light left and its frequency, 2 its direction, instead of a colour. */
 export const fragment = (test = 0) => `#version 300 es
@@ -314,6 +317,7 @@ class Card {
   #rows = 0; // of the clouds that are there
   #turn = 0;
   share = 1; // of the pixels that the screen has, each way: less where the card is slow
+  pace = 1e3; // pixels in a millisecond, as last measured
   constructor(canvas, gl) {
     Object.assign(this, { canvas, gl });
     this.program = program(gl, VERTEX, fragment());
@@ -344,39 +348,78 @@ class Card {
     this.#rows += SLICE;
     return this.#rows >= CLOUDS[1];
   }
-  /** Draws `windows`, `{ view, x, y, w, h }` in points of a picture `w` by `h`, at `ratio` pixels a point. */
-  draw(windows, { w, h, ratio, trip, budget }) {
+  /** One window, `wide` by `high` pixels, of which the part that begins at (x, y) from its lower left corner goes where the viewport is. */
+  #window(one, trip, [wide, high], [x, y]) {
+    const { gl } = this;
+    const { wide: half, set } = uniforms({ ...trip, view: one.view });
+    gl.uniform2f(this.where("corner"), -x, -y);
+    gl.uniform2f(this.where("size"), wide, high);
+    // the camera's picture is 16 by 9, and fills the window
+    const unit = Math.max(one.w / 16, one.h / 9);
+    gl.uniform2f(this.where("half_"), (half * one.w) / (16 * unit), (half * one.h) / (16 * unit));
+    for (const [name, value] of Object.entries(set)) {
+      if (name === "worlds") gl.uniform4fv(this.where("worlds[0]"), value.flat());
+      else if (Array.isArray(value)) gl.uniform3f(this.where(name), ...value);
+      else if (typeof value === "boolean") gl.uniform1i(this.where(name), Number(value));
+      else gl.uniform1f(this.where(name), value);
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  /** Waits for the card, and gives the milliseconds since `from`. */
+  #took(from) {
+    this.gl.readPixels(0, 0, 1, 1, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array(4));
+    return Math.max(performance.now() - from, 0.5);
+  }
+  /** Draws `windows`, `{ view, x, y, w, h }` in points of a picture `w` by `h`, at `ratio` pixels a point, or fewer where that takes too long for something that moves. */
+  draw({ windows, trip, w, h, ratio }) {
     const { gl, canvas } = this;
+    this.whole = this.share === 1;
     const k = ratio * this.share;
-    const [width, height] = [Math.max(Math.round(w * k), 1), Math.max(Math.round(h * k), 1)];
+    const [width, height] = [w, h].map((v) => Math.max(Math.round(v * k), 1));
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     const from = performance.now();
+    let pixels = 0;
     for (const one of windows) {
-      const { wide, set } = uniforms({ ...trip, view: one.view });
-      const at = [Math.round(one.x * k), Math.round((h - one.y - one.h) * k), Math.round(one.w * k), Math.round(one.h * k)];
-      gl.viewport(...at);
-      gl.uniform2f(this.where("corner"), at[0], at[1]);
-      gl.uniform2f(this.where("size"), at[2], at[3]);
-      // the camera's picture is 16 by 9, and fills the window
-      const unit = Math.max(one.w / 16, one.h / 9);
-      gl.uniform2f(this.where("half_"), (wide * one.w) / (16 * unit), (wide * one.h) / (16 * unit));
-      for (const [name, value] of Object.entries(set)) {
-        if (name === "worlds") gl.uniform4fv(this.where("worlds[0]"), value.flat());
-        else if (Array.isArray(value)) gl.uniform3f(this.where(name), ...value);
-        else if (typeof value === "boolean") gl.uniform1i(this.where(name), Number(value));
-        else gl.uniform1f(this.where(name), value);
-      }
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const [x, y, wide, high] = [one.x, h - one.y - one.h, one.w, one.h].map((v) => Math.round(v * k));
+      gl.viewport(x, y, wide, high);
+      this.#window(one, trip, [wide, high], [-x, -y]);
+      pixels += wide * high;
     }
     if (gl.isContextLost()) return null;
     // Now and then wait for the card, to see how long it takes, and draw more or fewer pixels from then on.
-    if (this.#turn++ % 12 === 0 || budget !== this.budget) {
-      this.budget = budget;
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-      const took = Math.max(performance.now() - from, 0.5);
-      this.share = Math.min(Math.max(this.share * Math.min(Math.sqrt(budget / took), 1.6), 0.25), 1);
+    if (this.#turn++ % 12 === 0) {
+      const took = this.#took(from);
+      this.pace = pixels / took;
+      this.share = Math.min(Math.max(this.share * Math.min(Math.sqrt(MOVING / took), 1.6), 0.25), 1);
     }
     return canvas;
+  }
+  /** The next strip of a picture that stands still, with every pixel that the screen has. `sheet.done` once all of it is there. */
+  finer(sheet) {
+    const { gl, canvas } = this;
+    const { windows, trip, w, h, ratio } = sheet;
+    if (!sheet.canvas) { // what is there already, until the strips have covered it
+      const quick = this.draw(sheet);
+      if (!quick) return null;
+      const [width, height] = [w, h].map((v) => Math.round(v * ratio));
+      sheet.canvas = Object.assign(document.createElement("canvas"), { width, height });
+      sheet.canvas.getContext("2d").drawImage(quick, 0, 0, width, height);
+      return Object.assign(sheet, { at: 0, rows: 0 }).canvas;
+    }
+    const one = windows[sheet.at];
+    const [x, y, wide, high] = [one.x, one.y, one.w, one.h].map((v) => Math.round(v * ratio));
+    const rows = Math.min(Math.max(Math.round((this.pace * RESTING) / wide), 1), high - sheet.rows);
+    if (canvas.width < wide || canvas.height < rows) Object.assign(canvas, { width: Math.max(canvas.width, wide), height: Math.max(canvas.height, rows) });
+    const from = performance.now();
+    gl.viewport(0, 0, wide, rows);
+    this.#window(one, trip, [wide, high], [0, high - sheet.rows - rows]);
+    if (gl.isContextLost()) return null;
+    this.pace = Math.min((wide * rows) / this.#took(from), 2 * this.pace);
+    sheet.canvas.getContext("2d").drawImage(canvas, 0, canvas.height - rows, wide, rows, x, y + sheet.rows, wide, rows);
+    sheet.rows += rows;
+    if (sheet.rows >= high) Object.assign(sheet, { at: sheet.at + 1, rows: 0 });
+    sheet.done = sheet.at >= windows.length;
+    return sheet.canvas;
   }
 }
 /** Rows of the map of clouds, four numbers a pixel. */
@@ -414,11 +457,35 @@ function sorted(list) {
   return { cells, stars, height };
 }
 
-/** The windows in the best quality that this device has, as an image for all of the picture. Null where the lab has to use GRKit's own pixels. */
-export function windowsOn(state, windows, trip, { still = false } = {}) {
+/**
+ * The windows in the best quality that this device has, as an image for all of the picture. Null where the lab has to use GRKit's own pixels.
+ * A slow card draws fewer pixels while things move. Once nothing has moved for a moment, it works out every pixel of the screen, a strip at a time:
+ * `state.again` asks for the picture to be drawn once more, and `state.keep` holds what is there so far.
+ */
+export function windowsOn(state, windows, trip) {
   if (state.still || typeof document === "undefined" || !hasCard()) return null;
   const card = Card.get();
   if (!card) return null;
-  if (!card.ready()) return null;
-  return card.draw(windows, { w: state.w, h: state.h, ratio: Math.min(state.ratio, 2), trip, budget: still ? 160 : 14 });
+  const { keep, again, w, h } = state;
+  if (!card.ready()) {
+    again?.(); // or a picture that stands still would never get the rest of its sky
+    return null;
+  }
+  const scene = { windows, trip, w, h, ratio: Math.min(state.ratio, 2) };
+  const key = JSON.stringify(scene);
+  const same = keep.sheet?.key === key;
+  if (same && (keep.sheet.done || performance.now() >= keep.sheet.from)) {
+    const image = keep.sheet.done ? keep.sheet.canvas : card.finer(keep.sheet);
+    if (!keep.sheet.done) again?.();
+    return image;
+  }
+  const quick = card.draw(scene);
+  if (same) return quick;
+  clearTimeout(keep.wait);
+  keep.sheet = null;
+  if (quick && again && !card.whole) {
+    keep.sheet = { ...scene, key, from: performance.now() + SETTLED };
+    keep.wait = setTimeout(again, SETTLED + 1);
+  }
+  return quick;
 }

@@ -50,6 +50,28 @@ async function drag(page, from, to) {
   await page.mouse.up();
   await page.waitForTimeout(400);
 }
+/** How sharp the first window of the trip is: the steepest thousandth of the steps from one pixel to the next, of 255. A picture blown up from fewer pixels has no steep ones. */
+const steepest = (page) => page.evaluate(() => {
+  const it = document.querySelector("canvas");
+  const [w, h] = [Math.floor(it.width * 0.44), Math.floor(it.height * 0.2)];
+  const { data } = it.getContext("2d").getImageData(Math.floor(it.width * 0.02), Math.floor(it.height * 0.06), w, h);
+  const steps = [];
+  for (let j = 0; j < h; j++) for (let i = 1; i < w; i++) steps.push(Math.abs(data[4 * (j * w + i) + 1] - data[4 * (j * w + i - 1) + 1]));
+  return steps.sort((a, b) => b - a)[Math.floor(steps.length / 1000)];
+});
+/** Waits until the picture has been the same for a second, and gives how long that took. */
+async function rests(page) {
+  const from = Date.now();
+  const look = () => page.evaluate(() => document.querySelector("canvas").toDataURL());
+  let last = await look();
+  for (;;) {
+    await page.waitForTimeout(1000);
+    const now = await look();
+    if (now === last) return (Date.now() - from) / 1000 - 1;
+    assert.ok(Date.now() - from < 60000, "a picture that stands still is finished within a minute");
+    last = now;
+  }
+}
 /** What a hand does in each lab, and what must come of it. */
 const HANDS = {
   async orbits(page) {
@@ -73,7 +95,13 @@ const HANDS = {
   },
   async trip(page) {
     const pause = page.getByRole("button", { name: "Pause", exact: true });
+    const moving = await steepest(page);
     if (await pause.count()) await pause.first().click();
+    // a slow card draws fewer pixels while it plays, and every one of them once it stands still
+    const took = await rests(page);
+    const still = await steepest(page);
+    console.log(`    trip: the steepest steps are ${moving} of 255 while it plays and ${still} once paused, which took ${took.toFixed(1)} s`);
+    assert.ok(still > 0);
     await drag(page, [0.3, 0.8], [0.52, 0.8]);
     const now = await row(page, "Time now");
     assert.ok(parseFloat(now.match(/t ([\d.]+)$/)[1]) > 8, now);
@@ -150,6 +178,13 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         });
       }
     }
+    // one that never plays has to get its sky and all of its pixels too
+    await visit("embed/trip/?time=14.4", "embed-trip-still", async (page) => {
+      await page.locator("canvas").first().waitFor();
+      await page.waitForTimeout(1500);
+      const took = await rests(page);
+      console.log(`    trip: the steepest steps are ${await steepest(page)} of 255 on a page that stands still, which took ${took.toFixed(1)} s`);
+    });
     await context.close();
   }
   await browser.close();
