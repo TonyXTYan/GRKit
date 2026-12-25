@@ -18,7 +18,7 @@ python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 | `checks/bridges.py` | `BRI`: Kruskal's chart, the white hole's outflow, radial fall with charge and the shift at a horizon, the matter, tides and null-energy integral of a throat |
 | `checks/lensing.py` | `LEN`: weak-field bends to third order, Schwarzschild's azimuth, SRKit's patch, rings and dark discs, the thin disc's flux, circular orbits |
 | `checks/measured.py` | `MEA`: slopes and correlation of a hole's radii from its mass and spin. `CNV`: every tensor worked out from −g, and the signs of Riemann and Ricci from their definitions |
-| `checks/methods.py` | the methods that replaced searches. `NUM-6`: a root without derivatives. `ELL-7`, `ELL-8`: Jacobi functions and complete integrals from arithmetic-geometric means, with the bounds. `KER-10`, `KER-11`: disc radii in closed form, azimuths in panels sized by the singularities, rays that graze the photon orbits. `LEN-10`: images up to order 205, captured rays by the photon sphere |
+| `checks/methods.py` | the methods that replaced searches. `NUM-6`: a root without derivatives. `NUM-7`: the 200 order conditions of DOP853 on the stored decimals, and the compiled step's order. `ELL-7`, `ELL-8`: Jacobi functions and complete integrals from arithmetic-geometric means, with the bounds. `KER-10`, `KER-11`: disc radii in closed form, azimuths in panels sized by the singularities, rays that graze the photon orbits. `LEN-10`: images up to order 205, captured rays by the photon sphere |
 | `checks/post_newtonian.py` | `PN`: TaylorT4's coefficients from the binding energy and the flux, the orbit's radius |
 | `checks/warp.py` | `WRP`: a warp bubble's profiles, the Einstein tensor of flat slices with any flow, energies, the centre, the horizon and the Mach cone, rays and dust |
 | `checks/wide_types.py` | `NUM`: every ball holds the true value, double-doubles stay in their 106 bits, fixed point is exact, the arrival ladder decides rightly |
@@ -46,9 +46,9 @@ wolframscript -file oracle/cas/wolfram/run.wl
 
 | Lean status | all | sympy | code | sympy or code | wolfram written | wolfram run |
 |---|---|---|---|---|---|---|
-| proved | 241 | 65 | 117 | 118 | 18 | 18 |
-| part | 19 | 12 | 14 | 14 | 5 | 5 |
-| open | 78 | 35 | 59 | 65 | 2 | 2 |
+| proved | 280 | 91 | 147 | 152 | 27 | 27 |
+| part | 33 | 18 | 24 | 26 | 7 | 7 |
+| open | 25 | 4 | 20 | 20 | 2 | 2 |
 | unsuited | 120 | 3 | 3 | 3 | 2 | 2 |
 | plumbing | 101 | 3 | 7 | 7 | 0 | 0 |
 

@@ -8,11 +8,14 @@ GRKit	grkit-arrival/lib.rs	image arrival decide (three_m)	proved	arrival_sound t
 GRKit	grkit-arrival/quad.rs	integrate	proved	integrate_mem cell_mem adapt_mem	given IEEE 754
 GRKit	grkit-arrival/taylor.rs	constant var scale shift sqrt	proved	Jet.constant Jet.var Jet.scale Jet.shift Jet.sqrt Jet.mul Jet.div taylor_mean	given IEEE 754
 GRKit	grkit-bridges/kruskal.rs	new*2	plumbing		
-GRKit	grkit-bridges/kruskal.rs	areal_ratio radius conformal_factor region from_static energy*2 radial_velocity bridge_radius at angle time_outside	open		derived in SymPy (oracle/cas, BRI-1, BRI-2)
+GRKit	grkit-bridges/kruskal.rs	conformal_factor region from_static energy*2 radial_velocity at angle time_outside	proved	Kruskal.from_static null_deriv pullback energy_conserved Kruskal.radial_velocity causal_step regions cycloid_radius cycloid_fall cycloid_null Kruskal.angle	
+GRKit	grkit-bridges/kruskal.rs	areal_ratio radius bridge_radius	part	areal_ratio newton_forms sensitivity Kruskal.bridge	the equation, its one root, what the steps aim at and their slopes; that they reach it is tested
 GRKit	grkit-bridges/model.rs	as_str	plumbing		
-GRKit	grkit-bridges/radial.rs	turning_radius proper_time bounce_period surface_gravity light_shift	open		derived in SymPy (oracle/cas, BRI-3)
+GRKit	grkit-bridges/radial.rs	turning_radius proper_time bounce_period surface_gravity light_shift	proved	RadialFall.turning_radius RadialFall.radicand RadialFall.free RadialFall.bound RadialFall.just_bound second_ratio RadialFall.bounce_period RadialFall.light_shift RadialFall.surface_gravity blueshift	where the series near a turn is cut is tested
 GRKit	grkit-bridges/wormhole.rs	new*2	plumbing		
-GRKit	grkit-bridges/wormhole.rs	energy horizon shape shape_function matter null_energy*2 tide cross_at_speed cross_freely light_angle ellis_through_angle	open		derived in SymPy (oracle/cas, BRI-4, BRI-5); quadrature error by its own estimate
+GRKit	grkit-bridges/wormhole.rs	energy horizon shape shape_function null_energy*2 cross_freely light_angle ellis_through_angle	proved	Throats.energy Throats.compact Throats.horizon Throats.shape Throats.shape_function Throats.null_energy by_parts bounce_integral Throats.free Throats.light_angle ellis_angle	quadrature error by its own estimate
+GRKit	grkit-bridges/wormhole.rs	matter tide	part	Throats.balance Throats.tide Throats.null_energy	conserved, and no tide without matter; that they are the curvature is SymPy (oracle/cas, BRI-4)
+GRKit	grkit-bridges/wormhole.rs	cross_at_speed	open		the definition of a speed, by quadrature
 GRKit	grkit-match/lib.rs	new index	plumbing		
 GRKit	grkit-match/lib.rs	impact_parameter turning_radius sweep_from_turning sweep_between time_from_turning time_between deflection capture_impact_parameter born_bend	proved	patch_turning patch_sweep patch_time patch_deflection born_bend	SRKit's gravity patch, not GR; over the reals
 GRKit	grkit-match/lib.rs	sweep_from_turning_by_quadrature	proved	Gaps.sweep_quadrature Gaps.sweep_argument	the integral is the closed form; quadrature error by its own estimate
@@ -40,7 +43,7 @@ GRKit	grkit-metric/circular.rs	omega norm_n energy_momentum photon_impact bisect
 GRKit	grkit-metric/circular.rs	photon_orbit isco static_photon_sphere (outside_from)	part	run_spec static_photon photon_condition physlib:GR.stable_iff	grkit-num's root: a sign change stays in the bracket; that it is the orbit wanted is proved for the closed forms only
 GRKit	grkit-metric/circular.rs	de_dr	proved	dual_ring dual_div dual_functions	by dual numbers
 GRKit	grkit-metric/conventions.rs	from_signs signs	plumbing		
-GRKit	grkit-metric/conventions.rs	sign factor	open		worked out in SymPy on Kerr–Newman (oracle/cas, CNV-1), and by running the curvature code on −g
+GRKit	grkit-metric/conventions.rs	sign factor	proved	one_metric Conventions.christoffel Conventions.riemann Conventions.ricci Conventions.kretschmann Conventions.factor	
 GRKit	grkit-metric/geodesic.rs	trace trace_high_order trace_wide equatorial_deflection	open		conserved quantities along the flow
 GRKit	grkit-metric/kerr_newman.rs	new kerr energy lz	plumbing		
 GRKit	grkit-metric/kerr_newman.rs	delta horizons horizons_in ergosurface photon_orbit_kerr photon_orbit_residual isco_kerr circular_energy_kerr carter radial_potential polar_potential mino_rhs spherical_photon_constants shadow_point	proved	srkit:horizons srkit:ergosurface inverse srkit:photon_orbit photon_residual isco_signed srkit:kepler_E_L separation potentials carter_conserved mino_t_phi spherical_photon shadow_beta	over the reals
@@ -53,7 +56,7 @@ GRKit	grkit-metric/metric.rs	det inverse metric_derivatives christoffel norm_cov
 GRKit	grkit-metric/metric.rs	metric_jet geodesic_rhs_jet	part	norm_conserved dual_ring	the same maths; the four-slot jet is not written out
 GRKit	grkit-metric/metric.rs	riemann ricci kretschmann	part	christoffel_spec dual_ring dual_functions	the connection and its derivatives; the contractions are the definitions, copied by eye
 GRKit	grkit-metric/ode.rs	integrate	part	dormandPrince_order5 dormandPrince_order4 dormandPrince_fsal	the table's order conditions, not step control
-GRKit	grkit-metric/ode.rs	integrate_high_order	open		DOP853: the table's order conditions and measured order are tested, not proved
+GRKit	grkit-metric/ode.rs	integrate_high_order	part	order8 error5 error3 estimates mem_upTo HighOrder.explicit	all 200 order conditions of the stored decimals, to 5 × 10⁻¹⁶; not step control
 GRKit	grkit-metric/ode.rs	extrapolate	part	srkit:neville srkit:extrapolate_exact	the table (as SRKit's) removes even powers of the substep; that the midpoint rule's error has only those (Gragg), and the choice of steps, are not proved
 GRKit	grkit-metric/real.rs	var*2 constant seed	proved	dual_var dual_ring dual_div dual_functions	over the reals
 GRKit	grkit-metric/spherical.rs	new*3	plumbing		
@@ -143,10 +146,15 @@ GRKit	grkit-schwarzschild/lib.rs	image	part	ray_unique sweepTurning_strictAnti s
 GRKit	grkit-schwarzschild/lib.rs	launch (launch_inside) (legs_below_apoapsis) (time_inside)	proved	physlib:RayFate.Ray.escapes_of_sub physlib:RayFate.Ray.absorbed_of_sub physlib:RayFate.Ray.absorbed_of_super physlib:RayFate.Ray.escapes_of_super physlib:RayFate.escape_cone	where the ray ends; over the reals
 GRKit	grkit-schwarzschild/lib.rs	impact_parameter isotropic_radius areal_radius isotropic_index	proved	impact_isotropic isotropic_inverse isotropic	over the reals
 GRKit	grkit-warp/bubble.rs	alcubierre natario	plumbing		
-GRKit	grkit-warp/bubble.rs	beta wind	open		Natário's flow has no divergence: SymPy (oracle/cas, WRP-2), not Lean
-GRKit	grkit-warp/light.rs	null_momentum horizon_radius horizon_rate axis_time axis_lead dust_drag	open		E = ω(1 + w·n) and the horizon's rate: SymPy (WRP-3) and tests, not Lean
-GRKit	grkit-warp/light.rs	mach_cone mach_cone_from (generator)	open		the linearised start and Mach's angle: SymPy (WRP-3); that the traced surface bounds every signal is tested, not proved
-GRKit	grkit-warp/light.rs	follow sight	open		conserved quantities along the flow
-GRKit	grkit-warp/matter.rs	einstein stress strain expansion energy_density null_energy_axial total_energy	open		SymPy, for any profile (WRP-2), not Lean
+GRKit	grkit-warp/bubble.rs	beta wind	proved	divergence_free shear inverse_metric	
+GRKit	grkit-warp/light.rs	null_momentum horizon_rate axis_time axis_lead dust_drag	proved	Warp.null_momentum horizon_rate Warp.horizon carried drag_variable	quadrature error by its own estimate
+GRKit	grkit-warp/light.rs	horizon_radius	part	Warp.horizon	the condition; the search is grkit-num's root
+GRKit	grkit-warp/light.rs	mach_cone mach_cone_from (generator)	part	Warp.mach_cone mach_angle	the linearised start and the angle far off; that the traced surface bounds every signal is tested
+GRKit	grkit-warp/light.rs	sight	part	centre_shift	the shift, not the direction
+GRKit	grkit-warp/light.rs	follow	open		conserved quantities along the flow
+GRKit	grkit-warp/matter.rs	strain expansion energy_density total_energy	proved	divergence_free shear Warp.energy_density never_positive shell	given Gauss's equation for a flat slice, which is SymPy's (oracle/cas, WRP-2)
+GRKit	grkit-warp/matter.rs	null_energy_axial	part	null_energy_axial	that one sense is negative; the formula is SymPy's (WRP-2)
+GRKit	grkit-warp/matter.rs	einstein stress	open		contractions of the curvature; SymPy, for any flow (WRP-2)
 GRKit	grkit-warp/shape.rs	new*2	plumbing		
-GRKit	grkit-warp/shape.rs	(f) (radial) (wall_integral) (bend_integral) (sinh2)	open		SymPy and mpmath (WRP-1), not Lean
+GRKit	grkit-warp/shape.rs	(f) (wall_integral) (sinh2)	proved	tanh_profile wall_spec gap_argument wall_integral Warp.sinh2	the soft profile's integral is by quadrature
+GRKit	grkit-warp/shape.rs	(radial) (bend_integral)	part	wall_spec	the wall's first derivative; the others are SymPy's and mpmath's (WRP-1)
