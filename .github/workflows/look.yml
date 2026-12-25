@@ -1,0 +1,35 @@
+name: Look
+on: { push: { branches: [claude/apple-intro-look-2026-12-26] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git fetch -q --depth 1 origin assets-only && git archive "$(cat assets-only.lock)" media | tar -x -C site
+          (cd site && python3 -m http.server 8000 > /dev/null 2>&1 &)
+          mkdir pw && cd pw && npm install --silent playwright@1.66.1 && npx playwright install --with-deps webkit > /dev/null
+          cat > a.js <<'J'
+          const p = require("playwright");
+          (async () => { for (const [n, o] of [["webkit", {}], ["chromium", { channel: "chrome" }]]) { const b = await p[n].launch(o);
+            for (const [s, v] of [["wide", { viewport: { width: 1280, height: 860 } }], ["phone", { ...p.devices["iPhone 13"], defaultBrowserType: undefined }]]) {
+              const g = await b.newPage(v); g.on("pageerror", (e) => console.log("ERROR", e.message)); g.on("console", (m) => m.type() === "error" && console.log("CONSOLE", m.text()));
+              await g.goto("http://127.0.0.1:8000/"); await g.waitForTimeout(4000);
+              const shot = (k) => g.screenshot({ path: `${n}-${s}-${k}.jpg`, type: "jpeg", quality: 70, scale: "css" });
+              await shot("film");
+              await g.locator("#intro button", { hasText: "Play with it" }).click(); await g.waitForTimeout(3000);
+              await shot("live");
+              const put = (x) => g.evaluate((x) => { const i = document.querySelector("#intro input"); i.value = x; i.dispatchEvent(new Event("input")); }, x);
+              await put(10.9); await g.waitForTimeout(500); await shot("met");
+              const q = await g.evaluate(() => { const a = GRKitApple, [th, ph] = a.stand(); return a.view(18.4).put(a.point(th, ph)); }), box = await g.locator("#intro canvas").boundingBox();
+              const at = (x, y) => [box.x + x / 160 * box.width, box.y + y / 90 * box.height];
+              await g.mouse.move(...at(q[0], q[1])); await g.mouse.down(); await g.mouse.move(...at(q[0] + 4, q[1] - 2)); await g.mouse.move(...at(q[0] + 8, q[1] - 6)); await g.waitForTimeout(300); await shot("moving"); await g.mouse.up();
+              await put(15.5); await g.mouse.move(...at(80, 60)); await g.mouse.down(); await g.mouse.move(...at(70, 65)); await g.mouse.up(); await g.waitForTimeout(500); await shot("later");
+              console.log(n, s, JSON.stringify(await g.evaluate(async () => { const c = document.querySelector("#intro canvas"), long = []; document.querySelector("#intro .row button").click();
+                let was = performance.now(); const from = was; await new Promise((d) => { const f = () => { const t = performance.now(); long.push(t - was); was = t; t - from < 3000 ? requestAnimationFrame(f) : d(); }; requestAnimationFrame(f); });
+                return { px: c.width, frames: long.length / 3, below: document.querySelector("#labs").offsetTop, wide: document.documentElement.scrollWidth }; }))); } await b.close(); } })();
+          J
+          node a.js
+          for f in *.jpg; do echo "FILE $f $(sha256sum < $f | cut -c1-64)"; base64 -w 100000 $f | sed "s/^/PART $f /"; done
