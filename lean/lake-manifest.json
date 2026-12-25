@@ -19,10 +19,10 @@
    "type": "git",
    "subDir": "lean",
    "scope": "",
-   "rev": "35350acaf63a716b695fd6ed96c86d44505bc641",
+   "rev": "c246c0ea6eabf898cf22a6cb778245e0a809f02f",
    "name": "SRKitChecks",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "35350acaf63a716b695fd6ed96c86d44505bc641",
+   "inputRev": "c246c0ea6eabf898cf22a6cb778245e0a809f02f",
    "inherited": false,
    "configFile": "lakefile.toml"
   },
