@@ -71,5 +71,5 @@ but its balls prove nothing.
 
 - The deflection residual beyond the starting radius is O(M|b|/r_far²); the tests start at 1e8 M, so it is below the tolerance, but its form is from the weak-field integrand, not checked separately.
 - Shadow checks are pointwise (11 points per inclination, 0.2 % offsets); the curve between them is assumed.
-- Ingoing Kerr–Schild coordinates stop at the inner horizon for E > 0 bodies (momentum diverges there, the Cauchy-horizon blueshift), as expected; nothing inside r₋ is tested.
+- Nothing inside r₋ is tested in this crate. `grkit-bridges` does: in ingoing Kerr–Schild coordinates a falling body with P = E(r² + a²) − aL_z > 0 at r₋ crosses it, turns inside, and the coordinates end for it when it comes back out to r₋; with P < 0 they end on the way in.
 - Integration accuracy for orbits much longer than tested (200 radial periods here, 1,000 in `bench/numerics`) is not measured.
