@@ -115,6 +115,57 @@ test("trip: the chart takes it to any moment, and only a press on the chart does
   assert.match(words(), /sees the ship twice/);
 });
 
+test("merger: the wave takes it to any moment, the sky turns by hand, and the wave turns with it", async () => {
+  await open("merger");
+  view.pause();
+  await run(3);
+  const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1 });
+  const { clientWidth: width, clientHeight: height } = canvas();
+  const before = view.t;
+  canvas().fire("pointerdown", at(0.3 * width, 0.5 * height));
+  canvas().fire("pointermove", at(0.5 * width, 0.5 * height));
+  canvas().fire("pointerup", at(0.5 * width, 0.5 * height));
+  await run(6);
+  const middle = view.t;
+  assert.ok(Math.abs(middle / view.end - 0.5) < 0.1 && middle !== before, `${middle} of ${view.end}`);
+  const { tilt, turn } = view.params;
+  canvas().fire("pointerdown", at(0.3 * width, 0.15 * height));
+  canvas().fire("pointermove", at(0.3 * width + 40, 0.15 * height + 50));
+  canvas().fire("pointerup", at(0.3 * width + 40, 0.15 * height + 50));
+  await run(6);
+  assert.deepEqual([view.params.tilt, view.params.turn], [tilt - 20, turn - 16]);
+  assert.equal(view.t, middle, "and stays at its moment");
+  canvas().fire("keydown", { key: "ArrowDown", preventDefault() {} });
+  await run(3);
+  assert.equal(view.params.tilt, tilt - 17);
+  await view.seek(view.end - 5);
+  await run(4);
+  assert.match(words(), /ringdown/);
+  assert.match(words(), /One quiet, spinning hole/);
+});
+
+test("merger: another pair starts anew, another distance or side does not", () => {
+  const run = new Run(find("merger"), {}, { seed: 1 });
+  run.seek(300);
+  for (const same of [{ distance: 900 }, { tilt: 10 }, { heavy: 71.2, light: 61.2 }, { play: "even" }]) {
+    run.set(same);
+    assert.equal(run.t, 300, JSON.stringify(same));
+  }
+  run.set({ spin: 0.5 });
+  assert.equal(run.t, 0);
+  // how it plays takes hold by itself, and at once
+  run.seek(300);
+  run.set({ play: "eased" });
+  const eased = run.pace;
+  run.set({ play: "even" });
+  assert.ok(run.pace > 1.2 * eased && run.t === 300, `${eased}, ${run.pace}`);
+  run.set({ play: "real" });
+  assert.ok(run.pace > 1000);
+  // by the clock of the Earth it plays as fast as it was
+  run.set({ play: "real", heavy: 35.6, light: 30.6, distance: 440, spin: 0 });
+  assert.ok(Math.abs(run.pace * 66.2 * 4.925491e-6 * 1.0929 - 1) < 1e-3, `${run.pace}`);
+});
+
 test("generator: a press takes over, a drag aims and throws, and the next press splits", async () => {
   await open("generator");
   assert.match(words(), /playing by itself/);
@@ -166,13 +217,13 @@ test("a time gives the same whether it is reached at once or in pieces, forwards
   }
 });
 
-test("the trip's frames survive the way from a worker", async () => {
+for (const name of ["trip", "merger"]) test(`the ${name}'s frames survive the way from a worker`, async () => {
   const sent = [];
   const scope = { postMessage: (message, transfer) => sent.push(structuredClone(message, { transfer })) };
   serve(scope);
-  scope.onmessage({ data: { open: { name: "trip", params: { detail: "coarse" }, seed: 1 }, seek: 9 } });
+  scope.onmessage({ data: { open: { name, params: { detail: "coarse" }, seed: 1 }, seek: 9 } });
   for (let i = 0; !sent.length && i < 400; i++) await new Promise((done) => setTimeout(done, 5));
-  const direct = new Run(find("trip"), { detail: "coarse" }, { seed: 1 });
+  const direct = new Run(find(name), { detail: "coarse" }, { seed: 1 });
   direct.seek(9);
   assert.deepEqual(sent[0].frame, direct.frame);
 });

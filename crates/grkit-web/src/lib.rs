@@ -1,6 +1,6 @@
 //! GRKit in a browser, for the labs on the site (`labs/`).
 //!
-//! [`orbits`], [`lens`], [`trip`] and [`generator`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
+//! [`orbits`], [`lens`], [`trip`], [`merger`] and [`generator`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
 //! JavaScript: a plain C ABI without generated glue, as SRKit's is. Numbers go in as `f64`, and what comes back is the return value or
 //! lies in a buffer: numbers at [`gr_out`], pixels at [`gr_pixels`]. Both move when they grow, so their addresses are asked for after
 //! each call. The module imports nothing. `labs/kit/gr.js` is the other side.
@@ -12,12 +12,14 @@
 
 pub mod generator;
 pub mod lens;
+pub mod merger;
 pub mod orbits;
 pub mod trip;
 
 use grkit_exotic::camera::{cross, Lens};
 use grkit_exotic::paint::Palette;
 use grkit_exotic::voyage::{Eye, Seen, Voyage, What};
+use grkit_methods::coalescence::{Came, Coalescence, BLEND};
 use grkit_warp::Flow;
 use std::cell::{OnceCell, RefCell};
 
@@ -35,6 +37,7 @@ thread_local! {
     static OUT: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static PIXELS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static PALETTE: OnceCell<Palette> = const { OnceCell::new() };
+    static MERGER: RefCell<Option<([f64; 4], Coalescence)>> = const { RefCell::new(None) };
     static KEPT: RefCell<[Option<Kept>; 4]> = const { RefCell::new([None, None, None, None]) };
 }
 
@@ -367,6 +370,180 @@ pub extern "C" fn gr_look(
         *slot = Some(Kept { size, seen, rgb });
         n
     })
+}
+
+// --- the merger -----------------------------------------------------------------------------------------------------------
+
+/// Works out a binary, and keeps it for the calls below: mass ratio, 1 or more, the spins of the heavier and the lighter hole, and how many
+/// rounds before the peak it begins. Gives when it begins and ends, the remnant's mass and spin, the frequency and damping of its mode,
+/// the greatest power and when, the energy that the signal carries from the beginning on, the shares of the two masses, and the radius of the remnant's horizon: 12 numbers.
+/// None where the model of the signal does not hold.
+#[no_mangle]
+pub extern "C" fn gr_merger(ratio: f64, chi1: f64, chi2: f64, orbits: f64) -> usize {
+    MERGER.with_borrow_mut(|kept| {
+        let key = [ratio, chi1, chi2, orbits];
+        if kept.as_ref().map(|k| k.0) != Some(key) {
+            *kept =
+                Coalescence::new(ratio, chi1, chi2, orbits, merger::AFTER + 2.0).map(|c| (key, c));
+        }
+        let Some((_, c)) = kept else {
+            return give([]);
+        };
+        let (s, m) = (&c.signal, &c.model);
+        let top = (0..s.power.len()).fold(0, |b, k| if s.power[k] > s.power[b] { k } else { b });
+        let shown = ((c.start - s.from) / s.step) as usize;
+        let energy: f64 = s.power[shown..].iter().sum::<f64>() * s.step;
+        give([
+            c.start,
+            merger::AFTER,
+            m.mass,
+            m.chi,
+            m.mode[0],
+            m.mode[1],
+            s.power[top],
+            s.from + s.step * top as f64,
+            energy,
+            m.m1,
+            m.m2,
+            m.mass * (1.0 + libm::sqrt(1.0 - m.chi * m.chi)),
+        ])
+    })
+}
+fn kept<T: IntoIterator<Item = f64>>(f: impl FnOnce(&Coalescence) -> T) -> usize {
+    MERGER.with_borrow(|k| match k {
+        Some((_, c)) => give(f(c)),
+        None => give([]),
+    })
+}
+/// [`merger::now`] at `n` times, evenly from `from` to `to`, and after each the strain that an observer gets, [`merger::seen`]: eight numbers.
+#[no_mangle]
+pub extern "C" fn gr_merger_signal(from: f64, to: f64, n: u32, tilt: f64, turn: f64) -> usize {
+    let step = (to - from) / (n.max(2) - 1) as f64;
+    kept(|c| {
+        (0..n)
+            .flat_map(|i| {
+                let it = merger::now(c, from + step * i as f64);
+                let h = merger::seen(it[0], it[1], tilt, turn);
+                it.into_iter().chain(h)
+            })
+            .collect::<Vec<_>>()
+    })
+}
+/// The two holes at the time `t`: for each its place in the plane of the orbit, its mass and the radius of its horizon at rest.
+#[no_mangle]
+pub extern "C" fn gr_merger_holes(t: f64) -> usize {
+    kept(|c| {
+        let two = c.two(t);
+        (0..2).flat_map(move |k| {
+            let (m, a) = (two.m[k], two.a[k]);
+            [
+                two.at[k][0],
+                two.at[k][1],
+                m,
+                m + libm::sqrt((m * m - a * a).max(0.0)),
+            ]
+        })
+    })
+}
+/// The way of the separation as a texture: the time of its first row, the step, and then four numbers a row, place and rate.
+#[no_mangle]
+pub extern "C" fn gr_merger_way() -> usize {
+    kept(|c| {
+        [c.signal.from, c.signal.step]
+            .into_iter()
+            .chain(c.way().iter().flatten().copied())
+            .collect::<Vec<_>>()
+    })
+}
+/// What a shader needs of an eye: its time and place, its axes, its four lowered axes, tan of half its view, then of the binary both masses, both spins
+/// over mass, both radii of capture, the same three of the remnant, and when the one turns into the other: 37 numbers.
+#[no_mangle]
+pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64) -> usize {
+    kept(|c| {
+        let (eye, m) = (merger::eye(c, t, tilt, turn), &c.model);
+        let (one, two) = (c.catches(BLEND[0]), c.catches(BLEND[1]));
+        [eye.t]
+            .into_iter()
+            .chain(eye.at)
+            .chain(eye.axes.concat())
+            .chain(eye.lower.concat())
+            .chain([
+                merger::HALF,
+                m.m1,
+                m.m2,
+                m.chi1 * m.m1,
+                m.chi2 * m.m2,
+                one[0],
+                one[1],
+                m.mass,
+                m.chi * m.mass,
+                two[0],
+                BLEND[0],
+                BLEND[1],
+            ])
+            .collect::<Vec<_>>()
+    })
+}
+/// Where each ray of a picture came from: a direction, or three zeros for a hole.
+#[no_mangle]
+pub extern "C" fn gr_merger_rays(t: f64, tilt: f64, turn: f64, w: u32, h: u32, fine: f64) -> usize {
+    kept(|c| {
+        let eye = merger::eye(c, t, tilt, turn);
+        merger::look(c, &eye, w as usize, h as usize, fine)
+            .into_iter()
+            .flat_map(|it| match it {
+                Came::Sky(d) => d,
+                Came::Hole => [0.0; 3],
+            })
+            .collect::<Vec<_>>()
+    })
+}
+/// The same as a picture: `w × h` pixels RGBA at [`gr_pixels`]. Gives 1, or 0 without a binary.
+#[no_mangle]
+pub extern "C" fn gr_merger_look(t: f64, tilt: f64, turn: f64, w: u32, h: u32, fine: f64) -> usize {
+    MERGER.with_borrow(|k| {
+        let Some((_, c)) = k else { return 0 };
+        let eye = merger::eye(c, t, tilt, turn);
+        let rays = merger::look(c, &eye, w as usize, h as usize, fine);
+        PALETTE.with(|p| {
+            let p = p.get_or_init(Palette::default);
+            PIXELS.with_borrow_mut(|px| {
+                px.clear();
+                px.extend(rays.iter().flat_map(|it| {
+                    let [r, g, b] = match it {
+                        Came::Sky(d) => p.tone(p.sky(d, 1.0)),
+                        Came::Hole => [0; 3],
+                    };
+                    [r, g, b, 255]
+                }));
+            });
+        });
+        1
+    })
+}
+/// The run of numerical relativity with that number in [`merger::RUNS`] beside the binary: its mass ratio and spins, the mismatch, then its time and the
+/// strain for an observer, three numbers a sample.
+#[no_mangle]
+pub extern "C" fn gr_merger_run(which: u32, tilt: f64, turn: f64) -> usize {
+    kept(|c| {
+        let Some(run) = merger::RUNS.get(which as usize) else {
+            return vec![];
+        };
+        let it = merger::laid(c, run);
+        [run.ratio, run.chi[0], run.chi[1], it.miss]
+            .into_iter()
+            .chain(it.rows.iter().flat_map(|r| {
+                let h = merger::seen(r[1], r[2], tilt, turn);
+                [r[0], h[0], h[1]]
+            }))
+            .collect()
+    })
+}
+/// The redshift at a luminosity distance in millions of parsecs, and that distance in kilometres.
+#[no_mangle]
+pub extern "C" fn gr_redshift(mpc: f64) -> usize {
+    use srkit_core::units::PARSEC;
+    give([merger::redshift(mpc), mpc * 1e6 * PARSEC * 1e-3])
 }
 
 // --- the energy generator -------------------------------------------------------------------------------------------------
