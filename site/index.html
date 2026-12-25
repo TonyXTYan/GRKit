@@ -39,7 +39,7 @@
   @media (min-width: 800px) { .top { grid-template-columns: minmax(0, 1fr) minmax(0, 500px); } }
   #intro { position: relative; border: 0; background: none; } /* its ground is the page's, so it has no edge */
   #intro video { aspect-ratio: 16 / 9; object-fit: cover; background: #07080c; cursor: pointer;
-    mask: linear-gradient(90deg, #0000, #000 6%, #000 94%, #0000), linear-gradient(#0000, #000 4%, #000 96%, #0000); mask-composite: intersect; } /* a browser may show its dark a shade off the page's */
+    mask: linear-gradient(90deg, #0000, #000 2%, #000 98%, #0000), linear-gradient(#0000, #000 2%, #000 98%, #0000); mask-composite: intersect; } /* a browser may show its dark a shade off the page's */
   #intro button { position: absolute; right: 8px; bottom: 8px; color: #fff; background: rgba(7, 8, 12, 0.72); }
   .motion { font: inherit; font-size: 0.85rem; color: #b4bacb; background: none; border: 1px solid #333a4d; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
   #trip figcaption { display: grid; gap: 8px; padding: 14px 18px 16px; }
@@ -81,7 +81,7 @@
     </div>
     <figure id="intro">
       <video muted playsinline preload="none" width="1280" height="720" poster="media/intro.jpg" src="media/intro.mp4"
-             aria-label="An animation without words, in thin lines. An apple falls on the head of a man in a wig. Its outline sweeps round into a surface. Two ants on it set off side by side and parallel, walk straight ahead and meet all the same. A hole opens. One ant takes the tunnel through the apple, the other walks round the outside, and they meet again on the other side. The name GRKit draws itself."></video>
+             aria-label="An animation without words, in thin lines. An apple falls on the head of a man in a wig. Its outline sweeps round into a surface. Two ants on it set off side by side and parallel, walk straight ahead and meet all the same. A hole opens. One ant takes the tunnel through the apple, the other walks round the outside, and they meet again on the other side. Beside them, one after another, stand the acceleration of free fall, 9.8 metres per second squared, the geodesic equation and the metric of a wormhole. At the end come the name GRKit and its address, github.com/TonyXTYan/GRKit."></video>
       <button class="motion" type="button" hidden>Pause</button>
     </figure>
   </header>
