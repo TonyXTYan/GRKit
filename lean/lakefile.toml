@@ -5,7 +5,7 @@ defaultTargets = ["GRKitChecks"]
 [[require]]
 name = "SRKitChecks"
 git = "https://github.com/TonyXTYan/SRKit.git"
-rev = "35350acaf63a716b695fd6ed96c86d44505bc641"
+rev = "c246c0ea6eabf898cf22a6cb778245e0a809f02f"
 subDir = "lean"
 
 # General relativity that is not about a kit: the Schwarzschild lapse and radial light. It brings Physlib in, of which nothing used
