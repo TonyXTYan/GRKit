@@ -475,7 +475,9 @@ pub mod meridian {
     #[derive(Clone, Debug)]
     pub struct Table {
         f: Flight,
-        /// At equal steps of the seen angle from 0 to π.
+        /// 1, or -1 for flight towards -x: the mirror image of flight towards x.
+        way: f64,
+        /// At equal steps of the seen angle from 0 to π, both angles from the direction of flight.
         from: Vec<f64>,
     }
 
@@ -483,11 +485,12 @@ pub mod meridian {
         /// `n` intervals, each ray traced by [`optics`] with `fine` steps to the wall.
         pub fn new(f: &Flight, n: usize, fine: f64) -> Self {
             assert_eq!(f.eye, Eye::Centre);
+            let ahead = Flight { v: fabs(f.v), ..*f };
             let mut from = vec![0.0; n + 1];
             from.par_iter_mut().enumerate().for_each(|(i, a)| {
                 let t = core::f64::consts::PI * i as f64 / n as f64;
                 let mut h = [Hit::DARK];
-                optics::batch(f, &[[cos(t), sin(t), 0.0]], fine, &mut h);
+                optics::batch(&ahead, &[[cos(t), sin(t), 0.0]], fine, &mut h);
                 *a = if h[0].fate == Fate::Dark {
                     f64::NAN
                 } else {
@@ -500,16 +503,20 @@ pub mod meridian {
                     from[i] = from[i - 1];
                 }
             }
-            if f.v <= 1.0 {
+            if ahead.v <= 1.0 {
                 from[n] = core::f64::consts::PI;
             }
-            Table { f: *f, from }
+            Table {
+                f: *f,
+                way: if f.v < 0.0 { -1.0 } else { 1.0 },
+                from,
+            }
         }
         /// One ray, by a cubic through the four nearest entries.
         pub fn ray(&self, d: &[f64; 3]) -> Hit {
             let s = sqrt(d[1] * d[1] + d[2] * d[2]);
             let n = self.from.len() - 1;
-            let x = atan2(s, d[0]) / core::f64::consts::PI * n as f64;
+            let x = atan2(s, self.way * d[0]) / core::f64::consts::PI * n as f64;
             let i = (x as usize).clamp(1, n - 2);
             let t = x - i as f64;
             let y = &self.from[i - 1..i + 3];
@@ -518,7 +525,7 @@ pub mod meridian {
                 - (t + 1.0) * t * (t - 2.0) / 2.0 * y[2]
                 + (t + 1.0) * t * (t - 1.0) / 6.0 * y[3];
             let k = if s > 0.0 { sin(a) / s } else { 0.0 };
-            self.f.sky(1.0, &[-cos(a), -k * d[1], -k * d[2]])
+            self.f.sky(1.0, &[-self.way * cos(a), -k * d[1], -k * d[2]])
         }
     }
 }

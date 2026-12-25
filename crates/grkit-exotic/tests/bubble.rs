@@ -216,3 +216,28 @@ fn no_energy_no_meeting() {
         }
     }
 }
+
+/// A bubble flying the other way shows the mirror image, in the passenger's table too, straight astern included; and
+/// the table agrees there with the engine it is made from.
+#[test]
+fn backwards_is_the_mirror_image() {
+    for flow in [Flow::Alcubierre, Flow::Natario] {
+        for v in [0.5, 1.0, 2.0, 4.0] {
+            let [a, b] = [v, -v].map(|v| {
+                let f = Flight::new(v, flow, 1.0, 1.5, 0.0, Eye::Centre).unwrap();
+                (f, meridian::Table::new(&f, 4096, 100.0))
+            });
+            for i in 0..=1000 {
+                let t = core::f64::consts::PI * i as f64 / 1000.0;
+                let (x, y) = (t.cos(), t.sin());
+                let (p, q) = (a.1.ray(&[x, y, 0.0]), b.1.ray(&[-x, y, 0.0]));
+                assert_eq!((p.fate, p.g), (q.fate, q.g));
+                assert_eq!(p.dir, [-q.dir[0], q.dir[1], q.dir[2]]);
+            }
+            let d: Vec<_> = sphere(400).into_iter().filter(|d| d[0] < 0.99).collect();
+            for (d, h) in d.iter().zip(batch(&b.0, &d, 100.0).0) {
+                assert!(angle(&b.1.ray(d).dir, &h.dir) < 1e-5, "{flow:?} {v} {d:?}");
+            }
+        }
+    }
+}
