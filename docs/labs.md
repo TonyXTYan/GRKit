@@ -1,9 +1,9 @@
 # The labs on the site
 
-[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has three labs that run in the reader's own browser. This page says what each computes, how that was
+[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has four labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
-The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (232 KB, 91 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
+The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (238 KB, 93 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
 relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
@@ -124,6 +124,47 @@ As with the lens this is Mesa's software renderer, and that a real card does as 
 
 **Limits.** The bubble's wall is half as thick as its inside is wide in radius, the ramps last 2 seconds, and the sky, balls and colours are invented. Nobody aboard could steer it: for v > 1 no signal from the ship reaches the front wall.
 
+## Black hole energy generator
+
+A game. A power station stands on a ring round a spinning hole. The player throws capsules in and splits them on the way down. `crates/grkit-web/src/generator.rs` has the physics, `labs/parts/station.js` the
+rules, `labs/parts/station-view.js` the pictures.
+
+**How to play.** Drag to aim, let go to throw, press again to split. In the blue circle, the ergosphere, more comes back than was thrown, and the deeper the better. A throw to the right of the *brink* comes back by
+itself. One to the left of it falls in unless it is split, and it gets deeper, so the best throws are those that are lost if nobody acts. The ring round the number closes at the last chance. A lamp stands for a
+thousandth of the hole's first mass. The game ends when the hole is spent or has swallowed three convoys.
+
+**Why it pays.** This is Penrose's process with light. The capsule has energy 1 (its mc², thrown as if from rest far away). It turns wholly into two flashes, back to back and equal in its own frame. With u its
+velocity and n a unit vector across it, they are k₁ = (u + n)/2 and k₂ = (u − n)/2. Far away a flash is worth −k·∂ₜ. The part of ∂ₜ across u has the length √(1 + g_tt) = √(2/r) on the equator, whatever the spin and
+whichever way the capsule moves. So with n straight against it
+
+    E₁ = ½ (1 + √(2/r)),   E₂ = ½ (1 − √(2/r)).
+
+At r = 2, the edge of the ergosphere, E₁ is all that was thrown. Further in, E₂ < 0 falls into the hole, which then has less mass. At r = 1, the horizon of a hole that spins as fast as can be, E₁ is (1 + √2)/2 = 120.7%.
+
+**Why not always the deepest.** A flash that starts inwards comes back only if it has a turning point ahead, outside the horizon. With b = L₁ − aE₁ that is a root of E₁²r³ + (a²E₁² − L₁²)r + 2b². For a hole at 99.8% of
+the most spin the best is 118.0%, at 90% it is 106.7%, and below 1/√2 = 71% nothing is gained at all, because there light cannot turn round inside the ergosphere.
+
+**The limit.** What falls in has E ≥ Ω L, with Ω = a/2r₊ the rate of the horizon. So M_irr = M√((1 + √(1 − a²))/2) never falls, and at most 1 − 1/√2 = 29.3% of a hole's mass can come out. The hole of the game starts at 99.8%, with
+27.1% to give. Shallow splits take the spin and bring little: most of what is lost to the player is not eaten but wasted, as growth of M_irr. The chart shows it.
+
+**What a good run is.** Played without a fault, always just under the brink and split at the last moment, a game gives 79 lamps in 16 throws. A program that plays like a careful person gets 35 to 55. A convoy that falls in whole is not all lost:
+it brings turn with it, and a tired hole spins faster for it. Used on purpose, that is the only way to a hundred lamps.
+
+**What is made up.** The rules and the pace. A second is 30 GM/c³ far out and 9 deep in, and the light is hurried along where it goes round many times. Everything else that moves goes by a clock far away. That is why nothing is ever
+seen to cross the horizon: what is swallowed is shown for a while as a red mark that goes round with it. The dust shows how fast space is dragged, −g_tφ/g_φφ.
+
+| Claim | Check |
+|---|---|
+| energies and momenta of both flashes, for any spin, place and aim | derived in SymPy and compared at 40 digits, `GEN-1` in `oracle/cas/`, 1e-12; no other direction brings more, tried over the sphere (`tests/generator.rs`) |
+| who gets away | the cubic's roots at 40 digits (`GEN-2`), and the paths themselves followed out or in (`tests/generator.rs`) |
+| the brink 2(1 + √(1 − a)), the best that each hole can give | SymPy, and the discriminant of the cubic (`GEN-3`), 1e-7; the paths on either side |
+| the horizon never shrinks | the first law in SymPy (`GEN-4`); 1.4 million throws of 1, 5 and 8% of the hole, all with growth (`tests/generator.rs`) |
+| a whole game | mass, spin and M_irr after each throw, played once more at 40 digits (`GEN-4`), 1e-12 |
+| the ways that are drawn | angle and time against quadratures (`labs/tests/numbers.test.mjs`) |
+
+**Limits.** Matter that turns into two clean flashes, sent the best way, is better than any engineering. A convoy weighs 5% of the hole, but its capsules are followed as test bodies, each like the first, and the hole changes only when all are in. Nothing is radiated in
+gravitational waves. A fed hole is held at 99.8% of the most spin, about where a real disc would hold it (Thorne 1974): test-body numbers would carry it past 100%, which nothing can. Lamps light up near where the light comes in, whoever they belong to.
+
 ## In your own page
 
 Each lab has a page without the site's header, made for a frame:
@@ -133,13 +174,14 @@ Each lab has a page without the site's header, made for a frame:
   style="width: 100%; aspect-ratio: 16 / 10; border: 0" loading="lazy" allow="fullscreen"></iframe>
 ```
 
-`orbits` can be `lens` or `trip`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
+`orbits` can be `lens`, `trip` or `generator`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
 
 | lab | settings |
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees), `hole` ten, sgr or m87 |
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
 | `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
+| `generator` | `help` full, light or none, `pace` calm, usual or quick |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
 
 ## See it on your own computer

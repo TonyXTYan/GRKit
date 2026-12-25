@@ -24,16 +24,16 @@ functions that have no row yet.
 |---|---|---|---|---|---|---|
 | without `grkit-exotic` and `grkit-web` | 259 | 26 | 25 | 84% | 101 | 123 |
 | `grkit-exotic` | 0 | 0 | 23 | 0% | 19 | 30 |
-| `grkit-web` | 0 | 0 | 11 | 0% | 11 | 5 |
-| all | 259 | 26 | 59 | 75% | 131 | 158 |
+| `grkit-web` | 3 | 1 | 16 | 15% | 13 | 7 |
+| all | 262 | 27 | 64 | 74% | 133 | 160 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
 loops and GPU previews, where a test is the right check. Coverage is proved / (proved + part + open). Most of the open ones are of
 low value: double-double arithmetic, for which the kit claims no bound; drivers of adaptive integrators; two weak-deflection
 series; following a ray or a body, whose conserved quantities are proved and whose steps are not. The 23 of `grkit-exotic`
-(pictures of white holes and warp bubbles) are new: derived in SymPy, with no Lean proof yet. The 11 of `grkit-web` put functions from the crates above together for the labs on
-the site, and are held against closed forms and quadratures.
+(pictures of white holes and warp bubbles) are new: derived in SymPy, with no Lean proof yet. Of the 16 of `grkit-web`, 11 put functions from the crates above together for the labs on
+the site, and are held against closed forms and quadratures. The other five are the energy generator's, derived in SymPy (`GEN` in `oracle/cas/`).
 
 ## What is proved
 

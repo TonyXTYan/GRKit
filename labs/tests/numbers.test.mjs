@@ -312,7 +312,153 @@ test("trip: without a graphics card a picture that stands still gets finer by st
   assert.ok(run.frame.seen.origin.w < wide.at(-1), "once it moves it is quick again");
   assert.ok(Math.abs(run.frame.seen.origin.ship.left - clock) < 0.2);
 });
+// --- the energy generator. On the equator of Kerr's hole, G = c = 1 and M the hole's mass now, a capsule from rest far away (E = 1) has
+//     r²ṙ² = 2r − L² + 2(L − a)²/r,   ṫ = (r² + a² + 2a²/r − 2aL/r)/Δ,   φ̇ = ((1 − 2/r)L + 2a/r)/Δ,   and light the same with E² (r² + a²) in front
+/** Angle and time from `from` in to `to`, by plain midpoint sums in ln r. */
+function fall(a, E, L, rest, from, to, n = 40000) {
+  let [phi, t] = [0, 0];
+  const [x0, x1] = [Math.log(to), Math.log(from)];
+  for (let i = 0; i < n; i++) {
+    const r = Math.exp(x0 + ((i + 0.5) * (x1 - x0)) / n);
+    const D = r * r - 2 * r + a * a;
+    const root = Math.sqrt((E * (r * r + a * a) - a * L) ** 2 - D * ((L - a * E) ** 2 + rest * r * r)) / (r * r);
+    const by = (((x1 - x0) / n) * r) / root / D;
+    phi += by * ((1 - 2 / r) * L + (2 * a * E) / r);
+    t += by * ((r * r + a * a + (2 * a * a) / r) * E - (2 * a * L) / r);
+  }
+  return { phi, t };
+}
+const irreducible = (M, a) => M * Math.sqrt((1 + Math.sqrt(1 - a * a)) / 2);
+
+test("generator: what comes back is ½ + ½√(2/r), and the hole pays for it to the last digit", () => {
+  const run = start("generator");
+  run.act("begin");
+  let [mass, spin, power] = [1, 0.998, 0];
+  for (const [under, early] of [[0.01, 0.2], [0.03, 0.5], [-0.02, null], [0.004, 0.1], [0.012, 0.3]]) {
+    run.act("aim", 2 * (1 + Math.sqrt(1 - spin)) * (1 - under));
+    run.advance(0.1);
+    run.act("throw");
+    const { path } = run.frame.capsule;
+    run.advance(early === null ? path.low : path.lost - early);
+    const { capsule: { r, back } } = run.frame;
+    run.act("cut");
+    const q = Math.sqrt((2 * mass) / r);
+    near(back, (1 + q) / 2, 1e-9, "what comes back");
+    // what falls in: k₂ = (u + (∂ₜ − u)/q)/2, whose turn is (L + (g_tφ − L)/q)/2
+    const L = path.l;
+    const [energy, turn] = [(1 - q) / 2, (L + ((-2 * spin * mass) / r - L) / q) / 2];
+    const J = spin * mass * mass + 0.05 * mass * turn;
+    const before = irreducible(mass, spin);
+    mass += 0.05 * energy;
+    spin = J / (mass * mass);
+    power += 0.05 * (back - 1);
+    near(run.readings.mass, mass, 1e-9, "mass");
+    near(run.readings.spin, spin, 1e-9, "spin");
+    near(run.readings.locked, irreducible(mass, spin), 1e-9);
+    assert.ok(irreducible(mass, spin) > before, "the horizon grows");
+    near(run.readings.power, power, 1e-9);
+    near(1 - mass, power, 1e-12, "the lamps get what the hole has lost");
+    while (run.frame.phase !== "aim") run.advance(0.1);
+    assert.equal(run.frame.towns, Math.floor(1000 * power));
+    assert.equal(run.frame.lamps.filter((t) => t !== null).length, run.frame.towns);
+    near(numbers(row(run, "Its mass"))[0], 100 * mass, 0.051);
+  }
+});
+
+test("generator: the capsules and the light go where the integrals say", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.act("aim", 2.05);
+  run.advance(0.1);
+  run.act("throw");
+  const { path } = run.frame.capsule;
+  const at = (way, r, mass = 1) => { // the angle where a way that goes in has come to r, between two rows
+    const i = way.r.findIndex((v) => v < r * mass);
+    const s = (way.r[i - 1] - r * mass) / (way.r[i - 1] - way.r[i]);
+    return way.phi[i - 1] + s * (way.phi[i] - way.phi[i - 1]);
+  };
+  for (const r of [5, 2, 1.3]) near(at(path, r), fall(0.998, 1, 2.05, 1, 9, r).phi, 2e-3, `the angle down to ${r}`);
+  // cut on the way in, close to the last chance: the light goes in further, turns, and comes out
+  run.advance(path.lost - 0.5);
+  run.act("cut");
+  const { light } = run.frame;
+  const q = Math.sqrt(2 / light.r);
+  const [E, L] = [(1 + q) / 2, (2.05 - ((-2 * 0.998) / light.r - 2.05) / q) / 2];
+  const f = (r) => E * E * r ** 3 + (0.998 ** 2 * E * E - L * L) * r + 2 * (L - 0.998 * E) ** 2;
+  let [lo, hi] = [Math.sqrt((L * L - 0.998 ** 2 * E * E) / 3) / E, light.r];
+  for (let i = 0; i < 200; i++) {
+    const m = (lo + hi) / 2;
+    if (f(m) < 0) lo = m;
+    else hi = m;
+  }
+  near(Math.min(...light.one.r), hi, 1e-3 * hi, "where the light turns");
+  // from its turning point with r = r₀ + s², so that nothing is infinite there
+  const way = (to) => {
+    let phi = 0;
+    const n = 40000;
+    const top = Math.sqrt(to - hi);
+    for (let i = 0; i < n; i++) {
+      const s = ((i + 0.5) * top) / n;
+      const r = hi + s * s;
+      phi += ((2 * s * top) / n) * (((1 - 2 / r) * L + (2 * 0.998 * E) / r) / (r * r - 2 * r + 0.998 ** 2)) * (r * r / Math.sqrt(r * f(r)));
+    }
+    return phi;
+  };
+  near(light.one.phi.at(-1), way(light.r) + way(light.one.r.at(-1)), 5e-3, "how far round it goes");
+});
+
+test("generator: too late is too late, and what is swallowed makes the hole heavier by all of it", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.act("aim", 2.0);
+  run.advance(0.1);
+  run.act("throw");
+  const { path } = run.frame.capsule;
+  run.advance(path.lost + 0.02);
+  assert.equal(run.frame.capsule.lost, true);
+  assert.match(told(run).story, /Too late/);
+  run.act("cut");
+  assert.equal(run.frame.phase, "fed");
+  near(run.readings.mass, 1.05, 1e-12);
+  near(run.readings.spin, (0.998 + 0.05 * 2.0) / 1.05 ** 2, 1e-12);
+  for (let i = 0; i < 2; i++) {
+    while (run.frame.phase !== "aim") run.advance(0.1);
+    run.act("aim", 1.9);
+    run.advance(0.1);
+    run.act("throw");
+    while (run.frame.phase === "fall") run.advance(0.1);
+  }
+  run.advance(3);
+  assert.deepEqual([run.frame.phase, run.frame.over, run.readings.towns], ["over", "full", 0]);
+});
+
+test("generator: a hole fed when it is tired spins faster, and one that is played without a fault gives 79 lamps", () => {
+  const game = (feed) => {
+    const run = start("generator");
+    run.act("begin");
+    const spins = [];
+    for (let i = 0; i < 60 && run.frame.phase !== "over"; i++) {
+      const spin = run.readings.spin;
+      const eat = feed && run.readings.best < 1.08 && run.readings.fed < 2;
+      run.act("aim", 2 * (1 + Math.sqrt(1 - spin)) * 0.999);
+      run.advance(0.1);
+      run.act("throw");
+      if (!eat) {
+        run.advance(run.frame.capsule.path.lost - 0.02);
+        run.act("cut");
+      }
+      while (!["aim", "over"].includes(run.frame.phase)) run.advance(0.25);
+      if (eat) spins.push(run.readings.spin - spin);
+    }
+    return { towns: run.readings.towns, throws: run.readings.throws, spins };
+  };
+  const plain = game(false);
+  assert.ok(Math.abs(plain.towns - 79) <= 1 && plain.throws === 16, JSON.stringify(plain));
+  const fed = game(true);
+  assert.ok(fed.towns >= 100 && fed.spins.length === 2 && fed.spins.every((v) => v > 0), JSON.stringify(fed));
+});
+
 test("every lab has notes, a line and a still of its own", () => {
-  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip"]);
+  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "generator"]);
   for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);
 });
