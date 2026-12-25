@@ -63,7 +63,7 @@ class Trip {
 
 const one = (v) => v.toFixed(1).replace("-", "−");
 /** What a window is showing, in a few words. */
-function caption(view, { t, seen, stop }, p) {
+function caption(view, { t, seen, stop, speed }) {
   const { ship, origin, destination } = seen[view];
   if (view === "origin") {
     if (!ship) return "the ship is not in sight";
@@ -78,8 +78,8 @@ function caption(view, { t, seen, stop }, p) {
   }
   const [it, name] = view === "ahead" ? [destination, "the destination"] : [origin, "the origin"];
   if (t <= 0) return "waiting to go";
-  if (it && it.g > 0.01) return `${name}'s clock is seen at ${one(it.left)}`;
-  return t < stop ? (view === "ahead" ? "under way" : p.v > 1 ? "no light from behind catches up" : "under way") : view === "astern" ? "dark where the bubble ran over the light" : "nothing ahead now but the sky";
+  if (it && it.g > 0.15) return `${name}'s clock is seen at ${one(it.left)}`;
+  return t < stop ? (view === "ahead" ? "under way" : speed > 1 ? "straight behind, no light catches up" : "under way") : view === "astern" ? "dark where the bubble ran over the light" : "nothing ahead now but the sky";
 }
 function story({ t, seen, stop }, p) {
   const fast = p.v > 1;
@@ -205,7 +205,7 @@ function window_(c, { x, y, w, h, small }, view, frame, params, theme, keep) {
   const [pw, ph] = [seen.w * size, seen.h * size];
   pixels(c, { width: seen.w, height: seen.h, at: [x + (w - pw) / 2, y + (h - ph) / 2, pw, ph], keep, fill: (data) => data.set(seen.pixels) });
   const text = small ? 12 : 14;
-  const words = caption(view, frame, params);
+  const words = caption(view, frame);
   c.textBaseline = "top";
   c.textAlign = "left";
   c.fillStyle = "rgb(0 0 0 / 0.55)";
