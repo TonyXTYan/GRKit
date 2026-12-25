@@ -21,6 +21,7 @@ python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 | `checks/methods.py` | the methods that replaced searches. `NUM-6`: a root without derivatives. `NUM-7`: the 200 order conditions of DOP853 on the stored decimals, and the compiled step's order. `ELL-7`, `ELL-8`: Jacobi functions and complete integrals from arithmetic-geometric means, with the bounds. `KER-10`, `KER-11`: disc radii in closed form, azimuths in panels sized by the singularities, rays that graze the photon orbits. `LEN-10`: images up to order 205, captured rays by the photon sphere |
 | `checks/post_newtonian.py` | `PN`: TaylorT4's coefficients from the binding energy and the flux, the orbit's radius |
 | `checks/warp.py` | `WRP`: a warp bubble's profiles, the Einstein tensor of flat slices with any flow, energies, the centre, the horizon and the Mach cone, rays and dust |
+| `checks/exotic.py` | `EXO`: what an observer sees of a white hole and of a warp bubble: the path through the horizons, the sweep without roots, the shift of what comes out, light in a moving medium and who can see whom, a trip from rest to rest |
 | `checks/wide_types.py` | `NUM`: every ball holds the true value, double-doubles stay in their 106 bits, fixed point is exact, the arrival ladder decides rightly |
 
 What is taken from the literature and not derived here: the post-Newtonian binding energy and flux themselves (sources in the file). What is only numerical: a check with `code=` and no `sympy=`.
@@ -48,8 +49,8 @@ wolframscript -file oracle/cas/wolfram/run.wl
 |---|---|---|---|---|---|---|
 | proved | 280 | 91 | 147 | 152 | 27 | 27 |
 | part | 33 | 18 | 24 | 26 | 7 | 7 |
-| open | 25 | 4 | 20 | 20 | 2 | 2 |
-| unsuited | 120 | 3 | 3 | 3 | 2 | 2 |
-| plumbing | 101 | 3 | 7 | 7 | 0 | 0 |
+| open | 56 | 22 | 27 | 39 | 6 | 6 |
+| unsuited | 148 | 3 | 11 | 11 | 2 | 2 |
+| plumbing | 120 | 3 | 7 | 7 | 0 | 0 |
 
 Private functions that the map names are counted. `Ball::from_f64` and `excess_time_log` are checked here and not in it.

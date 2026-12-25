@@ -1,0 +1,20 @@
+[package]
+name = "grkit-exotic"
+description = "What an observer sees looking at a white hole or from and at a warp bubble: ray-traced pictures by several independent engines, with their differences measured"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+grkit-bridges.workspace = true
+grkit-metric.workspace = true
+grkit-num.workspace = true
+grkit-prec = { path = "../grkit-prec" }
+grkit-render = { path = "../grkit-render" }
+grkit-warp = { path = "../grkit-warp" }
+libm.workspace = true
+rayon = "1.10"
