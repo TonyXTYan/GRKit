@@ -38,7 +38,8 @@
   .top { display: grid; gap: 14px 32px; align-items: center; }
   @media (min-width: 800px) { .top { grid-template-columns: minmax(0, 1fr) minmax(0, 500px); } }
   #intro { position: relative; border: 0; background: none; } /* its ground is the page's, so it has no edge */
-  #intro video { aspect-ratio: 16 / 9; object-fit: cover; background: #07080c; cursor: pointer; }
+  #intro video { aspect-ratio: 16 / 9; object-fit: cover; background: #07080c; cursor: pointer;
+    mask: linear-gradient(90deg, #0000, #000 6%, #000 94%, #0000), linear-gradient(#0000, #000 4%, #000 96%, #0000); mask-composite: intersect; } /* a browser may show its dark a shade off the page's */
   #intro button { position: absolute; right: 8px; bottom: 8px; color: #fff; background: rgba(7, 8, 12, 0.72); }
   .motion { font: inherit; font-size: 0.85rem; color: #b4bacb; background: none; border: 1px solid #333a4d; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
   #trip figcaption { display: grid; gap: 8px; padding: 14px 18px 16px; }
