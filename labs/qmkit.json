@@ -70,8 +70,8 @@
   },
   "kit/mount.js": {
    "from": "demos/kit/mount.js",
-   "changed": false,
-   "sha256": "075eeb806f3a7e436393c245bcbc0bc11d06ef256c0eff94532adf64b0e382b3"
+   "changed": true,
+   "sha256": "01d024802a71da7eec65e7187b583a0acb7dddea438ad55ddc10d0f69081b77f"
   },
   "kit/mp4.js": {
    "from": "demos/kit/mp4.js",

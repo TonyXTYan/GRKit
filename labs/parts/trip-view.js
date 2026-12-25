@@ -458,7 +458,8 @@ function sorted(list) {
 }
 
 /**
- * The windows in the best quality that this device has, as an image for all of the picture. Null where the lab has to use GRKit's own pixels.
+ * The windows in the best quality that this device has, as an image for all of the picture. Null where the lab has to use GRKit's own
+ * pixels, and undefined where it has to for a moment only.
  * A slow card draws fewer pixels while things move. Once nothing has moved for a moment, it works out every pixel of the screen, a strip at a time:
  * `state.again` asks for the picture to be drawn once more, and `state.keep` holds what is there so far.
  */
@@ -469,7 +470,7 @@ export function windowsOn(state, windows, trip) {
   const { keep, again, w, h } = state;
   if (!card.ready()) {
     again?.(); // or a picture that stands still would never get the rest of its sky
-    return null;
+    return undefined;
   }
   const scene = { windows, trip, w, h, ratio: Math.min(state.ratio, 2) };
   const key = JSON.stringify(scene);
