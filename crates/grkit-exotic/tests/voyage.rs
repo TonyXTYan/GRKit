@@ -1,0 +1,188 @@
+//! A trip from rest to rest: two engines, the eternal bubble, and what must hold on the axis.
+use grkit_exotic::bubble::{optics, Flight};
+use grkit_exotic::hit::{compare, Fate, Hit};
+use grkit_exotic::voyage::{Eye, Seen, Voyage, What, World};
+use grkit_warp::Flow;
+use rayon::prelude::*;
+
+fn trip(v: f64, flow: Flow) -> Voyage {
+    let w = |x: f64| World {
+        at: [x, 0.0, -3.3],
+        radius: 1.5,
+    };
+    Voyage {
+        v,
+        flow,
+        inner: 1.0,
+        outer: 1.5,
+        ship: 0.4,
+        length: 20.0,
+        ramp: 2.0,
+        worlds: [w(0.0), w(20.0)],
+    }
+    .new()
+    .unwrap()
+}
+
+fn sphere(n: usize) -> Vec<[f64; 3]> {
+    (0..n)
+        .map(|i| {
+            let z = 1.0 - (2.0 * i as f64 + 1.0) / n as f64;
+            let a = 2.399963229728653 * i as f64;
+            let s = (1.0 - z * z).sqrt();
+            [s * a.cos(), s * a.sin(), z]
+        })
+        .collect()
+}
+/// Directions from `e` towards the tube that the bubble sweeps, 40 along it and 25 across.
+fn tube(e: [f64; 3]) -> Vec<[f64; 3]> {
+    (0..1000)
+        .map(|i| {
+            let (a, b) = ((i % 40) as f64 / 39.0, (i / 40) as f64 / 24.0);
+            let d = [-1.0 + 22.0 * a - e[0], -e[1], 1.5 * (2.0 * b - 1.0) - e[2]];
+            let n = d.iter().map(|c| c * c).sum::<f64>().sqrt();
+            d.map(|c| c / n)
+        })
+        .collect()
+}
+const ORIGIN: [f64; 3] = [-5.0, -2.5, 0.5];
+const DESTINATION: [f64; 3] = [25.0, -2.5, 0.5];
+
+fn agree(flow: Flow, loose: f64) {
+    for v in [0.8, 2.0] {
+        let s = trip(v, flow);
+        for (eye, d) in [
+            (Eye::Traveller, sphere(200)),
+            (Eye::At(ORIGIN), tube(ORIGIN)),
+            (Eye::At(DESTINATION), tube(DESTINATION)),
+        ] {
+            let mut bent = 0;
+            for k in 0..8 {
+                // from the start until the light of the stop has reached both ends
+                let t = 1.0 + (s.stop() + 24.0) * k as f64 / 7.0;
+                let a: Vec<Seen> = d.par_iter().map(|d| s.optics(t, eye, d, 96.0)).collect();
+                let b: Vec<_> = d.par_iter().map(|d| s.hamilton(t, eye, d, 1e-11)).collect();
+                let hits = |a: &[Seen]| -> Vec<Hit> { a.iter().map(Seen::hit).collect() };
+                let c: Vec<Seen> = b.iter().map(|b| b.0).collect();
+                let q = compare(&hits(&a), &hits(&c));
+                // a ray at the rim of a ball may fall on either side
+                assert!(q.fate <= 1, "{flow:?} {v} {eye:?} {t}: {q:?}");
+                assert!(
+                    q.angle.p99 < 1e-7 * loose && q.shift.p99 < 1e-7 * loose,
+                    "{flow:?} {v} {eye:?} {t}: {q:?}"
+                );
+                for (a, c) in a.iter().zip(&c) {
+                    if a.what == c.what && a.what != What::Sky && a.what != What::Dark {
+                        assert!((a.left - c.left).abs() < 1e-5 * loose, "{a:?} {c:?}");
+                    }
+                }
+                assert!(b.iter().all(|b| b.1 < 1e-6));
+                bent += b.iter().filter(|b| b.1 > 0.0).count();
+            }
+            assert!(bent > 100, "{bent} rays met the wall");
+        }
+    }
+}
+#[test]
+fn engines_agree_alcubierre() {
+    agree(Flow::Alcubierre, 1.0);
+}
+#[test]
+fn engines_agree_natario() {
+    agree(Flow::Natario, 100.0);
+}
+
+/// Far into a long cruise the traveller's view ahead is that of the eternal bubble.
+#[test]
+fn a_long_cruise_is_an_eternal_bubble() {
+    let mut s = trip(1.5, Flow::Alcubierre);
+    s.length = 90.0;
+    let s = s.new().unwrap();
+    let f = Flight::new(
+        1.5,
+        s.flow,
+        1.0,
+        1.5,
+        0.0,
+        grkit_exotic::bubble::Eye::Centre,
+    )
+    .unwrap();
+    let mut n = 0;
+    for d in sphere(400).iter().filter(|d| d[0] > -0.3) {
+        let a = s.optics(30.0, Eye::Traveller, d, 48.0);
+        let mut b = [Hit::DARK];
+        optics::batch(&f, &[*d], 48.0, &mut b);
+        if a.what == What::Sky {
+            assert!(b[0].fate == Fate::Sky);
+            assert!((a.g / b[0].g - 1.0).abs() < 1e-7, "{a:?} {b:?}");
+            assert!((0..3).all(|i| (a.dir[i] - b[0].dir[i]).abs() < 1e-7));
+            n += 1;
+        }
+    }
+    assert!(n > 200);
+}
+
+/// On the axis: what is seen of the ship is seen in order, and the rate at which its clock is seen to run is `g`.
+#[test]
+fn clocks_on_the_axis() {
+    let s = trip(2.0, Flow::Alcubierre);
+    let look = |x: f64, d: f64, t: f64| {
+        let h = s.optics(t, Eye::At([x, 0.0, 0.0]), &[d, 0.0, 0.0], 192.0);
+        assert!(h.what == What::Ship);
+        h
+    };
+    for (x, d, from, to) in [(-5.0, 1.0, 3.0, 40.0), (25.0, -1.0, 10.0, 18.0)] {
+        let mut last = f64::NEG_INFINITY;
+        for i in 0..400 {
+            let t = from + (to - from) * i as f64 / 399.0;
+            let e = 1e-4;
+            let (a, h, b) = (look(x, d, t - e), look(x, d, t), look(x, d, t + e));
+            assert!(h.left > last, "in order");
+            last = h.left;
+            let rate = (b.left - a.left) / (2.0 * e);
+            // where g changes fast the difference quotient is the coarse one
+            if (a.g / b.g - 1.0).abs() < 1e-3 {
+                assert!((rate / h.g - 1.0).abs() < 1e-4, "{t}: {rate} {h:?}");
+            }
+        }
+    }
+    // the cruise seen from the origin: v/(1 + v) and 1/(1 + v); the stop seen at T + distance
+    assert!((look(-5.0, 1.0, 15.0).g - 1.0 / 3.0).abs() < 1e-6);
+    let after = s.stop() + 25.0 - 0.4 + 0.5;
+    assert!((look(-5.0, 1.0, after).left - (s.stop() + 0.5)).abs() < 1e-9);
+}
+
+/// Beside the axis at the destination the ship is there while it is still seen waiting at the origin.
+#[test]
+fn seen_at_both_ends() {
+    let s = trip(2.0, Flow::Alcubierre);
+    let seen = |t: f64| {
+        let l: Vec<f64> = tube(DESTINATION)
+            .iter()
+            .map(|d| s.optics(t, Eye::At(DESTINATION), d, 24.0))
+            .filter(|h| h.what == What::Ship)
+            .map(|h| h.left)
+            .collect();
+        (l.iter().any(|&t| t < 0.0), l.iter().any(|&t| t > s.stop()))
+    };
+    assert_eq!(seen(10.0), (true, false));
+    assert_eq!(seen(18.5), (true, true));
+    assert_eq!(seen(30.0), (false, true));
+}
+
+#[test]
+fn nonsense_is_refused() {
+    let s = trip(2.0, Flow::Natario);
+    assert!(Voyage { length: 3.0, ..s }.new().is_none());
+    assert!(Voyage { ship: 1.0, ..s }.new().is_none());
+    let near = World {
+        at: [0.0, 2.0, 0.0],
+        radius: 1.0,
+    };
+    assert!(Voyage {
+        worlds: [near; 2],
+        ..s
+    }
+    .new()
+    .is_none());
+}

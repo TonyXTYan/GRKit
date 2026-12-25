@@ -5,6 +5,7 @@ use grkit_exotic::hit::{Fate, Hit};
 use grkit_exotic::hole::{binet, closed, hamilton, Inside, WhiteHole};
 use grkit_exotic::outburst::Outburst;
 use grkit_exotic::paint::{ppm, Palette};
+use grkit_exotic::voyage::{self, Seen, Voyage, What, World};
 use grkit_warp::Flow;
 use rayon::prelude::*;
 use std::time::Instant;
@@ -17,6 +18,8 @@ const USAGE: &str = "grkit-exotic SCENE OUT.ppm [--w=960 --h=540 --ss=2 --fov=60
   passenger --v=2 --flow=alcubierre|natario --look=ahead|astern|side --dome=180
   outside   --v=2 --flow=… --x=-3 --d=4 --ship=0.4   the eye at (x, d) from the bubble, looking across its path
             --from=T --to=T --frames=N        a clip: t is 0 at the closest approach
+  voyage    --v=2 --length=16 --ramp=2 --who=origin|destination|traveller --look=ahead|astern --t=T
+            --from=T --to=T --frames=N        a clip; what is seen of each body, and from when, goes to standard output
   Bubble walls: --inner=1 --outer=1.5. Engines there: --engine=optics|hamilton";
 
 struct Args(Vec<String>);
@@ -200,6 +203,108 @@ fn main() {
             for i in 0..frames {
                 let f = flight(Eye::Outside([-v * time(i), -d, 0.0]));
                 clip(&cam, i, &fly(&f, &dirs), &base, old.as_deref(), true);
+            }
+        }
+        "voyage" => {
+            let length = a.num("length", 16.0);
+            let world = |x: f64| World {
+                at: [x, 3.3, -0.6],
+                radius: 1.5,
+            };
+            let s = Voyage {
+                v: a.num("v", 2.0),
+                flow,
+                inner: a.num("inner", 1.0),
+                outer: a.num("outer", 1.5),
+                ship: a.num("ship", 0.4),
+                length,
+                ramp: a.num("ramp", 2.0),
+                worlds: [world(0.0), world(length)],
+            }
+            .new()
+            .unwrap_or_else(|| fail("no such trip"));
+            let (off, side, up) = (a.num("off", 5.0), a.num("side", 2.5), a.num("above", 0.5));
+            let aim = a.num("aim", 0.42);
+            let astern = a.text("look") == Some("astern");
+            let (eye, look) = match a.text("who").unwrap_or("traveller") {
+                "origin" => (voyage::Eye::At([-off, -side, up]), [1.0, aim, -0.08]),
+                "destination" => (
+                    voyage::Eye::At([length + off, -side, up]),
+                    [-1.0, aim, -0.08],
+                ),
+                "traveller" => (
+                    voyage::Eye::Traveller,
+                    [if astern { -1.0 } else { 1.0 }, 0.0, 0.0],
+                ),
+                _ => fail("who looks: origin, destination or traveller"),
+            };
+            cam.look = unit(look);
+            cam.up = unit(cross(&cross(&cam.look, &[0.0, 0.0, 1.0]), &cam.look));
+            let held = a.num("held", 1e9);
+            let d = cam.directions();
+            let see = |t: f64| -> Vec<Seen> {
+                d.par_iter()
+                    .map(|d| match a.text("engine").unwrap_or("optics") {
+                        "optics" => s.optics_until(t, eye, d, fine, held),
+                        "hamilton" => s.hamilton(t, eye, d, 1e-9).0,
+                        _ => fail("no such engine"),
+                    })
+                    .collect()
+            };
+            // one line a frame: the time, then body, share of the rays, when the light left (first, median, last), median g
+            let tell = |t: f64, h: &[Seen]| {
+                let mut line = format!("{t:.4}");
+                for (w, name) in [
+                    (What::Ship, "ship"),
+                    (What::Origin, "origin"),
+                    (What::Destination, "destination"),
+                    (What::Dark, "dark"),
+                ] {
+                    let mut l: Vec<(f64, f64)> = h
+                        .iter()
+                        .filter(|h| h.what == w)
+                        .map(|h| (h.left, h.g))
+                        .collect();
+                    if l.is_empty() {
+                        continue;
+                    }
+                    l.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    let (n, share) = (l.len(), l.len() as f64 / h.len() as f64);
+                    let mut g: Vec<f64> = l.iter().map(|x| x.1).collect();
+                    g.sort_by(f64::total_cmp);
+                    line += &format!(
+                        " {name} {share:.3e} {:.3} {:.3} {:.3} {:.4e}",
+                        l[0].0,
+                        l[n / 2].0,
+                        l[n - 1].0,
+                        g[n / 2]
+                    );
+                }
+                println!("{line}");
+            };
+            let write = |path: &str, px: &[u8]| {
+                std::fs::write(path, ppm(cam.w, cam.h, px))
+                    .unwrap_or_else(|e| fail(&format!("{path}: {e}")));
+            };
+            if frames == 0 {
+                let t = a.num("t", 0.0);
+                let h = see(t);
+                tell(t, &h);
+                write(out, &pal.develop(&cam, &h, |h| pal.trip(h), None));
+            }
+            // pixels whose rays end as in the frame before are copied
+            let mut old: Option<(Vec<Seen>, Vec<u8>)> = None;
+            for i in 0..frames {
+                let h = see(time(i));
+                tell(time(i), &h);
+                let px = pal.develop(
+                    &cam,
+                    &h,
+                    |h| pal.trip(h),
+                    old.as_ref().map(|o| (&o.0[..], &o.1[..])),
+                );
+                write(&format!("{out}/{i:04}.ppm"), &px);
+                old = Some((h, px));
             }
         }
         _ => fail("no such scene"),

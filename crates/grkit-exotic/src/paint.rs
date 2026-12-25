@@ -4,6 +4,7 @@
 
 use crate::camera::{dot, unit, Camera};
 use crate::hit::{Fate, Hit};
+use crate::voyage::{Seen, What};
 use grkit_render::fan::Sky;
 use grkit_render::shift::{BlackbodyTable, Shade};
 use libm::{asin, atan2, cos, exp, fabs, floor, log, sin};
@@ -11,6 +12,9 @@ use rayon::prelude::*;
 
 /// Linear sRGB.
 pub type Rgb = [f64; 3];
+
+/// How long the worlds of a voyage take to turn once. Ink, not matter: nothing on them moves.
+pub const TURN: f64 = 12.0;
 
 /// What everything is painted with.
 pub struct Palette {
@@ -146,13 +150,16 @@ impl Palette {
     /// The dust, or the ball: one temperature, mottled, with darker lines every 15° and every 45° a wide one, so that the
     /// far side and its repeats can be told from the near side.
     pub fn surface(&self, d: &[f64; 3], g: f64) -> Rgb {
+        self.ball(d, self.dust, g)
+    }
+    fn ball(&self, d: &[f64; 3], t: f64, g: f64) -> Rgb {
         let m = 0.55 + 0.9 * (cloud(d, 5.0) - 0.45);
         let mut k = m.clamp(0.1, 1.0);
         if self.grid {
             k *= 1.0 - 0.7 * lines(d, 15.0, 0.55);
             k *= 1.0 - 0.8 * lines(d, 45.0, 1.1);
         }
-        self.glow(k, self.dust, g)
+        self.glow(k, t, g)
     }
 
     /// The ship: a lit ball, banded across its axis of flight, its bow (+x) gold and its stern dark blue.
@@ -182,6 +189,29 @@ impl Palette {
             Fate::OtherSky => self.other_sky(&h.dir, h.g),
             Fate::Surface if ship => self.ship(&h.dir, h.g),
             Fate::Surface => self.surface(&h.dir, h.g),
+        }
+    }
+
+    /// What a ray of a [`voyage`](crate::voyage) meets. The worlds are the ball again, the origin bluish and the destination
+    /// reddish, and the ink on them turns once in [`TURN`]: a clock that is read from afar.
+    pub fn trip(&self, h: &Seen) -> Rgb {
+        let turned = || {
+            let a = -core::f64::consts::TAU * h.left / TURN;
+            let (s, c) = (sin(a), cos(a));
+            [
+                c * h.dir[0] - s * h.dir[1],
+                s * h.dir[0] + c * h.dir[1],
+                h.dir[2],
+            ]
+        };
+        match h.what {
+            What::Dark => [0.0; 3],
+            // at a thousandth of its frequency the hottest star shines at 30 K
+            _ if h.g < 1e-3 => [0.0; 3],
+            What::Sky => self.sky(&h.dir, h.g),
+            What::Ship => self.ship(&h.dir, h.g),
+            What::Origin => self.ball(&turned(), 9500.0, h.g),
+            What::Destination => self.ball(&turned(), 3600.0, h.g),
         }
     }
 
@@ -221,6 +251,17 @@ impl Palette {
         ship: bool,
         old: Option<(&[Hit], &[u8])>,
     ) -> Vec<u8> {
+        self.develop(cam, hits, |h| self.colour(h, ship), old)
+    }
+
+    /// The same for hits of any kind, given their colour.
+    pub fn develop<H: PartialEq + Sync>(
+        &self,
+        cam: &Camera,
+        hits: &[H],
+        colour: impl Fn(&H) -> Rgb + Sync,
+        old: Option<(&[H], &[u8])>,
+    ) -> Vec<u8> {
         let s2 = cam.ss * cam.ss;
         assert_eq!(hits.len(), cam.rays());
         let px: Vec<[u8; 3]> = (0..cam.w * cam.h)
@@ -235,7 +276,7 @@ impl Palette {
                 let mut c = [0.0; 3];
                 for s in 0..s2 {
                     if cam.ray(p * s2 + s).is_some() {
-                        let q = self.colour(&hits[p * s2 + s], ship);
+                        let q = colour(&hits[p * s2 + s]);
                         for i in 0..3 {
                             c[i] += q[i] / s2 as f64;
                         }
