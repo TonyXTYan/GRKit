@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import * as gr from "../kit/gr.js";
 import { stock } from "../parts/card.js";
-import { Tracer } from "../parts/merger-gpu.js";
+import { Card, Tracer, gpu } from "../parts/merger-gpu.js";
 import { STEPS, uniforms, wayFor } from "../parts/merger-view.js";
 
 const { create, globals } = await import(createRequire(join(resolve(process.env.WEBGPU_AT ?? "."), "x.js")).resolve("webgpu"));
@@ -122,6 +122,21 @@ for (const [n, binary] of pairs.entries()) {
 for (const [name, { every, net, share, paint }] of Object.entries(worst)) {
   const say = ([a, b, c]) => `${(100 * a).toFixed(2)}% on another end, ${b.toExponential(1)} rad for half of the pixels, ${c.toExponential(1)} rad for 99%`;
   console.log(`worst with ${name} steps: ${say(every)}; with the net ${say(net)}, for ${Math.min(...share).toFixed(2)} to ${Math.max(...share).toFixed(2)} rays a pixel, and ${paint} of 255 in colour for 99%`);
+}
+// A lab that is taken down while a picture is on its way gives back its buffers, asks for nothing any more, and leaves the others be.
+{
+  let [asked, other] = [0, 0];
+  const [one, two] = [new Card(tracer.twin(), () => asked++), new Card(tracer.twin(), () => other++)];
+  const sheet = { windows: [{ x: 0, y: 0, w: 96, h: 64 }], scene: { binary: pairs[0], t: 0, tilt: 1, turn: 0, fine: STEPS.usual, ...eyes[0] }, ratio: 1 };
+  globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ({ putImageData() {} }) }) };
+  globalThis.ImageData = class {};
+  one.draw(sheet);
+  two.draw(sheet);
+  one.close();
+  for (let i = 0; i < 100 && !other; i++) await new Promise((done) => setTimeout(done, 20));
+  const ok = asked === 0 && other === 1 && two.rays > 0 && Object.keys(one.tracer.buffers).length === 0 && gpu.why() === null;
+  console.log(`one of two labs taken down halfway: ${ok ? "the other goes on" : "WRONG"}`);
+  if (!ok) bad++;
 }
 if (trouble.length) console.error(trouble.join("\n"));
 if (bad || trouble.length) {

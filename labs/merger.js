@@ -7,7 +7,7 @@ import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { ring } from "./kit/sound.js";
 import { hasCard } from "./parts/card.js";
-import { gpu } from "./parts/merger-gpu.js";
+import { gpu, leave } from "./parts/merger-gpu.js";
 import { STEPS, windowOn } from "./parts/merger-view.js";
 
 await gr.load();
@@ -146,13 +146,15 @@ function story(frame, p) {
   return `One quiet, spinning hole of ${suns(total * mass)}. The rest of the mass has gone out as gravitational waves.`;
 }
 
-/** The same picture, which can ask to be drawn once more though nothing has changed: `state.again()`. */
+/** The same picture, which can ask to be drawn once more though nothing has changed: `state.again()`. It gives back what it has on the graphics card. */
 function asking(picture) {
   return {
     ...picture,
     live(element, again) {
       const made = picture.live(element);
-      return { ...made, draw: (state) => made.draw({ ...state, again }) };
+      let keep = {};
+      const draw = (state) => made.draw({ ...state, again, keep: (keep = state.keep) });
+      return { ...made, draw, destroy: () => (clearTimeout(keep.wait), leave(keep), made.destroy()) };
     },
   };
 }

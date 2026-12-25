@@ -382,7 +382,8 @@ export class Tracer {
  * A card of drawn() in card.js that does it with WebGPU. One picture is on its way at a time. What it gives is the last one that has come, which holds the
  * window alone and not all of the lab's picture, and it asks for the lab to be drawn once more when the next has.
  */
-class Card {
+export class Card {
+  closed = false;
   share = FIRST;
   pace = 300; // pixels in a millisecond, as last measured
   rays = null; // that were followed for the last picture
@@ -410,10 +411,18 @@ class Card {
     this.#busy = true;
     const from = performance.now();
     this.tracer.picture(uniforms(scene, one, way), w, h, how).then(({ pixels, rays }) => {
+      if (this.closed) return;
       this.#busy = false;
       then(pixels, rays, Math.max(performance.now() - from, 0.5));
       this.again?.();
-    }).catch((e) => fail(e.message));
+    }).catch((e) => this.closed || fail(e.message)); // what was on its way does not arrive any more once its buffers are gone
+  }
+  /** Gives back what it holds on the device. What all cards share stays. */
+  close() {
+    this.closed = true;
+    for (const buffer of Object.values(this.tracer.buffers)) buffer.destroy();
+    this.tracer.buffers = {};
+    this.again = this.canvas = null;
   }
   draw({ windows: [one], scene, ratio }) {
     const key = JSON.stringify([one, scene, ratio]);
@@ -489,6 +498,12 @@ export function gpu(keep, again) {
   }
   if (first !== null && again) waiting.add((keep.again ??= again));
   return first ? (keep.gpu ??= gpu.last = new Card(first.twin(), again)) : null;
+}
+/** For a picture that is taken down: nothing here knows of it any more. */
+export function leave(keep) {
+  waiting.delete(keep.again);
+  keep.gpu?.close();
+  keep.gpu = keep.again = null;
 }
 /** How it stands, for whoever looks into it: the reason why there is none, if one is known. */
 gpu.why = () => why;
