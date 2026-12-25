@@ -56,7 +56,7 @@ assert.ok(abs(apart - SIZE) < 0.02 && EACH > THROUGH.length + HOLE, `they stop $
 assert.ok(abs(bore(0) - HOLE) < 1e-9 && abs(bore(TUNNEL.length) - HOLE) < 1e-9 && abs(bore(TUNNEL.length / 2) - THROAT) < 1e-9);
 
 // 5. The apple falls, and rises off the head, with one constant acceleration, until the picture slows down.
-for (const [a, b] of [[T.drop + 0.01, T.bonk - 0.03], [T.bonk + 0.01, T.slow - 0.03]]) for (let t = a; t < b; t += 0.01) {
+for (const [a, b] of [[T.drop + 0.01, T.bonk - 0.03], [T.bonk + 0.01, T.bonk + 2 * UP / G - 0.03]]) for (let t = a; t < b; t += 0.01) {
   const y = [0, 0.01, 0.02].map((d) => applePlace(t + d));
   assert.ok(abs((y[0] - 2 * y[1] + y[2]) / 1e-4 - G) < 1e-4 * G, `at ${t}`);
 }

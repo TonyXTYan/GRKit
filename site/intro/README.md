@@ -1,10 +1,10 @@
 # The intro
 
-Nineteen seconds. Thin lines on a dark ground draw a head and an apple; the apple falls; its outline sweeps round into a surface; two ants walk on it and meet. A hole opens. One ant takes the tunnel and the other walks round, and they meet again on the other side. A formula writes itself beside each part and fades: g beside the fall, the geodesic equation beside the ants, the wormhole's metric beside the tunnel. The name and the address come last. The last picture is the first, so it can play round and round, and rest there.
+Forty seconds, with a rest after each beat to read it. Thin lines on a dark ground draw a head and an apple; the apple falls and lies still; we go in on it, and its outline sweeps round into a surface; two ants walk on it and meet. A hole opens. One ant takes the tunnel and the other walks round, and they meet again on the other side. A formula writes itself over each part, or beside it, and fades: g beside the fall, the geodesic equation with the ants, the wormhole's metric with the tunnel. The name and the address come last. The last picture is the first, so it can play round and round, and rest there.
 
 It is a deck of one slide in [TeXCast](https://github.com/TonyXTYan/TeXCast), LaTeX with animations:
 
-- `intro.tex` is the slide. Its six steps are the beats of the story, with their lengths in seconds.
+- `intro.tex` is the slide. Its ten steps are the beats of the story, with their lengths in seconds.
 - `apple.js` draws the picture for any time `t`, as SVG, with a small camera of its own for the surface. TeXCast plays it in the browser and films it, and sets a still for each step in the PDF, which makes the PDF the storyboard.
 - `letters.py` turns the formulas, the name and the address, set by LaTeX, into the outlines that `apple.js` draws. Run it after changing one.
 - `check.mjs` checks what the picture claims.
@@ -13,7 +13,7 @@ The look, lines that draw themselves and one figure turning into the next, follo
 
 ## What is computed
 
-- **The fall** has one constant acceleration, so the outlines that the apple leaves at equal times are 1 : 3 : 5 : 7 apart, and the arrow g beside it stays the same. The bounce keeps the same acceleration until the picture slows down.
+- **The fall** has one constant acceleration, so the outlines that the apple leaves at equal times are 1 : 3 : 5 : 7 apart, and the arrow g beside it stays the same. The bounces keep the same acceleration, and each leaves with 0.4 of the speed that it came with.
 - **The ants' paths are geodesics of the drawn apple**, a surface of revolution, integrated from its shape. The two set off side by side and parallel, each straight ahead, and the curvature alone closes the gap between them (the dashed line). `check.mjs` holds the paths to Clairaut's relation, and checks separately that they bend only along the surface's normal.
 - **One through, one round.** The ant outside follows a geodesic too, from where the two stood to the far mouth: 2.97 radii. The one in the tunnel goes 2.04. Both walk at one speed, so the first is out before the other is there and goes to meet it, and the place where they meet follows from the two lengths. The tunnel is also shorter than the shortest way round between its mouths, found by setting off in every direction, and as wide along its length as Ellis's wormhole, r² = b² + k²l².
 

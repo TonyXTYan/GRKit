@@ -7,7 +7,7 @@ from pathlib import Path
 SET = {  # name: (size of an em in points, LaTeX)
     "g": (9.96264, r"$\color{gold}g\color{ink}=9.8\,\mathrm{m/s^2}$"),
     "geodesic": (9.96264, r"$\ddot x^\mu+{\color{red}\Gamma}^\mu_{\alpha\beta}\,\dot x^\alpha\dot x^\beta=0$"),
-    "metric": (9.96264, r"$\begin{aligned}ds^2={}&-c^2\,dt^2+d\ell^2\\[2pt]&{}+{\color{blue}r(\ell)}^2\,d\Omega^2\end{aligned}$"),
+    "metric": (9.96264, r"$ds^2=-c^2\,dt^2+d\ell^2+{\color{blue}r(\ell)}^2\,d\Omega^2$"),
     "name": (24.78710, r"\Huge GRKit"),
     "address": (9.96264, r"\texttt{github.com/TonyXTYan/GRKit}"),
 }
