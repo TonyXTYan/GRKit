@@ -141,7 +141,7 @@ export const holes = (t) => {
   return [0, 4].map((k) => ({ x: n[k], y: n[k + 1], m: n[k + 2], r: n[k + 3] }));
 };
 /** The way from the heavier hole to the lighter: four numbers for each time, place and rate, from `from` on by steps of `step`. */
-export function way() {
+export function mergerWay() {
   const all = out(x.gr_merger_way());
   return { from: all[0], step: all[1], rows: all.subarray(2) };
 }

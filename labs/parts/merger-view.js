@@ -136,7 +136,7 @@ ${SKY}${TONE}void main() {
 
 /** The holes' way as a texture. */
 export function wayOf() {
-  const { from, step, rows } = gr.way();
+  const { from, step, rows } = gr.mergerWay();
   const h = Math.ceil(rows.length / 4 / ROW);
   const data = new Float32Array(4 * ROW * h);
   data.set(rows);
