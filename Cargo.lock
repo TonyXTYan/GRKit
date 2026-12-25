@@ -170,6 +170,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-web"
+version = "0.1.0"
+dependencies = [
+ "grkit-exotic",
+ "grkit-metric",
+ "grkit-num",
+ "grkit-prec",
+ "grkit-schwarzschild",
+ "grkit-warp",
+ "libm",
+ "srkit-core",
+ "srkit-gr",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"

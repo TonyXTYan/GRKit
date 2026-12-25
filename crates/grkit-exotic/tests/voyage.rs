@@ -186,3 +186,33 @@ fn nonsense_is_refused() {
     .new()
     .is_none());
 }
+
+/// The table for the views from aboard gives what the rays themselves do.
+#[test]
+fn the_table_from_aboard() {
+    for (v, flow) in [
+        (0.8, Flow::Alcubierre),
+        (2.0, Flow::Alcubierre),
+        (2.0, Flow::Natario),
+    ] {
+        let s = trip(v, flow);
+        for k in 0..12 {
+            let t = 0.3 + (s.stop() + 10.0) * k as f64 / 11.0;
+            let table = s.aboard(t, 24.0, 1e9, 721);
+            let d = sphere(3000);
+            let a: Vec<Seen> = d
+                .par_iter()
+                .map(|d| s.optics_until(t, Eye::Traveller, d, 24.0, 1e9))
+                .collect();
+            let b: Vec<Seen> = d.par_iter().map(|d| table.seen(d)).collect();
+            let hits = |a: &[Seen]| -> Vec<Hit> { a.iter().map(Seen::hit).collect() };
+            let q = compare(&hits(&a), &hits(&b));
+            // at a rim a ray may fall on either side
+            assert!(q.fate <= 3, "{flow:?} {v} {t}: {q:?}");
+            assert!(
+                q.angle.p99 < 1e-3 && q.shift.p99 < 1e-3,
+                "{flow:?} {v} {t}: {q:?}"
+            );
+        }
+    }
+}

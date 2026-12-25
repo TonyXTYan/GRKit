@@ -30,7 +30,7 @@ GRKit	grkit-exotic/outburst.rs	ray*2 table	unsuited		steps and a table for a cli
 GRKit	grkit-exotic/paint.rs	sky other_sky surface ship trip colour tone picture repaint develop ppm (ball)	unsuited		colours
 GRKit	grkit-exotic/voyage.rs	new hit	plumbing		
 GRKit	grkit-exotic/voyage.rs	stop speed place (approach) (follow) (wind)	open		the flat inside, the ray equations and the speed's law: SymPy (EXO-5), not Lean
-GRKit	grkit-exotic/voyage.rs	optics optics_until hamilton	unsuited		steppers for pictures, compared with each other
+GRKit	grkit-exotic/voyage.rs	optics optics_until hamilton aboard seen	unsuited		steppers for pictures, compared with each other
 GRKit	grkit-match/lib.rs	new index	plumbing		
 GRKit	grkit-match/lib.rs	impact_parameter turning_radius sweep_from_turning sweep_between time_from_turning time_between deflection capture_impact_parameter born_bend	proved	patch_turning patch_sweep patch_time patch_deflection born_bend	SRKit's gravity patch, not GR; over the reals
 GRKit	grkit-match/lib.rs	sweep_from_turning_by_quadrature	proved	Gaps.sweep_quadrature Gaps.sweep_argument	the integral is the closed form; quadrature error by its own estimate
@@ -174,3 +174,11 @@ GRKit	grkit-warp/matter.rs	einstein stress	open		contractions of the curvature; 
 GRKit	grkit-warp/shape.rs	new*2	plumbing		
 GRKit	grkit-warp/shape.rs	(f) (wall_integral) (sinh2)	proved	tanh_profile wall_spec gap_argument wall_integral Warp.sinh2	the soft profile's integral is by quadrature
 GRKit	grkit-warp/shape.rs	(radial) (bend_integral)	part	wall_spec	the wall's first derivative; the others are SymPy's and mpmath's (WRP-1)
+GRKit	grkit-web/lens.rs	new raised thin_ring	plumbing		
+GRKit	grkit-web/lens.rs	edge beta image spread bend	open		β = π − sweep, with the sweep of grkit-schwarzschild, proved there; compared with its image and a quadrature
+GRKit	grkit-web/lens.rs	theta table path	unsuited		a table for a picture, compared with the closed form, and points to draw
+GRKit	grkit-web/orbits.rs	hole momentum turns places	plumbing		
+GRKit	grkit-web/orbits.rs	facts newton barrier circular_speed slow_advance	open		constants of motion and textbook formulas; compared with SRKit's closed forms and quadratures, not Lean
+GRKit	grkit-web/orbits.rs	follow	unsuited		a stepper, compared with the closed form of grkit-prec
+GRKit	grkit-web/trip.rs	trip eye camera told	plumbing		
+GRKit	grkit-web/trip.rs	look	unsuited		pictures, compared with Hamilton's equations
