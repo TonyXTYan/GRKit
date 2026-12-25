@@ -9,6 +9,7 @@ members = [
     "crates/grkit-prec",
     "crates/grkit-render",
     "crates/grkit-methods",
+    "crates/grkit-warp",
 ]
 # SRKit is its own workspace (the submodule); its crates inherit from its root, not from this one.
 exclude = ["srkit", "crates/grkit-render-gpu"]

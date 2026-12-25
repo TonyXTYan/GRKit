@@ -4,6 +4,7 @@
 
 mod algorithms;
 mod bridges;
+mod warp;
 
 use grkit_match as gm;
 use grkit_methods::{binary, lens, pn};
@@ -349,6 +350,8 @@ fn call(name: &str, w: &[&str]) -> Out {
                 }
             }
         }
+        // grkit-warp
+        n if n.starts_with("warp.") => f(&warp::call(&n[5..], &a)),
         // grkit-metric
         "metric" => metric(w[0], w[1], &a),
         n if n.starts_with("bridge.") => f(&bridges::call(&n[7..], w[0], &a)),
