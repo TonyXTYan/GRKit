@@ -205,7 +205,12 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       const cards = page.locator("#labs ul.labs li");
       assert.equal(await cards.count(), demos.length);
       await page.locator("#labs").scrollIntoViewIfNeeded();
-      await page.waitForTimeout(1500);
+      // the pictures load as they come near the screen, and on a phone the last card is several screens down
+      for (const card of await cards.all()) {
+        await card.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(400);
+      }
+      await page.waitForTimeout(800);
       assert.ok(await page.evaluate(() => [...document.querySelectorAll("#labs img")].every((i) => i.complete && i.naturalWidth > 0)), "every card has its picture");
       await page.locator("#labs").screenshot({ path: join(shots, `front-labs-${screen}-${name}.png`) });
     });
