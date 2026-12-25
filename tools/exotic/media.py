@@ -194,7 +194,7 @@ def flyby(out, tmp, flow="alcubierre", name="warp-flyby", v=2.0, a=1.9, b=7.4):
 
     clip(f, out / f"{name}.mp4", 24, lambda im, i: caption(
         im, f"{t(i):+.2f}   v = {v:g}, {NAMES[flow]}: {what(t(i))}",
-        [f"Time since the closest approach, in bubble radii. {BUB}"]), int(n * 0.36))
+        [f"Time since closest approach, in radii. {BUB}"]), int(n * 0.36))
 
 
 def flyby_stills(out, tmp):
