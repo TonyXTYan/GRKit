@@ -41,7 +41,7 @@ observer hovering there measures, dragged round with the hole where it spins. Th
 | the dotted orbit of Newton's gravity, straight throws included | the cone's own equation; Newton's law in small steps, 0.01 GM/c² |
 
 **Limits.** The ship is a test body: it does not move the hole and radiates nothing. With spin the orbit is in the hole's equator. With spin the fall is followed to the inner horizon and
-no further, because no real hole is expected to look like the formulas there. A path is drawn for 24 rounds.
+no further, because no real hole is expected to look like the formulas there. A ship of energy below 1 is kept, and is followed out to r = 1000. One that turns back only beyond that is said to be kept, but its turn is not drawn. The radius is Boyer and Lindquist's r: with spin a circle at r is a little longer than 2πr. The colour is dτ/dt, not the shift of the ship's light, which depends on its motion and the way to the eye. A path is drawn for 24 rounds.
 
 ## A black hole lens
 
