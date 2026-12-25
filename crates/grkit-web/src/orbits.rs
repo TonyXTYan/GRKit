@@ -113,8 +113,20 @@ impl Throw {
 
     /// Follows it for `rounds` closest approaches, until it is beyond `away` and going out, or until `rows` rows.
     pub fn follow(&self, rounds: usize, away: f64, rows: usize) -> Option<(Vec<Row>, End)> {
+        let floor = self.hole().horizons().1.max(CENTRE);
+        Some(self.trace(self.momentum()?, rounds, [floor, away], rows))
+    }
+
+    /// The same for the covector `p` at the start in place of the throw's own, whose speed and heading then do not count. It can be
+    /// that of light too, whose `τ` is an affine parameter. `ends` are the radii where it is over, inside and outside.
+    pub(crate) fn trace(
+        &self,
+        p: [f64; 4],
+        rounds: usize,
+        [floor, away]: [f64; 2],
+        rows: usize,
+    ) -> (Vec<Row>, End) {
         let k = self.hole();
-        let p = self.momentum()?;
         let x = [0.0, self.r, FRAC_PI_2, 0.0];
         let (at, jacobian) = bl_to_ks(&k, &x);
         let u = raise(&k, &x, &p);
@@ -122,7 +134,6 @@ impl Throw {
         let ks = KerrSchild::kerr(1.0, self.a);
         let q = lower(&ks, &at, &v);
         let (rp, rm) = k.horizons();
-        let floor = rm.max(CENTRE);
         // on the equator x + iy = (r + ia) e^{iφ_K}
         let turn = |x: f64, y: f64, r: f64| atan2(y, x) - atan2(self.a, r);
         // ∫(2r/Δ)dr and ∫(a/Δ)dr, from the throw
@@ -213,7 +224,7 @@ impl Throw {
         if end == End::Swallowed {
             out.retain(|w| w.r > floor);
         }
-        Some((out, end))
+        (out, end)
     }
 
     /// What is conserved, and for a bound orbit its shape, by the closed form.

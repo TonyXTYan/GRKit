@@ -170,3 +170,34 @@ export function redshift(mpc) {
   const [z, km] = out(x.gr_redshift(mpc));
   return { z, km };
 }
+
+// --- the energy generator: crates/grkit-web/src/generator.rs. Lengths in GM/c² of the hole now, energies in mc² of the capsule -----------
+/** For a hole of spin `a`: `{ brink, round, best, from, locked }`. A capsule of angular momentum `brink` goes round at `round` for ever, `best` is
+ *  the most that can come back and `from` where it has to be split for that, and `locked` is the share of the hole's mass that nothing takes out. */
+export function station(a) {
+  const [brink, round, best, from, locked] = out(x.gr_station(a));
+  return { brink, round, best, from, locked };
+}
+function way(n) {
+  const all = out(n);
+  if (!all.length) return null;
+  const rows = (all.length - 1) / 3;
+  const column = (k) => Float64Array.from({ length: rows }, (_, i) => all[1 + 3 * i + k]);
+  return { end: ENDS[all[0]], n: rows, t: column(0), r: column(1), phi: column(2) };
+}
+/** The way of a capsule from rest far away with angular momentum `l`, from `r` on, as `{ end, n, t, r, phi }` by a clock far away. */
+export const capsule = (a, l, r, { outwards = false, away = r, rows = 4000 } = {}) => way(x.gr_capsule(a, l, r, Number(outwards), away, rows));
+/** The same for its first flash of light if it splits at `r`, or the second. */
+export const flash = (a, l, r, { outwards = false, away = 9, which = 0, rows = 1500 } = {}) => way(x.gr_flash(a, l, r, Number(outwards), which, away, rows));
+/** What comes of a split at `r`: `back` to the station, and `energy` and `momentum` that fall into the hole. */
+export function split(a, l, r, outwards = false) {
+  const [back = 0, energy = 1, momentum = l] = out(x.gr_split(a, l, r, Number(outwards)));
+  return { back, energy, momentum };
+}
+/** The hole `{ mass, spin }` after it has taken that in from capsules that weigh `share` of its first mass, with the mass `locked` in it. */
+export function after({ mass, spin }, share, { energy, momentum }) {
+  const [m, a, locked] = out(x.gr_after(mass, spin, share, energy, momentum));
+  return { mass: m, spin: a, locked };
+}
+/** How fast space is dragged round at each of `n` radii, in radians for each GM/c³. */
+export const dragged = (a, from, to, n) => out(x.gr_dragged(a, from, to, n));
