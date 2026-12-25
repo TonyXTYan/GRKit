@@ -38,11 +38,13 @@ export function orbit({ a, r, speed, heading }, { rounds = 40, away = 200, rows 
   const column = (k) => Float64Array.from({ length: n }, (_, i) => all[1 + 5 * i + k]);
   return { end: ENDS[all[0]], n, tau: column(0), t: column(1), r: column(2), far: column(3), near: column(4) };
 }
-/** What is conserved, the shape of a bound orbit by the closed form, and the same throw in Newton's gravity. */
+/** What is conserved, and the shape of a bound orbit by the closed form. */
 export function facts({ a, r, speed, heading }) {
-  const [energy, momentum, near, far, advance, period, p, e, turn, slow] = out(x.gr_facts(a, r, speed, heading));
-  return energy === undefined ? null : { energy, momentum, near, far, advance, period, newton: { p, e, turn }, slow };
+  const [energy, momentum, near, far, advance, period, slow] = out(x.gr_facts(a, r, speed, heading));
+  return energy === undefined ? null : { energy, momentum, near, far, advance, period, slow };
 }
+/** The same throw in Newton's gravity: `n` points of its whole orbit within `reach`, as x, y pairs, the throw starting at (r, 0). */
+export const newton = ({ a, r, speed, heading }, reach, n) => out(x.gr_newton(a, r, speed, heading, reach, n));
 export const circularSpeed = (a, r, withSpin = true) => x.gr_circular_speed(a, r, Number(withSpin));
 /** The least energy that a body of angular momentum `l` needs to be at each of `n` radii. */
 export const barrier = (a, l, from, to, n) => out(x.gr_barrier(a, l, from, to, n));
@@ -98,3 +100,17 @@ export function look({ v, length, natario = false, view, t, w, h, fine = 8 }) {
   const body = (k) => (all[5 * k] ? { share: all[5 * k], first: all[5 * k + 1], left: all[5 * k + 2], last: all[5 * k + 3], g: all[5 * k + 4] } : null);
   return { w, h, pixels, ship: body(0), origin: body(1), destination: body(2) };
 }
+/** The scene of one view for a shader, as numbers and lists of three. `eye` is null aboard. */
+export function scene({ v, length, view }) {
+  const n = out(x.gr_scene(v, length, VIEWS.indexOf(view)));
+  const three = (k) => [n[k], n[k + 1], n[k + 2]];
+  const [inner, outer, ship, ramp, stop] = n.slice(21);
+  return { eye: Number.isNaN(n[0]) ? null : three(0), look: three(3), right: three(6), up: three(9), wide: n[12], worlds: [[...n.slice(13, 17)], [...n.slice(17, 21)]], inner, outer, ship, ramp, stop };
+}
+export const WHAT = ["dark", "sky", "ship", "origin", "destination"];
+/** What each pixel of a view ends on, for the check of the shader: six numbers for each, see gr_hits in crates/grkit-web/src/lib.rs. */
+export const hits = ({ v, length, natario = false, view, t, w, h, fine = 8 }) => out(x.gr_hits(v, length, Number(natario), VIEWS.indexOf(view), t, w, h, fine));
+/** What the trip is painted with: rows of a map of clouds, the stars, and the colours of blackbodies. */
+export const clouds = (w, h, row, rows) => out(x.gr_clouds(w, h, row, rows));
+export const stars = () => out(x.gr_stars());
+export const blackbody = (from, to, n) => out(x.gr_blackbody(from, to, n));

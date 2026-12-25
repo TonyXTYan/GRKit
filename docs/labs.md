@@ -3,7 +3,7 @@
 [tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has three labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
-The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (213 KB, 84 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
+The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (232 KB, 91 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
 relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
@@ -38,7 +38,7 @@ observer hovering there measures, dragged round with the hole where it spins. Th
 | innermost stable orbit, both ways round | SRKit's closed form, 1e-12; Bardeen, Press and Teukolsky's formula |
 | a fall from rest | the cycloid's time to the horizon; the clock's rate (1 − 2/r)/E |
 | a body near a spinning hole ends up going round with it | its rate of turning against the horizon's a/2r₊, 1e-3 |
-| the dotted orbit of Newton's gravity | the ellipse's own equation |
+| the dotted orbit of Newton's gravity, straight throws included | the cone's own equation; Newton's law in small steps, 0.01 GM/c² |
 
 **Limits.** The ship is a test body: it does not move the hole and radiates nothing. With spin the orbit is in the hole's equator. With spin the fall is followed to the inner horizon and
 no further, because no real hole is expected to look like the formulas there. A path is drawn for 24 rounds.
@@ -99,8 +99,21 @@ One trip by warp bubble from rest to rest, in four windows: from the origin, fro
   seen twice: here, and waiting at the origin. The ship is never seen to leave. The old image ends when the light arrives that the bubble had run over.
 - **From aboard**, ahead, the destination's clock runs at up to 1 + v. Astern, for v > 1, light from behind does not catch up, and the last of it fades to nothing.
 
-**Method.** Each pixel is a ray followed back through the bubble's wall, `grkit-exotic`'s `voyage`. The views from aboard use a table of 721 crossings of the wall instead of one for each pixel (`Voyage::aboard`), and go back to a real crossing where two rows of the table differ too much. The pixels are made in a worker, as many as the
-device can do at the time, and the clock is never slowed down for them.
+**Method.** Each pixel is a ray followed back through the bubble's wall, by the steps of `grkit-exotic`'s `voyage`. The graphics card does that for every pixel of the screen (`labs/parts/trip-view.js`), in single precision, with GRKit's sky, stars and colours in its textures. Where a card is slow it draws fewer pixels, and the clock is never slowed down for them. GRKit
+follows the same rays in double precision in a worker, for a small picture of each window: the clocks in the captions and in the panel come from that one. Without WebGL 2, or when the reader asks for it under Advanced, the lab shows GRKit's own pixels. There the views from aboard use a table of 721 crossings of the wall instead of one for each pixel (`Voyage::aboard`), and go back to a
+real crossing where two rows of the table differ too much.
+
+**The shader's error.** `labs/tools/check_trip_shader.mjs` runs the lab's shader without a browser and compares 48 windows (four trips, one with Natário's bubble, four views, three times) of 240 × 135 pixels with GRKit's rays in double precision and steps four times finer. In the worst window:
+
+| | Alcubierre's bubble | Natário's |
+|---|---|---|
+| pixels that end on another body | none | 0.02% |
+| direction, for 99% of pixels | 6.4e-5 rad | 7.1e-4 rad |
+| time at which the light left | 1.6e-4 s | 4.8e-3 s |
+| frequency | 1.1e-4 | 6.9e-4 |
+| colour | 2.1 of 255 | 3.8 of 255 |
+
+As with the lens this is Mesa's software renderer, and that a real card does as well is inferred.
 
 | Claim | Check |
 |---|---|
@@ -126,7 +139,7 @@ Each lab has a page without the site's header, made for a frame:
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees), `hole` ten, sgr or m87 |
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
-| `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto, coarse, usual, fine or finest, `flow` alcubierre or natario |
+| `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
 
 ## See it on your own computer
@@ -144,7 +157,8 @@ Then open `http://localhost:8000`. The checks:
 cargo test --release -p grkit-web -p grkit-exotic
 labs/tools/build_wasm.sh && node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
 node labs/tools/from_qmkit.mjs --sums        # QMKit's files are as they were taken
-node labs/tools/check_shader.mjs             # the table above; needs moderngl and numpy
+node labs/tools/check_shader.mjs             # the lens's table above; needs moderngl and numpy
+node labs/tools/check_trip_shader.mjs        # the trip's
 node labs/tests/browser.mjs SITE SHOTS       # real browsers; needs Playwright, which CI installs
 ```
 

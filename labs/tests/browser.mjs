@@ -72,11 +72,14 @@ const HANDS = {
     assert.match(await words(page), /Einstein's ring/);
   },
   async trip(page) {
+    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    if (await pause.count()) await pause.first().click();
     await drag(page, [0.3, 0.8], [0.52, 0.8]);
     const now = await row(page, "Time now");
     assert.ok(parseFloat(now.match(/t ([\d.]+)$/)[1]) > 8, now);
-    const pause = page.getByRole("button", { name: "Pause", exact: true });
-    if (await pause.count()) await pause.first().click();
+    // one clock: the time that the panel gives is the time that it stays at
+    const stay = await page.getByLabel("The time to stay at").inputValue();
+    assert.ok(Math.abs(parseFloat(stay) - parseFloat(now.match(/t ([\d.]+)$/)[1])) < 0.11, `${stay} and ${now}`);
     await page.waitForTimeout(1500);
   },
 };

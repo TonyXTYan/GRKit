@@ -110,7 +110,7 @@ test("trip: the chart takes it to any moment, and only a press on the chart does
   await run(4);
   assert.ok(view.t > before + 5, `${view.t}`);
   view.pause();
-  await view.seek(1.5 + 14);
+  await view.seek(14);
   await run(3);
   assert.match(words(), /sees the ship twice/);
 });
