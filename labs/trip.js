@@ -57,7 +57,7 @@ class Trip {
     const u = Math.min(Math.max((t - path.from) / (path.to - path.from), 0), 1) * (path.place.length - 1);
     const i = Math.min(Math.floor(u), path.place.length - 2);
     const now = (list) => list[i] + (list[i + 1] - list[i]) * (u - i);
-    return { t, seen, still: Boolean(this.still), end: this.end, place: now(path.place), speed: now(path.speed), stop: path.stop, path };
+    return { t, seen, end: this.end, place: now(path.place), speed: now(path.speed), stop: path.stop, path };
   }
 }
 
@@ -90,6 +90,17 @@ function story({ t, seen, stop }, p) {
   const back = seen.origin?.ship;
   if (back && back.left < stop) return `The ship is there, and has been for ${one(t - stop)}. The origin still watches it fly.`;
   return "Everyone has seen everything, and all the clocks agree again.";
+}
+
+/** The same picture, which can ask to be drawn once more though nothing has changed: `state.again()`. */
+function asking(picture) {
+  return {
+    ...picture,
+    live(element, again) {
+      const made = picture.live(element);
+      return { ...made, draw: (state) => made.draw({ ...state, again }) };
+    },
+  };
 }
 
 export default define({
@@ -126,7 +137,7 @@ export default define({
     ...Object.fromEntries(Object.entries(seen).flatMap(([view, s]) => ["ship", "origin", "destination"].filter((k) => s[k]).flatMap((k) => [[`${view}_${k}`, s[k].left], [`${view}_${k}_g`, s[k].g]]))),
   }),
   pictures: {
-    stage: canvas(draw, {
+    stage: asking(canvas(draw, {
       label: "Four windows on one trip, from the origin, from the destination, and ahead and astern from the ship, over a chart of time and distance.",
       touch: (x, y, state) => {
         const { box } = chartOf(state);
@@ -134,7 +145,7 @@ export default define({
         return Math.min(Math.max((x - box.left) / (box.right - box.left), 0), 1) * state.frame.end;
       },
       cursor: "ew-resize",
-    }),
+    })),
   },
   words: [
     STORY,
@@ -188,7 +199,7 @@ function draw(c, state) {
   const [cw, ch] = [(w - gap * (across + 1)) / across, (foot - top - gap * (down - 1)) / down];
   const windows = views.map((view, k) => ({ view, x: gap + (k % across) * (cw + gap), y: top + Math.floor(k / across) * (ch + gap), w: cw, h: ch }));
   const trip = { v: params.v, length: params.length, natario: params.flow === "natario", t: frame.t };
-  const card = params.detail === "auto" ? windowsOn(state, windows, trip, { still: frame.still }) : null;
+  const card = params.detail === "auto" ? windowsOn(state, windows, trip) : null;
   if (card) { // the windows alone: between them and under the chart is the page's own paper
     const [kx, ky] = [card.width / w, card.height / state.h];
     for (const one of windows) c.drawImage(card, one.x * kx, one.y * ky, one.w * kx, one.h * ky, one.x, one.y, one.w, one.h);
