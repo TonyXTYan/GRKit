@@ -1,6 +1,6 @@
 # 17 Dec 2026: exact lensing in GRKit, against the patch
 
-Branch `claude/lensing-2026-12-17` off `claude/dev` (c0c4ad0).
+Branch `claude/lensing-2026-12-17` off `claude/dev` (590e9a0).
 
 ## Done
 - Workspace (toolchain pinned like SRKit's, srkit excluded from the workspace, srkit-gr/srkit-core as dev-deps through the submodule).

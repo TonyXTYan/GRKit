@@ -1,6 +1,6 @@
 # MEMORY.md
 
-Index of active memory files. One line per file.
+Index of active memory files. One line per file. What was done when, with its pull request, is in [`.ai/sessions/`](../sessions/), one folder for each piece of work.
 
 ## How to work
 
@@ -8,6 +8,9 @@ Index of active memory files. One line per file.
 
 ## In use or built, not settled (`project_*.md`)
 
+- [Known limits](project_known-limits.md) — faults and limits found and not mended (26 Dec 2026, open). Read it before you trust a result at an extreme.
+- [Traps](project_traps.md) — what has cost someone time, in the physics, the shaders, the checks and merges (26 Dec 2026). Read it before you change code.
+- [Open questions](project_open-questions.md) — what waits for Tony (26 Dec 2026).
 - [Certified arrival prototype](project_certified-arrival-prototype.md) — `grkit-arrival`: Schwarzschild light time enclosed in f64 intervals and decided against SRKit's integer ticks (17 Dec 2026, prototype, merged into `claude/dev`); its interval type should give way to `grkit-prec`'s.
 - [grkit-metric conventions](project_metric-conventions.md) — geometrised units, (−,+,+,+), generic Metric trait with dual-number derivatives (17 Dec 2026, recommended, awaiting Tony).
 - [Uncertainty, units and signs](project_uncertainty-units-conventions.md) — measured holes and points with correlations kept (`grkit-metric` `measured.rs`, on SRKit's `srkit-uncertain`), unit systems in SRKit, MTW's three signs in `conventions.rs`; `f64` bits unchanged (24 Dec 2026, built and merged, design awaiting Tony).
@@ -28,4 +31,8 @@ Index of active memory files. One line per file.
 - [Merger render speed-up](results/2026-12-21-merger-speed.md) — `Jet4` one-pass metric derivatives, spline lookup, per-pixel threads: about 4× faster, bit-identical to the reference on whole frames; WGSL f32 merger kernel measured on llvmpipe, preview-grade (21 Dec 2026, built).
 - [Real-time merger flight](results/2026-12-21-merger-realtime.md) — one sky map per event for the normal observer, so turning and boosts are exact and free; maps within 8e-5 rad (median) of the `f64` reference on a software GPU, speed on a real GPU unmeasured (21 Dec 2026, built, merged into `claude/dev`).
 - [Wide types in grkit-metric](results/2026-12-23-wide-metric.md) — metric, connection, curvature and geodesic equations on certified balls and big floats at 128 to 1024 bits, `f64` bits unchanged; stepped geodesics uncertified by type (23 Dec 2026, built, merged into `claude/dev`).
+- [Numerical picks](results/2026-12-23-numerical-picks.md) — which method for which job is in `bench/numerics/PICKS.md`; this keeps what the comparison taught (23 Dec 2026, settled).
+- [Proofs and second routes](results/2026-12-23-proofs-and-second-routes.md) — Lean, SymPy, and Wolfram as an option only (23 Dec 2026, settled).
+- [Exotic, and labelled so](results/2026-12-25-exotic-labelled.md) — how white holes, throats and warp bubbles are labelled, and what their pictures assume (25 Dec 2026, settled).
+- [Labs](results/2026-12-26-labs.md) — how the live labs are put together, how the page is published, and what nobody has tried (26 Dec 2026, settled).
 - [History rewritten without the videos](results/2026-12-26-history-without-videos.md) — commit ids from 18 December on changed; never merge or push from a clone made before 26 December.

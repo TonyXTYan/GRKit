@@ -2,7 +2,7 @@
 
 Tony, 17 Dec 2026, answering "Should I speed up the certified integrals next?": "Speed it up".
 
-Branch `claude/carlson-series-2026-12-17` off `claude/dev` (be1658d). Change: `crates/grkit-prec/src/ell.rs`
+Branch `claude/carlson-series-2026-12-17` off `claude/dev` (57ac137). Change: `crates/grkit-prec/src/ell.rs`
 (`rf`, `rj`, and through them `rd`, `K`, `E`, `Π`).
 
 ## Before
