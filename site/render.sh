@@ -6,7 +6,7 @@ set -eu
 cargo build -q --release --locked -p grkit-render
 R=target/release/grkit-render
 T=$(mktemp -d)
-M=site/media
+M=site/media; mkdir -p "$M"  # ignored by git: copy to the branch assets-only (site/README.md)
 
 # Disc seen from r = 60, 80° from the spin axis: blackbody colour and the g map.
 $R kerr 0.9 60 80 1280 720 "$T/x.bin" --fov=35 --ss=2 --disc=isco,20 --shade=blackbody \

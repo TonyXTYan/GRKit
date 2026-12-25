@@ -23,7 +23,7 @@ Status (23 Dec 2026): public, early. Work goes on `claude/dev` and reaches `main
 
 The Schwarzschild renderers are unchanged by the redshift work; for a shaded Schwarzschild picture use `grkit-render kerr 0 …`.
 
-Also here: `tools/sxs/` (the SXS import script), `site/` (the Pages site; `render.sh` re-renders its Kerr pictures, `stage.sh` puts it together with the media that `assets.txt` names), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), [`lean/`](lean/README.md) (Lean 4 proofs of what the algorithms claim, and a script that holds the code against them), and `srkit/` (SRKit as a git submodule).
+Also here: `tools/sxs/` (the SXS import script), [`site/`](site/README.md) (the Pages site, whose pictures and clips live on the branch `assets-only`), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), [`lean/`](lean/README.md) (Lean 4 proofs of what the algorithms claim, and a script that holds the code against them), and `srkit/` (SRKit as a git submodule).
 
 ## Build and test
 
