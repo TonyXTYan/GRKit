@@ -14,7 +14,7 @@ One line: the metric, inverse, connection, curvature and geodesic code runs on `
 
 ## Tested
 
-- `f64`: hashes over about 1,900 metric–point pairs and several orbits, taken on 6e20781, unchanged. Speed no worse; Boyer–Lindquist calls a little faster (sin and cos now shared).
+- `f64`: hashes over about 1,900 metric–point pairs and several orbits, taken on 4479c85, unchanged. Speed no worse; Boyer–Lindquist calls a little faster (sin and cos now shared).
 - Balls at 128, 256, 512 and 1024 bits enclose every component of g, g⁻¹, Γ, Riemann and K from `oracle/wide_metric_ref.py`, near-horizon (r₊ + 2^−100) and a = 1 − 2^−50 included; Ricci balls hold 0 (Kerr, both charts) and Λg (Kottler).
 - Stepped `BigF<8>`: principal rays against logarithms to 1e-20 or better at r₊ + 2^−60; a Kerr–Newman orbit through apocentre against quadratures to 1e-38; Hamilton's and Mino's equations against the certified `kerr_cf` to 1e-36.
 

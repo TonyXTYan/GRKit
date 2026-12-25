@@ -28,7 +28,7 @@ directory's `results/` unless a note says otherwise.
 
 Notes, for figures measured on the kits' own code after the picks were built:
 
-* **a** 60 captured rays with `b` within 1e-13 to 1e-2 of `b_c`, relative, counted for GRKit commit 2bb793a. One such ray in
+* **a** 60 captured rays with `b` within 1e-13 to 1e-2 of `b_c`, relative, counted for GRKit commit c39e78f. One such ray in
   `results/quadrature.csv`, 1e-12 inside `b_c`, goes from 2,835 to 495.
 * **b** The built version tests the piece of the ride first and takes 1.2 evaluations on average over its own 6.4 million random
   cases (SRKit commit bc849ac), a different mix from the four rides here.
@@ -89,8 +89,8 @@ to 0.48 ms, so the two belong together, and `claude/dev` has both. Up to 512 bit
 ## Old and new code, timed
 
 Native builds, one thread, one cloud machine shared with others. Trust the ratios more than the times: another machine the same day
-gave the same ratios within about 30%. Old is SRKit `main` (e43cb08) and GRKit `claude/dev` (6e20781). New is
-`claude/cas-checks-methods-2026-12-23` in each kit (ff6ec91 and 9c9fae3), which holds every pick built. Best of five runs;
+gave the same ratios within about 30%. Old is SRKit `main` (e43cb08) and GRKit `claude/dev` (4479c85). New is
+`claude/cas-checks-methods-2026-12-23` in each kit (ff6ec91 and c4eee68), which holds every pick built. Best of five runs;
 `results/timing.csv` has them all. The machine was shared, and in some jobs, the wide elliptic ones above all, the slowest run took
 up to twice the best (`old_spread`, `new_spread`); the best of five repeated within a few per cent. The JavaScript and WebAssembly builds were not timed.
 
@@ -128,7 +128,7 @@ python3 timing/run.py SRKIT_OLD GRKIT_OLD SRKIT_NEW GRKIT_NEW
   function by function in `coverage_new.tsv`: 38 of the 49 new or rewritten functions. They prove the mathematics over exact
   numbers, not the compiled Rust.
 * **SymPy and mpmath** checks are in `oracle/cas` of [SRKit](https://github.com/TonyXTYan/SRKit/tree/ff6ec9138f8a1893f26ab575e47b8af1c2552ef9/oracle/cas) and
-  [GRKit](https://github.com/TonyXTYan/GRKit/tree/9c9fae3f82e26710af45713f48e56676491beb4c/oracle/cas). They derive the formulas and compare the compiled code
+  [GRKit](https://github.com/TonyXTYan/GRKit/tree/c4eee68f7b253619653b1e9950901d9a3fdd406e/oracle/cas). They derive the formulas and compare the compiled code
   with independent numbers.
 * **Wolfram** is an optional third route. Nothing rests on it alone: each entry below repeats the SymPy or mpmath check beside it.
 * **CI**: the kits' own tests pass on GitHub on every method branch.

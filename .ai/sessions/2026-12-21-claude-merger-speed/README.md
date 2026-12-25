@@ -1,6 +1,6 @@
 # Merger render speed-up (21 Dec 2026)
 
-Branch `claude/merger-speed-2026-12-21`, off `claude/dev` 63820fb. Results: `.ai/memory/results/2026-12-21-merger-speed.md`.
+Branch `claude/merger-speed-2026-12-21`, off `claude/dev` d501a71. Results: `.ai/memory/results/2026-12-21-merger-speed.md`.
 
 ## Measured (4-core cloud Xeon, rough)
 
