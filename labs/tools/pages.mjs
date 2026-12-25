@@ -16,7 +16,7 @@ import { asked, button, dressed, fonts, sheet } from "./look.mjs";
 const labs = fileURLToPath(new URL("..", import.meta.url));
 const DOCS = "https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/labs.md";
 /** The part of docs/labs.md about each lab: its heading as GitHub makes an address of it. tests/pages.test.mjs checks that it is there. */
-export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", trip: "a-warp-trip", merger: "two-black-holes-merge" };
+export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", trip: "a-warp-trip", merger: "two-black-holes-merge", generator: "black-hole-energy-generator" };
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** What a page says if its lab does not come or does not start, hidden until then: main.js shows it, and so does `FAILED`, because main.js itself may be

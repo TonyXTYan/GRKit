@@ -1,6 +1,6 @@
 //! GRKit in a browser, for the labs on the site (`labs/`).
 //!
-//! [`orbits`], [`lens`], [`trip`] and [`merger`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
+//! [`orbits`], [`lens`], [`trip`], [`merger`] and [`generator`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
 //! JavaScript: a plain C ABI without generated glue, as SRKit's is. Numbers go in as `f64`, and what comes back is the return value or
 //! lies in a buffer: numbers at [`gr_out`], pixels at [`gr_pixels`]. Both move when they grow, so their addresses are asked for after
 //! each call. The module imports nothing. `labs/kit/gr.js` is the other side.
@@ -10,6 +10,7 @@
 // `!(x > 0)` deliberately catches NaN, and a call from JavaScript has as many arguments as it has numbers.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 
+pub mod generator;
 pub mod lens;
 pub mod merger;
 pub mod orbits;
@@ -375,7 +376,7 @@ pub extern "C" fn gr_look(
 
 /// Works out a binary, and keeps it for the calls below: mass ratio, 1 or more, the spins of the heavier and the lighter hole, and how many
 /// rounds before the peak it begins. Gives when it begins and ends, the remnant's mass and spin, the frequency and damping of its mode,
-/// the greatest power and when, the energy that the signal carries from the beginning on, and the shares of the two masses: 11 numbers.
+/// the greatest power and when, the energy that the signal carries from the beginning on, the shares of the two masses, and the radius of the remnant's horizon: 12 numbers.
 /// None where the model of the signal does not hold.
 #[no_mangle]
 pub extern "C" fn gr_merger(ratio: f64, chi1: f64, chi2: f64, orbits: f64) -> usize {
@@ -404,6 +405,7 @@ pub extern "C" fn gr_merger(ratio: f64, chi1: f64, chi2: f64, orbits: f64) -> us
             energy,
             m.m1,
             m.m2,
+            m.mass * (1.0 + libm::sqrt(1.0 - m.chi * m.chi)),
         ])
     })
 }
@@ -453,12 +455,13 @@ pub extern "C" fn gr_merger_way() -> usize {
             .collect::<Vec<_>>()
     })
 }
-/// What a shader needs of an eye: its time and place, its axes, its four lowered axes, tan of half its view, then of the binary both masses, both spins
-/// over mass, both radii of capture, the same three of the remnant, and when the one turns into the other: 37 numbers.
+/// What a shader needs of an eye: its time and place, its axes, its four lowered axes, then of the binary both masses, both spins
+/// over mass, both radii of capture, the same three of the remnant, and when the one turns into the other: 36 numbers. `far` is how
+/// far it hovers from the middle.
 #[no_mangle]
-pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64) -> usize {
+pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64, far: f64) -> usize {
     kept(|c| {
-        let (eye, m) = (merger::eye(c, t, tilt, turn), &c.model);
+        let (eye, m) = (merger::eye(c, t, tilt, turn, far), &c.model);
         let (one, two) = (c.catches(BLEND[0]), c.catches(BLEND[1]));
         [eye.t]
             .into_iter()
@@ -466,7 +469,6 @@ pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64) -> usize {
             .chain(eye.axes.concat())
             .chain(eye.lower.concat())
             .chain([
-                merger::HALF,
                 m.m1,
                 m.m2,
                 m.chi1 * m.m1,
@@ -482,12 +484,21 @@ pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64) -> usize {
             .collect::<Vec<_>>()
     })
 }
-/// Where each ray of a picture came from: a direction, or three zeros for a hole.
+/// Where each ray of a picture came from: a direction, or three zeros for a hole. `half` is tan of half of what the picture's lesser side shows.
 #[no_mangle]
-pub extern "C" fn gr_merger_rays(t: f64, tilt: f64, turn: f64, w: u32, h: u32, fine: f64) -> usize {
+pub extern "C" fn gr_merger_rays(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
     kept(|c| {
-        let eye = merger::eye(c, t, tilt, turn);
-        merger::look(c, &eye, w as usize, h as usize, fine)
+        let eye = merger::eye(c, t, tilt, turn, far);
+        merger::look(c, &eye, w as usize, h as usize, half, fine)
             .into_iter()
             .flat_map(|it| match it {
                 Came::Sky(d) => d,
@@ -498,11 +509,20 @@ pub extern "C" fn gr_merger_rays(t: f64, tilt: f64, turn: f64, w: u32, h: u32, f
 }
 /// The same as a picture: `w × h` pixels RGBA at [`gr_pixels`]. Gives 1, or 0 without a binary.
 #[no_mangle]
-pub extern "C" fn gr_merger_look(t: f64, tilt: f64, turn: f64, w: u32, h: u32, fine: f64) -> usize {
+pub extern "C" fn gr_merger_look(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
     MERGER.with_borrow(|k| {
         let Some((_, c)) = k else { return 0 };
-        let eye = merger::eye(c, t, tilt, turn);
-        let rays = merger::look(c, &eye, w as usize, h as usize, fine);
+        let eye = merger::eye(c, t, tilt, turn, far);
+        let rays = merger::look(c, &eye, w as usize, h as usize, half, fine);
         PALETTE.with(|p| {
             let p = p.get_or_init(Palette::default);
             PIXELS.with_borrow_mut(|px| {
@@ -542,4 +562,67 @@ pub extern "C" fn gr_merger_run(which: u32, tilt: f64, turn: f64) -> usize {
 pub extern "C" fn gr_redshift(mpc: f64) -> usize {
     use srkit_core::units::PARSEC;
     give([merger::redshift(mpc), mpc * 1e6 * PARSEC * 1e-3])
+}
+
+// --- the energy generator -------------------------------------------------------------------------------------------------
+
+fn capsule(a: f64, l: f64, r: f64, out: u32) -> generator::Capsule {
+    generator::Capsule {
+        a,
+        l,
+        r,
+        out: out != 0,
+    }
+}
+fn way(it: Option<(Vec<orbits::Row>, orbits::End)>) -> usize {
+    match it {
+        None => give([]),
+        Some((rows, end)) => give(
+            [end as u32 as f64]
+                .into_iter()
+                .chain(rows.iter().flat_map(|w| [w.t, w.r, w.far])),
+        ),
+    }
+}
+/// A hole for the station: the angular momentum of a capsule on the [brink](generator::brink) and where it goes round, the
+/// [most](generator::best) that can come back and from where, and the share of its mass that is [locked in](generator::irreducible).
+#[no_mangle]
+pub extern "C" fn gr_station(a: f64) -> usize {
+    let ((l, at), (back, from)) = (generator::brink(a), generator::best(a));
+    give([l, at, back, from, generator::irreducible(a)])
+}
+/// [`generator::Capsule::path`]: how it ends, then the faraway time, the radius and the faraway azimuth of each row.
+#[no_mangle]
+pub extern "C" fn gr_capsule(a: f64, l: f64, r: f64, out: u32, away: f64, rows: u32) -> usize {
+    way(capsule(a, l, r, out).path(away, rows as usize))
+}
+/// [`generator::Capsule::light`], as [`gr_capsule`].
+#[no_mangle]
+pub extern "C" fn gr_flash(
+    a: f64,
+    l: f64,
+    r: f64,
+    out: u32,
+    which: u32,
+    away: f64,
+    rows: u32,
+) -> usize {
+    way(capsule(a, l, r, out).light(which as usize, away, rows as usize))
+}
+/// [`generator::Capsule::outcome`]: what comes back, and the energy and angular momentum that the hole gets.
+#[no_mangle]
+pub extern "C" fn gr_split(a: f64, l: f64, r: f64, out: u32) -> usize {
+    give(capsule(a, l, r, out).outcome().into_iter().flatten())
+}
+/// [`generator::Hole::after`]: its mass and spin, and the [mass locked in it](generator::Hole::locked).
+#[no_mangle]
+pub extern "C" fn gr_after(mass: f64, spin: f64, share: f64, energy: f64, momentum: f64) -> usize {
+    let it = generator::Hole { mass, spin }.after(share, energy, momentum);
+    give([it.mass, it.spin, it.locked()])
+}
+/// [`generator::dragged`] at `n` radii, evenly from `from` to `to`.
+#[no_mangle]
+pub extern "C" fn gr_dragged(a: f64, from: f64, to: f64, n: u32) -> usize {
+    let step = (to - from) / (n.max(2) - 1) as f64;
+    give((0..n).map(|i| generator::dragged(a, from + step * i as f64)))
 }

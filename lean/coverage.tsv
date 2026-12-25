@@ -178,6 +178,11 @@ GRKit	grkit-warp/matter.rs	einstein stress	open		contractions of the curvature; 
 GRKit	grkit-warp/shape.rs	new*2	plumbing		
 GRKit	grkit-warp/shape.rs	(f) (wall_integral) (sinh2)	proved	tanh_profile wall_spec gap_argument wall_integral Warp.sinh2	the soft profile's integral is by quadrature
 GRKit	grkit-warp/shape.rs	(radial) (bend_integral)	part	wall_spec	the wall's first derivative; the others are SymPy's and mpmath's (WRP-1)
+GRKit	grkit-web/generator.rs	dragged irreducible locked	proved	srkit:zamo_L srkit:horizon_values	closed forms that srkit-gr has too; over the reals
+GRKit	grkit-web/generator.rs	brink	part	srkit:marginally_bound	where it is; that its angular momentum is 2(1 + √(1 − a)) is derived in SymPy, oracle/cas GEN-3
+GRKit	grkit-web/generator.rs	flashes split escapes best after	open		derived in SymPy, oracle/cas GEN-1 to GEN-4, with no Lean proof yet
+GRKit	grkit-web/generator.rs	momentum outcome	plumbing		
+GRKit	grkit-web/generator.rs	path light	unsuited		the stepper of orbits.rs, compared with quadratures
 GRKit	grkit-web/lens.rs	new raised thin_ring	plumbing		
 GRKit	grkit-web/lens.rs	edge beta image spread bend	open		β = π − sweep, with the sweep of grkit-schwarzschild, proved there; compared with its image and a quadrature
 GRKit	grkit-web/lens.rs	theta table path	unsuited		a table for a picture, compared with the closed form, and points to draw

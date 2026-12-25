@@ -7,8 +7,8 @@ import * as gr from "../kit/gr.js";
 import { SAMPLERS, SKY, TONE, drawn } from "./card.js";
 
 const ROW = 1024; // samples of the way in a row of its texture
-/** A step of a ray as a share of the way to the nearer hole, as `fine` is for gr.mergerLook. */
-export const FINE = 0.2;
+/** Steps of a ray as a share of the way to the nearer hole, as `fine` is for gr.mergerLook. */
+export const STEPS = { long: 0.3, usual: 0.2, short: 0.1 };
 /** The shape of GRKit's own pictures, which fill a window: the window's lesser side is the view's as long as its shape lies between a square and this. */
 export const SHAPE = 1.5;
 
@@ -21,11 +21,12 @@ uniform vec2 corner, size, half_;    // the window on the canvas, and tan of hal
 uniform vec3 at, ahead, right, up, lower[4];
 uniform vec2 m, a, edge;             // both masses, spins over mass, and radii within which a ray counts as captured
 uniform vec3 left;                   // the same of the one that is left
+uniform float fine;                  // STEPS
 uniform float share, span, base, frac_, step_; // how far they have joined at the eye's time, and where that is in the way
 uniform sampler2D way;
 ${SAMPLERS}
 out vec4 colour;
-const float PI = 3.14159265358979, SKY = 150., OLDEST = 300.;
+const float PI = 3.14159265358979, SKY = 150., OLDEST = 260., HANGS = 60.;
 
 struct Two { vec2 at[2], v[2]; vec2 m, a, edge; };
 /* both holes at the time s after the eye's */
@@ -103,18 +104,19 @@ bool follow(vec3 d, out vec3 from) {
   vec3 x = at, p = lower[0] - d.x * lower[1] - d.y * lower[2] - d.z * lower[3];
   float s = 0.;
   Two now = two(0.);
+  float far = length(at);
   from = vec3(0.);
   for (int i = 0; i < 1500; i++) {
     float da = length(x - vec3(now.at[0], 0.)), db = length(x - vec3(now.at[1], 0.));
-    float k = s < -80. ? 2. : 1.; // what has hung about close to a hole for long does not come away any more
-    if (da < k * now.edge.x || db < k * now.edge.y || s < -OLDEST) return false;
+    float k = s < -far - HANGS ? 2. : 1.; // what has hung about close to a hole for long does not come away any more
+    if (da < k * now.edge.x || db < k * now.edge.y || s < -far - OLDEST) return false;
     vec3 x1, p1, x2, p2, x3, p3, x4, p4;
     flow(now, x, p, x1, p1);
     if (dot(x, x) > SKY * SKY && dot(x, x1) < 0.) {
       from = -normalize(x1);
       return true;
     }
-    float h = -${FINE.toFixed(3)} * min(da, db);
+    float h = -fine * min(da, db);
     Two mid = two(s + .5 * h);
     flow(mid, x + .5 * h * x1, p + .5 * h * p1, x2, p2);
     flow(mid, x + .5 * h * x2, p + .5 * h * p2, x3, p3);
@@ -136,22 +138,29 @@ ${SKY}${TONE}void main() {
 
 /** The holes' way as a texture. */
 export function wayOf() {
-  const { from, step, rows } = gr.way();
+  const { from, step, rows } = gr.mergerWay();
   const h = Math.ceil(rows.length / 4 / ROW);
   const data = new Float32Array(4 * ROW * h);
   data.set(rows);
   return { from, step, count: rows.length / 4, w: ROW, h, data };
 }
-/** The uniforms of a view `w` by `h` at the moment `t` of the binary's signal: what the lab and the check both set. */
-export function uniforms({ binary, t, tilt, turn }, { w, h }, way) {
+/** The uniforms of a view `w` by `h` on `{ binary, t, tilt, turn, far, half, fine }`, `t` being the moment of the binary's signal: what the lab and the check both set. */
+export function uniforms({ binary, half, fine, ...eye }, { w, h }, way) {
   gr.merger(binary);
-  const s = gr.mergerScene(t, tilt, turn);
+  const s = gr.mergerScene(eye);
   const u = (s.t - way.from) / way.step;
   const base = Math.min(Math.max(Math.floor(u), 0), way.count - 2);
   const span = s.blend[1] - s.blend[0];
   const unit = Math.max(w / SHAPE, h);
   const { at, ahead, right, up, lower, m, a, edge, left } = s;
-  return { half: [(s.half * w) / unit, (s.half * h) / unit], set: { at, ahead, right, up, lower, m, a, edge, left, share: (s.t - s.blend[0]) / span, span, base, frac_: u - base, step_: way.step } };
+  return { half: [(half * w) / unit, (half * h) / unit], set: { fine, at, ahead, right, up, lower, m, a, edge, left, share: (s.t - s.blend[0]) / span, span, base, frac_: u - base, step_: way.step } };
+}
+
+let last = null;
+/** The same of a binary, made once. */
+export function wayFor(binary) {
+  const { key } = gr.merger(binary);
+  return (last = last?.key === key ? last : { ...wayOf(), key });
 }
 
 let laid = null; // the way that is on the card
@@ -161,7 +170,7 @@ const MERGER = {
     const { key } = gr.merger(binary);
     if (laid?.card === card && laid.key === key) return;
     const { gl } = card;
-    const it = wayOf();
+    const it = wayFor(binary);
     gl.activeTexture(gl.TEXTURE0 + unit);
     if (laid?.card === card) gl.deleteTexture(laid.texture);
     const texture = gl.createTexture();
@@ -173,5 +182,5 @@ const MERGER = {
   },
   uniforms: (scene, window) => uniforms(scene, window, laid),
 };
-/** One window `{ x, y, w, h }` on `{ binary, t, tilt, turn }`, as drawn() in card.js gives it. */
-export const windowOn = (state, window, scene) => drawn(MERGER, state, [window], scene);
+/** One window `{ x, y, w, h }` on such a scene, as drawn() in card.js gives it. `card` is the one of merger-gpu.js, or null for WebGL 2. */
+export const windowOn = (state, window, scene, card) => drawn(MERGER, state, [window], scene, card);

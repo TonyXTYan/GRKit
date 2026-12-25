@@ -127,7 +127,7 @@ fn a_picture_has_the_holes_in_it() {
     let c = Coalescence::new(2.0, 0.0, 0.0, 6.0, AFTER).unwrap();
     let (w, h) = (48, 27);
     let dark = |t: f64| {
-        let it = look(&c, &eye(&c, t, 1.2, 0.0), w, h, 0.25);
+        let it = look(&c, &eye(&c, t, 1.2, 0.0, 40.0), w, h, 0.34, 0.25);
         it.iter()
             .filter(|r| matches!(r, grkit_methods::coalescence::Came::Hole))
             .count() as f64

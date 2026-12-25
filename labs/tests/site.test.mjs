@@ -128,6 +128,7 @@ test("merger: the wave takes it to any moment, the sky turns by hand, and the wa
   await run(6);
   const middle = view.t;
   assert.ok(Math.abs(middle / view.end - 0.5) < 0.1 && middle !== before, `${middle} of ${view.end}`);
+  assert.match(words(), /it does not solve Einstein's equations/, "the limits stand beside the picture");
   const { tilt, turn } = view.params;
   canvas().fire("pointerdown", at(0.3 * width, 0.15 * height));
   canvas().fire("pointermove", at(0.3 * width + 40, 0.15 * height + 50));
@@ -144,18 +145,77 @@ test("merger: the wave takes it to any moment, the sky turns by hand, and the wa
   assert.match(words(), /One quiet, spinning hole/);
 });
 
-test("merger: another pair starts anew, another distance or side does not", () => {
+test("merger: other holes take over in the middle of it, as far from the peak, and nothing else moves the time", () => {
   const run = new Run(find("merger"), {}, { seed: 1 });
-  run.seek(300);
-  for (const same of [{ distance: 900 }, { tilt: 10 }, { heavy: 71.2, light: 61.2 }, { play: "even" }]) {
-    run.set(same);
-    assert.equal(run.t, 300, JSON.stringify(same));
+  run.seek(900);
+  for (const same of [{ distance: 900 }, { tilt: 10 }, { heavy: 71.2, light: 61.2 }, { play: "even" }, { near: 90 }, { wide: 70 }, { ride: "round" }, { steps: "short" }]) {
+    assert.notEqual(run.set(same), "fresh", JSON.stringify(same));
+    assert.equal(run.t, 900, JSON.stringify(same));
   }
-  run.set({ spin: 0.5 });
-  assert.equal(run.t, 0);
+  const { t, now } = run.frame;
+  for (const other of [{ spin: 0.5 }, { heavy: 100, light: 20 }, { rounds: 16 }, { spin: -0.85, other: 0.85 }]) {
+    assert.equal(run.set(other), "kept", JSON.stringify(other));
+    assert.ok(Math.abs(run.frame.t - t) < 1e-9, `${run.frame.t} from the peak, and not ${t}`);
+    assert.notEqual(run.frame.now.apart, now.apart, "and these are other holes");
+  }
+  // a moment before the new ones begin is their beginning
+  const early = new Run(find("merger"), { rounds: 20 }, { seed: 1 });
+  early.seek(1);
+  early.set({ rounds: 4 });
+  assert.equal(early.t, 0);
+  run.set({ spin: 0, other: 0, heavy: 71.2, light: 61.2, rounds: 8 });
+  // how it plays takes hold by itself, and at once
+  run.seek(300);
+  run.set({ play: "eased" });
+  const eased = run.pace;
+  run.set({ play: "even" });
+  assert.ok(run.pace > 1.2 * eased && run.t === 300, `${eased}, ${run.pace}`);
+  run.set({ play: "real" });
+  assert.ok(run.pace > 1000);
   // by the clock of the Earth it plays as fast as it was
   run.set({ play: "real", heavy: 35.6, light: 30.6, distance: 440, spin: 0 });
   assert.ok(Math.abs(run.pace * 66.2 * 4.925491e-6 * 1.0929 - 1) < 1e-3, `${run.pace}`);
+});
+
+test("generator: a press takes over, a drag aims and throws, and the next press splits", async () => {
+  await open("generator");
+  assert.match(words(), /playing by itself/);
+  const at = (x) => ({ clientX: x, clientY: 90, pointerId: 1, pointerType: "touch", button: 0, buttons: 1 });
+  const press = (x) => (canvas().fire("pointerdown", at(x)), canvas().fire("pointerup", at(x)));
+  press(100);
+  await run(3);
+  assert.match(words(), /Aim the convoy/);
+  assert.equal(view.readings.throws, 0, "the press that takes over throws nothing");
+  const { l } = view.shown.frame;
+  canvas().fire("pointerdown", at(100));
+  await run(1);
+  canvas().fire("pointermove", at(90));
+  await run(2);
+  assert.ok(view.shown.frame.l < l, "to the left is closer");
+  canvas().fire("pointerup", at(90));
+  await run(2);
+  assert.equal(view.shown.frame.phase, "fall");
+  await run(200, () => /Now it pays/.test(words()));
+  await run(3);
+  canvas().fire("pointerdown", at(90));
+  canvas().fire("pointerup", at(90));
+  await run(2);
+  assert.equal(view.shown.frame.phase, "light");
+  await run(40, () => view.shown.frame.phase === "told");
+  assert.ok(view.readings.towns > 0);
+  // a tap that skips the pause does not throw again by itself
+  press(100);
+  await run(3);
+  assert.deepEqual([view.shown.frame.phase, view.readings.throws], ["aim", 1]);
+  // and by keys
+  const key = (name) => canvas().fire("keydown", { key: name });
+  const before = view.shown.frame.l;
+  key("ArrowRight");
+  await run(2);
+  assert.ok(view.shown.frame.l > before);
+  key(" ");
+  await run(2);
+  assert.equal(view.shown.frame.phase, "fall");
 });
 
 test("a time gives the same whether it is reached at once or in pieces, forwards or back", () => {

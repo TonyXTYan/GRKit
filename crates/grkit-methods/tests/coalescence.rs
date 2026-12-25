@@ -1,6 +1,6 @@
 //! The two terms, their orbit, and light round them, each against something that shares as little as possible with it.
 
-use grkit_methods::coalescence::{flow, Came, Coalescence, Eye, BLEND, OLDEST, SKY};
+use grkit_methods::coalescence::{flow, Came, Coalescence, Eye, BLEND, FARTHEST, OLDEST, SKY};
 use grkit_methods::sxs::{data_dir, SxsRun};
 use grkit_metric::metric::{geodesic_rhs, geodesic_rhs_jet, raise, Metric};
 use grkit_metric::ode::{integrate, Options, Stop};
@@ -139,7 +139,7 @@ fn reference(c: &Coalescence, eye: &Eye, n: &[f64; 3]) -> (Came, f64) {
         -1e6,
         opts,
         |y| {
-            if gap(y) < 1.0 || y[0] < eye.t - OLDEST {
+            if gap(y) < 1.0 || y[0] < eye.t - 40.0 - OLDEST {
                 Some(1)
             } else if length([y[1], y[2], y[3]]) > SKY {
                 Some(2)
@@ -226,7 +226,89 @@ fn an_eye_s_axes_are_orthonormal_and_its_light_is_null() {
 fn time_starts_early_enough_for_the_light() {
     for (q, a) in [(1.0, 0.0), (10.0, 0.85), (10.0, -0.85)] {
         let c = Coalescence::new(q, a, a, 4.0, 80.0).unwrap();
-        assert!(c.signal.from <= c.start - OLDEST);
+        assert!(c.signal.from <= c.start - OLDEST - FARTHEST);
         assert!(Coalescence::new(q, 0.9, 0.0, 4.0, 80.0).is_none());
+    }
+}
+
+/// A ball encloses, or says nothing: never a value that part of its times does not have.
+#[test]
+fn a_ball_of_times_is_enclosed_or_undecided() {
+    use grkit_metric::real::Real;
+    use grkit_prec::mag::Mag;
+    use grkit_prec::Ball;
+    type B = Ball<4>;
+    let c = Coalescence::new(3.0, 0.6, -0.2, 5.0, 80.0).unwrap();
+    let ball = |mid: f64, log2: i32| <B as Real>::cst(mid).inflate_mag(&Mag::pow2(log2 as i64));
+    let undecided = |v: B| v.at_least(<B as Real>::cst(0.0)).is_none() && v.nan;
+    // across a seam of the blend, and of the table
+    assert!(undecided(c.merged(ball(-0.5, 1))));
+    assert!(undecided(c.merged(ball(30.0, -3))));
+    assert!(undecided(c.separation(ball(-100.0, 1)).0[0]));
+    let x = [0.0, 3.0, 1.0, 0.5];
+    // away from the samples of the table
+    let between = |t: f64| c.signal.from + (t - c.signal.from).floor() + 0.4;
+    for (t, log2) in [(-100.0, -20), (-40.0, -30), (15.0, -20), (60.0, -3)] {
+        let t = between(t);
+        let within = |ball: B, own: f64| {
+            // the f64 value has its own rounding, so the ball gets that much more
+            let d = ball.inflate_mag(&Mag::pow2(-44)) - <B as Real>::cst(own);
+            assert!(!ball.nan, "{t}");
+            assert!(d.at_least(<B as Real>::cst(0.0)).is_none(), "{t}: {own}");
+        };
+        let wide = [
+            ball(t, log2),
+            Real::cst(x[1]),
+            Real::cst(x[2]),
+            Real::cst(x[3]),
+        ];
+        let (own, all) = (c.components(&[t, x[1], x[2], x[3]]), c.components(&wide));
+        for i in 0..16 {
+            within(all[i / 4][i % 4], own[i / 4][i % 4]);
+        }
+        // and so are the ends of the ball
+        let end = t + 0.99 * 2f64.powi(log2);
+        let own = c.components(&[end, x[1], x[2], x[3]]);
+        for i in 0..16 {
+            within(all[i / 4][i % 4], own[i / 4][i % 4]);
+        }
+    }
+}
+
+/// Straight above the hole that is left its disc is a circle, by the photon orbit without angular momentum: `r³ − 3Mr² + a²r + a²M = 0` and
+/// `b² = a² + r³(4a²M − r(r − 3M)²)/(a²(r − M)²)`. The angle is `r sin θ = b √(1 − 2M/r)` but for terms in `(a/r)²`. An eye far away sees it as large as a
+/// near one does: what a ray's age has to do with its capture must not depend on where the eye is.
+#[test]
+fn the_last_hole_s_disc_is_as_large_from_everywhere() {
+    let c = Coalescence::new(2.0, 0.4, 0.2, 6.0, 90.0).unwrap();
+    let (m, a) = (c.model.mass, c.model.chi * c.model.mass);
+    let (mut low, mut high) = (2.0 * m, 3.0 * m);
+    for _ in 0..80 {
+        let r = 0.5 * (low + high);
+        if r * r * r - 3.0 * m * r * r + a * a * (r + m) < 0.0 {
+            low = r;
+        } else {
+            high = r;
+        }
+    }
+    let r = low;
+    let b = (a * a
+        + r.powi(3) * (4.0 * a * a * m - r * (r - 3.0 * m).powi(2)) / (a * (r - m)).powi(2))
+    .sqrt();
+    for far in [20.0, 40.0, 70.0, 100.0, FARTHEST] {
+        let eye = c.eye(far, 0.0, 0.0, Coalescence::arrives(85.0, far));
+        let (mut low, mut high) = (0.0, 0.5);
+        for _ in 0..30 {
+            let q: f64 = 0.5 * (low + high);
+            let n = core::array::from_fn(|i| q.cos() * eye.axes[0][i] + q.sin() * eye.axes[1][i]);
+            if c.trace(&eye, &n, 0.05) == Came::Hole {
+                low = q;
+            } else {
+                high = q;
+            }
+        }
+        let seen = far * low.sin() / (1.0 - 2.0 * m / far).sqrt();
+        println!("from {far}: b = {seen:.4}, by the photon orbit {b:.4}");
+        assert!((seen / b - 1.0).abs() < 5e-3);
     }
 }

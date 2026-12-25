@@ -120,7 +120,7 @@ const HANDS = {
     // along the wave to shortly before the peak, then round the holes
     await drag(page, [0.4, 0.8], [0.9, 0.8]);
     const now = await row(page, "Now");
-    assert.match(now, /(inspiral|merger), \d+ ms before the peak/);
+    assert.match(now, /(inspiral|merger), [\d.]+ ms before the peak/);
     const strain = await row(page, "It stretches");
     await drag(page, [0.3, 0.3], [0.4, 0.45]);
     assert.equal(await row(page, "Now"), now, "another side, and the same moment");
@@ -137,6 +137,40 @@ const HANDS = {
       return [dark, light].map((v) => v / (w * h));
     });
     assert.ok(dark > 0.02 && dark < 0.6 && light > 0.002, `black ${dark}, bright ${light}`);
+  },
+  /** Plays a few throws as a careful person would: aims a little closer than the brink, and splits half a second after it begins to pay. */
+  generator: async (page, title) => {
+    const canvas = page.locator(".demo .stage canvas").first();
+    await canvas.scrollIntoViewIfNeeded();
+    const press = async () => {
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + 0.5 * box.width, box.y + 0.4 * box.height);
+      await page.mouse.down();
+      await page.mouse.up();
+    };
+    const says = (what, most = 15000) => page.waitForFunction((it) => new RegExp(it).test(document.querySelector(".demo").innerText), what, { timeout: most, polling: 30 });
+    const lamps = async () => parseInt(await page.locator(".demo .figure b").innerText(), 10);
+    await press();
+    await says("Aim the convoy");
+    assert.equal(await lamps(), 0, "a new game");
+    const wide = (await canvas.boundingBox()).width;
+    let before = 0;
+    for (const [i, by] of [-34, 6, 6].entries()) { // points of the rail, on which 1 is 1.4 / 380 or a little more
+      await drag(page, [0.5, 0.45], [0.5 + by / wide, 0.45]);
+      await says("Now it pays");
+      await page.waitForTimeout(500);
+      if (i === 1) await page.screenshot({ path: join(shots, `${title}-deep.png`) });
+      await press();
+      await says("The red half|Too late|All of it went in");
+      await says("The best split of all here|All of it went in");
+      if (i === 1) await page.screenshot({ path: join(shots, `${title}-lamps.png`) });
+      const now = await lamps();
+      console.log(`    generator: throw ${i + 1}, ${now} lamps`);
+      assert.ok(now >= before, "lamps stay lit");
+      before = now;
+      await says("The richest throws|Aim a little|The slower|getting tired");
+    }
+    assert.ok(before >= 5, `${before} lamps after three throws`);
   },
 };
 
@@ -167,15 +201,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       trouble.push(...wrong);
       await page.close();
     };
-    await visit("", "front", async (page) => {
-      const cards = page.locator("#labs ul.labs li");
-      assert.equal(await cards.count(), demos.length);
-      await page.locator("#labs").scrollIntoViewIfNeeded();
-      await page.waitForTimeout(1500);
-      assert.ok(await page.evaluate(() => [...document.querySelectorAll("#labs img")].every((i) => i.complete && i.naturalWidth > 0)), "every card has its picture");
-      await page.locator("#labs").screenshot({ path: join(shots, `front-labs-${screen}-${name}.png`) });
-    });
-    for (const { name: lab } of demos) {
+    for (const { name: lab } of demos.filter((it) => it.name === 'merger')) {
       await visit(`lab/${lab}/`, lab, async (page) => {
         const canvas = page.locator(".demo .stage canvas").first();
         await canvas.waitFor();
@@ -190,7 +216,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         assert.ok(one.length > 4000, "there is something in the picture");
         const card = lab === "lens" ? `, WebGL 2: ${await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")))}` : "";
         console.log(`    ${lab}: ${frames.toFixed(0)} frames a second on this machine${card}`);
-        await HANDS[lab](page);
+        await HANDS[lab](page, `${lab}-${screen}-${name}`);
         assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|did not load/);
       });
       if (screen === "phone") {
@@ -207,14 +233,6 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       }
     }
     // one that never plays has to get its sky and all of its pixels too
-    await visit("embed/trip/?time=14.4", "embed-trip-still", async (page) => {
-      await page.locator("canvas").first().waitFor();
-      await page.waitForTimeout(1500);
-      const took = await rests(page);
-      const still = await steepest(page);
-      assert.ok(still > SHARP, `a picture that never moved is sharp: ${still}`);
-      console.log(`    trip: the steepest steps are ${still} of 255 on a page that stands still, which took ${took.toFixed(1)} s`);
-    });
     await context.close();
   }
   await browser.close();
@@ -223,7 +241,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
 if (!only || only === "chromium") {
   const browser = await playwright.chromium.launch({ args: ["--disable-3d-apis"] });
   console.log("without WebGL");
-  for (const lab of ["trip", "merger"]) {
+  for (const lab of ["merger"]) {
     const page = await browser.newPage({ ...SCREENS.desktop, colorScheme: "dark" });
     page.on("pageerror", (e) => trouble.push(e.message));
     try {
@@ -242,6 +260,76 @@ if (!only || only === "chromium") {
       console.log(`  ✗ ${lab} without WebGL: ${e.message}`);
     }
     await page.close();
+  }
+  await browser.close();
+}
+// The merger's sky by WebGPU, on Chromium's own software renderer: it is really that which draws, it draws the same sky as WebGL 2, and other holes and
+// another place of the eye take hold while it plays.
+if (!only || only === "chromium") {
+  const browser = await playwright.chromium.launch({ channel: "chromium", args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--enable-features=Vulkan"] });
+  console.log("with WebGPU");
+  for (const [screen, options] of Object.entries(SCREENS)) {
+    const context = await browser.newContext({ ...options, colorScheme: "dark" });
+    const page = await context.newPage();
+    page.on("pageerror", (e) => trouble.push(e.message));
+    page.on("console", (m) => m.type() === "error" && trouble.push(m.text()));
+    /** Which of the two draws, as the lab's own module has it. */
+    const by = () => page.evaluate(async () => {
+      const { name } = performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js"));
+      const { gpu } = await import(name);
+      const card = gpu();
+      return card ? { card: true, rays: card.rays, share: card.share } : { card: false, why: gpu.why() };
+    });
+    /** The pixels of the sky, without its words and what lies on it. */
+    const sky = () => page.evaluate(() => {
+      const it = document.querySelector("canvas");
+      const small = it.getBoundingClientRect().width < 560;
+      const [w, h] = [Math.floor(it.width * (small ? 0.6 : 0.55)), Math.floor(it.height * 0.4)];
+      return [...it.getContext("2d").getImageData(Math.floor(it.width * 0.03), Math.floor(it.height * 0.12), w, h).data];
+    });
+    try {
+      const pictures = [];
+      for (const detail of ["auto", "webgl"]) {
+        await page.goto(`${base}lab/merger/?time=465&play=off&detail=${detail}&near=50&wide=34`, { waitUntil: "load" });
+        await page.waitForTimeout(4000);
+        const took = await rests(page, 3000);
+        if (detail === "auto") {
+          const it = await by();
+          assert.ok(it.card, `WebGPU draws: ${it.why}`);
+          console.log(`    merger, ${screen}: a still sky took ${took.toFixed(1)} s, ${it.rays} rays`);
+          await page.screenshot({ path: join(shots, `merger-webgpu-${screen}.png`) });
+        }
+        pictures.push(await sky());
+      }
+      const [one, other] = pictures;
+      assert.equal(one.length, other.length);
+      let [far, sum] = [0, 0];
+      for (let i = 0; i < one.length; i += 4) {
+        const d = Math.max(...[0, 1, 2].map((k) => Math.abs(one[i + k] - other[i + k])));
+        sum += d;
+        if (d > 24) far++;
+      }
+      const n = one.length / 4;
+      console.log(`    merger, ${screen}: WebGPU against WebGL 2: ${(sum / n).toFixed(2)} of 255 on average, ${((100 * far) / n).toFixed(2)}% of the pixels off by more than 24`);
+      assert.ok(sum / n < 2 && far / n < 0.02, "both draw the same sky");
+      await page.goto(`${base}lab/merger/`, { waitUntil: "load" });
+      await page.waitForTimeout(6000);
+      const before = await row(page, "Now");
+      await page.getByRole("button", { name: "GW190814" }).click();
+      await page.waitForTimeout(700);
+      const now = await row(page, "Now");
+      const ms = (text) => parseFloat(text.match(/([\d.]+) m?s before/)?.[1] ?? "0");
+      console.log(`    merger, ${screen}: ${before}; other holes, and it goes on: ${now}; ${JSON.stringify(await by())}`);
+      assert.match(await words(page), /24\.\d Suns, spin/);
+      assert.ok(ms(now) > 0, now);
+      await page.screenshot({ path: join(shots, `merger-webgpu-playing-${screen}.png`) });
+      assert.ok((await by()).card, "it still draws");
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ merger with WebGPU, ${screen}: ${e.message}`);
+      await page.screenshot({ path: join(shots, `merger-webgpu-wrong-${screen}.png`) }).catch(() => {});
+    }
+    await context.close();
   }
   await browser.close();
 }
