@@ -241,3 +241,43 @@ fn pieces_are_those_of_healpix() {
     }
     assert!((12.0 * 16.0 * area(4) - 41_252.96).abs() < 0.01);
 }
+
+/// Two detectors that heard next to nothing do not tell where it came from, and matches too faint to mean anything do not outweigh good ones.
+#[test]
+fn faint_signals_are_not_placed() {
+    let d = network();
+    let [p, q] = shapes(Known::Binary);
+    let alone = |h: &[f64], c| {
+        let t = train(h, h, [1.0, 0.0, 0.0, 0.0]);
+        let h: Vec<f64> = (0..N).map(|i| t.at(-0.19 + STEP * i as f64)[0]).collect();
+        Heard::new(&h, STEP, c, 1.0)
+    };
+    let templates = CURVES.map(|c| [alone(&p, c), alone(&q, c)]);
+    let place = |loud: f64| {
+        let w = |by: f64| Wave {
+            frame: Frame::new(grkit_waves::earth::direction(-1.27, -0.78), 0.4),
+            train: train(&p, &q, [by, 0.0, 0.0, by]),
+        };
+        let whole = |h: &[Heard]| libm::sqrt(h.iter().map(|h| h.ratio().powi(2)).sum::<f64>());
+        let w = w(1e-22 * loud / whole(&heard(&d, &w(1e-22))));
+        let clean = heard(&d, &w);
+        assert!((whole(&clean) / loud - 1.0).abs() < 1e-9);
+        let records: Vec<Record> = (0..3)
+            .map(|k| Record {
+                at: &d[k],
+                heard: &clean[k],
+                shapes: [&templates[k][0], &templates[k][1]],
+                zero: 0.0,
+                when: -w.early(&d[k].at),
+                sigma: clean[k].timing(false),
+                ratio: clean[k].ratio(),
+            })
+            .collect();
+        search(&records, Known::Binary, 64).map(|sky| (sky.before(&w.frame.n), sky.area(0.9)))
+    };
+    assert_eq!(place(3.0), None);
+    assert_eq!(place(5.5), None);
+    let (faint, loud) = (place(7.0).unwrap(), place(20.0).unwrap());
+    assert!(faint.0 < 0.9 && loud.0 < 0.9, "{faint:?} {loud:?}");
+    assert!(faint.1 > 3.0 * loud.1, "{faint:?} {loud:?}");
+}

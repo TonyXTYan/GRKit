@@ -234,7 +234,7 @@ two millionths of h r/2. For waves of minutes or hours it is not so, the Earth r
 divided by its noise at each frequency, in the band where the signal is.
 
 **Where it came from.** Two detectors that hear the wave a time τ apart leave a circle of directions, at the angle arccos(cτ/d) from the line between them. Three leave two directions, mirror images in the plane of the three. The bands are two standard deviations wide, with σ = 1/(2πρσ_f)
-for each detector (Fairhurst 2009). The bright patch is a sum over arrival time, direction, distance, tilt, phase and polarisation, as in BAYESTAR (Singer and Price 2016), with every direction and every place in space alike beforehand. It takes the shape of the signal as known exactly. LISA is left out, because it tells directions by its motion round the Sun.
+for each detector (Fairhurst 2009). The bright patch is a sum over arrival time, direction, distance, tilt, phase and polarisation, as in BAYESTAR (Singer and Price 2016), with every direction and every place in space alike beforehand, out to where nothing could be heard. A match fainter than five times the noise, all detectors together, has no part in it, and where the best is below six the lab says that it cannot tell. It takes the shape of the signal as known exactly. LISA is left out, because it tells directions by its motion round the Sun.
 
 | Claim | Check |
 |---|---|
@@ -251,7 +251,7 @@ for each detector (Fairhurst 2009). The bright patch is a sum over arrival time,
 | GW170814 | the delays 8 and 14 ms from the published place, within 0.5 ms. The noise is scaled so that the signal-to-noise ratios are the published ones |
 | the picture | its edge against the numbers behind it, 2% of the radius (`crates/grkit-web/tests/waves.rs`) |
 
-**GW170814 is found better here than it was.** The patch for 90% is about 25 square degrees with three detectors, and some 400 with the two of LIGO. The search on the day's data gave 1160 with two and 100 with three in its first minutes, and 60 with three in the end. This lab knows the masses, spins and calibration beforehand, and the real search did not. It also has the finished
+**GW170814 is found better here than it was.** The patch for 90% is about 25 square degrees with three detectors, and some 330 with the two of LIGO. The search on the day's data gave 1160 with two and 100 with three in its first minutes, and 60 with three in the end. This lab knows the masses, spins and calibration beforehand, and the real search did not. It also has the finished
 detectors' noise curves, raised as a whole, and not those of that day.
 
 **What is drawn larger than it is.** The ground of GW170814 moved by 4 × 10⁻¹⁵ m at most, and is drawn some 10²⁰ times larger. The arms' stretch is drawn larger still, and the arms themselves are drawn hundreds of kilometres long. The panel gives the factor. The colours in space

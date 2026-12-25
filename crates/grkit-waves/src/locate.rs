@@ -198,6 +198,11 @@ const FAR: f64 = 6.0;
 /// Only detectors that heard it at least so loudly have a say in that.
 const CLEAR: f64 = 5.0;
 
+/// The square of the signal-to-noise ratio, all detectors together, below which a match is left out of a [`search`].
+pub const FAINT: f64 = 25.0;
+/// The same, for the best match of all, below which a [`search`] gives nothing.
+pub const FOUND: f64 = 36.0;
+
 /// The match of a recording with both shapes over the time of arrival, as cubics between samples.
 struct Matches {
     from: f64,
@@ -282,10 +287,12 @@ impl Sum {
 /// How likely each direction of the sky is, for what two detectors or more have recorded.
 ///
 /// Every direction, every turn of the source and every place in space count the same beforehand. For a source at the strength `u` the logarithm of the likelihood is `uB − ½u²A`, with `B` the
-/// match of all recordings with what they should hold and `A` the square of the signal-to-noise ratio at `u = 1`. The strength goes as one over the distance, so its share beforehand is `du/u⁴`, and the sum over it is
-/// taken by Laplace's rule about `u = B/A`: `e^{B²/2A} (A/B)⁴ A^{−1/2}`; over the phase of a binary, `B` being the size of a complex match, it gives `(uB)^{−1/2}` more. That is good to a few parts in a hundred for signals that can be found at all (`B²/A` above 60). Turns, tilts and the time of arrival are summed step by step.
+/// match of all recordings with what they should hold and `A` the square of the signal-to-noise ratio at `u = 1`. The strength goes as one over the distance `D`, so its share beforehand is `du/u⁴`. That alone has no finite sum, because there is ever more
+/// space farther out: space has to end somewhere. It is made to end where the integrand is least, beyond which a signal would be lost in the noise, and the sum is taken by Laplace's rule about where `uB − ½u²A − 4 ln u` is greatest,
+/// `u = (B + √(B² − 16A))/2A`. Over the phase of a binary, `B` being the size of a complex match, comes `(2πuB)^{−1/2}` more. That is good to 9% from `B²/A` = [`FAINT`] on and to 2% from 50 on. A direction, turn and tilt whose match is fainter than that has no part in the sum,
+/// and where none reaches [`FOUND`] nothing is said. Turns, tilts and the time of arrival are summed step by step.
 ///
-/// Directions that are out by the times alone are not looked at. The rest is cut into pieces, `4^{-1}` of the area at a time down to `finest`, until they are narrower than the finest detail that the recordings can show. `None` if fewer than two detectors heard something, or no direction fits.
+/// Directions that are out by the times alone are not looked at. The rest is cut into pieces, `4^{-1}` of the area at a time down to `finest`, until they are narrower than the finest detail that the recordings can show. `None` if fewer than two detectors heard something, no direction fits, or the match is too faint.
 pub fn search(all: &[Record], known: Known, finest: u32) -> Option<Sky> {
     let live: Vec<&Record> = all.iter().filter(|r| r.ratio > 1.0).collect();
     if live.len() < 2 {
@@ -364,6 +371,7 @@ pub fn search(all: &[Record], known: Known, finest: u32) -> Option<Sky> {
             },
         )
     };
+    let strongest = core::cell::Cell::new(0.0f64);
     let likely = |v: &V3| {
         let frame = Frame::new(*v, 0.0);
         let patterns: Vec<[f64; 2]> = live.iter().map(|r| r.at.pattern(&frame)).collect();
@@ -410,9 +418,16 @@ pub fn search(all: &[Record], known: Known, finest: u32) -> Option<Sky> {
                         continue;
                     }
                     let square = b * b / a;
-                    let mut l = 0.5 * square - 4.0 * libm::log(b / a) - 0.5 * libm::log(a);
+                    if square < FAINT {
+                        continue;
+                    }
+                    strongest.set(strongest.get().max(square));
+                    let u = 0.5 * (b + libm::sqrt(b * b - 16.0 * a)) / a;
+                    let mut l = u * (b - 0.5 * u * a)
+                        - 4.0 * libm::log(u)
+                        - 0.5 * libm::log(a - 4.0 / (u * u));
                     if known == Known::Binary {
-                        l -= 0.5 * libm::log(square.max(1.0));
+                        l -= 0.5 * libm::log(u * b);
                     }
                     sum.add(l);
                 }
@@ -446,6 +461,9 @@ pub fn search(all: &[Record], known: Known, finest: u32) -> Option<Sky> {
         }
         pieces = next;
         side *= 2;
+    }
+    if strongest.get() < FOUND {
+        return None;
     }
     let top = best(&pieces);
     let mut total = 0.0;

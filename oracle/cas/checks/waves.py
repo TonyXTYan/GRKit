@@ -195,13 +195,17 @@ def _(k):
 
 @check("WAV-6", "the sum over distance and phase by Laplace's rule", sympy=f"{F}locate.rs:search")
 def _(k):
-    # ∫ du u⁻⁴ exp(uB − u²A/2) against √(2π) e^{B²/2A} (A/B)⁴ A^{−1/2}, for signals 8 to 30 times the noise, and the Bessel function of the phase
-    ratio = []
-    for rho in (8, 10, 14, 20, 30):
-        A, B = mp.mpf(1), mp.mpf(rho)
-        whole = mp.quad(lambda u: u**-4 * mp.exp(u * B - u * u * A / 2 - B * B / 2 / A), [B / A / 4, B / A / 2, B / A, 2 * B / A, 4 * B / A])
-        ratio.append(whole / (mp.sqrt(2 * mp.pi) * (A / B)**4 / mp.sqrt(A)))
-        k.near("the phase", mp.besseli(0, B * B) * mp.exp(-B * B) * mp.sqrt(2 * mp.pi * B * B), 1, 3e-3, 1)
-    # what counts is how much the factor changes between directions of nearly the same strength
-    for q, rho in zip(ratio, (8, 10, 14, 20, 30)):
-        k.near("distance", q, 1 + mp.mpf(10) / rho**2, 0.09, 1)
+    u, A, B = sp.symbols("u A B", positive=True)
+    f = u * B - u**2 * A / 2 - 4 * sp.log(u)
+    top = (B + sp.sqrt(B**2 - 16 * A)) / (2 * A)
+    k.zero("where it is greatest", sp.simplify(sp.diff(f, u).subs(u, top)))
+    k.zero("how sharp it is there", sp.simplify(-sp.diff(f, u, 2) - (A - 4 / u**2)))
+    # against the integral over u⁻⁴ from where the integrand is least, with and without the Bessel function of the phase
+    for square, by in ((25, 0.09), (36, 0.04), (50, 0.02), (100, 0.01), (400, 0.002)):
+        b = mp.sqrt(square)
+        r = mp.sqrt(square - 16)
+        low, at = (b - r) / 2, (b + r) / 2
+        rule = mp.exp(at * b - at**2 / 2) / at**4 * mp.sqrt(2 * mp.pi / (1 - 4 / at**2))
+        for name, phase, factor in (("distance", lambda v: 1, 1), ("distance and phase", lambda v: mp.besseli(0, v * b) * mp.exp(-v * b), 1 / mp.sqrt(2 * mp.pi * at * b))):
+            whole = mp.quad(lambda v: phase(v) * mp.exp(v * b - v * v / 2) / v**4, [low, (low + at) / 2, at, at + 4, at + 12])
+            k.near(name, rule * factor, whole, by)

@@ -355,3 +355,43 @@ fn the_drawing_can_be_read_back() {
         );
     }
 }
+
+/// Over less than a step the mean is still that of the curve when a sample, the beginning or the end lies in between.
+#[test]
+fn short_means_across_a_sample_or_an_end() {
+    let flat = Train::new(0.0, 1.0, vec![[1.0, 0.0], [1.0, 0.0]]).unwrap();
+    for (a, b, want) in [
+        (-0.49, 0.01, 0.02),
+        (0.01, -0.49, 0.02),
+        (0.9, 1.3, 0.25),
+        (0.2, 0.7, 1.0),
+        (-0.6, -0.1, 0.0),
+    ] {
+        assert!((flat.mean(a, b)[0] - want).abs() < 1e-14, "{a} {b}");
+    }
+    let t = Train::new(
+        0.3,
+        0.5,
+        (0..9)
+            .map(|k| [f64::from(k * k % 7), f64::from(k * 5 % 4)])
+            .collect(),
+    )
+    .unwrap();
+    for k in 0..60 {
+        let (a, b) = (
+            0.05 + 0.08 * f64::from(k),
+            0.05 + 0.08 * f64::from(k) + 0.43,
+        );
+        let n = 20000;
+        let sum = (0..n)
+            .map(|i| t.at(a + (b - a) * (f64::from(i) + 0.5) / f64::from(n))[0])
+            .sum::<f64>()
+            / f64::from(n);
+        assert!(
+            (t.mean(a, b)[0] - sum).abs() < 2e-4
+                && (t.mean(b, a)[0] - t.mean(a, b)[0]).abs() < 1e-13,
+            "{a}: {} {sum}",
+            t.mean(a, b)[0]
+        );
+    }
+}

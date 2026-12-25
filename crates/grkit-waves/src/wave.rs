@@ -106,14 +106,24 @@ impl Train {
             self.sum[k][i] + self.step * v * (a + v * (p / 2.0 + v * (c2 / 3.0 + v * c3 / 4.0)))
         })
     }
-    /// The mean of `[h₊, h×]` between two times, in either order. Over less than a step it is Gauss's rule of three points, exact for the
-    /// cubic, because there the difference of two integrals would lose digits.
+    /// The mean of `[h₊, h×]` between two times, in either order. Over less than a step it is Gauss's rule of three points, exact for a
+    /// cubic, on either side of the sample or the end that may lie between them, because there the difference of two integrals would lose digits.
     pub fn mean(&self, t0: f64, t1: f64) -> [f64; 2] {
         let d = t1 - t0;
         if libm::fabs(d) < self.step {
-            let (mid, off) = (0.5 * (t0 + t1), 0.5 * d * libm::sqrt(0.6));
-            let (a, b, c) = (self.at(mid - off), self.at(mid), self.at(mid + off));
-            return core::array::from_fn(|i| (5.0 * a[i] + 8.0 * b[i] + 5.0 * c[i]) / 18.0);
+            let gauss = |t0: f64, t1: f64| -> [f64; 2] {
+                let (mid, off) = (0.5 * (t0 + t1), 0.5 * (t1 - t0) * libm::sqrt(0.6));
+                let (a, b, c) = (self.at(mid - off), self.at(mid), self.at(mid + off));
+                core::array::from_fn(|i| (5.0 * a[i] + 8.0 * b[i] + 5.0 * c[i]) / 18.0)
+            };
+            let (low, high) = (t0.min(t1), t0.max(t1));
+            let knot = self.from + self.step * libm::floor((high - self.from) / self.step);
+            if !(low < knot && knot < high) {
+                return gauss(t0, t1);
+            }
+            let share = (knot - low) / (high - low);
+            let (a, b) = (gauss(low, knot), gauss(knot, high));
+            return core::array::from_fn(|i| share * a[i] + (1.0 - share) * b[i]);
         }
         let (a, b) = (self.total(t0), self.total(t1));
         core::array::from_fn(|i| (b[i] - a[i]) / d)
