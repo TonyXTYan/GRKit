@@ -21,6 +21,12 @@ pub trait Shape: Copy {
     /// that it cannot step over a thin wall.
     fn breaks(&self) -> [f64; 3];
 
+    /// `1 − f` at `r² = inner² + e`, for `e ≥ 0`. The default subtracts, which loses every digit where `f` is close to
+    /// 1; the two profiles here have forms that do not.
+    fn gap(&self, e: f64) -> f64 {
+        1.0 - self.f(self.inner() * self.inner() + e)
+    }
+
     /// `(f, f′, f″)` at radius `r`, derivatives with respect to `r`, by forward-mode duals.
     fn radial(&self, r: f64) -> (f64, f64, f64) {
         let r = Dual {
@@ -144,6 +150,18 @@ impl Shape for Tanh {
             Sinh2::Inverse(c) => c / (c + sech2),
         }
     }
+    /// `sinh²(σr) / (cosh²(σR) + sinh²(σr))`.
+    fn gap(&self, e: f64) -> f64 {
+        let (s, r) = (self.sigma, self.radius);
+        let sech2 = match sinh2(s * s * r * r) {
+            Sinh2::Plain(a) => 1.0 / (1.0 + a),
+            Sinh2::Inverse(c) => c / (1.0 + c),
+        };
+        match sinh2(s * s * e) {
+            Sinh2::Plain(a) => a * sech2 / (1.0 + a * sech2),
+            Sinh2::Inverse(c) => sech2 / (c + sech2),
+        }
+    }
     fn outer(&self) -> f64 {
         self.radius + 20.0 / self.sigma
     }
@@ -209,6 +227,16 @@ impl Shape for Wall {
             }
             _ => T::cst(f64::NAN),
         }
+    }
+    /// The same polynomial in `p = 1 − q = (r − inner)/(outer − inner)`.
+    fn gap(&self, e: f64) -> f64 {
+        let r = sqrt(self.inner * self.inner + e);
+        if r >= self.outer {
+            return 1.0;
+        }
+        let p = e / (r + self.inner) / (self.outer - self.inner);
+        let p2 = p * p;
+        p2 * p2 * (35.0 - 84.0 * p + 70.0 * p2 - 20.0 * p2 * p)
     }
     fn outer(&self) -> f64 {
         self.outer

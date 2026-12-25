@@ -399,6 +399,26 @@ fn dust_is_dragged_along_and_left_behind() {
         close(tr.y[2], 0.6 * rho, 1e-12, "y");
     }
     close(seen[0], seen[1], 1e-7, "the speed does not matter");
+    // close passes, where 1 − f is lost in rounding if it is formed from f: mpmath, 40 digits
+    let slow = Bubble::alcubierre(0.5, wall());
+    for (rho, want) in [
+        (1.25, 0.6526470345152233),
+        (1.1, 14.427645036948696),
+        (1.00001, 784069759071621.8),
+        (1.000000001, 7.840192792126048e28),
+    ] {
+        // the function's own sensitivity to rho is 7/2 of the relative distance to the wall
+        let tol = 1e-12 + 4.0 * 2.3e-16 / (rho - 1.0);
+        close(dust_drag(&slow, rho) / want, 1.0, tol, "close pass");
+    }
+    let soft = Bubble::alcubierre(0.5, Tanh::new(1.0, 8.0));
+    for (rho, want) in [
+        (0.9, 3.019686197687574),
+        (0.1, 575032.8527832058),
+        (1e-6, 109048451701.56188),
+    ] {
+        close(dust_drag(&soft, rho) / want, 1.0, 1e-11, "close pass, tanh");
+    }
     // on a line that meets the flat inside, a grain never gets through the wall
     let b = Bubble::alcubierre(2.0, wall());
     assert!(dust_drag(&b, 0.9).is_infinite());
