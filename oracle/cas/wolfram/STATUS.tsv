@@ -11,6 +11,12 @@ ELL-7	run	*	methods.wl, 23 Dec 2026, on Wolfram Cloud
 ELL-8	run	*	methods.wl, 23 Dec 2026, on Wolfram Cloud: the mean and the sum, not the bounds
 KER-10	run	grkit-render/kerr/ray.rs:radius	methods.wl, 23 Dec 2026, on Wolfram Cloud: the case with no real root
 LEN-10	run	grkit-schwarzschild/lib.rs:image	methods.wl, 23 Dec 2026, on Wolfram Cloud: one image of order 4
+BRI-1	run	grkit-bridges/kruskal.rs:conformal_factor	bridges.wl, 25 Dec 2026, on Wolfram Cloud: the chart, not the root
+BRI-4	run	grkit-bridges/wormhole.rs:matter grkit-bridges/wormhole.rs:null_energy	bridges.wl, 25 Dec 2026, on Wolfram Cloud: not the tides
+BRI-5	run	grkit-bridges/wormhole.rs:energy grkit-bridges/wormhole.rs:ellis_through_angle	bridges.wl, 25 Dec 2026, on Wolfram Cloud: Ellis at one impact parameter
+WRP-1	run	*	warp.wl, 25 Dec 2026, on Wolfram Cloud
+WRP-2	run	grkit-warp/matter.rs:energy_density grkit-warp/bubble.rs:beta	warp.wl, 25 Dec 2026, on Wolfram Cloud: the energy density of both flows
+WRP-3	run	grkit-warp/light.rs:mach_cone_from	warp.wl, 25 Dec 2026, on Wolfram Cloud: the rate at the horizon
 EXO-1	run	grkit-exotic/hole.rs:launch	exotic.wl, 25 Dec 2026, on Wolfram Cloud: the path from the geodesic equation, not the photon sphere or the chart
 EXO-2	run	grkit-exotic/hole.rs:quartic_integral	exotic.wl, 25 Dec 2026, on Wolfram Cloud: random quartics
 EXO-3	run	grkit-exotic/hole.rs:dust_shift grkit-exotic/outburst.rs:surface	exotic.wl, 25 Dec 2026, on Wolfram Cloud

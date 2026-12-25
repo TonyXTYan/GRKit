@@ -1,9 +1,14 @@
 """The methods that replaced searches and iterations: roots without derivatives, Jacobi functions and complete integrals
 from arithmetic-geometric means, disc radii in closed form, panels sized by singularities, images of high order."""
+import functools
+import math
+import re
+from fractions import Fraction
+
 import mpmath as mp
 import sympy as sp
 
-from cas import ball, check, kit, kitf, logu
+from cas import HERE, ball, check, kit, kitf, logu
 
 NUM, PREC, REN = "grkit-num/lib.rs:", "grkit-prec/ell.rs:", "grkit-render/kerr/ell.rs:"
 RAY, DISC, QU, SCH = "grkit-render/kerr/ray.rs:", "grkit-render/kerr/disc.rs:", "grkit-render/kerr/quad.rs:", "grkit-schwarzschild/lib.rs:"
@@ -53,6 +58,61 @@ def root(t):
         t.near(f"root {v}", g[0], w, 1e-15 + (4e-16 / abs(float(w)) if k in (1, 6) else 0))
     t.true("evaluations stay bounded", max(most) <= 200)
     t.note("most evaluations: cube " + ", ".join(f"{n} {m}" for n, m in zip(("", "exp", "log", "arctan", "ninth power", "1/x", "√ with no value on one side", "a jump", "tanh"), most)).lstrip())
+
+
+@check("NUM-7", "DOP853: every order condition of the pair, and the compiled step", sympy="grkit-metric/ode.rs:integrate_high_order",
+       code="grkit-metric/ode.rs:integrate_high_order")
+def dop853(t):
+    text = (HERE.parents[1] / "crates/grkit-metric/src/dop853.rs").read_text().split("#[cfg(test)]")[0]
+    rows = [{int(s): Fraction(c) for s, c in re.findall(r"\(\s*(\d+),\s*(-?[\d.]+)\s*,?\s*\)", b)} for b in re.findall(r"&\[(.*?)\]", text, re.S)]
+    A, e5, e3 = [{}, *rows[:12]], rows[12], rows[13]
+
+    @functools.lru_cache(None)
+    def trees(n):
+        """The rooted trees of n vertices: each the sorted branches at its root."""
+        def forests(left, most):
+            if left == 0:
+                yield ()
+            for k in range(min(left, most), 0, -1):
+                for u in trees(k):
+                    for rest in forests(left - k, k):
+                        yield (u, *rest)
+        return sorted({tuple(sorted(w)) for w in forests(n - 1, n - 1)})
+
+    size = lambda u: 1 + sum(map(size, u))
+    gamma = lambda u: size(u) * math.prod(map(gamma, u))
+
+    @functools.lru_cache(None)
+    def stages(u):
+        """Φᵢ of the tree, for each stage: Hairer, Nørsett & Wanner's (II.2.14), in exact fractions."""
+        return [math.prod(sum(a * stages(w)[j] for j, a in row.items()) for w in u) for row in A]
+    counts = []
+    for name, w, order, want, tol in (("b", A[12], 8, 1, 5e-16), ("E5", e5, 5, 0, 3e-16), ("E3", e3, 3, 0, 1e-15)):
+        n = 0
+        for k in range(1, order + 1):
+            for u in trees(k):
+                off = sum(a * stages(u)[i] for i, a in w.items()) - Fraction(want, gamma(u))
+                t.near(f"{name}, tree {u}", float(off), mp.mpf(0), tol, 1)
+                n += 1
+        counts.append(n)
+    t.true(f"{counts} conditions", counts == [200, 17, 4])
+    # the same pair one order up fails, so none of this holds by accident
+    t.true("not of order 9", any(abs(sum(a * stages(u)[i] for i, a in A[12].items()) - Fraction(1, gamma(u))) > 1e-9 for u in trees(9)))
+    # the compiled step against Taylor's method on the same equation: its error falls as h⁹
+    f = lambda x, y: (y[1], -mp.sin(y[0]) + y[0] * y[1] / 2)
+    falls = []
+    for _ in range(9):
+        y0 = [t.rng.uniform(-1.4, 1.4) for _ in range(2)]
+        way = mp.odefun(f, 0, [mp.mpf(v) for v in y0], tol=mp.mpf(10)**-25)
+        bad = []
+        for h in (0.5, 0.25):
+            o = kitf("high_order", [[*y0, h]])[0][3:6]
+            t.true("one whole step", o[0] == h)
+            true = way(h)
+            bad.append(max(abs(mp.mpf(a) - b) for a, b in zip(o[1:], true)))
+        falls.append(mp.log(bad[0] / bad[1], 2))
+    mid = sorted(falls)[4]
+    t.true(f"the error of a step falls as h^{mp.nstr(mid, 4)}, not h⁹", 8.4 < mid < 9.6)
 
 
 @check("ELL-7", "Jacobi functions from the means, without arcsines", sympy=f"{REN}new {REN}sncndn {REN}sncndn_red")
