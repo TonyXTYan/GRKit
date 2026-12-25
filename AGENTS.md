@@ -21,6 +21,8 @@ The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch (not merged),
 - 25 Dec 2026: `grkit-warp`, warp bubbles as a toy geometry (`docs/warp.md`). Always say that the metric is prescribed and the matter solved for; never present it as propulsion.
 - 25 Dec 2026: `grkit-exotic` (`docs/exotic-views.md`), pictures of both. A picture of a white hole must say what is assumed to come out of it. `tools/exotic/media.py` makes them all; full sizes stay out of git. 26 Dec: its `voyage`, one trip from rest to rest seen from both ends and from aboard, and a section on the Pages site.
 
+- 26 Dec 2026: three labs on the Pages site, in QMKit's layout (`labs/`, `crates/grkit-web`, `docs/labs.md`): orbits, a lens to drag, a warp trip. Call them labs in anything a visitor reads. No formula of physics goes into a lab's script: it asks `grkit-web`, and what it shows is held to a second calculation in `labs/tests/numbers.test.mjs`. QMKit's files are changed only through `labs/tools/from_qmkit.mjs`.
+
 Build something new only when Tony asks for it.
 
 Build and test (as CI does):
@@ -34,11 +36,12 @@ cargo build -p grkit-schwarzschild --target wasm32-unknown-unknown --release --l
 python3 oracle/oracle_check.py --check        # needs mpmath
 python3 lean/bridge/compare.py                # needs mpmath: the code against the formulas proved in lean/
 python3 lean/scripts/coverage.py              # the proofs' coverage map against the source
+labs/tools/build_wasm.sh && node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs     # the labs; browsers only in CI
 ```
 
 `lean/` holds Lean proofs of what the algorithms claim ([lean/README.md](lean/README.md)). A change to a formula there means a change in `lean/bridge/model.py` and in the Lean file it copies; a new public function deserves a row in `lean/coverage.tsv`.
 
-`crates/grkit-render-gpu` is excluded from the workspace (wgpu is heavy and CI has no GPU): build and run it from its own directory (see its README). CI (`.github/workflows/ci.yml`) runs on pushes to `claude/**` and on pull requests, one job, cancelling superseded runs; batch pushes and test locally first. `.github/workflows/pages.yml` publishes `site/` to GitHub Pages on pushes to `main` or `claude/dev` that touch `site/`; `site/render.sh` re-renders its Kerr pictures. The site's pictures and clips never go on a source branch: they live on the orphan branch `assets-only`, pinned by `assets-only.lock` (`site/README.md` has the steps). Never merge or rewrite that branch.
+`crates/grkit-render-gpu` is excluded from the workspace (wgpu is heavy and CI has no GPU): build and run it from its own directory (see its README). CI (`.github/workflows/ci.yml`) runs on pushes to `claude/**` and on pull requests, one job, cancelling superseded runs; batch pushes and test locally first. `.github/workflows/pages.yml` builds the site from `site/`, `labs/` and `grkit-web` and publishes it to GitHub Pages on pushes to `main` or `claude/dev` that touch them or a crate; `.github/workflows/labs.yml` tries the built site in Chromium and WebKit; `site/render.sh` re-renders its Kerr pictures. The site's pictures and clips never go on a source branch: they live on the orphan branch `assets-only`, pinned by `assets-only.lock` (`site/README.md` has the steps). Never merge or rewrite that branch.
 
 ## SRKit
 

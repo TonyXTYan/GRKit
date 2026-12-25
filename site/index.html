@@ -23,7 +23,19 @@
   img, video { display: block; width: 100%; height: auto; background: #000; }
   figcaption { padding: 10px 14px 14px; font-size: 0.93rem; color: #c3c8d6; }
   figcaption b { color: #fff; }
-  #flyby { margin-top: 24px; }
+  #labs { scroll-margin-top: 16px; }
+  #labs h2 { margin-top: 28px; }
+  #labs > p { max-width: none; margin: 0; }
+  ul.labs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 22px; margin: 18px 0 0; padding: 0; list-style: none; }
+  ul.labs a { display: grid; gap: 4px; color: #b4bacb; text-decoration: none; }
+  ul.labs b { color: #fff; font-size: 1.1rem; margin-top: 8px; }
+  ul.labs a:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
+  ul.labs .picture { display: block; position: relative; aspect-ratio: 8 / 5; border: 1px solid #1f2330; border-radius: 10px; overflow: hidden; background: #000; }
+  ul.labs a:hover .picture { border-color: #8fb8ff; }
+  ul.labs .picture > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  ul.labs video { opacity: 0; } /* until it plays, the still under it shows */
+  ul.labs video.on { opacity: 1; }
+  .motion { font: inherit; font-size: 0.85rem; color: #b4bacb; background: none; border: 1px solid #333a4d; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
   #trip figcaption { display: grid; gap: 8px; padding: 14px 18px 16px; }
   #trip h3 { margin: 0; color: #fff; font-size: 1.1rem; }
   #trip p { margin: 0; max-width: none; }
@@ -59,6 +71,13 @@
   <h1>GRKit</h1>
   <p>GRKit is the general-relativity sibling of <a href="https://github.com/TonyXTYan/SRKit">SRKit</a>. It models orbits, light and what a moving observer sees near a black hole. The <a href="https://github.com/TonyXTYan/GRKit">Rust library</a> computes Schwarzschild and Kerr light rays using closed forms based on elliptic integrals.</p>
 
+  <section id="labs" aria-labelledby="labs-title">
+    <h2 id="labs-title">Labs</h2>
+    <p>Throw a ship round a black hole, drag one across the sky, and steer a warp trip through time. Each lab runs in your browser, on GRKit itself. <button class="motion" type="button" hidden>Pause the pictures</button></p>
+    <!-- labs -->
+  </section>
+
+  <h2>Films</h2>
   <figure id="flyby">
     <video controls playsinline muted loop preload="none" width="1376" height="576"
            poster="media/camera-path.jpg" src="media/camera-path.mp4"
@@ -260,6 +279,38 @@
     v.currentTime = (k + 0.5) / FPS;
   });
 })();
+</script>
+<script>
+// A lab's thumbnail is fetched and plays only while it is on screen, over a still that stays where a browser will not play it. Someone who
+// asked their system for less motion gets the stills. The button is for everyone else, or to change that.
+{
+  const button = document.querySelector(".motion");
+  const videos = document.querySelectorAll(".labs video");
+  const seen = new Set();
+  let moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const follow = (video) => {
+    if (moving && seen.has(video)) video.play().catch(() => {});
+    else video.pause();
+  };
+  const show = () => { button.textContent = moving ? "Pause the pictures" : "Play the pictures"; };
+  const watch = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      seen[isIntersecting ? "add" : "delete"](target);
+      follow(target);
+    }
+  }, { rootMargin: "80px" });
+  for (const video of videos) {
+    video.addEventListener("playing", () => video.classList.add("on"), { once: true });
+    watch.observe(video);
+  }
+  button.addEventListener("click", () => {
+    moving = !moving;
+    videos.forEach(follow);
+    show();
+  });
+  show();
+  button.hidden = !videos.length;
+}
 </script>
 </body>
 </html>
