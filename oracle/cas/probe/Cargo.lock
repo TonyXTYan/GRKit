@@ -57,6 +57,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-exotic"
+version = "0.1.0"
+dependencies = [
+ "grkit-bridges",
+ "grkit-metric",
+ "grkit-num",
+ "grkit-prec",
+ "grkit-render",
+ "grkit-warp",
+ "libm",
+ "rayon",
+]
+
+[[package]]
 name = "grkit-match"
 version = "0.1.0"
 dependencies = [
@@ -106,6 +120,7 @@ version = "0.0.0"
 dependencies = [
  "grkit-arrival",
  "grkit-bridges",
+ "grkit-exotic",
  "grkit-match",
  "grkit-methods",
  "grkit-metric",
