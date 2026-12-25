@@ -6,7 +6,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import * as gr from "../kit/gr.js";
 import { VERTEX } from "../parts/lens-view.js";
-import { FINE, fragment, stock, uniforms } from "../parts/trip-view.js";
+import { stock } from "../parts/card.js";
+import { FINE, fragment, uniforms } from "../parts/trip-view.js";
 
 await gr.load();
 const [W, H] = [240, 135];

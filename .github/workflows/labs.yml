@@ -60,8 +60,10 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/gl" && . "$RUNNER_TEMP/gl/bin/activate"
           pip install -q moderngl==5.13.0 numpy
           node labs/tools/check_shader.mjs & lens=$!
+          node labs/tools/check_merger_shader.mjs & merger=$!
           node labs/tools/check_trip_shader.mjs
           wait "$lens"
+          wait "$merger"
       - name: Get the browsers
         run: |
           mkdir "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"

@@ -13,6 +13,8 @@
 //!   residual as its measured error.
 //! - [`rays`]: a ray through any Cartesian metric, for comparing the binary with a single exact hole.
 //! - [`pn`]: post-Newtonian (TaylorT4) inspiral for aligned spins (approximate).
+//! - [`phenom_d`]: the whole (2, ±2) signal of two holes with aligned spins, IMRPhenomD (approximate: a fit).
+//! - [`coalescence`]: a picture that goes with it, two terms that become one, and light round them (approximate).
 //! - [`qnm`]: Kerr quasi-normal modes (s = −2) by Leaver's continued fractions (exact).
 //! - [`sxs`]: numerical-relativity runs from the SXS catalogue (data, CC-BY 4.0): strain modes, horizon tracks,
 //!   remnant, with the import's checks.

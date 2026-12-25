@@ -78,7 +78,8 @@ fn what_is_left_is_the_remnant_s_kerr_metric() {
             let (g, k) = (c.components(&x), kerr.components(&x));
             for i in 0..16 {
                 let (a, b): (f64, f64) = (g[i / 4][i % 4], k[i / 4][i % 4]);
-                assert!((a - b).abs() < 1e-14, "{t} {x:?}: {a} {b}");
+                // the two centres draw together exponentially, and are 1e-11 M apart when the blend ends
+                assert!((a - b).abs() < 1e-10, "{t} {x:?}: {a} {b}");
             }
         }
     }

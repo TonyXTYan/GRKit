@@ -1,9 +1,9 @@
 # The labs on the site
 
-[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has three labs that run in the reader's own browser. This page says what each computes, how that was
+[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has four labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
-The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (232 KB, 91 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
+The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (304 KB, 136 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
 relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
@@ -124,6 +124,85 @@ As with the lens this is Mesa's software renderer, and that a real card does as 
 
 **Limits.** The bubble's wall is half as thick as its inside is wide in radius, the ramps last 2 seconds, and the sky, balls and colours are invented. Nobody aboard could steer it: for v > 1 no signal from the ship reaches the front wall.
 
+## Two black holes merge
+
+Two holes from their last rounds to the one that is left: what an eye near them sees, the orbit from above, and the wave on the Earth, all on one slider of time. `crates/grkit-web/src/merger.rs`, on top of
+`phenom_d.rs` and `coalescence.rs` in `grkit-methods` ([methods.md](methods.md) §10 and §11).
+
+**What is known in which way.** No formula covers a merger, so the lab puts four kinds of knowledge together, and says which is which:
+
+| Part | From |
+|---|---|
+| the wave up to about the last round | post-Newtonian theory, with a few terms of higher order fitted to simulations |
+| the last round and the peak | a formula fitted to simulations of the full equations (IMRPhenomD) |
+| the last hole's mass and spin | fits to simulations; its pitch and fading are then exact, from perturbed Kerr holes |
+| the sky, holes more than 10 GM/c² apart | the fields of two holes added up: approximate, off by an eighth of the curvature at 10 GM/c² |
+| the sky, closer than that and until 30 GM/c³ after the peak | the same, joined by hand: an illustration, and no solution of Einstein's equations |
+| the sky after that | Kerr's solution, exact |
+| the dotted wave | data: SXS:BBH:0180 and SXS:BBH:0305, thinned out, CC BY 4.0 ([attribution](../crates/grkit-methods/data/sxs/ATTRIBUTION.md)) |
+
+**Why it chirps.** The orbit loses the energy that the waves carry off. With the chirp mass 𝓜 = (m₁m₂)^(3/5)/(m₁ + m₂)^(1/5), at leading order
+
+    df/dt = (96/5) π^(8/3) 𝓜^(5/3) f^(11/3),   h = (4/D) 𝓜^(5/3) (πf)^(2/3),
+
+so pitch and loudness run away together. The mass sets the scale of everything: twice the mass is half the pitch and twice the time. At the distance D all times are longer by 1 + z, so the pitch gives (1 + z)M and not M. The lab takes masses as they are at the holes,
+and the redshift from the distance (flat universe, Planck 2018).
+
+**Which side it is seen from matters.** The observer gets h₊ − ih× = Σ h₂ₘ ₋₂Y₂ₘ(ι, φ), so h₊ goes as (1 + cos²ι)/2 and h× as cos ι. From the side the wave is half as strong as from above and swings one way only. The lab draws the wave on the same scale from every side. The strain is what a detector gets that lies best for h₊.
+
+**Method.** The signal is worked out once for each choice of masses and spins, in about 40 ms. For the sky each pixel is a ray followed back in time past both holes, which move meanwhile, by steps of fourth order. The graphics card does that for each pixel of the screen in
+single precision (`labs/parts/merger-view.js`), with fewer pixels while it moves where the card is slow, as for the trip. Where there is no WebGL 2 GRKit follows the same rays in double precision in a worker, coarsely while it plays and finer by steps once it stands still. The light that arrives at a moment passed the holes
+when they sent out the part of the wave that is marked then: it is reckoned from r = 3 GM/c², where light can go round.
+
+| Claim | Check |
+|---|---|
+| the signal | LALSimulation, the detectors' own software, 12 binaries: amplitude 0.1%, phase 0.07 rad (`tests/phenom.rs`) |
+| | thirteen SXS runs, below |
+| how the pitch rises with time | the post-Newtonian series for the time between two frequencies, a third form of it, 1% (`labs/tests/numbers.test.mjs`) |
+| the strain, its two parts from four sides | the quadrupole formula with its first two corrections, 3% (`labs/tests/numbers.test.mjs`) |
+| distance between the holes and their speed | Kepler's third law with its first correction, 2% and 6% (there); the horizons of two SXS runs, 0.6 GM/c² (`tests/coalescence.rs`) |
+| the last hole | Scheel et al. 2009 for equal masses, 0.1%; Berti, Cardoso and Will's formula for the ring, 3% |
+| the energy | the power summed up over 12 rounds and the binding energy that was lost before, against the mass that is gone, 5% |
+| GW150914 (35.6 and 30.6 Suns at 440 Mpc) | the published last mass and spin, energy and greatest power, within their errors (`crates/grkit-web/tests/merger.rs`): 3.70e56 erg/s here, 3.6 (+0.4 −0.4) there |
+| GW151226, GW170729, GW190814 | the published last mass, within its error |
+| rays | the general integrator through the same metric (`tests/coalescence.rs`) |
+| redshift | astropy, and small steps written apart |
+
+**Against simulations.** Mismatch of the (2, 2) modes over the last eight rounds and 50 GM/c³ of ringdown, all frequencies counting the same (`tools/sxs/compare_phenom.py`, on the lab's own module):
+
+| SXS:BBH | mass ratio | spins | mismatch | phase, worst | last mass, and the fit | last spin, and the fit | energy in (2, ±2) |
+|---|---|---|---|---|---|---|---|
+| 0180 | 1 | 0, 0 | 1.6e-4 | 0.06 rad | 0.9516, 0.9516 | 0.6864, 0.6864 | 98.8% |
+| 0305 | 1.22 | +0.33, −0.44 | 4.3e-5 | 0.02 | 0.9520, 0.9520 | 0.6921, 0.6875 | 98.0% |
+| 0154 | 1 | −0.80, −0.80 | 1.4e-4 | 0.04 | 0.9665, 0.9664 | 0.4269, 0.4270 | 98.6% |
+| 0155 | 1 | +0.80, +0.80 | 4.4e-4 | 0.06 | 0.9112, 0.9109 | 0.9075, 0.9076 | 98.4% |
+| 0169 | 2 | 0, 0 | 6.1e-4 | 0.12 | 0.9612, 0.9612 | 0.6234, 0.6235 | 94.0% |
+| 0045 | 3 | +0.50, −0.50 | 3.2e-3 | 0.22 | 0.9624, 0.9620 | 0.7410, 0.7296 | 87.3% |
+| 0036 | 3 | −0.50, 0 | 9.3e-4 | 0.13 | 0.9772, 0.9770 | 0.3163, 0.3190 | 88.3% |
+| 0056 | 5 | 0, 0 | 1.1e-3 | 0.15 | 0.9824, 0.9823 | 0.4166, 0.4165 | 82.1% |
+| 0166 | 6 | 0, 0 | 9.7e-4 | 0.14 | 0.9855, 0.9854 | 0.3725, 0.3725 | 80.2% |
+| 0063 | 8 | 0, 0 | 8.5e-4 | 0.12 | 0.9894, 0.9894 | 0.3067, 0.3070 | 77.5% |
+| 1419 | 8 | −0.80, −0.80 | 6.1e-4 | 0.11 | 0.9929, 0.9927 | −0.2763, −0.2834 | 74.5% |
+| 1107 | 10 | 0, 0 | 1.0e-3 | 0.12 | 0.9918, 0.9918 | 0.2605, 0.2609 | 76.0% |
+| 0303 | 10 | 0, 0 | 8.5e-4 | 0.10 | 0.9918, 0.9918 | 0.2606, 0.2609 | 75.9% |
+
+The first two are the shipped runs, compared over a longer stretch by `tests/phenom.rs`. Some of these runs went into the making of the model, so for them this tests the code and not the model.
+
+**The shader's error.** `labs/tools/check_merger_shader.mjs` runs the lab's shader without a browser and compares 20 skies (four binaries, up to ten to one and spins of 0.85, at five times) with GRKit's rays in double precision and steps three times finer. In the worst of them:
+
+| | |
+|---|---|
+| pixels that are black in one and sky in the other | 0.02% |
+| direction, for half of the pixels | 3.2e-5 rad |
+| direction, for 99% of pixels | 2.6e-4 rad |
+| colour, for 99% of pixels | 5.5 of 255 |
+
+As with the lens this is Mesa's software renderer, and that a real card does as well is inferred.
+
+**Limits.** The orbit is a circle and the spins stand upright on it, so nothing wobbles. The sliders stop at spins of 85% and at ten to one: the model is meant for up to 18, but its one pair of modes says less and less there. Because of that the power is too low by about a quarter at ten to one, while the mass that is sent out in all comes
+from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, GMω/c³ = 2/6^(3/2), to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
+is drawn from the peak on. The sky and its colours are invented, and shown without a shift in frequency.
+
 ## In your own page
 
 Each lab has a page without the site's header, made for a frame:
@@ -133,13 +212,14 @@ Each lab has a page without the site's header, made for a frame:
   style="width: 100%; aspect-ratio: 16 / 10; border: 0" loading="lazy" allow="fullscreen"></iframe>
 ```
 
-`orbits` can be `lens` or `trip`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
+`orbits` can be `lens`, `trip` or `merger`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
 
 | lab | settings |
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees), `hole` ten, sgr or m87 |
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
 | `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
+| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `detail` as for the trip. Its `time` is in milliseconds on the Earth from the beginning |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
 
 ## See it on your own computer
@@ -154,11 +234,12 @@ labs/tools/build_site.sh /tmp/grkit-site && python3 -m http.server -d /tmp/grkit
 Then open `http://localhost:8000`. The checks:
 
 ```sh
-cargo test --release -p grkit-web -p grkit-exotic
+cargo test --release -p grkit-web -p grkit-exotic -p grkit-methods
 labs/tools/build_wasm.sh && node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
 node labs/tools/from_qmkit.mjs --sums        # QMKit's files are as they were taken
 node labs/tools/check_shader.mjs             # the lens's table above; needs moderngl and numpy
 node labs/tools/check_trip_shader.mjs        # the trip's
+node labs/tools/check_merger_shader.mjs      # the merger's
 node labs/tests/browser.mjs SITE SHOTS       # real browsers; needs Playwright, which CI installs
 ```
 

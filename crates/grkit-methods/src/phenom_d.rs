@@ -19,8 +19,8 @@
 //! mass at infinite separation, and 0 is where `|h₂₂|` is greatest. The remnant's mass and spin are the fits of Husa et
 //! al. 2016, eqs. 3.6 and 3.8, as in [`crate::sxs::husa_2016`].
 //!
-//! Only `(2, ±2)` is modelled: for equal masses it carries all but a few parts in a thousand of the energy, for a mass
-//! ratio of 10 about four fifths. Eccentric orbits and spins that make the orbit precess are outside of it.
+//! Only `(2, ±2)` is modelled: over the last eight rounds it carries 98 to 99% of the energy for equal masses and
+//! three quarters for a mass ratio of 10 (`tools/sxs/compare_phenom.py`). Eccentric orbits and spins that make the orbit precess are outside of it.
 
 use crate::method::{Evaluation, Kind, Method, MethodInfo, Validity};
 use crate::qnm::KerrQnm;

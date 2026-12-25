@@ -1,0 +1,67 @@
+// How far the merger's shader is from GRKit. The very shader of the lab, told to give out where each ray came from instead of a colour, is run without a
+// browser, and each pixel is compared with GRKit's own ray in double precision and steps three times finer.
+//     labs/tools/build_wasm.sh && node labs/tools/check_merger_shader.mjs      needs Python with moderngl and numpy, and EGL: Mesa's software renderer will do
+
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import * as gr from "../kit/gr.js";
+import { stock } from "../parts/card.js";
+import { VERTEX } from "../parts/lens-view.js";
+import { FINE, fragment, uniforms, wayOf } from "../parts/merger-view.js";
+
+await gr.load();
+const [W, H] = [96, 64];
+const pairs = [{ ratio: 1, chi: [0, 0], rounds: 8 }, { ratio: 35.6 / 30.6, chi: [0, 0], rounds: 8 }, { ratio: 4, chi: [0.8, -0.5], rounds: 8 }, { ratio: 10, chi: [-0.7, 0.85], rounds: 8 }];
+const times = [["start", 0], ["9 M before", -9], ["at the peak", 0], ["15 M after", 15], ["60 M after", 60]];
+const cases = pairs.flatMap((binary) => times.map(([when, t], k) => ({ binary, when, t: k ? t : gr.merger(binary).start, tilt: [1.2, 0.4, 1.5, 0.9, 1.35][k], turn: 0.7 * k })));
+const packed = ({ w, h, parts, data }) => ({ w, h, parts, data: Buffer.from(data.buffer).toString("base64") });
+const textures = Object.fromEntries(Object.entries(stock()).map(([name, it]) => [name, packed(it)]));
+
+const angle = (a, b) => 2 * Math.asin(Math.min(Math.hypot(...a.map((v, k) => v - b[k])) / 2, 1));
+const share = (list, s) => (list.length ? list.sort((a, b) => a - b)[Math.min(Math.floor(s * list.length), list.length - 1)] : 0);
+console.log("mass ratio, spins      when          other end   direction, rad: half of pixels   99%       colour, 99%, of 255");
+let bad = 0;
+const most = { other: 0, half: 0, turn: 0, paint: 0 };
+for (const binary of pairs) {
+  gr.merger(binary);
+  const way = wayOf();
+  const here = cases.filter((c) => c.binary === binary);
+  const scenes = here.map((c) => {
+    const { half, set } = uniforms(c, { w: W, h: H }, way);
+    return { ...set, half_: half, corner: [0, 0], size: [W, H] };
+  });
+  const said = spawnSync("python3", [fileURLToPath(new URL("shader_trip.py", import.meta.url))], {
+    input: JSON.stringify({ vertex: VERTEX, ends: fragment(1), ways: fragment(1), paint: fragment(), size: [W, H], scenes, stock: { ...textures, way: packed({ ...way, parts: 4 }) } }), maxBuffer: 1 << 28,
+  });
+  if (said.status) throw new Error(said.stderr.toString());
+  if (binary === pairs[0]) console.error(said.stderr.toString().trim());
+  const all = new Float32Array(said.stdout.buffer.slice(said.stdout.byteOffset, said.stdout.byteOffset + said.stdout.length));
+  here.forEach((c, k) => {
+    const own = gr.mergerRays(c.t, c.tilt, c.turn, W, H, FINE / 3);
+    const pixels = gr.mergerLook(c.t, c.tilt, c.turn, W, H, FINE / 3);
+    const [turns, paints] = [[], []];
+    let other = 0;
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        const a = 3 * (j * W + i);
+        const b = 9 * (k * W * H + (H - 1 - j) * W + i); // from the bottom row up
+        const [mine, its] = [[0, 1, 2].map((m) => own[a + m]), [0, 1, 2].map((m) => all[b + m])];
+        const dark = [mine, its].map((d) => Math.hypot(...d) < 0.5);
+        if (dark[0] !== dark[1]) other++;
+        if (dark[0] || dark[1]) continue;
+        turns.push(angle(mine, its));
+        const q = 4 * (j * W + i);
+        paints.push(Math.max(...[0, 1, 2].map((m) => Math.abs(255 * all[b + 6 + m] - pixels[q + m]))));
+      }
+    }
+    const row = { other: other / (W * H), half: share(turns, 0.5), turn: share(turns, 0.99), paint: share(paints, 0.99) };
+    for (const m of Object.keys(most)) most[m] = Math.max(most[m], row[m]);
+    if (row.other > 0.002 || row.half > 1e-4 || row.turn > 1e-3 || row.paint > 12) bad++;
+    console.log(`${binary.ratio.toFixed(2).padEnd(5)} ${binary.chi.map((v) => v.toFixed(2)).join(" ").padEnd(14)} ${c.when.padEnd(13)} ${(100 * row.other).toFixed(2)}%      ${row.half.toExponential(1)}    ${row.turn.toExponential(1)}   ${row.paint.toFixed(1)}`);
+  });
+}
+console.log(`worst: ${(100 * most.other).toFixed(2)}% on another end, ${most.half.toExponential(1)} rad for half of the pixels, ${most.turn.toExponential(1)} rad for 99%, ${most.paint.toFixed(1)} of 255 in colour`);
+if (bad) {
+  console.error(`${bad} views are off by more than docs/labs.md says`);
+  process.exitCode = 1;
+}

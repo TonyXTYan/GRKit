@@ -114,3 +114,59 @@ export const hits = ({ v, length, natario = false, view, t, w, h, fine = 8 }) =>
 export const clouds = (w, h, row, rows) => out(x.gr_clouds(w, h, row, rows));
 export const stars = () => out(x.gr_stars());
 export const blackbody = (from, to, n) => out(x.gr_blackbody(from, to, n));
+
+// --- the merger: crates/grkit-web/src/merger.rs. G = c = 1 and both masses together, far apart, are 1; the time is 0 at the peak of the signal ----------
+let pair = "";
+let facts_ = null;
+/**
+ * Two holes with the mass ratio `ratio`, 1 or more, and spins `chi` of the heavier and the lighter one, from `rounds` rounds before the peak on. The calls
+ * below are about the binary of the last call, so make this one first: the same binary costs nothing again. Null where the signal's model does not hold.
+ */
+export function merger({ ratio, chi: [one, other], rounds }) {
+  const key = `${ratio} ${one} ${other} ${rounds}`;
+  if (key === pair) return facts_;
+  const [start, end, mass, chi, tone, damping, peak, peakAt, energy, m1, m2] = out(x.gr_merger(ratio, one, other, rounds));
+  pair = key;
+  return (facts_ = start === undefined ? null : { key, start, end, mass, chi, tone, damping, peak, peakAt, energy, m: [m1, m2] });
+}
+/** The signal at `n` times from `from` to `to`, and the strain times distance for an observer at `tilt` from the axis, as a list of each. */
+export function signal(from, to, n, tilt = 0, turn = 0) {
+  const all = out(x.gr_merger_signal(from, to, n, tilt, turn));
+  const column = (k) => Float64Array.from({ length: n }, (_, i) => all[8 * i + k]);
+  return { from, to, n, amp: column(0), psi: column(1), omega: column(2), power: column(3), apart: column(4), speed: column(5), plus: column(6), cross: column(7) };
+}
+/** Both holes at a time, the heavier first: `{ x, y, m, r }`, `r` being the radius of the horizon at rest. */
+export const holes = (t) => {
+  const n = out(x.gr_merger_holes(t));
+  return [0, 4].map((k) => ({ x: n[k], y: n[k + 1], m: n[k + 2], r: n[k + 3] }));
+};
+/** The way from the heavier hole to the lighter: four numbers for each time, place and rate, from `from` on by steps of `step`. */
+export function way() {
+  const all = out(x.gr_merger_way());
+  return { from: all[0], step: all[1], rows: all.subarray(2) };
+}
+/** An eye at the moment `t` of the signal, and the binary, as a shader needs them. */
+export function mergerScene(t, tilt, turn) {
+  const n = out(x.gr_merger_scene(t, tilt, turn));
+  const three = (k) => [n[k], n[k + 1], n[k + 2]];
+  const [half, m1, m2, a1, a2, edge1, edge2, m, a, edge, from, to] = n.slice(25);
+  return { t: n[0], at: three(1), ahead: three(4), right: three(7), up: three(10), lower: [13, 16, 19, 22].map(three), half, m: [m1, m2], a: [a1, a2], edge: [edge1, edge2], left: [m, a, edge], blend: [from, to] };
+}
+/** The picture that such an eye sees, and where each ray of it came from: three numbers each, zeros for a hole. */
+export function mergerLook(t, tilt, turn, w, h, fine = 0.15) {
+  x.gr_merger_look(t, tilt, turn, w, h, fine);
+  return new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * w * h).slice();
+}
+export const mergerRays = (t, tilt, turn, w, h, fine) => out(x.gr_merger_rays(t, tilt, turn, w, h, fine));
+/** A run of numerical relativity laid over the signal: what it was made for, the mismatch, and its strain times distance. */
+export const RUNS = ["SXS:BBH:0180", "SXS:BBH:0305"];
+export function simulated(which, tilt = 0, turn = 0) {
+  const [ratio, one, other, miss, ...rows] = out(x.gr_merger_run(which, tilt, turn));
+  const column = (k) => Float64Array.from({ length: rows.length / 3 }, (_, i) => rows[3 * i + k]);
+  return { name: RUNS[which], ratio, chi: [one, other], miss, t: column(0), plus: column(1), cross: column(2) };
+}
+/** The redshift at a distance in millions of parsecs, and that distance in km. */
+export function redshift(mpc) {
+  const [z, km] = out(x.gr_redshift(mpc));
+  return { z, km };
+}
