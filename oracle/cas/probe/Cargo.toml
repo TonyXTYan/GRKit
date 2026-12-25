@@ -11,6 +11,7 @@ grkit-num = { path = "../../../crates/grkit-num" }
 grkit-schwarzschild = { path = "../../../crates/grkit-schwarzschild" }
 grkit-match = { path = "../../../crates/grkit-match" }
 grkit-metric = { path = "../../../crates/grkit-metric" }
+grkit-bridges = { path = "../../../crates/grkit-bridges" }
 grkit-prec = { path = "../../../crates/grkit-prec" }
 grkit-render = { path = "../../../crates/grkit-render" }
 grkit-methods = { path = "../../../crates/grkit-methods" }

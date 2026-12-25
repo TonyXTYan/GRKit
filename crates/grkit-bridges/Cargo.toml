@@ -1,0 +1,20 @@
+[package]
+name = "grkit-bridges"
+description = "White holes, inner horizons and wormholes: what each idealised or speculative spacetime lets through, and what stops it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+grkit-metric.workspace = true
+grkit-num.workspace = true
+libm.workspace = true
+
+
+[dev-dependencies]
+# certified balls, for tests/wormhole.rs. Path only: grkit-prec does not depend on this crate.
+grkit-prec = { path = "../grkit-prec" }

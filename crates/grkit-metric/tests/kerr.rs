@@ -373,9 +373,10 @@ fn mino_period_and_hamiltonian_agree() {
 
 /// A body falls from r = 8 through the event horizon in (ingoing)
 /// Kerr–Schild coordinates and on to halfway to the inner horizon.
-/// (Ingoing coordinates do not reach the inner horizon branch that an E > 0
-/// body crosses: there its covariant momentum diverges, the infinite
-/// blueshift at the Cauchy horizon, so the test stops short of it.) The mass shell and L_z hold all the way in, and the proper
+/// (Further in, a body like this one crosses r₋ and turns just inside. On
+/// its way back out its covariant momentum diverges at r₋, since ingoing
+/// coordinates do not cover that branch. The test stops short of all this;
+/// `grkit-bridges/tests/inner.rs` follows it.) The mass shell and L_z hold all the way in, and the proper
 /// time to reach r = 3 equals the Boyer–Lindquist value (proper time is
 /// coordinate-free, so this checks the chart and the map).
 #[test]
