@@ -3,6 +3,7 @@
 //! No physics is computed here: every line is one call of a public GRKit function, or a few. `oracle/cas` and `lean/bridge` use it.
 
 mod algorithms;
+mod warp;
 
 use grkit_match as gm;
 use grkit_methods::{binary, lens, pn};
@@ -347,6 +348,8 @@ fn call(name: &str, w: &[&str]) -> Out {
                 }
             }
         }
+        // grkit-warp
+        n if n.starts_with("warp.") => f(&warp::call(&n[5..], &a)),
         // grkit-metric
         "metric" => metric(w[0], w[1], &a),
         "bl_to_ks" => {
