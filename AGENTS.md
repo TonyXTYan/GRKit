@@ -22,6 +22,7 @@ The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch (not merged),
 - 25 Dec 2026: `grkit-exotic` (`docs/exotic-views.md`), pictures of both. A picture of a white hole must say what is assumed to come out of it. `tools/exotic/media.py` makes them all; full sizes stay out of git. 26 Dec: its `voyage`, one trip from rest to rest seen from both ends and from aboard, and a section on the Pages site.
 
 - 26 Dec 2026: three labs on the Pages site, in QMKit's layout (`labs/`, `crates/grkit-web`, `docs/labs.md`): orbits, a lens to drag, a warp trip. Call them labs in anything a visitor reads. No formula of relativity or gravity goes into a lab's script: it asks `grkit-web`, and what it shows is held to a second calculation in `labs/tests/numbers.test.mjs`. QMKit's files are changed only through `labs/tools/from_qmkit.mjs`.
+- 26 Dec 2026: the intro at the top of the Pages site (`site/intro/`), an apple, two ants and a way through, drawn in TeXCast. No words in it, and no names of repositories. Its ants walk computed geodesics, which `site/intro/check.mjs` checks; `.github/workflows/intro.yml` builds the film.
 
 Build something new only when Tony asks for it.
 
