@@ -200,7 +200,7 @@ collapses to a black hole or inflates (Shinkai & Hayward 2002). For the other tw
 
 - Test bodies and test rays on fixed metrics. No back-reaction: no mass inflation, no collapse of a throat.
 - Spherical, but for the time reverse of Kerr.
-- `Kruskal` holds r to `f64` accuracy in every number type, ends near r = 1400 M, and gives no enclosure in balls. The two static wormhole metrics do give enclosures.
+- `Kruskal` holds r to `f64` accuracy in every number type, ends near r = 1400 M, and returns NaN in balls: it has no error bound to give. The two static wormhole metrics do give enclosures.
 - Beyond the horizon `Shape` has no meaning (no static observer); use `ricci` on `Eddington`.
 
 ## 7. Open questions

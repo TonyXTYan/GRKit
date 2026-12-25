@@ -84,6 +84,43 @@ fn radius_solves_its_equation_and_has_exact_derivatives() {
     }
 }
 
+/// Close to r = 0, y − 1 and s e^{−y} nearly cancel. The metric must keep the radius that `areal_ratio` found, and its
+/// derivative dy/ds = e^{−y}/y.
+#[test]
+fn the_radius_survives_near_the_singularity() {
+    let k = Kruskal::new(0.5);
+    for i in 0..60 {
+        let y = 1e-6 * 10f64.powf(i as f64 / 12.0);
+        let x = (1.0 - y * y * (0.5 + y / 3.0)).sqrt();
+        for sign in [1.0, -1.0] {
+            let at = [sign * x, sign * x, HALF_PI, 0.0];
+            let r = k.radius(&at);
+            assert!(r > 0.0, "{y}");
+            close(k.components(&at)[2][2] / (r * r), 1.0, 1e-15, "r squared");
+            let u = [Dual::var(at[0]), Dual::constant(at[1])];
+            let g = k.components(&[u[0], u[1], Dual::cst(HALF_PI), Dual::cst(0.0)])[2][2];
+            // s = −UV
+            let slope = -2.0 * at[1] * (-r).exp();
+            close(g.d / slope, 1.0, 1e-14, "slope");
+        }
+    }
+}
+
+/// The root is found in `f64` with no error bound, so a certified ball gets no answer. On the horizon U = 0 with M = 1
+/// the truth is g_UV = −8/e, which the rounded exponential misses.
+#[test]
+fn a_certified_ball_gets_no_answer() {
+    use grkit_prec::{Ball, BigF, Scalar};
+    let k = Kruskal::new(1.0);
+    let at = |v: f64| <Ball<4> as Scalar>::from_f64(v);
+    let g = k.components(&[at(0.0), at(1.2), at(1.0), at(0.0)]);
+    assert!(g[0][1].nan && g[2][2].nan);
+    // a wide float claims nothing, and gets the `f64` answer
+    let w = |v: f64| <BigF<4> as Scalar>::from_f64(v);
+    let g = k.components(&[w(0.0), w(1.2), w(1.0), w(0.0)]);
+    close(g[0][1].val(), -8.0 * (-1.0f64).exp(), 1e-15, "g_UV");
+}
+
 #[test]
 fn vacuum_in_every_region_and_on_the_horizons() {
     let m = 1.3;

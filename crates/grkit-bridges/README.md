@@ -17,5 +17,5 @@ cargo test --release -p grkit-bridges
 python3 oracle/cas/run.py BRI                              # SymPy and mpmath
 ```
 
-`CompactThroat` and `BlackBounce` keep `grkit-metric`'s rules and give enclosures in balls. `Kruskal` does not: its radius is the root of an equation, found in `f64`.
+`CompactThroat` and `BlackBounce` keep `grkit-metric`'s rules and give enclosures in balls. `Kruskal` returns NaN there: its radius is the root of an equation, found in `f64` with no error bound.
 Its derivatives are exact to third order, which is what curvature needs. The integrals of `wormhole` take a path of points: put one at every edge of the matter.

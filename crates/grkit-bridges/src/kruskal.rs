@@ -86,21 +86,32 @@ pub fn areal_ratio(s: f64) -> f64 {
 }
 
 /// [`areal_ratio`] over any [`Real`], with e^{−y}: exact derivatives up to third order, from Newton's steps taken in
-/// `T` about the `f64` root (each step doubles the number of right orders, as (y − 1)e^y has derivative y e^y).
-/// The value itself is `f64`-accurate in every type: a wide type gains nothing and a ball encloses nothing.
+/// `T` about the `f64` root y₀ (each step doubles the number of right orders).
+///
+/// The equation is taken about the root, with y = y₀ + d, s = s₀ + δ and (y₀ − 1) e^{y₀} = s₀, so that y₀ − 1 cancels
+/// on paper: y₀ d + (1 − y₀)(e^{−d} − 1 + d) = δ e^{−y}. Near r = 0 both y − 1 and s e^{−y} are close to −1 and their
+/// difference is of order y², so subtracting them would spoil the root by about 1e−16/y.
+///
+/// The value itself is `f64`-accurate in every type, so a wide type gains nothing. The root and its exponential come
+/// from `f64` with no error bound, so in a type that keeps one (a certified ball) the answer is NaN and not a false proof.
 fn ratio_and_exp<T: Real>(s: T) -> (T, T) {
-    let y0 = areal_ratio(s.val());
-    let (one, c) = (T::cst(1.0), T::cst(y0));
-    let e0 = T::cst(exp(-y0));
-    let exp_minus = |y: T| {
-        let d = c - y;
-        e0 * (one + d * (one + d * T::cst(0.5) * (one + d / T::cst(3.0))))
-    };
-    let mut y = c;
-    for _ in 0..2 {
-        y = y - (y - one - s * exp_minus(y)) / y;
+    let one = T::cst(1.0);
+    // Only a type with an error bound cannot tell that a rounded number is not less than itself.
+    let third = one / T::cst(3.0);
+    if third.at_least(third).is_none() {
+        return (T::cst(f64::NAN), T::cst(f64::NAN));
     }
-    (y, exp_minus(y))
+    let y0 = areal_ratio(s.val());
+    let (c, e0) = (T::cst(y0), T::cst(exp(-y0)));
+    let ds = s - T::cst(s.val());
+    // e^{−d} − 1 + d, to the third order that the derivatives need
+    let bend = |d: T| d * d * T::cst(0.5) * (one - d / T::cst(3.0));
+    let mut d = T::cst(0.0);
+    for _ in 0..2 {
+        let b = bend(d);
+        d = d - (c * d + (one - c) * b - ds * e0 * (one - d + b)) / (c + d);
+    }
+    (c + d, e0 * (one - d + bend(d)))
 }
 
 impl Kruskal {
