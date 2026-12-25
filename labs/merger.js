@@ -378,12 +378,14 @@ function draw(c, state) {
   const eye = eyeOf(params, frame.t);
   const fine = STEPS[params.steps];
   const by = ["auto", "webgl"].includes(params.detail);
-  const best = params.detail === "auto" && !state.still && hasCard() ? gpu(state.again) : null;
-  const card = by ? windowOn(state, sky, { binary, fine, ...eye }, best) : null;
+  const scene = { binary, fine, ...eye };
+  const best = params.detail === "auto" && !state.still && hasCard() ? gpu(keep, state.again) : null;
+  const own = best ? windowOn(state, sky, scene, best) : null; // null until the first has come
+  const card = by ? own ?? windowOn(state, sky, scene) : null;
   c.fillStyle = "#000000";
   c.fillRect(sky.x, sky.y, sky.w, sky.h);
-  if (card && best) {
-    c.drawImage(card, 0, 0, card.width, card.height, sky.x, sky.y, sky.w, sky.h);
+  if (own) {
+    c.drawImage(own, sky.x, sky.y, sky.w, sky.h);
   } else if (card) {
     const [kx, ky] = [card.width / w, card.height / h];
     c.drawImage(card, sky.x * kx, sky.y * ky, sky.w * kx, sky.h * ky, sky.x, sky.y, sky.w, sky.h);
@@ -399,7 +401,7 @@ function draw(c, state) {
     pixels(c, { width: it.w, height: it.h, at: [sky.x + (sky.w - pw) / 2, sky.y + (sky.h - ph) / 2, pw, ph], keep: (keep.sky ??= {}), fill: (data) => data.set(it.pixels) });
     c.restore();
   }
-  words(c, sky, frame, params, small, !note, card && { name: best ? "WebGPU" : "WebGL 2", rays: best ? best.rays : (card.width * card.height * sky.w * sky.h) / (w * h) });
+  words(c, sky, frame, params, small, !note, card && { name: own ? "WebGPU" : "WebGL 2", rays: own ? best.rays : (card.width * card.height * sky.w * sky.h) / (w * h) });
   if (note) {
     c.font = LIMITS_FONT;
     c.fillStyle = theme.soft;

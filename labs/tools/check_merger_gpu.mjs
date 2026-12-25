@@ -21,7 +21,7 @@ const device = await adapter.requestDevice();
 const trouble = [];
 device.addEventListener("uncapturederror", (e) => trouble.push(e.error.message));
 console.error("on", adapter.info.description);
-const tracer = await Tracer.make(device, "rgba8unorm");
+const tracer = await Tracer.make(device);
 const all = stock();
 tracer.stars(all);
 
@@ -52,21 +52,6 @@ async function rays(scene, w, h, how) {
   const own = how.every ? w * h : new Uint32Array(await read("left", 4))[0] + (Math.floor((w - 1) / 4) + 4) * (Math.floor((h - 1) / 4) + 4);
   return { light, share: own / (w * h) };
 }
-/** The picture of the rays that were followed last. */
-async function painted(w, h) {
-  const target = device.createTexture({ size: [w, h], format: "rgba8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
-  const row = Math.ceil((4 * w) / 256) * 256;
-  const to = device.createBuffer({ size: row * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-  const encoder = device.createCommandEncoder();
-  tracer.paint(encoder, target.createView(), w, h);
-  encoder.copyTextureToBuffer({ texture: target }, { buffer: to, bytesPerRow: row }, [w, h]);
-  device.queue.submit([encoder.finish()]);
-  await to.mapAsync(GPUMapMode.READ);
-  const got = new Uint8Array(to.getMappedRange().slice(0));
-  const pixels = new Uint8Array(4 * w * h);
-  for (let j = 0; j < h; j++) pixels.set(got.subarray(row * j, row * j + 4 * w), 4 * w * j);
-  return pixels;
-}
 const angle = (a, b) => 2 * Math.asin(Math.min(Math.hypot(...a.map((v, k) => v - b[k])) / 2, 1));
 const at = (list, s) => (list.length ? list.sort((a, b) => a - b)[Math.min(Math.floor(s * list.length), list.length - 1)] : 0);
 
@@ -90,39 +75,53 @@ function against(own, light, by) {
 const shown = process.argv[2];
 if (shown) mkdirSync(shown, { recursive: true });
 const LIMITS = { long: [0.002, 2e-4, 2e-3], usual: [0.002, 1e-4, 6e-4], short: [0.002, 4e-5, 2e-4] };
+const COLOUR = { long: 30, usual: 12, short: 8 }; // of 255, for 99% of the pixels
 const worst = {};
 let bad = 0;
-console.log("mass ratio, spins      when         eye, view   steps   every pixel: other end, half, 99%      with the net: the same              rays a pixel");
+console.log("mass ratio, spins      when         eye, view   steps   every pixel: other end, half, 99%      with the net: the same              rays a pixel, colour");
 for (const [n, binary] of pairs.entries()) {
   for (const [k, [when, time]] of times.entries()) {
     const it = gr.merger(binary);
     const eye = eyes[(n + k) % eyes.length];
     const base = { binary, t: time ?? it.start, tilt: [1.2, 0.4, 1.5, 0.9, 1.35][k], turn: 0.7 * k + n, ...eye };
-    const own = gr.mergerRays(base, ...FEW, STEPS.usual / 3);
+    const own = Object.assign(gr.mergerRays(base, ...FEW, STEPS.usual / 3), { pixels: gr.mergerLook(base, ...FEW, STEPS.usual / 3) });
     for (const [name, fine] of k % 2 ? steps : [["usual", STEPS.usual]]) {
       const scene = { ...base, fine };
       const whole = against(own, (await rays(scene, ...FEW, { every: true })).light, 1);
       const [w, h] = FEW.map((v) => MANY * v);
       const { light, share } = await rays(scene, w, h, {});
       const net = against(own, light, MANY);
+      // the same once more in the way that the lab asks for it, painted, against GRKit's own colours
+      const picture = await tracer.picture(uniforms(scene, { w, h }, wayFor(binary)), w, h);
+      const paints = [];
+      for (let j = 0; j < FEW[1]; j++) {
+        for (let i = 0; i < FEW[0]; i++) {
+          const q = 4 * (j * FEW[0] + i);
+          const b = 4 * ((MANY * j + (MANY - 1) / 2) * w + MANY * i + (MANY - 1) / 2);
+          paints.push(Math.max(...[0, 1, 2].map((m) => Math.abs(own.pixels[q + m] - picture.pixels[b + m]))));
+        }
+      }
+      const paint = at(paints, 0.99);
+      if (paint > COLOUR[name] || Math.abs(picture.rays / (w * h) - share) > 1e-9) bad++;
       if (shown && name === "usual") {
-        writeFileSync(join(shown, `${n}-${k}.ppm`), Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from((await painted(w, h)).filter((_, i) => i % 4 < 3))]));
+        writeFileSync(join(shown, `${n}-${k}.ppm`), Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from(picture.pixels.filter((_, i) => i % 4 < 3))]));
       }
       const most = (worst[name] ??= { every: [0, 0, 0], net: [0, 0, 0], share: [] });
       most.share.push(share);
+      most.paint = Math.max(most.paint ?? 0, paint);
       for (const [what, row] of Object.entries({ every: whole, net })) {
         const three = [row.other, row.half, row.turn];
         most[what] = most[what].map((v, i) => Math.max(v, three[i]));
         if (three.some((v, i) => v > LIMITS[name][i])) bad++;
       }
       const say = (r) => `${(100 * r.other).toFixed(2)}%  ${r.half.toExponential(1)}  ${r.turn.toExponential(1)}`;
-      console.log(`${binary.ratio.toFixed(2).padEnd(6)}${binary.chi.map((v) => v.toFixed(2)).join(" ").padEnd(13)} ${when.padEnd(12)} ${String(eye.far).padEnd(4)} ${eye.half.toFixed(2)}   ${name.padEnd(6)}  ${say(whole).padEnd(36)}  ${say(net).padEnd(36)}  ${share.toFixed(2)}`);
+      console.log(`${binary.ratio.toFixed(2).padEnd(6)}${binary.chi.map((v) => v.toFixed(2)).join(" ").padEnd(13)} ${when.padEnd(12)} ${String(eye.far).padEnd(4)} ${eye.half.toFixed(2)}   ${name.padEnd(6)}  ${say(whole).padEnd(36)}  ${say(net).padEnd(36)}  ${share.toFixed(2)}  ${paint}`);
     }
   }
 }
-for (const [name, { every, net, share }] of Object.entries(worst)) {
+for (const [name, { every, net, share, paint }] of Object.entries(worst)) {
   const say = ([a, b, c]) => `${(100 * a).toFixed(2)}% on another end, ${b.toExponential(1)} rad for half of the pixels, ${c.toExponential(1)} rad for 99%`;
-  console.log(`worst with ${name} steps: ${say(every)}; with the net ${say(net)}, for ${Math.min(...share).toFixed(2)} to ${Math.max(...share).toFixed(2)} rays a pixel`);
+  console.log(`worst with ${name} steps: ${say(every)}; with the net ${say(net)}, for ${Math.min(...share).toFixed(2)} to ${Math.max(...share).toFixed(2)} rays a pixel, and ${paint} of 255 in colour for 99%`);
 }
 if (trouble.length) console.error(trouble.join("\n"));
 if (bad || trouble.length) {

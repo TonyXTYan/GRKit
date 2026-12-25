@@ -287,7 +287,7 @@ if (!only || only === "chromium") {
 // The merger's sky by WebGPU, on Chromium's own software renderer: it is really that which draws, it draws the same sky as WebGL 2, and other holes and
 // another place of the eye take hold while it plays.
 if (!only || only === "chromium") {
-  const browser = await playwright.chromium.launch({ channel: "chromium", args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--ignore-gpu-blocklist"] });
+  const browser = await playwright.chromium.launch({ args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader"] });
   console.log("with WebGPU");
   for (const [screen, options] of Object.entries(SCREENS)) {
     const context = await browser.newContext({ ...options, colorScheme: "dark" });
@@ -298,7 +298,7 @@ if (!only || only === "chromium") {
     const by = () => page.evaluate(async () => {
       const { name } = performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js"));
       const { gpu } = await import(name);
-      const card = gpu();
+      const card = gpu.why() ? null : gpu.last;
       return card ? { card: true, rays: card.rays, share: card.share } : { card: false, why: gpu.why() };
     });
     /** The pixels of the sky, without its words and what lies on it. */
@@ -312,7 +312,7 @@ if (!only || only === "chromium") {
       const pictures = [];
       for (const detail of ["auto", "webgl"]) {
         await page.goto(`${base}embed/merger/?time=465&play=off&detail=${detail}&near=50&wide=34`, { waitUntil: "load" });
-        for (let i = 0; detail === "auto" && i < 40 && !(await by()).card && !(await by()).why; i++) await page.waitForTimeout(500);
+        for (let i = 0; detail === "auto" && i < 60 && !(await by()).rays && !(await by()).why; i++) await page.waitForTimeout(500);
         await page.waitForTimeout(1000);
         if (detail === "auto") assert.ok((await by()).card, `WebGPU draws: ${(await by()).why}`);
         const took = await rests(page, 3000);
