@@ -8,6 +8,7 @@ It is a deck of one slide in [TeXCast](https://github.com/TonyXTYan/TeXCast), La
 - `apple.js` draws the picture for any time `t`, as SVG, with a small camera of its own for the surface. TeXCast plays it in the browser and films it, and sets a still for each step in the PDF, which makes the PDF the storyboard.
 - `letters.py` turns the formulas, the name and the address, set by LaTeX, into the outlines that `apple.js` draws. Run it after changing one.
 - `pace.mjs` makes the shorter cuts, of 30, 20 and 15 seconds: the same film, its beats played faster and its rests kept shorter.
+- `live.js` is the same picture to play with, on a canvas in the page (below).
 - `check.mjs` checks what the picture claims.
 
 The look, lines that draw themselves and one figure turning into the next, follows the animations that [Manim](https://github.com/ManimCommunity/manim) makes. The drawing is original.
@@ -17,6 +18,14 @@ The look, lines that draw themselves and one figure turning into the next, follo
 - **The fall** has one constant acceleration, so the outlines that the apple leaves at equal times are 1 : 3 : 5 : 7 apart, and the arrow g beside it stays the same. The bounces keep the same acceleration, and each leaves with 0.4 of the speed that it came with.
 - **The ants' paths are geodesics of the drawn apple**, a surface of revolution, integrated from its shape. The two set off side by side and parallel, each straight ahead, and the curvature alone closes the gap between them (the dashed line). `check.mjs` holds the paths to Clairaut's relation, and checks separately that they bend only along the surface's normal.
 - **One through, one round.** The ant outside follows a geodesic too, from where the two stood to the far mouth: 2.97 radii. The one in the tunnel goes 2.04. Both walk at one speed, so the first is out before the other is there and goes to meet it, and the place where they meet follows from the two lengths. The tunnel is also shorter than the shortest way round between its mouths, found by setting off in every direction, and as wide along its length as Ellis's wormhole, r² = b² + k²l².
+
+## To play with
+
+"Play with it" on the page swaps the film for the picture itself, at the moment where the film was. Drag the apple, or press the arrow keys, to turn it. The slider goes to any moment. A ring marks where each ant starts: drag one, or press the arrow keys with Shift, and both start from somewhere else, always side by side and parallel. The page then works out again their geodesics, where they meet, and with that the near mouth, the way round, the far mouth and the tunnel between them. The other ant always sets off for the far side at the same angle, and the far mouth is where its geodesic gets there.
+
+How far the rings go is set so that the tunnel stays clear of the stem and the ants of each other (`MAY` in `apple.js`). `check.mjs` checks the corners of that range as it does the film.
+
+`apple.js` still draws it, as SVG, and `live.js` puts that text on the canvas: 40 lines that know the few elements which `apple.js` writes. A browser would take too long to build so much SVG afresh for each frame. The time runs as in the cut of 20 seconds (`BEATS` in `apple.js`). TeXCast's own player can play a deck by itself, but doesn't yet start on its own, take each step's time and repeat, all three; when it does, it can take over `clock()` and the few lines of `frame()` that use it.
 
 ## The formulas
 

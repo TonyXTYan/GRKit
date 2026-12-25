@@ -10,6 +10,8 @@ import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
 import { demos } from "../all.js";
 
+const { abs } = Math;
+
 const [site, shots, only] = process.argv.slice(2);
 if (!shots) throw new Error("usage: node labs/tests/browser.mjs SITE SHOTS [chromium|webkit]");
 mkdirSync(shots, { recursive: true });
@@ -295,7 +297,7 @@ for (const [name, options] of [["webkit", {}], ["chromium", { channel: "chrome" 
     const page = await browser.newPage({ ...SCREENS.phone, reducedMotion });
     page.on("pageerror", (e) => trouble.push(e.message));
     const film = () => page.evaluate(() => { const f = document.querySelector("#intro video"); return { at: f.currentTime, long: f.duration, stopped: f.paused, below: document.querySelector("#labs").offsetTop }; });
-    const button = page.locator("#intro button"), says = (text) => page.waitForFunction((t) => document.querySelector("#intro button").textContent === t, text, { timeout: 20000 });
+    const button = page.locator("#intro .over button").first(), says = (text) => page.waitForFunction((t) => document.querySelector("#intro button").textContent === t, text, { timeout: 20000 });
     try {
       await page.goto(base, { waitUntil: "commit" });
       await button.waitFor();
@@ -324,6 +326,64 @@ for (const [name, options] of [["webkit", {}], ["chromium", { channel: "chrome" 
     } catch (e) {
       trouble.push(e.message);
       console.log(`  ✗ the intro, ${name}, ${reducedMotion}: ${e.message}`);
+    }
+    await page.close();
+  }
+  await browser.close();
+}
+// The same intro to play with (site/intro/live.js), in the engines of Safari and of Chrome: a press puts it where the film was, the apple turns by hand, a ring moves
+// where both ants start, and every moment of it can be drawn.
+for (const name of ["webkit", "chromium"]) {
+  if (only && only !== name) continue;
+  const browser = await playwright[name].launch();
+  for (const screen of ["desktop", "phone"]) {
+    const page = await browser.newPage({ ...SCREENS[screen], reducedMotion: "reduce" });
+    page.on("pageerror", (e) => trouble.push(e.message));
+    try {
+      await page.goto(base, { waitUntil: "domcontentloaded" });
+      await page.locator("#intro button", { hasText: "Play with it" }).click();
+      const canvas = page.locator("#intro canvas"), slider = page.locator("#intro input"), row = page.locator("#intro .row button");
+      await canvas.waitFor();
+      assert.ok(!(await page.locator("#intro video").isVisible()), "the film makes room");
+      const picture = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector("#intro canvas").toDataURL())))));
+      const to = async (film) => { await slider.evaluate((it, v) => { it.value = v; it.dispatchEvent(new Event("input")); }, film); return picture(); };
+      const box = await canvas.boundingBox(), long = +(await slider.getAttribute("max"));
+      assert.ok(abs(long - 20.1) < 0.2 && abs(box.width / box.height - 16 / 9) < 0.02, `${long} s, ${JSON.stringify(box)}`);
+      const by = async (from, move) => {
+        const at = ([x, y]) => [box.x + (x / 160) * box.width, box.y + (y / 90) * box.height];
+        await page.mouse.move(...at(from)); await page.mouse.down();
+        for (let i = 1; i <= 6; i++) await page.mouse.move(...at(from.map((v, k) => v + (move[k] * i) / 6)));
+        await page.mouse.up();
+        return picture();
+      };
+      const film = await page.evaluate(async () => { const { clock } = await import("./intro/live.js"); return clock(GRKitApple.BEATS.map((b) => [b[0], b[2]])).film(18.4); });
+      const met = await to(film);
+      await canvas.screenshot({ path: join(shots, `live-met-${screen}-${name}.png`) });
+      const turned = await by([80, 75], [14, -4]);
+      const yaw = await page.evaluate(() => GRKitApple.hand.yaw);
+      assert.ok(turned !== met && abs(yaw - 14 / 30) < 0.05, `it turns with the hand: ${yaw}`);
+      await row.last().click();
+      assert.deepEqual(await page.evaluate(() => [GRKitApple.hand.yaw, GRKitApple.hand.tilt]), [0, 0], "Put it back does");
+      const ring = await page.evaluate(() => { const a = GRKitApple, [th, ph] = a.stand(); return a.view(18.4).put(a.point(th, ph)).slice(0, 2); });
+      const moved = await by(ring, [7, -3]);
+      assert.ok(moved !== met && (await page.evaluate(() => GRKitApple.hand.yaw)) === 0, "a ring moves the ants and not the apple");
+      await canvas.screenshot({ path: join(shots, `live-moved-${screen}-${name}.png`) });
+      const all = new Set(); for (let t = 0; t <= long; t += 0.5) all.add(await to(t));
+      assert.ok(all.size > 30, `every moment has its own picture: ${all.size}`);
+      const ends = await page.evaluate(async (long) => { const { clock } = await import("./intro/live.js"), { story } = clock(GRKitApple.BEATS.map((b) => [b[0], b[2]])); return [story(0), story(long), story(long + 1), GRKitApple.T.end]; }, long);
+      assert.deepEqual(ends, [0, ends[3], ends[3], ends[3]], "the slider's ends are the story's");
+      await to(film + 6);
+      await canvas.screenshot({ path: join(shots, `live-later-${screen}-${name}.png`) });
+      await row.first().click();
+      const frames = await page.evaluate(() => new Promise((done) => { let n = 0; const from = performance.now(), next = () => (n++, performance.now() - from < 2000 ? requestAnimationFrame(next) : done(n / 2)); requestAnimationFrame(next); }));
+      const gone = +(await slider.inputValue()) - film - 6;
+      assert.ok(gone > 1.2 && gone < 3.5, `it plays on at its pace: ${gone} s in 2`);
+      await page.screenshot({ path: join(shots, `live-page-${screen}-${name}.png`) });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no wider than its screen");
+      console.log(`  ✓ the intro to play with, ${name}, ${screen}: ${frames.toFixed(0)} frames a second on this machine`);
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ the intro to play with, ${name}, ${screen}: ${e.message}`);
     }
     await page.close();
   }

@@ -10,6 +10,7 @@ on:
       - 'Cargo.*'
       - 'srkit'
       - 'site/index.html'
+      - 'site/intro/*.js'
       - 'docs/labs.md'
       - assets-only.lock
       - tools/site_assets.py
@@ -22,6 +23,7 @@ on:
       - 'Cargo.*'
       - 'srkit'
       - 'site/index.html'
+      - 'site/intro/*.js'
       - 'docs/labs.md'
       - assets-only.lock
       - tools/site_assets.py
