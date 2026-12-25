@@ -172,12 +172,16 @@ Seen follow(vec3 d) {
       Seen other;
       float s = shipAt(t, x, n, size, hit);
       if (world(t, at, n, size, s >= 0. ? s : 1e9, other)) return other;
-      return s >= 0. ? hit : Seen(SKY, -n, 1. / size, -1e9);
+      if (s < 0.) hit = Seen(SKY, -n, 1. / size, -1e9); // WebGL has no ?: between structures
+      return hit;
     }
     if (t > stop) {
       Seen other;
       float s = shipAt(t, x, n, size, hit);
-      if (s >= 0. && t - s >= stop) return world(t, at, n, size, s, other) ? other : hit;
+      if (s >= 0. && t - s >= stop) {
+        if (world(t, at, n, size, s, other)) hit = other;
+        return hit;
+      }
       float span = t - stop;
       vec3 y = x - n * span;
       if (dot(y, y) < outer * outer) {
