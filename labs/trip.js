@@ -72,14 +72,14 @@ function caption(view, { t, seen, stop, speed }) {
   }
   if (view === "destination") {
     if (!ship) return "the ship is not in sight";
-    if (ship.last < 0) return "the ship is seen waiting at the origin";
-    if (ship.first < 0 && ship.last > 0) return "the ship is here, and still seen waiting there";
+    if (ship.last < 0) return "seen waiting at the origin";
+    if (ship.first < 0 && ship.last > 0) return "here, and still seen waiting";
     return ship.left > stop ? "the ship is here" : `the ship's clock is seen at ${one(ship.left)}`;
   }
   const [it, name] = view === "ahead" ? [destination, "the destination"] : [origin, "the origin"];
   if (t <= 0) return "waiting to go";
   if (it && it.g > 0.15) return `${name}'s clock is seen at ${one(it.left)}`;
-  return t < stop ? (view === "ahead" ? "under way" : speed > 1 ? "straight behind, no light catches up" : "under way") : view === "astern" ? "dark where the bubble ran over the light" : "nothing ahead now but the sky";
+  return t < stop ? (view === "ahead" ? "under way" : speed > 1 ? "no light from straight behind" : "under way") : view === "astern" ? "dark where the bubble went" : "nothing ahead now but the sky";
 }
 function story({ t, seen, stop }, p) {
   const fast = p.v > 1;
