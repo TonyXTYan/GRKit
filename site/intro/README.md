@@ -1,6 +1,6 @@
 # The intro
 
-Forty seconds, with a rest after each beat to read it. Thin lines on a dark ground draw a head and an apple; the apple falls and lies still; we go in on it, and its outline sweeps round into a surface; two ants walk on it and meet. A hole opens. One ant takes the tunnel and the other walks round, and they meet again on the other side. A formula writes itself over each part, or beside it, and fades: g beside the fall, the geodesic equation with the ants, the wormhole's metric with the tunnel. The name and the address come last. The last picture is the first, so it can play round and round, and rest there.
+Forty seconds, with a rest after each beat to read it, and shorter cuts of the same film. The page plays the one of 20 seconds. Thin lines on a dark ground draw a head and an apple; the apple falls and lies still; we go in on it, and its outline sweeps round into a surface; two ants walk on it and meet. A hole opens. One ant takes the tunnel and the other walks round, and they meet again on the other side. A formula writes itself over each part, or beside it, and fades: g beside the fall, the geodesic equation with the ants, the wormhole's metric with the tunnel. The name and the address come last. The last picture is the first, so it can play round and round, and rest there.
 
 It is a deck of one slide in [TeXCast](https://github.com/TonyXTYan/TeXCast), LaTeX with animations:
 
@@ -31,4 +31,4 @@ The tunnel is a picture of a slice of that metric, at one time and through the m
 
 This writes `intro.mp4`, its poster `intro.jpg`, the shorter cuts (`intro-30.mp4`, `intro-20.mp4`, `intro-15.mp4`), the storyboard `intro.pdf`, and `intro.html`, which plays by itself in a browser (press the right arrow for each beat). It fetches TeXCast at a fixed commit. It needs LuaLaTeX with Beamer, latexmk, Poppler, librsvg, pypdf, Node.js, ffmpeg and Chrome; `.github/workflows/intro.yml` has the packages for Ubuntu, and builds the film on GitHub whenever this folder changes (artifact "intro").
 
-The page plays the copy on the branch `assets-only`: put a new film there and move the lock, as [`../README.md`](../README.md) says.
+The page plays the copy of `intro-20.mp4` on the branch `assets-only`, as `media/intro.mp4` (the other cuts and the earlier versions are there too, in `intro-cuts/`): put a new film there and move the lock, as [`../README.md`](../README.md) says.
