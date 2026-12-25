@@ -157,7 +157,8 @@ their fall: the moment stays as far from the peak as it was. The space round two
 single precision, with fewer pixels while it moves where the card is slow, as for the trip.
 
 - **By WebGPU** (`labs/parts/merger-gpu.js`) where the browser has it. While the picture moves a net of rays 4 pixels apart is followed first. Where four neighbours in a row or column of the net miss a parabola by less than 0.001 rad, and none of the sixteen round a cell ended in a hole, the pixels of the cell are read off
-  by a cubic. Every other pixel, that is those round the holes, gets a ray of its own. That comes to a quarter or a third of a ray a pixel. Once nothing moves every pixel gets its own.
+  by a cubic. Every other pixel, that is those round the holes, gets a ray of its own. That comes to a quarter or a third of a ray a pixel. Once nothing moves every pixel gets its own. The pixels come back to the page as numbers,
+  one picture later, because a canvas of WebGPU's own shows nothing in a browser without a graphics card, and then nobody could test it.
 - **By WebGL 2** otherwise (`labs/parts/merger-view.js`), a ray for each pixel. A browser that has WebGPU and fails at it goes on with this one.
 
 Where there is no WebGL 2 GRKit follows the same rays in double precision in a worker, coarsely while it plays and finer by steps once it stands still. The light that arrives at a moment passed the holes
@@ -215,7 +216,7 @@ The first two are the shipped runs, compared over a longer stretch by `tests/phe
 | 20%, the usual | 3.3e-5 | 3.0e-4 | 3.0e-4 | none |
 | 10% | 1.6e-5 | 7.6e-5 | 7.0e-5 | none |
 
-The 30% and 10% were tried at two of the five times. The rest of 1%, close to a disc's edge where neighbouring rays part, is not bounded by this. Both are Mesa's software renderer, and that a real card does as well is inferred. How many pictures a second a real card makes has not been measured.
+The 30% and 10% were tried at two of the five times. In colour 99% of the pixels are within 6 of 255. `labs/tests/browser.mjs` has Chromium draw one still sky by WebGPU and by WebGL 2 on its software renderer and compares the two. The rest of 1%, close to a disc's edge where neighbouring rays part, is not bounded by this. Both are Mesa's software renderer, and that a real card does as well is inferred. How many pictures a second a real card makes has not been measured.
 
 **Limits.** The orbit is a circle and the spins stand upright on it, so nothing wobbles. The sliders stop at spins of 85% and at ten to one: the model is meant for up to 18, but its one pair of modes says less and less there. Because of that the power is too low by about a quarter at ten to one, while the mass that is sent out in all comes
 from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, GMω/c³ = 2/6^(3/2), to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and

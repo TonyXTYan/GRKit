@@ -9,6 +9,7 @@
 
 - The rays stay those of `coalescence.rs`, whose closed form for the gradient takes about a hundredth of the arithmetic of `grkit-render-gpu`'s kernel and knows any masses and spins. They are ported to WGSL (`labs/parts/merger-gpu.js`), and WebGL 2 stays as the fallback.
 - WebGPU's gain is that rays need not be one a pixel: a net of rays 4 pixels apart, a cubic between them where it is smooth, and a ray for each pixel elsewhere. A quarter to a third of a ray a pixel, with the errors of a ray for every pixel.
+- The pixels are read back as numbers and put on the page's own canvas. Chromium without a graphics card loses its device as soon as a WebGPU canvas is copied, so the shorter way could not have been tested in CI.
 - Other masses or spins no longer start the fall again. The time stays as far from the peak as it was.
 - The eye's distance (20 to 120 GM/c²), the width of its view, and whether it goes round with the holes are settings. An eye that goes round is another hovering eye at each moment, and the lab says so: at 40 GM/c² none could move that fast.
 - When a ray counts as captured now goes by its age less the eye's distance. By its age alone the last hole's disc grew with distance.
