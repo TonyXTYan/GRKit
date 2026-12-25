@@ -11,6 +11,7 @@ members = [
     "crates/grkit-methods",
     "crates/grkit-warp",
     "crates/grkit-exotic",
+    "crates/grkit-waves",
     "crates/grkit-web",
 ]
 # SRKit is its own workspace (the submodule); its crates inherit from its root, not from this one.

@@ -20,6 +20,7 @@ grkit-num.workspace = true
 grkit-prec = { path = "../grkit-prec" }
 grkit-schwarzschild.workspace = true
 grkit-warp = { path = "../grkit-warp" }
+grkit-waves = { path = "../grkit-waves" }
 libm.workspace = true
 srkit-core.workspace = true
 

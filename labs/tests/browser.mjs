@@ -138,6 +138,34 @@ const HANDS = {
     });
     assert.ok(dark > 0.02 && dark < 0.6 && light > 0.002, `black ${dark}, bright ${light}`);
   },
+  /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */
+  message: async (page, title) => {
+    const canvas = page.locator(".demo .stage canvas").first();
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
+    const at = (i) => [box.x + box.width * (0.2 + 0.1 * Math.sin(i / 4)), box.y + box.height * (0.25 + 0.08 * Math.sin(i / 2))];
+    await page.mouse.move(...at(0));
+    await page.mouse.down();
+    for (let i = 1; i <= 50; i++) {
+      await page.mouse.move(...at(i));
+      await page.waitForTimeout(16);
+    }
+    await page.screenshot({ path: join(shots, `${title}-drawing.png`) });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    assert.equal(await page.getByLabel("The source follows").inputValue(), "own");
+    await page.waitForTimeout(5500);
+    await page.screenshot({ path: join(shots, `${title}-passing.png`) });
+    await page.waitForFunction(() => /Where it came from\s+(within|cannot)/.test(document.querySelector(".demo").innerText), null, { timeout: 20000 });
+    const own = await row(page, "Livingston");
+    await page.screenshot({ path: join(shots, `${title}-found.png`) });
+    await drag(page, [0.7, 0.2], [0.85, 0.25]);
+    assert.equal(await row(page, "Livingston"), own, "the Earth turned, and the same wave");
+    await page.getByRole("button", { name: "GW170814" }).click();
+    await page.waitForTimeout(800);
+    assert.match(await row(page, "Virgo"), /a hint, 4\.\d times the noise, 1[34]\.\d ms later/);
+    console.log(`    message: the drawing at Livingston: ${own}`);
+  },
   /** Plays a few throws as a careful person would: aims a little closer than the brink, and splits half a second after it begins to pay. */
   generator: async (page, title) => {
     const canvas = page.locator(".demo .stage canvas").first();

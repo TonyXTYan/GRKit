@@ -129,6 +129,7 @@ dependencies = [
  "grkit-render",
  "grkit-schwarzschild",
  "grkit-warp",
+ "grkit-waves",
  "grkit-web",
  "srkit-core",
 ]
@@ -164,15 +165,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-waves"
+version = "0.1.0"
+dependencies = [
+ "libm",
+ "srkit-core",
+]
+
+[[package]]
 name = "grkit-web"
 version = "0.1.0"
 dependencies = [
  "grkit-exotic",
+ "grkit-methods",
  "grkit-metric",
  "grkit-num",
  "grkit-prec",
  "grkit-schwarzschild",
  "grkit-warp",
+ "grkit-waves",
  "libm",
  "srkit-core",
 ]
