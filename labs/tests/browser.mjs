@@ -140,7 +140,13 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       if (screen === "phone") {
         await visit(`embed/${lab}/?caption=on&theme=light`, `embed-${lab}`, async (page) => {
           await page.locator("canvas").first().waitFor();
-          await page.waitForTimeout(1200);
+          await page.waitForTimeout(2500);
+          // a lens has a dark sky on any paper; the others stay light round their pictures
+          const [r, g, b, a] = await page.evaluate(() => {
+            const it = document.querySelector("canvas");
+            return [...it.getContext("2d").getImageData(it.width - 3, it.height - 3, 1, 1).data];
+          });
+          assert.ok(lab === "lens" || a === 0 || r + g + b > 600, `the paper is ${[r, g, b, a]} on a light page`);
         });
       }
     }
