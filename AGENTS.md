@@ -19,6 +19,7 @@ The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch (not merged),
 - 24 Dec 2026: measured inputs and conventions, in `grkit-metric`: `measured.rs` (holes, points and orbits known to an error bar, correlations kept, on SRKit's `srkit-uncertain`) and `conventions.rs` (the three signs of Misner, Thorne and Wheeler). Unit systems are SRKit's `systems.rs`. A σ is not a bound: never convert an `Uncertain` into a `Ball` or back.
 - 25 Dec 2026: `grkit-bridges` (`docs/bridges.md`): maximal Schwarzschild and white-hole outflow, the charged bounce and the blueshift at r₋, throats and their matter. Keep the labels: an exact solution can still be an idealisation, and no text may suggest that a real black hole leads anywhere.
 - 25 Dec 2026: `grkit-warp`, warp bubbles as a toy geometry (`docs/warp.md`). Always say that the metric is prescribed and the matter solved for; never present it as propulsion.
+- 25 Dec 2026: `grkit-exotic` (`docs/exotic-views.md`), pictures of both. A picture of a white hole must say what is assumed to come out of it. `tools/exotic/media.py` makes them all; full sizes and clips stay out of git.
 
 Build something new only when Tony asks for it.
 

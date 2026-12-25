@@ -11,3 +11,6 @@ ELL-7	run	*	methods.wl, 23 Dec 2026, on Wolfram Cloud
 ELL-8	run	*	methods.wl, 23 Dec 2026, on Wolfram Cloud: the mean and the sum, not the bounds
 KER-10	run	grkit-render/kerr/ray.rs:radius	methods.wl, 23 Dec 2026, on Wolfram Cloud: the case with no real root
 LEN-10	run	grkit-schwarzschild/lib.rs:image	methods.wl, 23 Dec 2026, on Wolfram Cloud: one image of order 4
+EXO-1	run	grkit-exotic/hole.rs:launch	exotic.wl, 25 Dec 2026, on Wolfram Cloud: the path from the geodesic equation, not the photon sphere or the chart
+EXO-2	run	grkit-exotic/hole.rs:quartic_integral	exotic.wl, 25 Dec 2026, on Wolfram Cloud: random quartics
+EXO-3	run	grkit-exotic/hole.rs:dust_shift grkit-exotic/outburst.rs:surface	exotic.wl, 25 Dec 2026, on Wolfram Cloud

@@ -4,6 +4,7 @@
 
 mod algorithms;
 mod bridges;
+mod exotic;
 mod warp;
 
 use grkit_match as gm;
@@ -350,6 +351,8 @@ fn call(name: &str, w: &[&str]) -> Out {
                 }
             }
         }
+        // grkit-exotic
+        n if n.starts_with("exotic.") => f(&exotic::call(&n[7..], &a)),
         // grkit-warp
         n if n.starts_with("warp.") => f(&warp::call(&n[5..], &a)),
         // grkit-metric
