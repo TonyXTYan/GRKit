@@ -14,6 +14,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 grkit-exotic = { path = "../grkit-exotic" }
+grkit-methods = { path = "../grkit-methods" }
 grkit-metric.workspace = true
 grkit-num.workspace = true
 grkit-prec = { path = "../grkit-prec" }

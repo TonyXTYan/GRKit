@@ -4,7 +4,8 @@ import { STORY, choice, define, range } from "./kit/define.js";
 import { SANS, disc, pixels, polyline } from "./kit/draw.js";
 import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
-import { hasCard, windowsOn } from "./parts/trip-view.js";
+import { hasCard } from "./parts/card.js";
+import { windowsOn } from "./parts/trip-view.js";
 
 await gr.load();
 

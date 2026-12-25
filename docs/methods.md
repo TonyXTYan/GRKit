@@ -33,6 +33,8 @@ What is registered now:
 | `sr-patch` | approximate | closed form | non-rotating, b ≥ 141 M |
 | `thin-lens-ring` | approximate | closed form, √(4M/ρ_o) | ρ_o ≥ 5422 M |
 | `superposed-kerr-schild` | approximate | integration | separation ≥ 10 M_total |
+| `imr-phenom-d` | approximate | closed form in frequency, Fourier transform to time | mass ratio ≤ 18, \|χ\| ≤ 0.85, aligned spins, circular; (2, ±2) only |
+| `coalescence` | approximate | integration | as `imr-phenom-d`; its metric a fair approximation at d ≥ 10 M and exact from 30 M after the peak |
 | `sxs` | data | table | the run's own span; SXS:BBH:0180, SXS:BBH:0305 |
 | `kerr-camera`, `schwarzschild-isotropic-fermat` | exact | renderer tags | as the renderers |
 
@@ -325,7 +327,53 @@ older than 300 M is taken as captured. The shadow's size is set by the photon or
 changes the picture only at the shadow's edge (inferred, not measured). Hole tracks are C² cubic splines so the step
 control does not stall at table knots.
 
-## 10. Next steps (not started)
+## 10. Approximate: the whole signal of a merger, IMRPhenomD (`phenom_d.rs`)
 
-- An EOB-style or phenomenological waveform for the inspiral, approximate, and higher-order spin terms in TaylorT4.
+`PhenomD::new(m₁/m₂, χ₁, χ₂)` is the model of Husa et al. 2016 (arXiv:1508.07250) and Khan et al. 2016 (arXiv:1508.07253) for the (2, ±2) modes of two holes on a
+circular orbit with aligned spins, in frequency. Each part is known in its own way:
+
+- **Up to Mf = 0.018**: post-Newtonian phase (TaylorF2 to 3.5PN) and amplitude, plus four terms of higher order in the phase and three in the amplitude, *fitted* to simulations.
+- **From there to half the ringdown frequency** in the phase, and to the peak in the amplitude: simple functions with *fitted* coefficients. No expansion holds there.
+- **Above**: a Lorentzian at the last hole's quasi-normal frequency and damping, with *fitted* widths.
+- **The last hole**: mass and spin from Husa et al.'s *fits*. Its quasi-normal mode is GRKit's own, exact for that mass and spin (section 7).
+
+The fitted coefficients are linear in η and quadratic in (χ − 1), 11 numbers each, copied from Khan et al.'s table V. `signal()` brings it to the time domain: a Fourier transform over at
+least 20 rounds, with a taper before the first of them, and from 40 M after the peak on the last hole's mode alone, because what is left of the transform there is below its own ripple. Time is 0 at the greatest \|h₂₂\|.
+
+**Tested** (`tests/phenom.rs`):
+
+- Against LALSimulation 7.0.1.1, the detectors' own software, which was run and not read (`oracle/phenom_d_reference.py`): 12 binaries, 34 frequencies each. Amplitude to 9.2e-4 of itself, phase to 0.068 rad after
+  the best line in frequency, which is a shift of time and phase. The phase is that far off because the paper prints six digits: changing the last of them at random moves it by up to 0.076 rad.
+- Against the two shipped runs, from 1400 M before the peak to 40 M after it: mismatch 1.6e-4 (0180) and 4.3e-5 (0305), phase to 0.06 and 0.02 rad, amplitude to 5%.
+- Against section 8's integration in time, which shares no code with it: 0.003 rad over 1000 M.
+
+**Against eleven more runs** (`tools/sxs/compare_phenom.py`, run by hand because it fetches 1 GB): the table is in [labs.md](labs.md). The worst mismatch is 3.2e-3. Some of these runs were used to make the model, so for those this is no independent test
+of it, only of this code.
+
+**Inferred, not tested:** that the model is as good between the runs. Left out: precessing spins, eccentric orbits, tides, and all other modes.
+
+## 11. Approximate: two holes into one (`coalescence.rs`)
+
+A picture that goes with such a signal. The orbit's angle is half the signal's phase. Its size is the post-Newtonian separation at the signal's frequency plus M, because a radius in Kerr–Schild coordinates is M more than in harmonic ones,
+and a logistic function of time takes it to nothing at the peak: that has two numbers, chosen to go through the horizons of the two shipped runs, and is no solution of anything. The metric is section 5's, η + Σ fᵢ lᵢ⊗lᵢ, and from 0 to 30 M after
+the peak both terms turn into the last hole's. Two terms at one place with one spin are one term of the summed mass, so from 30 M on the metric is Kerr's.
+
+**Light in half the variables.** Along a null ray p_t follows from the rest, so only x(t) and pᵢ(t) are left, with t the coordinate time:
+
+    dxⁱ/dt = uⁱ/uᵗ,   dpᵢ/dt = ∂ᵢS/uᵗ,   S = ½ Σ f_k (l_k·u)² at fixed u = g⁻¹p.
+
+Neither ∂_t g nor the holes' accelerations come in. For two terms g⁻¹ is closed (Woodbury), so `flow` needs no derivative of the ten components.
+
+**Tested** (`tests/coalescence.rs`):
+
+- `flow` against the geodesic equation with all derivatives of the metric by dual numbers: 1.5e-15.
+- Whole rays against the general adaptive integrator, ten scenes: half of them to 5e-5 rad, 95% to 6e-4, the worst 0.13 rad beside a shadow's edge, and none ends elsewhere.
+- From 30 M after the peak on, the components are Kerr's to 1e-10.
+- The separation against the horizons of the two runs: within 0.44 M (0180) and 0.55 M (0305), from 800 M before the peak on. Simulation coordinates are a choice too, so this is a likeness and not an error.
+
+**Not a solution** from about 10 M apart to 30 M after the peak: at 10 M the residual is already 13% of the curvature (section 5). What the picture shows there is an illustration.
+
+## 12. Next steps (not started)
+
+- Higher-order spin terms in TaylorT4, and modes beyond (2, ±2) in the signal of section 10.
 - A measured error for the merger band: compare the superposed metric's vacuum residual along the rendered rays.

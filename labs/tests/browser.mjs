@@ -111,6 +111,33 @@ const HANDS = {
     assert.ok(Math.abs(parseFloat(stay) - parseFloat(now.match(/t ([\d.]+)$/)[1])) < 0.11, `${stay} and ${now}`);
     await page.waitForTimeout(1500);
   },
+  async merger(page) {
+    await page.getByRole("button", { name: "Beside a simulation" }).click();
+    await page.waitForTimeout(1200);
+    assert.match(await row(page, "Against the simulation"), /SXS:BBH:0305: 99\.99\d% alike/);
+    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    if (await pause.count()) await pause.first().click();
+    // along the wave to shortly before the peak, then round the holes
+    await drag(page, [0.4, 0.8], [0.9, 0.8]);
+    const now = await row(page, "Now");
+    assert.match(now, /(inspiral|merger), [\d.]+ ms before the peak/);
+    const strain = await row(page, "It stretches");
+    await drag(page, [0.3, 0.3], [0.4, 0.45]);
+    assert.equal(await row(page, "Now"), now, "another side, and the same moment");
+    assert.notEqual(await row(page, "It stretches"), strain);
+    const took = await rests(page);
+    console.log(`    merger: ${now}; its sky was finished ${took.toFixed(1)} s after the last move`);
+    // two black discs, and stars round them
+    const [dark, light] = await page.evaluate(() => {
+      const it = document.querySelector("canvas");
+      const [w, h] = [Math.floor(it.width * 0.55), Math.floor(it.height * 0.4)];
+      const { data } = it.getContext("2d").getImageData(Math.floor(it.width * 0.05), Math.floor(it.height * 0.1), w, h);
+      let [dark, light] = [0, 0];
+      for (let i = 0; i < data.length; i += 4) (data[i] + data[i + 1] + data[i + 2] < 6 ? dark++ : data[i + 1] > 60 && light++);
+      return [dark, light].map((v) => v / (w * h));
+    });
+    assert.ok(dark > 0.02 && dark < 0.6 && light > 0.002, `black ${dark}, bright ${light}`);
+  },
   /** Plays a few throws as a careful person would: aims a little closer than the brink, and splits half a second after it begins to pay. */
   generator: async (page, title) => {
     const canvas = page.locator(".demo .stage canvas").first();
@@ -178,7 +205,12 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       const cards = page.locator("#labs ul.labs li");
       assert.equal(await cards.count(), demos.length);
       await page.locator("#labs").scrollIntoViewIfNeeded();
-      await page.waitForTimeout(1500);
+      // the pictures load as they come near the screen, and on a phone the last card is several screens down
+      for (const card of await cards.all()) {
+        await card.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(400);
+      }
+      await page.waitForTimeout(800);
       assert.ok(await page.evaluate(() => [...document.querySelectorAll("#labs img")].every((i) => i.complete && i.naturalWidth > 0)), "every card has its picture");
       await page.locator("#labs").screenshot({ path: join(shots, `front-labs-${screen}-${name}.png`) });
     });
@@ -226,25 +258,29 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
   }
   await browser.close();
 }
-// The trip where there is no WebGL at all: GRKit draws every window itself, coarsely while it plays and finer by steps once it is paused.
+// Where there is no WebGL at all GRKit draws every window itself, coarsely while it plays and finer by steps once it is paused.
 if (!only || only === "chromium") {
   const browser = await playwright.chromium.launch({ args: ["--disable-3d-apis"] });
-  const page = await browser.newPage({ ...SCREENS.desktop, colorScheme: "dark" });
-  page.on("pageerror", (e) => trouble.push(e.message));
-  try {
-    await page.goto(`${base}lab/trip/`, { waitUntil: "load" });
-    await page.waitForTimeout(6000);
-    assert.equal(await page.evaluate(() => document.createElement("canvas").getContext("webgl2")), null);
-    const moving = await steepest(page);
-    await page.getByRole("button", { name: "Pause", exact: true }).first().click();
-    const took = await rests(page, 4000);
-    const still = await steepest(page);
-    console.log(`without WebGL\n    trip: the steepest steps are ${moving} of 255 while it plays and ${still} once paused, which took ${took.toFixed(1)} s`);
-    await page.screenshot({ path: join(shots, "trip-without-webgl.png") });
-    assert.ok(still > 1.5 * moving, `a paused picture is finer: ${still} after ${moving}`);
-  } catch (e) {
-    trouble.push(e.message);
-    console.log(`  ✗ trip without WebGL: ${e.message}`);
+  console.log("without WebGL");
+  for (const lab of ["trip", "merger"]) {
+    const page = await browser.newPage({ ...SCREENS.desktop, colorScheme: "dark" });
+    page.on("pageerror", (e) => trouble.push(e.message));
+    try {
+      await page.goto(`${base}lab/${lab}/`, { waitUntil: "load" });
+      await page.waitForTimeout(6000);
+      assert.equal(await page.evaluate(() => document.createElement("canvas").getContext("webgl2")), null);
+      const moving = await steepest(page);
+      await page.getByRole("button", { name: "Pause", exact: true }).first().click();
+      const took = await rests(page, 4000);
+      const still = await steepest(page);
+      console.log(`    ${lab}: the steepest steps are ${moving} of 255 while it plays and ${still} once paused, which took ${took.toFixed(1)} s`);
+      await page.screenshot({ path: join(shots, `${lab}-without-webgl.png`) });
+      assert.ok(still > 1.5 * moving, `a paused picture is finer: ${still} after ${moving}`);
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ ${lab} without WebGL: ${e.message}`);
+    }
+    await page.close();
   }
   await browser.close();
 }
