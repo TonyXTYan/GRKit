@@ -248,7 +248,7 @@ function layout({ w, h, room }) {
   const small = w < 560;
   const height = Math.min(Math.max(0.27 * (h - room), 76), 176);
   const bottom = h - room - (room ? 30 : 22);
-  const box = { left: small ? 12 : 66, right: w - (small ? 12 : 18), top: bottom - height + 20, bottom };
+  const box = { left: small ? 12 : 72, right: w - (small ? 12 : 18), top: bottom - height + 20, bottom };
   const gap = small ? 4 : 8;
   const foot = box.top - (small ? 10 : 16);
   const tall = foot - gap;
@@ -474,7 +474,7 @@ function strain(c, box, frame, params, theme, small) {
     c.fillStyle = theme.soft;
     c.textAlign = "center";
     const wide = c.measureText(name).width;
-    const free = name === "ringdown" ? right + 16 - a : b - a; // the last one may stick out
+    const free = name === "ringdown" ? right + 12 - a : b - a; // the last one may stick out
     if (wide < free) c.fillText(name, Math.max((a + b) / 2, name === "ringdown" ? a + 4 + wide / 2 : 0), top - (small ? 0 : 3));
   };
   let plunge = wave.omega.findIndex((v) => v >= WAVE);

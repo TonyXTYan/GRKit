@@ -120,7 +120,7 @@ const HANDS = {
     // along the wave to shortly before the peak, then round the holes
     await drag(page, [0.4, 0.8], [0.9, 0.8]);
     const now = await row(page, "Now");
-    assert.match(now, /(inspiral|merger), \d+ ms before the peak/);
+    assert.match(now, /(inspiral|merger), [\d.]+ ms before the peak/);
     const strain = await row(page, "It stretches");
     await drag(page, [0.3, 0.3], [0.4, 0.45]);
     assert.equal(await row(page, "Now"), now, "another side, and the same moment");
