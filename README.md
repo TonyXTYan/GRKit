@@ -8,6 +8,8 @@ A source branch pins one commit of this one in its `assets-only.lock`. The Pages
 
 To add or replace a picture, commit it here under `media/`, then point `assets-only.lock` at the new commit in the same change that edits the page. `site/README.md` on the source branches has the steps.
 
+`screenshots/labs/` has pictures of the site's three labs as WebKit, the engine of Safari, drew them on Linux on 25 December 2026. They are for looking at, and the build copies only `media/`, so they are not on the site.
+
 Only add commits to this branch. Don't force-push or rewrite it: the commits that were pinned in the past have to stay reachable, or an old page can't be rebuilt.
 
 `warp-*` and `white-hole*` are made by `tools/exotic/media.py`, `kerr-*` by `site/render.sh`, `merger.*` by `site/render-merger.sh`. MIT licence, but for what the page credits to others: the sky in `camera-path.*` and the simulation data behind `merger.*`.
