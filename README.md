@@ -1,11 +1,13 @@
-# GRKit's media
+# assets-only
 
-Videos and large pictures, kept out of the history of the source branches. **Never merge this branch into another, or another into it**: it shares no history with them.
+Storage only: the pictures and clips of https://tonyxtyan.github.io/GRKit/, kept off the source branches so that they stay small. This branch has its own root and shares no history with them, so it can't be merged by accident. Every file sits at the path it is served at: `media/warp-trip.mp4` here is https://tonyxtyan.github.io/GRKit/media/warp-trip.mp4 on the site.
 
-- `site/` goes to `media/` on the [Pages site](https://tonyxtyan.github.io/GRKit/). `site/stage.sh` on the source branches fetches it when the site is built, at the commit named in their `site/assets.txt`.
-- To add or replace a file: commit it here, push, then put the new commit's hash in `site/assets.txt` on the source branch.
-- Only add commits. Rewriting this branch would break the builds that name an older one.
+Nothing here runs: it has no workflows, so a push to it starts no build and changes nothing on the live site.
 
-`warp-*` and `white-hole*` are made by `tools/exotic/media.py`. GRKit's code and these files are under the MIT licence.
+A source branch pins one commit of this one in its `assets-only.lock`. The Pages build checks out exactly that commit and copies its `media/` folder into the site, and fails if the page names a file under `media/` that isn't there. So the page and its pictures always change together.
 
-A plain clone fetches this branch too. To get only the code: `git clone --single-branch https://github.com/TonyXTYan/GRKit`.
+To add or replace a picture, commit it here under `media/`, then point `assets-only.lock` at the new commit in the same change that edits the page. `site/README.md` on the source branches has the steps.
+
+Only add commits to this branch. Don't force-push or rewrite it: the commits that were pinned in the past have to stay reachable, or an old page can't be rebuilt.
+
+`warp-*` and `white-hole*` are made by `tools/exotic/media.py`, `kerr-*` by `site/render.sh`, `merger.*` by `site/render-merger.sh`. MIT licence, but for what the page credits to others: the sky in `camera-path.*` and the simulation data behind `merger.*`.
