@@ -6,21 +6,19 @@ const server = createServer((q, a) => a.writeHead(200, { "content-type": "text/h
 await new Promise((d) => server.listen(0, "127.0.0.1", d));
 const url = `http://127.0.0.1:${server.address().port}/`;
 const sets = {
-  A: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--ignore-gpu-blocklist"],
-  B: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--enable-features=Vulkan"],
   C: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader"],
-  D: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   E: ["--enable-unsafe-webgpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface", "--ignore-gpu-blocklist"],
-  F: ["--enable-unsafe-webgpu", "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan", "--ignore-gpu-blocklist"],
+  G: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--disable-gpu-compositing"],
+  H: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader", "--in-process-gpu"],
 };
-for (const [name, args] of Object.entries(sets)) for (const channel of ["chromium", undefined]) {
+for (const [name, args] of Object.entries(sets)) for (const channel of ["shell", "headed"]) for (const way of ["canvas", "offscreen", "bitmap", "configure", "read"]) {
   try {
-    const b = await chromium.launch({ channel, args });
+    const b = await chromium.launch(channel === 'headed' ? { headless: false, args } : { args });
     const p = await b.newPage();
     const said = [];
     p.on("console", (m) => said.push(m.text()));
     await p.goto(url);
-    const r = await Promise.race([p.evaluate(async () => {
+    const r = await Promise.race([p.evaluate(async (way) => {
       const out = { gl: null };
       const g = document.createElement("canvas").getContext("webgl2");
       const e = g?.getExtension("WEBGL_debug_renderer_info");
@@ -37,21 +35,36 @@ for (const [name, args] of Object.entries(sets)) for (const channel of ["chromiu
       const pause = (ms) => new Promise((f) => setTimeout(f, ms));
       await pause(500);
       out.before = out.lost ?? "alive";
-      const c = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
-      const x = c.getContext("webgpu");
-      x.configure({ device: d, format: navigator.gpu.getPreferredCanvasFormat(), alphaMode: "opaque" });
-      const enc = d.createCommandEncoder();
-      const pass = enc.beginRenderPass({ colorAttachments: [{ view: x.getCurrentTexture().createView(), loadOp: "clear", clearValue: [1, 0.5, 0, 1], storeOp: "store" }] });
-      pass.end();
-      d.queue.submit([enc.finish()]);
       const t = Object.assign(document.createElement("canvas"), { width: 4, height: 4 }).getContext("2d", { willReadFrequently: true });
-      t.drawImage(c, 0, 0, 4, 4);
-      out.pixel = [...t.getImageData(1, 1, 1, 1).data].join();
+      const paint = (view) => {
+        const enc = d.createCommandEncoder();
+        enc.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", clearValue: [1, 0.5, 0, 1], storeOp: "store" }] }).end();
+        d.queue.submit([enc.finish()]);
+      };
+      if (way === "read") {
+        const tex = d.createTexture({ size: [64, 64], format: "rgba8unorm", usage: 16 | 1 });
+        paint(tex.createView());
+        const buf = d.createBuffer({ size: 256 * 64, usage: 8 | 1 });
+        const enc = d.createCommandEncoder();
+        enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: 256 }, [64, 64]);
+        d.queue.submit([enc.finish()]);
+        await buf.mapAsync(1);
+        out.pixel = [...new Uint8Array(buf.getMappedRange()).slice(0, 4)].join();
+      } else {
+        const c = way === "canvas" || way === "configure" ? Object.assign(document.createElement("canvas"), { width: 64, height: 64 }) : new OffscreenCanvas(64, 64);
+        const x = c.getContext("webgpu");
+        x.configure({ device: d, format: navigator.gpu.getPreferredCanvasFormat(), alphaMode: "opaque" });
+        if (way !== "configure") {
+          paint(x.getCurrentTexture().createView());
+          t.drawImage(way === "bitmap" ? c.transferToImageBitmap() : c, 0, 0, 4, 4);
+          out.pixel = [...t.getImageData(1, 1, 1, 1).data].join();
+        }
+      }
       await pause(800);
       return out;
-    }), new Promise((f) => setTimeout(() => f("hung"), 20000))]);
-    console.log("TRY", name, channel ?? "shell", JSON.stringify(r), JSON.stringify(said).slice(0, 500));
+    }, way), new Promise((f) => setTimeout(() => f("hung"), 20000))]);
+    console.log("TRY", name, channel, way, JSON.stringify(r), JSON.stringify(said).slice(0, 500));
     await b.close();
-  } catch (e) { console.log("TRY", name, channel ?? "shell", e.message.slice(0, 300)); }
+  } catch (e) { console.log("TRY", name, channel, way, e.message.slice(0, 300)); }
 }
 process.exit(0);

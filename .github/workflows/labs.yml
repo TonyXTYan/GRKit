@@ -35,4 +35,4 @@ jobs:
       - name: Try
         run: |
           sudo apt-get install -y -q libvulkan1 mesa-vulkan-drivers xvfb > /dev/null
-          PLAYWRIGHT_AT="$RUNNER_TEMP/pw" node try.mjs
+          PLAYWRIGHT_AT="$RUNNER_TEMP/pw" xvfb-run -a node try.mjs
