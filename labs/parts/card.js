@@ -260,7 +260,7 @@ export function drawn(kind, state, windows, what, other = null) {
     return undefined;
   }
   const scene = { windows, scene: what, w, h, ratio: Math.min(state.ratio, 2) };
-  const key = JSON.stringify(scene);
+  const key = `${other ? "other" : ""}${JSON.stringify(scene)}`;
   const same = keep.sheet?.key === key;
   if (same && (keep.sheet.done || performance.now() >= keep.sheet.from)) {
     const image = keep.sheet.done ? keep.sheet.canvas : card.finer(keep.sheet);

@@ -150,8 +150,17 @@ and the redshift from the distance (flat universe, Planck 2018).
 
 **Which side it is seen from matters.** The observer gets h₊ − ih× = Σ h₂ₘ ₋₂Y₂ₘ(ι, φ), so h₊ goes as (1 + cos²ι)/2 and h× as cos ι. From the side the wave is half as strong as from above and swings one way only. The lab draws the wave on the same scale from every side. The strain is what a detector gets that lies best for h₊.
 
-**Method.** The signal is worked out once for each choice of masses and spins, in about 40 ms. For the sky each pixel is a ray followed back in time past both holes, which move meanwhile, by steps of fourth order. The graphics card does that for each pixel of the screen in
-single precision (`labs/parts/merger-view.js`), with fewer pixels while it moves where the card is slow, as for the trip. Where there is no WebGL 2 GRKit follows the same rays in double precision in a worker, coarsely while it plays and finer by steps once it stands still. The light that arrives at a moment passed the holes
+**What is live, and what is not.** The lab says this beside its picture, where nobody has to open anything to see it. The bending of the light and the wave are worked out while one watches, for whatever masses, spins and place of the eye are set. The holes can be changed in the middle of
+their fall: the moment stays as far from the peak as it was. The space round two holes is approximate, their two fields added up, and that is worst near the merger. It is not numerical relativity: nothing here solves Einstein's equations.
+
+**Method.** The signal is worked out once for each choice of masses and spins, in about 40 ms. For the sky rays are followed back in time past both holes, which move meanwhile, by steps of fourth order, each a share of the way to the nearer hole: 20%, or 10% or 30% if one chooses. The graphics card does that in
+single precision, with fewer pixels while it moves where the card is slow, as for the trip.
+
+- **By WebGPU** (`labs/parts/merger-gpu.js`) where the browser has it. While the picture moves a net of rays 4 pixels apart is followed first. Where four neighbours in a row or column of the net miss a parabola by less than 0.001 rad, and none of the sixteen round a cell ended in a hole, the pixels of the cell are read off
+  by a cubic. Every other pixel, that is those round the holes, gets a ray of its own. That comes to a quarter or a third of a ray a pixel. Once nothing moves every pixel gets its own.
+- **By WebGL 2** otherwise (`labs/parts/merger-view.js`), a ray for each pixel. A browser that has WebGPU and fails at it goes on with this one.
+
+Where there is no WebGL 2 GRKit follows the same rays in double precision in a worker, coarsely while it plays and finer by steps once it stands still. The light that arrives at a moment passed the holes
 when they sent out the part of the wave that is marked then: it is reckoned from r = 3 GM/c², where light can go round.
 
 | Claim | Check |
@@ -166,6 +175,7 @@ when they sent out the part of the wave that is marked then: it is reckoned from
 | GW150914 (35.6 and 30.6 Suns at 440 Mpc) | the published last mass and spin, energy and greatest power, within their errors (`crates/grkit-web/tests/merger.rs`): 3.70e56 erg/s here, 3.6 (+0.4 −0.4) there |
 | GW151226, GW170729, GW190814 | the published last mass, within its error |
 | rays | the general integrator through the same metric (`tests/coalescence.rs`) |
+| the last hole's disc, seen from straight above at 20 to 120 GM/c² | the photon orbit without angular momentum, 0.06% (`tests/coalescence.rs`) |
 | redshift | astropy, and small steps written apart |
 
 **Against simulations.** Mismatch of the (2, 2) modes over the last eight rounds and 50 GM/c³ of ringdown, all frequencies counting the same (`tools/sxs/compare_phenom.py`, on the lab's own module):
@@ -188,16 +198,24 @@ when they sent out the part of the wave that is marked then: it is reckoned from
 
 The first two are the shipped runs, compared over a longer stretch by `tests/phenom.rs`. Some of these runs went into the making of the model, so for them this tests the code and not the model.
 
-**The shader's error.** `labs/tools/check_merger_shader.mjs` runs the lab's shader without a browser and compares 20 skies (four binaries, up to ten to one and spins of 0.85, at five times) with GRKit's rays in double precision and steps three times finer. In the worst of them:
+**The shaders' errors.** `labs/tools/check_merger_shader.mjs` runs the shader for WebGL 2 without a browser and compares 20 skies (four binaries, up to ten to one and spins of 0.85, at five times) with GRKit's rays in double precision and steps three times finer. In the worst of them:
 
 | | |
 |---|---|
-| pixels that are black in one and sky in the other | 0.02% |
+| pixels that are black in one and sky in the other | none of 6,144 |
 | direction, for half of the pixels | 3.2e-5 rad |
 | direction, for 99% of pixels | 2.6e-4 rad |
-| colour, for 99% of pixels | 5.5 of 255 |
+| colour, for 99% of pixels | 5.6 of 255 |
 
-As with the lens this is Mesa's software renderer, and that a real card does as well is inferred.
+`labs/tools/check_merger_gpu.mjs` does the same for WebGPU, on Dawn, which is what Chromium uses for it. It takes five other binaries (1:1 without spin, 1.16:1 with +0.3 and −0.4, 2:1 with +0.85 both, 5:1 with −0.6 and +0.7, 10:1 with +0.85 and −0.85), each at five times, from 20 to 120 GM/c² away and with views from 17° to 77° wide. Worst of the 25:
+
+| steps | half of the pixels | 99% of pixels, a ray for each | 99% of pixels, with the net | on another end |
+|---|---|---|---|---|
+| 30% of the way to the nearer hole | 9.2e-5 rad | 1.1e-3 rad | 1.1e-3 rad | none |
+| 20%, the usual | 3.3e-5 | 3.0e-4 | 3.0e-4 | none |
+| 10% | 1.6e-5 | 7.6e-5 | 7.0e-5 | none |
+
+The 30% and 10% were tried at two of the five times. The rest of 1%, close to a disc's edge where neighbouring rays part, is not bounded by this. Both are Mesa's software renderer, and that a real card does as well is inferred. How many pictures a second a real card makes has not been measured.
 
 **Limits.** The orbit is a circle and the spins stand upright on it, so nothing wobbles. The sliders stop at spins of 85% and at ten to one: the model is meant for up to 18, but its one pair of modes says less and less there. Because of that the power is too low by about a quarter at ten to one, while the mass that is sent out in all comes
 from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, GMω/c³ = 2/6^(3/2), to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
@@ -263,7 +281,7 @@ Each lab has a page without the site's header, made for a frame:
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees), `hole` ten, sgr or m87 |
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
 | `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
-| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `detail` as for the trip. Its `time` is in milliseconds on the Earth from the beginning |
+| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `near` 20 to 120 (how far the eye is, GM/c²), `wide` 8 to 100 (how wide its view is, degrees), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `ride` hover or round, `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `steps` long, usual or short, `detail` as for the trip, or `webgl` for the graphics card without WebGPU. Its `time` is in milliseconds on the Earth from the beginning |
 | `generator` | `help` full, light or none, `pace` calm, usual or quick |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
 
@@ -284,7 +302,8 @@ labs/tools/build_wasm.sh && node --test labs/tests/numbers.test.mjs labs/tests/s
 node labs/tools/from_qmkit.mjs --sums        # QMKit's files are as they were taken
 node labs/tools/check_shader.mjs             # the lens's table above; needs moderngl and numpy
 node labs/tools/check_trip_shader.mjs        # the trip's
-node labs/tools/check_merger_shader.mjs      # the merger's
+node labs/tools/check_merger_shader.mjs      # the merger's, for WebGL 2
+WEBGPU_AT=DIR node labs/tools/check_merger_gpu.mjs     # and for WebGPU; needs the npm package webgpu in DIR and a driver for Vulkan
 node labs/tests/browser.mjs SITE SHOTS       # real browsers; needs Playwright, which CI installs
 ```
 

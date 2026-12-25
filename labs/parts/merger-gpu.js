@@ -474,10 +474,11 @@ function fail(what) {
   card = null;
 }
 /**
- * The card for drawn() in card.js, null where there is no WebGPU, and undefined while the browser is still being asked. Whatever goes wrong later on, too,
- * it is null from then on, and WebGL 2 goes on.
+ * The card for drawn() in card.js. It is null where there is no WebGPU, and undefined while the browser is still being asked: until then, and from the moment
+ * on that anything goes wrong, WebGL 2 draws. `again` asks for the picture to be drawn once more, for one that stands still meanwhile.
  */
-export function gpu() {
+export function gpu(again) {
+  if (card === undefined && again) gpu.again = again;
   if (gpu.asked) return card;
   gpu.asked = true;
   if (typeof document === "undefined" || !globalThis.navigator?.gpu) return (card = null);
@@ -489,9 +490,11 @@ export function gpu() {
     device.lost.then((it) => fail(`the device was lost: ${it.message}`));
     device.addEventListener("uncapturederror", (e) => fail(e.error.message));
     const tracer = await Tracer.make(device, navigator.gpu.getPreferredCanvasFormat());
-    if (card === undefined) card = new Card(tracer, document.createElement("canvas"));
+    if (card !== undefined) return;
+    card = new Card(tracer, document.createElement("canvas"));
+    gpu.again?.();
   })().catch((e) => fail(e.message));
-  setTimeout(() => card === undefined && fail("it took too long"), 8000);
+  setTimeout(() => card === undefined && fail("it took too long"), 30000);
   return card;
 }
 /** Why there is none, for whoever looks into it. */
