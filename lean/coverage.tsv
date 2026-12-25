@@ -7,6 +7,12 @@ GRKit	grkit-arrival/interval.rs	up down new point pi mag contains is_positive hu
 GRKit	grkit-arrival/lib.rs	image arrival decide (three_m)	proved	arrival_sound turning_ray direct_ray bracket_spec ceilScaled_spec ray_unique three_mul_mem three_m	given IEEE 754
 GRKit	grkit-arrival/quad.rs	integrate	proved	integrate_mem cell_mem adapt_mem	given IEEE 754
 GRKit	grkit-arrival/taylor.rs	constant var scale shift sqrt	proved	Jet.constant Jet.var Jet.scale Jet.shift Jet.sqrt Jet.mul Jet.div taylor_mean	given IEEE 754
+GRKit	grkit-bridges/kruskal.rs	new*2	plumbing		
+GRKit	grkit-bridges/kruskal.rs	areal_ratio radius conformal_factor region from_static energy*2 radial_velocity bridge_radius at angle time_outside	open		derived in SymPy (oracle/cas, BRI-1, BRI-2)
+GRKit	grkit-bridges/model.rs	as_str	plumbing		
+GRKit	grkit-bridges/radial.rs	turning_radius proper_time bounce_period surface_gravity light_shift	open		derived in SymPy (oracle/cas, BRI-3)
+GRKit	grkit-bridges/wormhole.rs	new*2	plumbing		
+GRKit	grkit-bridges/wormhole.rs	energy horizon shape shape_function matter null_energy*2 tide cross_at_speed cross_freely light_angle ellis_through_angle	open		derived in SymPy (oracle/cas, BRI-4, BRI-5); quadrature error by its own estimate
 GRKit	grkit-match/lib.rs	new index	plumbing		
 GRKit	grkit-match/lib.rs	impact_parameter turning_radius sweep_from_turning sweep_between time_from_turning time_between deflection capture_impact_parameter born_bend	proved	patch_turning patch_sweep patch_time patch_deflection born_bend	SRKit's gravity patch, not GR; over the reals
 GRKit	grkit-match/lib.rs	sweep_from_turning_by_quadrature	proved	Gaps.sweep_quadrature Gaps.sweep_argument	the integral is the closed form; quadrature error by its own estimate
