@@ -103,6 +103,7 @@ dependencies = [
  "grkit-prec",
  "grkit-render",
  "grkit-schwarzschild",
+ "grkit-warp",
  "srkit-core",
 ]
 
@@ -123,6 +124,15 @@ dependencies = [
 name = "grkit-schwarzschild"
 version = "0.1.0"
 dependencies = [
+ "grkit-num",
+ "libm",
+]
+
+[[package]]
+name = "grkit-warp"
+version = "0.1.0"
+dependencies = [
+ "grkit-metric",
  "grkit-num",
  "libm",
 ]
