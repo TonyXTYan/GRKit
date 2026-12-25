@@ -14,6 +14,7 @@ const RAMP = 2; // how long the ship takes to reach its speed
 const SIZES = [[80, 45], [112, 63], [160, 90], [224, 126], [320, 180], [448, 252], [640, 360]];
 const USUAL = 3;
 const TOLD = 1;
+const LONGEST = 1500; // milliseconds that a finer picture may take once nothing moves
 const LEVELS = { coarse: 1, usual: USUAL, fine: 4, finest: 6 };
 const SHOWN = { all: gr.VIEWS, origin: ["origin"], destination: ["destination"], aboard: ["ahead", "astern"] };
 
@@ -26,6 +27,7 @@ class Trip {
   constructor(p) {
     this.p = p;
     this.level = USUAL;
+    this.again = 0; // how often it has been asked for the time where it is
     this.end = lasts(p);
     this.pace = this.end / 22;
     this.path = gr.trip(p.v, p.length, 0, this.end, 400);
@@ -33,31 +35,36 @@ class Trip {
   set(p, changed) {
     if (changed.some((k) => k === "v" || k === "length" || k === "flow")) return false;
     this.p = p;
+    this.again = 0;
     return true;
   }
   advance(by) {
     this.t = Math.min(this.t + by, this.end);
-    this.still = false;
+    this.again = 0;
   }
   seek(t) {
+    this.again = t === this.t ? this.again + 1 : 0;
     this.t = t;
-    this.still = true; // so a finer picture than while it plays may take its time
   }
   frame() {
-    const { p, path, t } = this;
+    const { p, path, t, again } = this;
     const auto = p.detail === "auto" && !hasCard();
-    const level = p.detail !== "auto" ? LEVELS[p.detail] : !auto ? TOLD : this.still ? Math.max(this.level + 1, USUAL) : this.level;
+    const top = SIZES.length - 1;
+    const level = p.detail !== "auto" ? LEVELS[p.detail] : !auto ? TOLD : again ? Math.min(Math.max(this.level + again, USUAL + again - 1), top) : this.level;
     const [w, h] = SIZES[level];
     const from = performance.now();
     const seen = {};
     for (const view of SHOWN[p.show]) seen[view] = gr.look({ v: p.v, length: p.length, natario: p.flow === "natario", view, t, w, h });
     const took = performance.now() - from;
     // as fine as this device can do thirty times a second or so
-    if (auto && !this.still) this.level = Math.min(Math.max(this.level + (took > 60 ? -1 : took < 16 ? 1 : 0), 0), SIZES.length - 2);
+    if (auto && !again) this.level = Math.min(Math.max(level + (took > 60 ? -1 : took < 16 ? 1 : 0), 0), top - 1);
+    // and finer by steps while it stands still, for as long as the next step will not take too long
+    const next = SIZES[Math.min(Math.max(this.level + again + 1, USUAL + again), top)];
+    const more = auto && level < top && (took * next[0] * next[1]) / (w * h) < LONGEST;
     const u = Math.min(Math.max((t - path.from) / (path.to - path.from), 0), 1) * (path.place.length - 1);
     const i = Math.min(Math.floor(u), path.place.length - 2);
     const now = (list) => list[i] + (list[i + 1] - list[i]) * (u - i);
-    return { t, seen, end: this.end, place: now(path.place), speed: now(path.speed), stop: path.stop, path };
+    return { t, seen, more, end: this.end, place: now(path.place), speed: now(path.speed), stop: path.stop, path };
   }
 }
 

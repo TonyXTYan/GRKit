@@ -41,7 +41,7 @@ observer hovering there measures, dragged round with the hole where it spins. Th
 | the dotted orbit of Newton's gravity, straight throws included | the cone's own equation; Newton's law in small steps, 0.01 GM/c² |
 
 **Limits.** The ship is a test body: it does not move the hole and radiates nothing. With spin the orbit is in the hole's equator. With spin the fall is followed to the inner horizon and
-no further, because no real hole is expected to look like the formulas there. A path is drawn for 24 rounds.
+no further, because no real hole is expected to look like the formulas there. A ship of energy below 1 is kept, and is followed out to r = 1000. One that turns back only beyond that is said to be kept, but its turn is not drawn. The radius is Boyer and Lindquist's r: with spin a circle at r is a little longer than 2πr. The colour is dτ/dt, not the shift of the ship's light, which depends on its motion and the way to the eye. A path is drawn for 24 rounds.
 
 ## A black hole lens
 
@@ -99,8 +99,8 @@ One trip by warp bubble from rest to rest, in four windows: from the origin, fro
   seen twice: here, and waiting at the origin. The ship is never seen to leave. The old image ends when the light arrives that the bubble had run over.
 - **From aboard**, ahead, the destination's clock runs at up to 1 + v. Astern, for v > 1, light from behind does not catch up, and the last of it fades to nothing.
 
-**Method.** Each pixel is a ray followed back through the bubble's wall, by the steps of `grkit-exotic`'s `voyage`. The graphics card does that for every pixel of the screen (`labs/parts/trip-view.js`), in single precision, with GRKit's sky, stars and colours in its textures. Where a card is slow it draws fewer pixels, and the clock is never slowed down for them. GRKit
-follows the same rays in double precision in a worker, for a small picture of each window: the clocks in the captions and in the panel come from that one. Without WebGL 2, or when the reader asks for it under Advanced, the lab shows GRKit's own pixels. There the views from aboard use a table of 721 crossings of the wall instead of one for each pixel (`Voyage::aboard`), and go back to a
+**Method.** Each pixel is a ray followed back through the bubble's wall, by the steps of `grkit-exotic`'s `voyage`. The graphics card does that for every pixel of the screen (`labs/parts/trip-view.js`), in single precision, with GRKit's sky, stars and colours in its textures. Where a card is slow it draws fewer pixels while the trip plays or is dragged, down to a sixteenth, and the clock is never slowed down for them. Once nothing has moved for 0.15 s it works out every pixel of the screen, strip by strip. GRKit
+follows the same rays in double precision in a worker, for a small picture of each window: the clocks in the captions and in the panel come from that one. Without WebGL 2, or when the reader asks for it under Advanced, the lab shows GRKit's own pixels. Without WebGL 2 these too are as many as the device manages while the trip plays, and get finer by steps once it stands still, as long as a step takes less than about 1.5 s. There the views from aboard use a table of 721 crossings of the wall instead of one for each pixel (`Voyage::aboard`), and go back to a
 real crossing where two rows of the table differ too much.
 
 **The shader's error.** `labs/tools/check_trip_shader.mjs` runs the lab's shader without a browser and compares 48 windows (four trips, one with Natário's bubble, four views, three times) of 240 × 135 pixels with GRKit's rays in double precision and steps four times finer. In the worst window:

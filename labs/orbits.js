@@ -11,6 +11,7 @@ await gr.load();
 const DEGREE = Math.PI / 180;
 const FASTEST = 0.95; // of light, that a hand can throw
 const ROUNDS = 24;
+const FARTHEST = 1000; // GM/c², to which a ship that is bound to come back is followed
 const HOLES = { ten: [10, "10 Suns"], sgr: [4.3e6, "4.3 million Suns"], m87: [6.5e9, "6.5 billion Suns"] };
 
 const thrown = (p) => ({ a: p.spin, r: p.distance, speed: p.speed, heading: p.heading * DEGREE });
@@ -37,7 +38,9 @@ class Fall {
     this.throw = thrown(p);
     this.places = gr.places(p.spin);
     this.facts = gr.facts(this.throw);
-    this.path = gr.orbit(this.throw, { rounds: ROUNDS, away: Math.max(4 * p.distance, 90) });
+    // Less energy than at rest far away, and it has to come back, however far out: only more than that is an escape.
+    this.kept = this.facts.energy < 1;
+    this.path = gr.orbit(this.throw, { rounds: ROUNDS, away: this.kept ? FARTHEST : Math.max(4 * p.distance, 90) });
     this.far = p.clock === "far";
     const { t, tau, n } = this.path;
     // by a clock far away it never gets in, so its last moment is the last before the horizon
@@ -70,7 +73,7 @@ class Fall {
     return {
       path, phi, count, at: lo, r: at(path.r), turn: at(phi), tau: at(path.tau), far: outside ? at(path.t) : Infinity,
       rate: outside ? (path.tau[hi] - path.tau[lo]) / (path.t[hi] - path.t[lo]) : 0,
-      places: this.places, facts: this.facts,
+      places: this.places, facts: this.facts, kept: this.kept,
     };
   }
 }
@@ -78,13 +81,14 @@ class Fall {
 const bound = ({ path, facts }) => path.end === "round" && Number.isFinite(facts.advance);
 const circle = ({ path, facts }) => path.end === "round" && !Number.isFinite(facts.advance);
 
-function story({ path, facts, r, places }, p) {
+function story({ path, facts, r, places, kept }, p) {
   const inside = r <= places.horizon * (1 + 1e-7);
   if (path.end === "swallowed") {
     if (p.clock === "far") return "By a clock far away it never gets in. It slows down as it nears the horizon, reddens, and hangs there for good.";
     if (inside) return "It is through the horizon. By its own clock nothing happened there, but every way on leads further in.";
-    return p.speed > 0.02 ? "It goes round too slowly to stay. Inside the innermost stable orbit no sideways push keeps it up for long." : "It falls. Watch its colour: seen from far away, its clock runs slower and slower.";
+    return p.speed > 0.02 ? "It goes round too slowly to stay. Inside the innermost stable orbit no sideways push keeps it up for long." : "It falls. Watch its colour: against a clock far away, its own runs slower and slower.";
   }
+  if (path.end === "away" && kept) return "Only just kept. It turns back in the end, but farther out than this picture goes.";
   if (path.end === "away") return "Too fast to be kept. It swings past, bent off its course, and does not come back.";
   if (circle({ path, facts })) return "A circular orbit. Tap it a little slower and see whether it holds.";
   const turns = facts.advance / (2 * Math.PI);
@@ -151,8 +155,8 @@ export default define({
       story: story(frame, p),
       figure: falls ? [cross.toFixed(1), "GM/c³ to the horizon, by its own clock"]
         : bound(frame) ? [`${(facts.advance / DEGREE).toFixed(1)}°`, "further on at each closest point"]
-          : circle(frame) ? [r.toFixed(2), "GM/c², all the way round"] : [facts.energy.toFixed(3), "of its rest energy: more than 1 escapes"],
-      key: "Colour is the rate of the ship's clock, seen from far away: red is slow.",
+          : circle(frame) ? [r.toFixed(2), "GM/c², all the way round"] : [facts.energy.toFixed(Math.abs(facts.energy - 1) < 0.0005 ? 5 : 3), "of its rest energy: more than 1 escapes"],
+      key: "Colour is the rate of the ship's clock against one far away: red is slow. It is not the colour of its light, which its motion shifts too.",
       rows: [
         ["Distance now", length(r)],
         ["Its clock runs at", Number.isFinite(far) ? `${rate < 0.0995 ? rate.toPrecision(1) : rate.toFixed(2)} of a faraway one` : "no rate that shows outside"],
@@ -166,7 +170,7 @@ export default define({
   },
   notes: [
     ["What is computed", "The path is a geodesic of Kerr's exact solution, Schwarzschild's where the hole does not spin, followed by GRKit with steps of order eight. The closest and farthest points, the turn from round to round and the time it takes come from the closed form in elliptic functions. The two agree to a few parts in 100,000, and tests hold them to it."],
-    ["What is drawn", "Distance from the middle is the radius r that gives a circle its circumference, 2πr. It is not the distance a ruler would measure, which is longer near the hole. The ship weighs nothing here: it does not move the hole and sends out no gravitational waves."],
+    ["What is drawn", "Distance from the middle is the coordinate r. Round a hole without spin a circle at r is 2πr long. Round a spinning one (Boyer–Lindquist's r) it is a little longer: by 4% at r = 4 with 95% of the most spin. Nor is r what a ruler would measure from the hole, which is longer. The ship weighs nothing here: it does not move the hole and sends out no gravitational waves."],
     ["Two clocks", "The ship crosses the horizon after a finite time of its own. A clock far away runs on for ever meanwhile. By that clock, near a spinning hole, everything ends up going round with the horizon, whichever way it was thrown. The speed that you set is what someone hovering there would measure."],
     ["Where it stops", "Inside a hole without spin the path is followed almost to the centre. With spin it is followed to the inner horizon. The formulas go on from there, but no real hole is expected to look like them."],
   ],
@@ -181,10 +185,10 @@ function frame_(state) {
   keep.reach = reach;
   return { x: w / 2, y: usable / 2, size: (0.47 * Math.min(w, usable)) / reach, arrow: 0.42 * Math.min(w, usable) };
 }
-const REACHES = [6.6, 8, 10, 12.5, 15.5, 19, 22, 27, 34, 43, 53, 65];
-function reachOf({ path, count }, { distance }) {
+const REACHES = [6.6, 8, 10, 12.5, 15.5, 19, 22, 27, 34, 43, 53, 65, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1080];
+function reachOf({ path, count, facts }, { distance }) {
   let most = distance;
-  if (path.end !== "away") for (let i = 0; i < count; i++) most = Math.max(most, path.r[i]);
+  if (path.end !== "away" || facts.energy < 1) for (let i = 0; i < count; i++) most = Math.max(most, path.r[i]);
   else most = 1.7 * distance;
   return REACHES.find((r) => r >= 1.08 * most) ?? REACHES.at(-1);
 }
@@ -342,10 +346,10 @@ function draw(c, state) {
 function chart(c, state) {
   const { frame, params, theme, w, h } = state;
   const { facts, places } = frame;
-  const most = Math.min(Math.max(1.25 * (Number.isFinite(facts.far) ? facts.far : params.distance), 12), 75);
+  const most = Math.min(Math.max(1.25 * (Number.isFinite(facts.far) ? facts.far : params.distance), 12), 1100);
   const least = places.horizon;
   const kept = `${params.spin} ${facts.momentum} ${most}`;
-  if (state.keep.name !== kept) Object.assign(state.keep, { name: kept, curve: gr.barrier(params.spin, facts.momentum, least * 1.0001, most, 160) });
+  if (state.keep.name !== kept) Object.assign(state.keep, { name: kept, curve: gr.barrier(params.spin, facts.momentum, least * 1.0001, most, 320) });
   const { curve } = state.keep;
   const own = facts.energy;
   const outer = curve.slice(curve.length >> 2); // where the well is, if there is one

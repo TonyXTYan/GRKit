@@ -73,6 +73,26 @@ test("orbits: the rosette's turn, its ends and its time are those of the textboo
   }
 });
 
+test("orbits: whatever has less energy than at rest far away is kept, however far out it goes", () => {
+  for (const [distance, speed, heading] of [[20, 0.31, 90], [20, 0.313, 90], [60, 0.17, 90]]) {
+    const run = start("orbits", { distance, speed, heading, spin: 0 });
+    const it = schwarzschild(distance, speed, heading * DEGREE);
+    assert.ok(it.E < 1 && it.far > 350);
+    assert.equal(run.readings.end, "round", `${distance} at ${speed}`);
+    near(Math.max(...run.frame.path.r), it.far, 2e-3 * it.far);
+    near(run.readings.far, it.far, 1e-7 * it.far);
+    assert.doesNotMatch(told(run).story, /does not come back/);
+  }
+  // straight out: it falls back in from 1/r = (1 − E²)/2
+  const up = start("orbits", { distance: 20, speed: 0.31, heading: 0 });
+  assert.equal(up.readings.end, "swallowed");
+  near(Math.max(...up.frame.path.r), 2 / (1 - up.readings.energy ** 2), 0.5);
+  // the escape speed is Newton's, √(2/r), and just below it nobody waits for the turn
+  const [least, most] = [start("orbits", { distance: 20, speed: 0.316 }), start("orbits", { distance: 20, speed: 0.317 })];
+  assert.ok(least.readings.energy < 1 && /turns back in the end/.test(told(least).story));
+  assert.ok(most.readings.energy > 1 && /does not come back/.test(told(most).story));
+});
+
 test("orbits: the path that is drawn turns by that much between its closest points", () => {
   const { path } = start("orbits", { distance: 20, speed: 0.2, heading: 90, spin: 0 }).frame;
   const lows = [];
@@ -277,6 +297,21 @@ test("trip: the ship is at the destination while its old light still shows it wa
   }
 });
 
+test("trip: without a graphics card a picture that stands still gets finer by steps, and one that moves does not wait for that", () => {
+  const run = start("trip", { show: "origin" });
+  for (let i = 0; i < 3; i++) (run.advance(0.4), void run.frame);
+  const wide = [run.frame.seen.origin.w];
+  while (run.frame.more && wide.length < 9) {
+    run.seek(run.t); // as a view does that has stood still for a moment
+    wide.push(run.frame.seen.origin.w);
+  }
+  assert.ok(wide.length > 1 && wide.length < 9, `${wide}`);
+  for (let i = 1; i < wide.length; i++) assert.ok(wide[i] > wide[i - 1], `finer each time: ${wide}`);
+  const clock = run.frame.seen.origin.ship.left;
+  run.advance(0.1);
+  assert.ok(run.frame.seen.origin.w < wide.at(-1), "once it moves it is quick again");
+  assert.ok(Math.abs(run.frame.seen.origin.ship.left - clock) < 0.2);
+});
 test("every lab has notes, a line and a still of its own", () => {
   assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip"]);
   for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);
