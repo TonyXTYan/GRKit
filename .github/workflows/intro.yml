@@ -33,3 +33,7 @@ jobs:
           name: intro
           path: ${{ runner.temp }}/intro
           retention-days: 14
+      - name: The film and its stills, in the log, for a reader who can't fetch the artifact
+        run: |
+          cd "$RUNNER_TEMP/intro"
+          for f in intro.mp4 intro.jpg intro-still.jpg; do echo "FILE $f $(sha256sum < "$f" | cut -c1-64)"; base64 -w 100000 "$f" | sed "s/^/PART $f /"; done
