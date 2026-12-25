@@ -10,6 +10,7 @@
 //! | [`hole`]: a static observer outside a white hole, charged or not | [`hole::closed`], [`hole::binet`], [`hole::hamilton`], [`hole::reference`] |
 //! | [`outburst`]: a ball of dust that comes out of a white hole and falls back | table over the viewing angle, checked by `hamilton` |
 //! | [`bubble`]: from a bubble's centre, or from outside as it goes by | [`bubble::optics`], [`bubble::hamilton`], [`bubble::meridian`], [`bubble::reference`] |
+//! | [`voyage`]: one trip from rest to rest, from both ends and from aboard | [`optics`](voyage::Voyage::optics), [`hamilton`](voyage::Voyage::hamilton) |
 //!
 //! `grkit-render-gpu` has a sixth, both scenes in WGSL `f32`. Every engine takes the same viewing directions and
 //! returns a [`Hit`] per ray, so [`compare`](hit::compare) measures engines against each other before any colour is mixed.
@@ -25,5 +26,6 @@ pub mod hit;
 pub mod hole;
 pub mod outburst;
 pub mod paint;
+pub mod voyage;
 
 pub use hit::{Fate, Hit};
