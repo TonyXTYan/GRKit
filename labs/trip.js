@@ -46,7 +46,7 @@ class Trip {
     const { p, path } = this;
     const t = this.t - BEFORE;
     const auto = p.detail === "auto";
-    const level = auto ? Math.min(this.level + (this.still ? 1 : 0), SIZES.length - 1) : LEVELS[p.detail];
+    const level = auto ? (this.still ? Math.max(this.level + 1, USUAL) : this.level) : LEVELS[p.detail];
     const [w, h] = SIZES[level];
     const from = performance.now();
     const seen = {};
@@ -161,7 +161,7 @@ export default define({
     };
   },
   notes: [
-    ["What is computed", "Space inside the bubble and outside it is flat. In the wall between them it flows, and light with it. For each pixel GRKit follows a ray back in time, through the wall as often as it meets it, to whatever sent it: the ship, one of the two worlds, or the sky. It also gives the time at which the light left and how much its frequency has changed."],
+    ["What is computed", "Space inside the bubble and outside it is flat. In the wall between them it flows, and light with it. For each pixel GRKit follows a ray back in time, through the wall as often as it meets it, to whatever sent it: the ship, one of the two worlds, or the sky. It also gives the time at which the light left and how much its frequency has changed. A black disc is where the bubble ran over the light and carried it along, or reddened it to nothing."],
     ["What it was checked against", "A second engine, which knows only the metric and Hamilton's equations, follows the same rays. The clocks and frequencies shown here agree with it to 0.02 seconds and 1%. From aboard a table takes the place of most crossings of the wall."],
     ["Who can steer it", "Nobody aboard. Above the speed of light no signal from the ship reaches the front of the bubble, so the whole trip has to be laid out beforehand, by others. The ship floats freely all the way, and its clock agrees with those at both ends."],
     ["What is invented", "The sky, the balls and their colours. How the colours shift is computed, as if each surface glowed at one temperature. The bubble is 1 light-second in radius inside, with a wall half as thick, and speeds up and slows down in 2 seconds."],
@@ -174,7 +174,7 @@ const NAMES = { origin: "From the origin", destination: "From the destination", 
 function chartOf({ w, h, room }) {
   const small = w < 560;
   const height = Math.min(Math.max(0.3 * (h - room), 84), 190);
-  const bottom = h - room - (room ? 18 : 22);
+  const bottom = h - room - (room ? 30 : 22);
   return { small, box: { left: small ? 12 : 84, right: w - (small ? 12 : 24), top: bottom - height + 20, bottom } };
 }
 function draw(c, state) {
@@ -213,14 +213,16 @@ function window_(c, { x, y, w, h, small }, view, frame, params, theme, keep) {
   c.fillStyle = tint(theme, view, true);
   c.font = `600 ${text}px ${SANS}`;
   c.fillText(NAMES[view], x + 6, y + (small ? 3 : 4));
+  const title = c.measureText(NAMES[view]).width;
   c.font = `${small ? 11 : 13}px ${SANS}`;
-  if (small) {
+  const under = small || title + c.measureText(words).width + 30 > w; // no room for both on one line
+  if (under) {
     c.fillStyle = "rgb(0 0 0 / 0.55)";
     c.fillRect(x, y + h - 17, w, 17);
     c.textBaseline = "alphabetic";
   }
   c.fillStyle = "#e6e4ec";
-  if (small) c.fillText(words.replace(" is seen at", ":"), x + 6, y + h - 5);
+  if (under) c.fillText(small ? words.replace(" is seen at", ":") : words, x + 6, y + h - 5);
   else {
     c.textAlign = "right";
     c.fillText(words, x + w - 8, y + 5);
