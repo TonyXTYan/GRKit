@@ -4,7 +4,7 @@
 set -eu
 cargo build -q --release --locked -p grkit-render --example merger_movie
 T=$(mktemp -d)
-M=site/media
+M=site/media; mkdir -p "$M"  # ignored by git: copy to the branch assets-only (site/README.md)
 target/release/examples/merger_movie "$T" 224 126
 # 20 frames per second, scaled ×2; the page's overlay assumes 20 fps.
 ffmpeg -loglevel error -y -framerate 20 -i "$T/frames/f%04d.ppm" -vf scale=448:252:flags=lanczos \

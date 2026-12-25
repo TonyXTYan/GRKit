@@ -22,13 +22,13 @@ functions that have no row yet.
 
 | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|
-| 223 | 15 | 92 | 68% | 118 | 142 |
+| 223 | 15 | 95 | 67% | 120 | 147 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
 loops and GPU previews, where a test is the right check. Coverage is proved / (proved + part + open). Most of the open ones are of
 low value: double-double arithmetic, for which the kit claims no bound; drivers of adaptive integrators; two weak-deflection
-series. The 29 of `grkit-bridges` (closed forms), the 19 of `grkit-warp` (toy warp bubbles) and the 20 of `grkit-exotic` (their pictures) are new
+series. The 29 of `grkit-bridges` (closed forms), the 19 of `grkit-warp` (toy warp bubbles) and the 23 of `grkit-exotic` (their pictures) are new
 (25 December 2026): derived in SymPy, with no Lean proof yet.
 
 ## What is proved
