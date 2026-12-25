@@ -99,7 +99,7 @@ One trip by warp bubble from rest to rest, in four windows: from the origin, fro
   seen twice: here, and waiting at the origin. The ship is never seen to leave. The old image ends when the light arrives that the bubble had run over.
 - **From aboard**, ahead, the destination's clock runs at up to 1 + v. Astern, for v > 1, light from behind does not catch up, and the last of it fades to nothing.
 
-**Method.** Each pixel is a ray followed back through the bubble's wall, by the steps of `grkit-exotic`'s `voyage`. The graphics card does that for every pixel of the screen (`labs/parts/trip-view.js`), in single precision, with GRKit's sky, stars and colours in its textures. Where a card is slow it draws fewer pixels, and the clock is never slowed down for them. GRKit
+**Method.** Each pixel is a ray followed back through the bubble's wall, by the steps of `grkit-exotic`'s `voyage`. The graphics card does that for every pixel of the screen (`labs/parts/trip-view.js`), in single precision, with GRKit's sky, stars and colours in its textures. Where a card is slow it draws fewer pixels while the trip plays or is dragged, down to a sixteenth, and the clock is never slowed down for them. Once nothing has moved for 0.15 s it works out every pixel of the screen, strip by strip. GRKit
 follows the same rays in double precision in a worker, for a small picture of each window: the clocks in the captions and in the panel come from that one. Without WebGL 2, or when the reader asks for it under Advanced, the lab shows GRKit's own pixels. There the views from aboard use a table of 721 crossings of the wall instead of one for each pixel (`Voyage::aboard`), and go back to a
 real crossing where two rows of the table differ too much.
 

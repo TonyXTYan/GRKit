@@ -51,9 +51,10 @@ async function drag(page, from, to) {
   await page.waitForTimeout(400);
 }
 /** How sharp the first window of the trip is: the steepest thousandth of the steps from one pixel to the next, of 255. A picture blown up from fewer pixels has no steep ones. */
+const SHARP = 90; // about 125 with every pixel of the screen, about 30 with a sixteenth of them
 const steepest = (page) => page.evaluate(() => {
   const it = document.querySelector("canvas");
-  const [w, h] = [Math.floor(it.width * 0.44), Math.floor(it.height * 0.2)];
+  const [w, h] = [Math.floor(it.width * 0.44), Math.floor(it.height * 0.15)];
   const { data } = it.getContext("2d").getImageData(Math.floor(it.width * 0.02), Math.floor(it.height * 0.06), w, h);
   const steps = [];
   for (let j = 0; j < h; j++) for (let i = 1; i < w; i++) steps.push(Math.abs(data[4 * (j * w + i) + 1] - data[4 * (j * w + i - 1) + 1]));
@@ -101,7 +102,7 @@ const HANDS = {
     const took = await rests(page);
     const still = await steepest(page);
     console.log(`    trip: the steepest steps are ${moving} of 255 while it plays and ${still} once paused, which took ${took.toFixed(1)} s`);
-    assert.ok(still > 0);
+    assert.ok(still > SHARP, `a paused picture is sharp: ${still}`);
     await drag(page, [0.3, 0.8], [0.52, 0.8]);
     const now = await row(page, "Time now");
     assert.ok(parseFloat(now.match(/t ([\d.]+)$/)[1]) > 8, now);
@@ -183,7 +184,9 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       await page.locator("canvas").first().waitFor();
       await page.waitForTimeout(1500);
       const took = await rests(page);
-      console.log(`    trip: the steepest steps are ${await steepest(page)} of 255 on a page that stands still, which took ${took.toFixed(1)} s`);
+      const still = await steepest(page);
+      assert.ok(still > SHARP, `a picture that never moved is sharp: ${still}`);
+      console.log(`    trip: the steepest steps are ${still} of 255 on a page that stands still, which took ${took.toFixed(1)} s`);
     });
     await context.close();
   }
