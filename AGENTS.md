@@ -21,7 +21,9 @@ The draft plan is `PLAN.md` on the `claude/plan-2026-12-15` branch (not merged),
 - 25 Dec 2026: `grkit-warp`, warp bubbles as a toy geometry (`docs/warp.md`). Always say that the metric is prescribed and the matter solved for; never present it as propulsion.
 - 25 Dec 2026: `grkit-exotic` (`docs/exotic-views.md`), pictures of both. A picture of a white hole must say what is assumed to come out of it. `tools/exotic/media.py` makes them all; full sizes stay out of git. 26 Dec: its `voyage`, one trip from rest to rest seen from both ends and from aboard, and a section on the Pages site.
 
+- 26 Dec 2026: a fourth lab, two black holes that merge. The signal is IMRPhenomD (`phenom_d.rs`), the sky and the orbit `coalescence.rs`. Keep apart what is post-Newtonian, fitted, data and illustration, on the page too: the added-up metric solves nothing between 10 M apart and 30 M after the peak. What draws a lab's windows on the graphics card is in `labs/parts/card.js`, for the trip and the merger alike.
 - 26 Dec 2026: three labs on the Pages site, in QMKit's layout (`labs/`, `crates/grkit-web`, `docs/labs.md`): orbits, a lens to drag, a warp trip. Call them labs in anything a visitor reads. No formula of relativity or gravity goes into a lab's script: it asks `grkit-web`, and what it shows is held to a second calculation in `labs/tests/numbers.test.mjs`. QMKit's files are changed only through `labs/tools/from_qmkit.mjs`.
+- 26 Dec 2026: a game among the labs, the energy generator (Penrose's process with light, `crates/grkit-web/src/generator.rs`, `labs/generator.js`). Its rules may be made up, its physics may not: `docs/labs.md` says which is which.
 
 Build something new only when Tony asks for it.
 

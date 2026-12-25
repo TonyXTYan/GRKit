@@ -44,11 +44,15 @@ GRKit	grkit-methods/binary.rs	spline_second_derivatives spline_eval spline_eval_
 GRKit	grkit-methods/binary.rs	horizon term	proved	srkit:horizons boost_covector kerrSchild_radius	over the reals; the sum over holes is an approximation
 GRKit	grkit-methods/binary.rs	total_mass separation	plumbing		
 GRKit	grkit-methods/binary.rs	validity inside_a_hole vacuum_residual	unsuited		an approximate metric with a measured residual
+GRKit	grkit-methods/coalescence.rs	new way separation merged two catches arrives eye	plumbing		
+GRKit	grkit-methods/coalescence.rs	flow	open		light by coordinate time with p_t from the null condition; compared with the geodesic equation of all ten components, 1e-15
+GRKit	grkit-methods/coalescence.rs	trace	unsuited		a stepper through an approximate metric, compared with the general integrator
 GRKit	grkit-methods/json.rs	parse get num str arr obj	plumbing		
 GRKit	grkit-methods/lens.rs	patch_series	proved	Gaps.patchBend_eq Gaps.patch_series	the patch's bend to O(x⁴)
 GRKit	grkit-methods/lens.rs	kerr_series	open		
 GRKit	grkit-methods/lens.rs	predicted_error*3 b_min*2 rho_min	unsuited		measured error estimates
 GRKit	grkit-methods/method.rs	as_str*2 to_json summary is_inside	plumbing		
+GRKit	grkit-methods/phenom_d.rs	new spectrum signal validity	unsuited		a fit to numerical relativity, compared with LALSimulation and SXS runs
 GRKit	grkit-methods/pn.rs	coefficients xdot separation evolve	unsuited		post-Newtonian coefficients from the literature
 GRKit	grkit-methods/pn_match.rs	sxs_psi match_to_sxs dephasing t_end	unsuited		fit to numerical relativity data
 GRKit	grkit-methods/qnm.rs	at	unsuited		fitted tables
@@ -174,9 +178,17 @@ GRKit	grkit-warp/matter.rs	einstein stress	open		contractions of the curvature; 
 GRKit	grkit-warp/shape.rs	new*2	plumbing		
 GRKit	grkit-warp/shape.rs	(f) (wall_integral) (sinh2)	proved	tanh_profile wall_spec gap_argument wall_integral Warp.sinh2	the soft profile's integral is by quadrature
 GRKit	grkit-warp/shape.rs	(radial) (bend_integral)	part	wall_spec	the wall's first derivative; the others are SymPy's and mpmath's (WRP-1)
+GRKit	grkit-web/generator.rs	dragged irreducible locked	proved	srkit:zamo_L srkit:horizon_values	closed forms that srkit-gr has too; over the reals
+GRKit	grkit-web/generator.rs	brink	part	srkit:marginally_bound	where it is; that its angular momentum is 2(1 + √(1 − a)) is derived in SymPy, oracle/cas GEN-3
+GRKit	grkit-web/generator.rs	flashes split escapes best after	open		derived in SymPy, oracle/cas GEN-1 to GEN-4, with no Lean proof yet
+GRKit	grkit-web/generator.rs	momentum outcome	plumbing		
+GRKit	grkit-web/generator.rs	path light	unsuited		the stepper of orbits.rs, compared with quadratures
 GRKit	grkit-web/lens.rs	new raised thin_ring	plumbing		
 GRKit	grkit-web/lens.rs	edge beta image spread bend	open		β = π − sweep, with the sweep of grkit-schwarzschild, proved there; compared with its image and a quadrature
 GRKit	grkit-web/lens.rs	theta table path	unsuited		a table for a picture, compared with the closed form, and points to draw
+GRKit	grkit-web/merger.rs	now eye	plumbing		
+GRKit	grkit-web/merger.rs	seen redshift	open		spin-weighted harmonics of (2, ±2), and a quadrature; compared with textbook forms and with astropy
+GRKit	grkit-web/merger.rs	laid look	unsuited		a fit of data to the model, and pictures
 GRKit	grkit-web/orbits.rs	hole momentum turns places	plumbing		
 GRKit	grkit-web/orbits.rs	facts newton newton_path barrier circular_speed slow_advance	open		constants of motion and textbook formulas; compared with SRKit's closed forms and quadratures, not Lean
 GRKit	grkit-web/orbits.rs	follow	unsuited		a stepper, compared with the closed form of grkit-prec

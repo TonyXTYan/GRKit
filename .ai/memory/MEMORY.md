@@ -36,3 +36,4 @@ Index of active memory files. One line per file. What was done when, with its pu
 - [Exotic, and labelled so](results/2026-12-25-exotic-labelled.md) — how white holes, throats and warp bubbles are labelled, and what their pictures assume (25 Dec 2026, settled).
 - [Labs](results/2026-12-26-labs.md) — how the live labs are put together, how the page is published, and what nobody has tried (26 Dec 2026, settled).
 - [History rewritten without the videos](results/2026-12-26-history-without-videos.md) — commit ids from 18 December on changed; never merge or push from a clone made before 26 December.
+- [The merger lab](results/2026-12-26-merger-lab.md) — IMRPhenomD for the whole (2, ±2) signal, two Kerr–Schild terms that become one for the picture, light by coordinate time without time derivatives; compared with LALSimulation and thirteen SXS runs (26 Dec 2026, built, in review).

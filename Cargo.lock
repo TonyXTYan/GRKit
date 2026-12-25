@@ -103,6 +103,7 @@ version = "0.1.0"
 dependencies = [
  "grkit-match",
  "grkit-metric",
+ "grkit-prec",
  "grkit-schwarzschild",
  "libm",
 ]
@@ -174,6 +175,7 @@ name = "grkit-web"
 version = "0.1.0"
 dependencies = [
  "grkit-exotic",
+ "grkit-methods",
  "grkit-metric",
  "grkit-num",
  "grkit-prec",

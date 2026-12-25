@@ -14,3 +14,6 @@ libm.workspace = true
 grkit-schwarzschild.workspace = true
 grkit-match = { path = "../grkit-match" }
 grkit-metric = { path = "../grkit-metric" }
+
+[dev-dependencies]
+grkit-prec = { path = "../grkit-prec" }

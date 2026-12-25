@@ -4,8 +4,10 @@
 import orbits from "./orbits.js";
 import lens from "./lens.js";
 import trip from "./trip.js";
+import merger from "./merger.js";
+import generator from "./generator.js";
 import { know } from "./kit/known.js";
 
-export const demos = [orbits, lens, trip];
+export const demos = [orbits, lens, trip, merger, generator];
 demos.forEach(know);
 export const find = (name) => demos.find((demo) => demo.name === name);

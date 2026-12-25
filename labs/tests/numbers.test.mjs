@@ -6,7 +6,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./page.mjs";
 import { demos, find } from "../all.js";
+import { Recorder, themes } from "../kit/draw.js";
+import * as gr from "../kit/gr.js";
 import { Run } from "../kit/run.js";
+import { Station } from "../parts/station.js";
 
 const DEGREE = Math.PI / 180;
 const start = (name, params = {}, t = 0) => {
@@ -108,7 +111,6 @@ test("orbits: the path that is drawn turns by that much between its closest poin
 });
 
 test("orbits: the dotted orbit is Newton's, also for a ship thrown straight out, straight in or not at all", async () => {
-  const gr = await import("../kit/gr.js");
   for (const [r, speed, degrees] of [[20, 0.2, 90], [20, 0.25, 40], [20, 0.25, -130], [20, 0.2, 0], [20, 0.2, 180], [12, 0, 180], [20, 0.4, 20], [20, Math.sqrt(0.1), 75], [20, 0.5, 0]]) {
     const heading = degrees * DEGREE;
     const reach = 45;
@@ -225,8 +227,7 @@ test("lens: a galaxy is shown where its light really arrives, on both sides, and
   assert.match(row(lined, "Its images"), /all round/);
 });
 
-test("lens: the table that the shader reads is the closed form, and the closed form is the quadrature", async () => {
-  const gr = await import("../kit/gr.js");
+test("lens: the table that the shader reads is the closed form, and the closed form is the quadrature", () => {
   for (const r of [8, 40, 120]) {
     const lens = gr.lens(r);
     let worst = 0;
@@ -312,7 +313,314 @@ test("trip: without a graphics card a picture that stands still gets finer by st
   assert.ok(run.frame.seen.origin.w < wide.at(-1), "once it moves it is quick again");
   assert.ok(Math.abs(run.frame.seen.origin.ship.left - clock) < 0.2);
 });
+
+// --- the merger. A Sun's mass is 4.925491 µs, and x = (πMf)^(2/3) for a wave of frequency f from a total mass M, M measured where the frequency is
+const SUN = 4.925491025e-6;
+const pn = (run) => {
+  const { heavy, light, distance } = run.params;
+  const total = heavy + light;
+  const [z, far] = redshift(distance);
+  return { total, z, far, eta: (heavy * light) / total ** 2, own: total * SUN, seen: total * SUN * (1 + z) };
+};
+/** The redshift at so many millions of parsecs in a flat universe, by small steps outwards from here, and the distance in seconds of light. */
+function redshift(mpc) {
+  const dz = 1e-5;
+  let [z, comoving] = [0, 0];
+  while ((1 + z) * comoving < mpc) {
+    comoving += ((299792.458 / 67.66) * dz) / Math.sqrt(0.3111 * (1 + z + dz / 2) ** 3 + 0.6889);
+    z += dz;
+  }
+  return [z, mpc * 1.0292712503e14];
+}
+/** Time to the end from the frequency, for holes without spin, to third and a half order (Blanchet 2014, eq. 314, in the form of Buonanno and others 2009). */
+function timeLeft(eta, x) {
+  const v = Math.sqrt(x);
+  const pi = Math.PI;
+  const sixth = -10052469856691 / 23471078400 + (128 / 3) * pi ** 2 + (6848 / 105) * (0.5772156649 + Math.log(4 * v)) + (3147553127 / 3048192 - (451 / 12) * pi ** 2) * eta - (15211 / 1728) * eta ** 2 + (25565 / 1296) * eta ** 3;
+  return (5 / (256 * eta)) * v ** -8 * (1 + (743 / 252 + (11 / 3) * eta) * x - (32 / 5) * pi * v ** 3 + (3058673 / 508032 + (5429 / 504) * eta + (617 / 72) * eta ** 2) * x ** 2 - (7729 / 252 - (13 / 3) * eta) * pi * v ** 5 + sixth * v ** 6 + (-15419335 / 127008 - (75703 / 756) * eta + (14809 / 378) * eta ** 2) * pi * v ** 7);
+}
+/** The signal at many times at once, which spares the picture of the sky for each. */
+function everything(run, n, from = 0, to = run.end) {
+  const { t } = run.readings;
+  const wave = gr.signal(t - run.t + from, t - run.t + to, n, run.params.tilt * DEGREE, run.params.turn * DEGREE);
+  assert.equal(wave.plus.length, n);
+  return wave;
+}
+const before = (run) => numbers(row(run, "Now"))[0] * (/ ms/.test(row(run, "Now")) ? 1e-3 : 1);
+
+test("merger: the pitch rises as post-Newtonian theory says, and Kepler's law gives the distance", () => {
+  for (const [heavy, light] of [[35.6, 30.6], [20, 5], [50, 6]]) {
+    const run = start("merger", { heavy, light, rounds: 20, distance: 440 });
+    const { eta, seen, total } = pn(run);
+    const went = [];
+    for (const s of [0.02, 0.4]) {
+      run.seek(s * run.end);
+      const { omega, t } = run.readings;
+      const x = (omega / 2) ** (2 / 3);
+      went.push([t, timeLeft(eta, x)]);
+      near(numbers(row(run, "Pitch"))[0], omega / (2 * Math.PI * seen), 0.51, "hertz");
+      near(before(run), -t * seen, 0.0051, "seconds");
+      // r³ω² = M with the first correction, in harmonic coordinates, which are M less than those of the picture
+      const r = (1 / x) * (1 - (1 - eta / 3) * x) + 1;
+      near(numbers(row(run, "Between"))[0] / (r * total * SUN * 299792.458), 1, 0.02, "km");
+      near(run.readings.speed / Math.cbrt(omega / 2), 1, 0.06, "speed");
+    }
+    // between two frequencies, because where that series puts the end itself is not the peak of the signal
+    const [[from, first], [to, second]] = went;
+    near((to - from) / (first - second), 1, 0.01, `${heavy} and ${light}: how long it takes`);
+  }
+});
+
+test("merger: the strain is that of a changing quadrupole at that distance, seen from that side", () => {
+  for (const [tilt, plus, cross] of [[0, 1, 1], [90, 0.5, 0], [60, 0.625, 0.5], [180, 1, -1]]) {
+    const run = start("merger", { rounds: 12, tilt, turn: 0, distance: 440 });
+    const { eta, seen, far } = pn(run);
+    const wave = everything(run, 400, 20, 220); // a little more than a round of the wave
+    const [p, c] = [wave.plus, wave.cross].map((list) => Math.max(...list.map(Math.abs)));
+    const x = (wave.omega[200] / 2) ** (2 / 3);
+    const whole = 4 * eta * x * (1 - (107 / 42 - (55 / 42) * eta) * x + 2 * Math.PI * x ** 1.5);
+    near(p / whole, plus, 0.03 * plus, `plus from ${tilt}°`);
+    near(c / whole, Math.abs(cross), 0.03, `cross from ${tilt}°`);
+    run.seek(100);
+    const said = row(run, "It stretches").replace(/ × 10⁻(.*) at most/, (_, e) => `e-${[...e].map((d) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(d)).join("")}`);
+    near(+said / ((Math.hypot(run.readings.plus, run.readings.cross) * seen) / far), 1, 0.06, said);
+  }
+});
+
+test("merger: what is left, and its ring, are those of simulations and of perturbed Kerr holes", () => {
+  // Scheel and others 2009 for equal masses at rest: 0.95162 and 0.68646
+  const equal = start("merger", { heavy: 30, light: 30, spin: 0, other: 0 });
+  const [left, spin] = numbers(row(equal, "What is left"));
+  near(left, 60 * 0.95162, 0.051);
+  near(spin, 68.6, 0.51);
+  near(numbers(told(equal).figure[0])[0], 60 * (1 - 0.95162), 0.051);
+  for (const name of ["GW150914", "GW170729", "GW190814", "Spins with the orbit"]) {
+    const run = start("merger", { ...find("merger").presets[name], rounds: 8 });
+    const { seen, total } = pn(run);
+    const [mass, percent] = numbers(row(run, "What is left"));
+    // Berti, Cardoso and Will 2006, table VIII: good to 3% or so
+    const j = percent / 100;
+    const f = (1.5251 - 1.1568 * (1 - j) ** 0.1292) / ((mass / total) * seen);
+    const q = 0.7 + 1.4187 * (1 - j) ** -0.499;
+    const [hertz, ms] = numbers(row(run, "It rings"));
+    near(hertz * 2 * Math.PI / f, 1, 0.03, `${name}: pitch`);
+    near((ms * 1e-3) / ((2 * q) / f), 1, 0.05, `${name}: how fast it fades`);
+    run.seek(run.end - 20);
+    near(numbers(row(run, "Pitch"))[0], hertz, 5, "and the end of the signal has it");
+    near(+row(run, "Redshift"), pn(run).z, 0.0051);
+  }
+  // the published values (GWTC-1, arXiv:1811.12907; GW190814, arXiv:2006.12611) with their errors
+  for (const [name, mass, by] of [["GW150914", 63.1, 3], ["GW151226", 20.5, 1.5], ["GW170729", 79.5, 10.2], ["GW190814", 25.6, 0.9]]) near(numbers(row(start("merger", find("merger").presets[name]), "What is left"))[0], mass, by, name);
+});
+
+test("merger: the power adds up to the mass that is gone, less what went before the picture began", () => {
+  const run = start("merger", { heavy: 35.6, light: 30.6, rounds: 12 });
+  const { eta } = pn(run);
+  const wave = everything(run, 4001);
+  const sum = (wave.power.reduce((a, b) => a + b) * run.end) / 4000;
+  const x = (wave.omega[0] / 2) ** (2 / 3);
+  const bound = ((eta * x) / 2) * (1 - ((9 + eta) / 12) * x - ((81 - 57 * eta + eta * eta) / 24) * x * x); // the energy that they had lost by then
+  const [left] = numbers(row(run, "What is left"));
+  near((sum + bound) / (1 - left / 66.2), 1, 0.05);
+});
+
+test("merger: the simulation shows only beside masses and spins like its own, and lies on the model", () => {
+  const run = start("merger", { ...find("merger").presets["Beside a simulation"] });
+  assert.match(row(run, "Against"), /^SXS:BBH:0305: 99\.99\d% alike$/);
+  assert.match(row(start("merger", { heavy: 30, light: 30, spin: 0, other: 0 }), "Against"), /^SXS:BBH:0180: 99\.9\d\d% alike$/);
+  assert.equal(row(start("merger", {}), "Against"), null);
+  assert.equal(row(start("merger", { heavy: 30, light: 30, check: "off" }), "Against"), null);
+});
+
+test("merger: the lighter hole stays within what the model holds for", () => {
+  const run = start("merger", { heavy: 100, light: 2.5 });
+  near(run.params.light, 10, 1e-9);
+  run.set({ heavy: 5 });
+  near(run.params.light, 5, 1e-9);
+  assert.equal(numbers(row(run, "What is left")).length, 2);
+  for (const bad of [0.9, -0.9]) near(Math.abs(new Run(find("merger"), { spin: bad }, {}).params.spin), 0.85, 1e-12);
+});
+
+// --- the energy generator. On the equator of Kerr's hole, G = c = 1 and M the hole's mass now, a capsule from rest far away (E = 1) has
+//     r²ṙ² = 2r − L² + 2(L − a)²/r,   ṫ = (r² + a² + 2a²/r − 2aL/r)/Δ,   φ̇ = ((1 − 2/r)L + 2a/r)/Δ,   and light the same with E² (r² + a²) in front
+/** Angle and time from `from` in to `to`, by plain midpoint sums in ln r. */
+function fall(a, E, L, rest, from, to, n = 40000) {
+  let [phi, t] = [0, 0];
+  const [x0, x1] = [Math.log(to), Math.log(from)];
+  for (let i = 0; i < n; i++) {
+    const r = Math.exp(x0 + ((i + 0.5) * (x1 - x0)) / n);
+    const D = r * r - 2 * r + a * a;
+    const root = Math.sqrt((E * (r * r + a * a) - a * L) ** 2 - D * ((L - a * E) ** 2 + rest * r * r)) / (r * r);
+    const by = (((x1 - x0) / n) * r) / root / D;
+    phi += by * ((1 - 2 / r) * L + (2 * a * E) / r);
+    t += by * ((r * r + a * a + (2 * a * a) / r) * E - (2 * a * L) / r);
+  }
+  return { phi, t };
+}
+const irreducible = (M, a) => M * Math.sqrt((1 + Math.sqrt(1 - a * a)) / 2);
+
+test("generator: what comes back is ½ + ½√(2/r), and the hole pays for it to the last digit", () => {
+  const run = start("generator");
+  run.act("begin");
+  let [mass, spin, power] = [1, 0.998, 0];
+  for (const [under, early] of [[0.01, 0.2], [0.03, 0.5], [-0.02, null], [0.004, 0.1], [0.012, 0.3]]) {
+    run.act("aim", 2 * (1 + Math.sqrt(1 - spin)) * (1 - under));
+    run.advance(0.1);
+    run.act("throw");
+    const { path } = run.frame.capsule;
+    run.advance(early === null ? path.low : path.lost - early);
+    const { capsule: { r, back } } = run.frame;
+    run.act("cut");
+    const q = Math.sqrt((2 * mass) / r);
+    near(back, (1 + q) / 2, 1e-9, "what comes back");
+    // what falls in: k₂ = (u + (∂ₜ − u)/q)/2, whose turn is (L + (g_tφ − L)/q)/2
+    const L = path.l;
+    const [energy, turn] = [(1 - q) / 2, (L + ((-2 * spin * mass) / r - L) / q) / 2];
+    const J = spin * mass * mass + 0.05 * mass * turn;
+    const before = irreducible(mass, spin);
+    mass += 0.05 * energy;
+    spin = J / (mass * mass);
+    power += 0.05 * (back - 1);
+    near(run.readings.mass, mass, 1e-9, "mass");
+    near(run.readings.spin, spin, 1e-9, "spin");
+    near(run.readings.locked, irreducible(mass, spin), 1e-9);
+    assert.ok(irreducible(mass, spin) > before, "the horizon grows");
+    near(run.readings.power, power, 1e-9);
+    near(1 - mass, power, 1e-12, "the lamps get what the hole has lost");
+    while (run.frame.phase !== "aim") run.advance(0.1);
+    assert.equal(run.frame.towns, Math.floor(1000 * power));
+    assert.equal(run.frame.lamps.filter((t) => t !== null).length, run.frame.towns);
+    near(numbers(row(run, "Its mass"))[0], 100 * mass, 0.051);
+  }
+});
+
+test("generator: the capsules and the light go where the integrals say", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.act("aim", 2.05);
+  run.advance(0.1);
+  run.act("throw");
+  const { path } = run.frame.capsule;
+  const at = (way, r, mass = 1) => { // the angle where a way that goes in has come to r, between two rows
+    const i = way.r.findIndex((v) => v < r * mass);
+    const s = (way.r[i - 1] - r * mass) / (way.r[i - 1] - way.r[i]);
+    return way.phi[i - 1] + s * (way.phi[i] - way.phi[i - 1]);
+  };
+  for (const r of [5, 2, 1.3]) near(at(path, r), fall(0.998, 1, 2.05, 1, 9, r).phi, 2e-3, `the angle down to ${r}`);
+  // cut on the way in, close to the last chance: the light goes in further, turns, and comes out
+  run.advance(path.lost - 0.5);
+  run.act("cut");
+  const { light } = run.frame;
+  const q = Math.sqrt(2 / light.r);
+  const [E, L] = [(1 + q) / 2, (2.05 - ((-2 * 0.998) / light.r - 2.05) / q) / 2];
+  const f = (r) => E * E * r ** 3 + (0.998 ** 2 * E * E - L * L) * r + 2 * (L - 0.998 * E) ** 2;
+  let [lo, hi] = [Math.sqrt((L * L - 0.998 ** 2 * E * E) / 3) / E, light.r];
+  for (let i = 0; i < 200; i++) {
+    const m = (lo + hi) / 2;
+    if (f(m) < 0) lo = m;
+    else hi = m;
+  }
+  near(Math.min(...light.one.r), hi, 1e-3 * hi, "where the light turns");
+  // from its turning point with r = r₀ + s², so that nothing is infinite there
+  const way = (to) => {
+    let phi = 0;
+    const n = 40000;
+    const top = Math.sqrt(to - hi);
+    for (let i = 0; i < n; i++) {
+      const s = ((i + 0.5) * top) / n;
+      const r = hi + s * s;
+      phi += ((2 * s * top) / n) * (((1 - 2 / r) * L + (2 * 0.998 * E) / r) / (r * r - 2 * r + 0.998 ** 2)) * (r * r / Math.sqrt(r * f(r)));
+    }
+    return phi;
+  };
+  near(light.one.phi.at(-1), way(light.r) + way(light.one.r.at(-1)), 5e-3, "how far round it goes");
+});
+
+test("generator: too late is too late, and what is swallowed makes the hole heavier by all of it", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.act("aim", 2.0);
+  run.advance(0.1);
+  run.act("throw");
+  const { path } = run.frame.capsule;
+  run.advance(path.lost + 0.02);
+  assert.equal(run.frame.capsule.lost, true);
+  assert.match(told(run).story, /Too late/);
+  run.act("cut");
+  assert.equal(run.frame.phase, "fed");
+  near(run.readings.mass, 1.05, 1e-12);
+  near(run.readings.spin, (0.998 + 0.05 * 2.0) / 1.05 ** 2, 1e-12);
+  for (let i = 0; i < 2; i++) {
+    while (run.frame.phase !== "aim") run.advance(0.1);
+    run.act("aim", 1.9);
+    run.advance(0.1);
+    run.act("throw");
+    while (run.frame.phase === "fall") run.advance(0.1);
+  }
+  run.advance(3);
+  assert.deepEqual([run.frame.phase, run.frame.over, run.readings.towns], ["over", "full", 0]);
+});
+
+test("generator: a hole fed when it is tired spins faster, and one that is played without a fault gives 79 lamps", () => {
+  const game = (feed) => {
+    const run = start("generator");
+    run.act("begin");
+    const spins = [];
+    for (let i = 0; i < 60 && run.frame.phase !== "over"; i++) {
+      const spin = run.readings.spin;
+      const eat = feed && run.readings.best < 1.08 && run.readings.fed < 2;
+      run.act("aim", 2 * (1 + Math.sqrt(1 - spin)) * 0.999);
+      run.advance(0.1);
+      run.act("throw");
+      if (!eat) {
+        run.advance(run.frame.capsule.path.lost - 0.02);
+        run.act("cut");
+      }
+      while (!["aim", "over"].includes(run.frame.phase)) run.advance(0.25);
+      if (eat) spins.push(run.readings.spin - spin);
+    }
+    return { towns: run.readings.towns, throws: run.readings.throws, spins };
+  };
+  const plain = game(false);
+  assert.ok(Math.abs(plain.towns - 79) <= 1 && plain.throws === 16, JSON.stringify(plain));
+  const fed = game(true);
+  assert.ok(fed.towns >= 100 && fed.spins.length === 2 && fed.spins.every((v) => v > 0), JSON.stringify(fed));
+});
+
+test("generator: far out the weaker flash can get away where the better one falls in, and the hole gets only what fell", () => {
+  const it = new Station({ help: "full", pace: "usual" });
+  it.begin();
+  it.hole = { mass: 1, spin: 0.9, locked: gr.station(0.9).locked }; // as after a few throws
+  it.aim(1.9);
+  it.throw();
+  const { at, r } = it.fall;
+  it.advance(at[r.findIndex((v) => v < 3)]);
+  const now = it.frame().capsule.r;
+  it.cut();
+  const { light, last, hole } = it.frame();
+  near(light.back, (1 - Math.sqrt(2 / now)) / 2, 1e-9, "the weaker one comes back");
+  assert.deepEqual([last.kind, it.fed, light.one.end, light.two.end], ["loss", 0, "away", "swallowed"]);
+  near(hole.mass, 1 + 0.05 * (1 - light.back), 1e-12, "the hole's mass");
+});
+
+test("generator: help can be changed in the middle of a throw, and the best goes by the most that a game has had", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.set({ help: "none" });
+  assert.equal(run.frame.help, "none");
+  run.act("throw");
+  run.advance(1.5);
+  const drawn = (help) => {
+    run.set({ help });
+    const c = new Recorder("x");
+    run.demo.pictures.stage.still(c, { frame: run.frame, params: run.params, t: run.t, w: 600, h: 400, theme: themes.dark, keep: {}, room: 0, ratio: 1 });
+    return c.svg(600, 400).length;
+  };
+  assert.ok(drawn("none") < drawn("light"), "the light's way is drawn only with help");
+  assert.ok(run.t > 1.4, "and the game goes on");
+});
+
 test("every lab has notes, a line and a still of its own", () => {
-  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip"]);
+  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "generator"]);
   for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);
 });

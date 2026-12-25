@@ -1,9 +1,9 @@
 # The labs on the site
 
-[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has three labs that run in the reader's own browser. This page says what each computes, how that was
+[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has five labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
-The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (232 KB, 91 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
+The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (310 KB, 138 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
 relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
@@ -124,6 +124,129 @@ As with the lens this is Mesa's software renderer, and that a real card does as 
 
 **Limits.** The bubble's wall is half as thick as its inside is wide in radius, the ramps last 2 seconds, and the sky, balls and colours are invented. Nobody aboard could steer it: for v > 1 no signal from the ship reaches the front wall.
 
+## Two black holes merge
+
+Two holes from their last rounds to the one that is left: what an eye near them sees, the orbit from above, and the wave on the Earth, all on one slider of time. `crates/grkit-web/src/merger.rs`, on top of
+`phenom_d.rs` and `coalescence.rs` in `grkit-methods` ([methods.md](methods.md) §10 and §11).
+
+**What is known in which way.** No formula covers a merger, so the lab puts four kinds of knowledge together, and says which is which:
+
+| Part | From |
+|---|---|
+| the wave up to about the last round | post-Newtonian theory, with a few terms of higher order fitted to simulations |
+| the last round and the peak | a formula fitted to simulations of the full equations (IMRPhenomD) |
+| the last hole's mass and spin | fits to simulations; its pitch and fading are then exact, from perturbed Kerr holes |
+| the sky, holes more than 10 GM/c² apart | the fields of two holes added up: approximate, off by an eighth of the curvature at 10 GM/c² |
+| the sky, closer than that and until 30 GM/c³ after the peak | the same, joined by hand: an illustration, and no solution of Einstein's equations |
+| the sky after that | Kerr's solution, exact |
+| the dotted wave | data: SXS:BBH:0180 and SXS:BBH:0305, thinned out, CC BY 4.0 ([attribution](../crates/grkit-methods/data/sxs/ATTRIBUTION.md)) |
+
+**Why it chirps.** The orbit loses the energy that the waves carry off. With the chirp mass 𝓜 = (m₁m₂)^(3/5)/(m₁ + m₂)^(1/5), at leading order
+
+    df/dt = (96/5) π^(8/3) 𝓜^(5/3) f^(11/3),   h = (4/D) 𝓜^(5/3) (πf)^(2/3),
+
+so pitch and loudness run away together. The mass sets the scale of everything: twice the mass is half the pitch and twice the time. At the distance D all times are longer by 1 + z, so the pitch gives (1 + z)M and not M. The lab takes masses as they are at the holes,
+and the redshift from the distance (flat universe, Planck 2018).
+
+**Which side it is seen from matters.** The observer gets h₊ − ih× = Σ h₂ₘ ₋₂Y₂ₘ(ι, φ), so h₊ goes as (1 + cos²ι)/2 and h× as cos ι. From the side the wave is half as strong as from above and swings one way only. The lab draws the wave on the same scale from every side. The strain is what a detector gets that lies best for h₊.
+
+**Method.** The signal is worked out once for each choice of masses and spins, in about 40 ms. For the sky each pixel is a ray followed back in time past both holes, which move meanwhile, by steps of fourth order. The graphics card does that for each pixel of the screen in
+single precision (`labs/parts/merger-view.js`), with fewer pixels while it moves where the card is slow, as for the trip. Where there is no WebGL 2 GRKit follows the same rays in double precision in a worker, coarsely while it plays and finer by steps once it stands still. The light that arrives at a moment passed the holes
+when they sent out the part of the wave that is marked then: it is reckoned from r = 3 GM/c², where light can go round.
+
+| Claim | Check |
+|---|---|
+| the signal | LALSimulation, the detectors' own software, 12 binaries: amplitude 0.1%, phase 0.07 rad (`tests/phenom.rs`) |
+| | thirteen SXS runs, below |
+| how the pitch rises with time | the post-Newtonian series for the time between two frequencies, a third form of it, 1% (`labs/tests/numbers.test.mjs`) |
+| the strain, its two parts from four sides | the quadrupole formula with its first two corrections, 3% (`labs/tests/numbers.test.mjs`) |
+| distance between the holes and their speed | Kepler's third law with its first correction, 2% and 6% (there); the horizons of two SXS runs, 0.6 GM/c² (`tests/coalescence.rs`) |
+| the last hole | Scheel et al. 2009 for equal masses, 0.1%; Berti, Cardoso and Will's formula for the ring, 3% |
+| the energy | the power summed up over 12 rounds and the binding energy that was lost before, against the mass that is gone, 5% |
+| GW150914 (35.6 and 30.6 Suns at 440 Mpc) | the published last mass and spin, energy and greatest power, within their errors (`crates/grkit-web/tests/merger.rs`): 3.70e56 erg/s here, 3.6 (+0.4 −0.4) there |
+| GW151226, GW170729, GW190814 | the published last mass, within its error |
+| rays | the general integrator through the same metric (`tests/coalescence.rs`) |
+| redshift | astropy, and small steps written apart |
+
+**Against simulations.** Mismatch of the (2, 2) modes over the last eight rounds and 50 GM/c³ of ringdown, all frequencies counting the same (`tools/sxs/compare_phenom.py`, on the lab's own module):
+
+| SXS:BBH | mass ratio | spins | mismatch | phase, worst | last mass, and the fit | last spin, and the fit | energy in (2, ±2) |
+|---|---|---|---|---|---|---|---|
+| 0180 | 1 | 0, 0 | 1.6e-4 | 0.06 rad | 0.9516, 0.9516 | 0.6864, 0.6864 | 98.8% |
+| 0305 | 1.22 | +0.33, −0.44 | 4.3e-5 | 0.02 | 0.9520, 0.9520 | 0.6921, 0.6875 | 98.0% |
+| 0154 | 1 | −0.80, −0.80 | 1.4e-4 | 0.04 | 0.9665, 0.9664 | 0.4269, 0.4270 | 98.6% |
+| 0155 | 1 | +0.80, +0.80 | 4.4e-4 | 0.06 | 0.9112, 0.9109 | 0.9075, 0.9076 | 98.4% |
+| 0169 | 2 | 0, 0 | 6.1e-4 | 0.12 | 0.9612, 0.9612 | 0.6234, 0.6235 | 94.0% |
+| 0045 | 3 | +0.50, −0.50 | 3.2e-3 | 0.22 | 0.9624, 0.9620 | 0.7410, 0.7296 | 87.3% |
+| 0036 | 3 | −0.50, 0 | 9.3e-4 | 0.13 | 0.9772, 0.9770 | 0.3163, 0.3190 | 88.3% |
+| 0056 | 5 | 0, 0 | 1.1e-3 | 0.15 | 0.9824, 0.9823 | 0.4166, 0.4165 | 82.1% |
+| 0166 | 6 | 0, 0 | 9.7e-4 | 0.14 | 0.9855, 0.9854 | 0.3725, 0.3725 | 80.2% |
+| 0063 | 8 | 0, 0 | 8.5e-4 | 0.12 | 0.9894, 0.9894 | 0.3067, 0.3070 | 77.5% |
+| 1419 | 8 | −0.80, −0.80 | 6.1e-4 | 0.11 | 0.9929, 0.9927 | −0.2763, −0.2834 | 74.5% |
+| 1107 | 10 | 0, 0 | 1.0e-3 | 0.12 | 0.9918, 0.9918 | 0.2605, 0.2609 | 76.0% |
+| 0303 | 10 | 0, 0 | 8.5e-4 | 0.10 | 0.9918, 0.9918 | 0.2606, 0.2609 | 75.9% |
+
+The first two are the shipped runs, compared over a longer stretch by `tests/phenom.rs`. Some of these runs went into the making of the model, so for them this tests the code and not the model.
+
+**The shader's error.** `labs/tools/check_merger_shader.mjs` runs the lab's shader without a browser and compares 20 skies (four binaries, up to ten to one and spins of 0.85, at five times) with GRKit's rays in double precision and steps three times finer. In the worst of them:
+
+| | |
+|---|---|
+| pixels that are black in one and sky in the other | 0.02% |
+| direction, for half of the pixels | 3.2e-5 rad |
+| direction, for 99% of pixels | 2.6e-4 rad |
+| colour, for 99% of pixels | 5.5 of 255 |
+
+As with the lens this is Mesa's software renderer, and that a real card does as well is inferred.
+
+**Limits.** The orbit is a circle and the spins stand upright on it, so nothing wobbles. The sliders stop at spins of 85% and at ten to one: the model is meant for up to 18, but its one pair of modes says less and less there. Because of that the power is too low by about a quarter at ten to one, while the mass that is sent out in all comes
+from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, GMω/c³ = 2/6^(3/2), to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
+is drawn from the peak on. The sky and its colours are invented, and shown without a shift in frequency.
+
+## Black hole energy generator
+
+A game. A power station stands on a ring round a spinning hole. The player throws capsules in and splits them on the way down. `crates/grkit-web/src/generator.rs` has the physics, `labs/parts/station.js` the
+rules, `labs/parts/station-view.js` the pictures.
+
+**How to play.** Drag to aim, let go to throw, press again to split. In the blue circle, the ergosphere, more comes back than was thrown, and the deeper the better. A throw to the right of the *brink* comes back by
+itself. One to the left of it falls in unless it is split, and it gets deeper, so the best throws are those that are lost if nobody acts. The ring round the number closes at the last chance. A lamp stands for a
+thousandth of the hole's first mass. The game ends when the hole is spent or has swallowed three convoys. Spent is a rule of the game and no law of nature: the
+best split would bring back 103% or less. The hole then still has about 85% of the most spin, and some 12% of its mass could be had by ways that waste less.
+
+**Why it pays.** This is Penrose's process with light. The capsule has energy 1 (its mc², thrown as if from rest far away). It turns wholly into two flashes, back to back and equal in its own frame. With u its
+velocity and n a unit vector across it, they are k₁ = (u + n)/2 and k₂ = (u − n)/2. Far away a flash is worth −k·∂ₜ, if it gets there. The part of ∂ₜ across u has the length √(1 + g_tt) = √(2/r) on the equator, whatever the spin and
+whichever way the capsule moves. So with n straight against it
+
+    E₁ = ½ (1 + √(2/r)),   E₂ = ½ (1 − √(2/r)).
+
+At r = 2, the edge of the ergosphere, E₁ is all that was thrown. Further in, E₂ < 0 falls into the hole, which then has less mass. At r = 1, the horizon of a hole that spins as fast as can be, E₁ is (1 + √2)/2 = 120.7%.
+
+**Why not always the deepest.** A flash that starts inwards comes back only if it has a turning point ahead, outside the horizon. With b = L₁ − aE₁ that is a root of E₁²r³ + (a²E₁² − L₁²)r + 2b². For a hole at 99.8% of
+the most spin the best is 118.0%, at 90% it is 105.5%, and below 76.7% nothing is gained at all. That is the best of this one way of splitting. Two rounder numbers
+overstate it: E₁ at the light's own circular orbit would be 106.7% at 90%, and 1/√2 = 71% is the spin at which that orbit comes into the ergosphere. The flash sent back here starts inwards, and it turns only from
+further out than that. Outside the ergosphere the weaker flash can get away where the better one does not, and then the game counts what really comes back and what really fell.
+
+**The limit.** What falls in has E ≥ Ω L, with Ω = a/2r₊ the rate of the horizon. So M_irr = M√((1 + √(1 − a²))/2) never falls, and at most 1 − 1/√2 = 29.3% of a hole's mass can come out. The hole of the game starts at 99.8%, with
+27.1% to give. Shallow splits take the spin and bring little: most of what is lost to the player is not eaten but wasted, as growth of M_irr. The chart shows it.
+
+**What a good run is.** Played without a fault, always just under the brink and split at the last moment, a game gives 79 lamps in 16 throws. A program that plays like a careful person gets 35 to 55. A convoy that falls in whole is not all lost:
+it brings turn with it, and a tired hole spins faster for it. Used on purpose, that is the only way to a hundred lamps.
+
+**What is made up.** The rules and the pace. A second is 30 GM/c³ far out and 9 deep in, and the light is hurried along where it goes round many times. Everything else that moves goes by a clock far away. That is why nothing is ever
+seen to cross the horizon: what is swallowed is shown for a while as a red mark that goes round with it. The dust shows how fast space is dragged, −g_tφ/g_φφ.
+
+| Claim | Check |
+|---|---|
+| energies and momenta of both flashes, for any spin, place and aim | derived in SymPy and compared at 40 digits, `GEN-1` in `oracle/cas/`, 1e-12; no other direction brings more, tried over the sphere (`tests/generator.rs`) |
+| who gets away | the cubic's roots at 40 digits (`GEN-2`), and the paths themselves followed out or in (`tests/generator.rs`) |
+| the brink 2(1 + √(1 − a)), the best that each hole can give | SymPy, and the discriminant of the cubic (`GEN-3`), 1e-7; the paths on either side |
+| the horizon never shrinks | the first law in SymPy (`GEN-4`); 1.4 million throws of 1, 5 and 8% of the hole, all with growth (`tests/generator.rs`) |
+| a whole game | mass, spin and M_irr after each throw, played once more at 40 digits (`GEN-4`), 1e-12 |
+| the ways that are drawn | angle and time against quadratures (`labs/tests/numbers.test.mjs`) |
+
+**Limits.** Matter that turns into two clean flashes, sent the best way, is better than any engineering. A convoy weighs 5% of the hole, but its capsules are followed as test bodies, each like the first, and the hole changes only when all are in. Nothing is radiated in
+gravitational waves. A fed hole is held at 99.8% of the most spin, about where a real disc would hold it (Thorne 1974): test-body numbers would carry it past 100%, which nothing can. Lamps light up near where the light comes in, whoever they belong to.
+
 ## In your own page
 
 Each lab has a page without the site's header, made for a frame:
@@ -133,13 +256,15 @@ Each lab has a page without the site's header, made for a frame:
   style="width: 100%; aspect-ratio: 16 / 10; border: 0" loading="lazy" allow="fullscreen"></iframe>
 ```
 
-`orbits` can be `lens` or `trip`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
+`orbits` can be `lens`, `trip`, `merger` or `generator`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
 
 | lab | settings |
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees), `hole` ten, sgr or m87 |
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
 | `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
+| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `detail` as for the trip. Its `time` is in milliseconds on the Earth from the beginning |
+| `generator` | `help` full, light or none, `pace` calm, usual or quick |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
 
 ## See it on your own computer
@@ -154,11 +279,12 @@ labs/tools/build_site.sh /tmp/grkit-site && python3 -m http.server -d /tmp/grkit
 Then open `http://localhost:8000`. The checks:
 
 ```sh
-cargo test --release -p grkit-web -p grkit-exotic
+cargo test --release -p grkit-web -p grkit-exotic -p grkit-methods
 labs/tools/build_wasm.sh && node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
 node labs/tools/from_qmkit.mjs --sums        # QMKit's files are as they were taken
 node labs/tools/check_shader.mjs             # the lens's table above; needs moderngl and numpy
 node labs/tools/check_trip_shader.mjs        # the trip's
+node labs/tools/check_merger_shader.mjs      # the merger's
 node labs/tests/browser.mjs SITE SHOTS       # real browsers; needs Playwright, which CI installs
 ```
 
