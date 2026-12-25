@@ -15,6 +15,7 @@ python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 | `checks/elliptic.py` | `ELL`: Legendre's integrals as Carlson's, the duplication theorem, the truncated series, Landen's transformation, Jacobi's functions |
 | `checks/kerr.py` | `KER`: a camera ray's constants and potentials from the Kerr metric, the radial and polar integrals, disc crossings, the quartic, bound orbits |
 | `checks/curvature.py` | `CUR`: Ricci and Kretschmann of every metric, Kerr–Schild coordinates, a boosted hole, the spline |
+| `checks/bridges.py` | `BRI`: Kruskal's chart, the white hole's outflow, radial fall with charge and the shift at a horizon, the matter, tides and null-energy integral of a throat |
 | `checks/lensing.py` | `LEN`: weak-field bends to third order, Schwarzschild's azimuth, SRKit's patch, rings and dark discs, the thin disc's flux, circular orbits |
 | `checks/measured.py` | `MEA`: slopes and correlation of a hole's radii from its mass and spin. `CNV`: every tensor worked out from −g, and the signs of Riemann and Ricci from their definitions |
 | `checks/methods.py` | the methods that replaced searches. `NUM-6`: a root without derivatives. `ELL-7`, `ELL-8`: Jacobi functions and complete integrals from arithmetic-geometric means, with the bounds. `KER-10`, `KER-11`: disc radii in closed form, azimuths in panels sized by the singularities, rays that graze the photon orbits. `LEN-10`: images up to order 205, captured rays by the photon sphere |
@@ -47,8 +48,8 @@ wolframscript -file oracle/cas/wolfram/run.wl
 |---|---|---|---|---|---|---|
 | proved | 241 | 65 | 117 | 118 | 18 | 18 |
 | part | 19 | 12 | 14 | 14 | 5 | 5 |
-| open | 49 | 17 | 36 | 40 | 2 | 2 |
+| open | 78 | 35 | 59 | 65 | 2 | 2 |
 | unsuited | 120 | 3 | 3 | 3 | 2 | 2 |
-| plumbing | 96 | 3 | 7 | 7 | 0 | 0 |
+| plumbing | 101 | 3 | 7 | 7 | 0 | 0 |
 
 Private functions that the map names are counted. `Ball::from_f64` and `excess_time_log` are checked here and not in it.

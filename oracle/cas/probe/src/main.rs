@@ -3,6 +3,7 @@
 //! No physics is computed here: every line is one call of a public GRKit function, or a few. `oracle/cas` and `lean/bridge` use it.
 
 mod algorithms;
+mod bridges;
 mod warp;
 
 use grkit_match as gm;
@@ -166,6 +167,7 @@ fn metric(kind: &str, what: &str, a: &[f64]) -> Out {
         "rn" => metric_all(&ReissnerNordstrom::new(a[0], a[1]), &x, what),
         "kottler" => metric_all(&Kottler::new(a[0], a[1]), &x, what),
         "ellis" => metric_all(&EllisWormhole::new(a[0]), &x, what),
+        "kruskal" => metric_all(&grkit_bridges::Kruskal::new(a[0]), &x, what),
         _ => vec!["unknown".into()],
     }
 }
@@ -352,6 +354,7 @@ fn call(name: &str, w: &[&str]) -> Out {
         n if n.starts_with("warp.") => f(&warp::call(&n[5..], &a)),
         // grkit-metric
         "metric" => metric(w[0], w[1], &a),
+        n if n.starts_with("bridge.") => f(&bridges::call(&n[7..], w[0], &a)),
         "bl_to_ks" => {
             let (x, j) = kerr_schild::bl_to_ks(
                 &KerrNewman::new(a[0], a[1], a[2]),

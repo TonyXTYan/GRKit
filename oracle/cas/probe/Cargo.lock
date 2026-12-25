@@ -48,6 +48,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-bridges"
+version = "0.1.0"
+dependencies = [
+ "grkit-metric",
+ "grkit-num",
+ "libm",
+]
+
+[[package]]
 name = "grkit-match"
 version = "0.1.0"
 dependencies = [
@@ -96,6 +105,7 @@ name = "grkit-probe"
 version = "0.0.0"
 dependencies = [
  "grkit-arrival",
+ "grkit-bridges",
  "grkit-match",
  "grkit-methods",
  "grkit-metric",
