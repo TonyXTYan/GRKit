@@ -31,3 +31,11 @@ node_modules/
 
 ### Rust
 target/
+
+### Lean
+lean/.lake/
+
+# The site's pictures and clips come from the branch assets-only (site/README.md); a local copy for a preview
+/site/media/
+/_site/
+/.assets-only/

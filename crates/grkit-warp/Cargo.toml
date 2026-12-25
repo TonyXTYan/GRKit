@@ -1,0 +1,21 @@
+[package]
+name = "grkit-warp"
+description = "Toy warp bubbles (Alcubierre, Natario): prescribed metrics, the matter they would need, light and free fallers through them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+grkit-metric.workspace = true
+grkit-num.workspace = true
+libm.workspace = true
+
+[dev-dependencies]
+# kilograms, for the example and one test
+srkit-core.workspace = true
+# the metric in wide types
+grkit-prec = { path = "../grkit-prec" }

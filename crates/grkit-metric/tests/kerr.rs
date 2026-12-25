@@ -66,6 +66,22 @@ fn photon_orbits_and_isco_match_bpt() {
             }
         }
     }
+    // A hole that spins in −φ: `prograde` still means an orbit in +φ, in every closed form as in `circular`, so the two
+    // sides are those of the mirrored hole, swapped.
+    for a in SPINS {
+        let (h, mirror) = (KerrNewman::kerr(1.0, -a), KerrNewman::kerr(1.0, a));
+        for pro in [true, false] {
+            let ri = isco(&h, pro, h.photon_orbit_kerr(pro) * 1.001, 20.0);
+            assert!(
+                rel(h.isco_kerr(pro), ri) < 1e-12,
+                "a={} pro={pro}: {} vs {ri}",
+                -a,
+                h.isco_kerr(pro)
+            );
+            assert_eq!(h.isco_kerr(pro), mirror.isco_kerr(!pro));
+            assert_eq!(h.photon_orbit_kerr(pro), mirror.photon_orbit_kerr(!pro));
+        }
+    }
     // a → 0: Schwarzschild's 3M, 6M and 3√3 M
     let s = KerrNewman::kerr(1.0, 0.0);
     assert!(rel(photon_orbit(&s, true, 2.1, 10.0), 3.0) < 1e-15);
@@ -357,9 +373,10 @@ fn mino_period_and_hamiltonian_agree() {
 
 /// A body falls from r = 8 through the event horizon in (ingoing)
 /// Kerr–Schild coordinates and on to halfway to the inner horizon.
-/// (Ingoing coordinates do not reach the inner horizon branch that an E > 0
-/// body crosses: there its covariant momentum diverges, the infinite
-/// blueshift at the Cauchy horizon, so the test stops short of it.) The mass shell and L_z hold all the way in, and the proper
+/// (Further in, a body like this one crosses r₋ and turns just inside. On
+/// its way back out its covariant momentum diverges at r₋, since ingoing
+/// coordinates do not cover that branch. The test stops short of all this;
+/// `grkit-bridges/tests/inner.rs` follows it.) The mass shell and L_z hold all the way in, and the proper
 /// time to reach r = 3 equals the Boyer–Lindquist value (proper time is
 /// coordinate-free, so this checks the chart and the map).
 #[test]

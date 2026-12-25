@@ -15,9 +15,13 @@ python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 | `checks/elliptic.py` | `ELL`: Legendre's integrals as Carlson's, the duplication theorem, the truncated series, Landen's transformation, Jacobi's functions |
 | `checks/kerr.py` | `KER`: a camera ray's constants and potentials from the Kerr metric, the radial and polar integrals, disc crossings, the quartic, bound orbits |
 | `checks/curvature.py` | `CUR`: Ricci and Kretschmann of every metric, Kerr–Schild coordinates, a boosted hole, the spline |
+| `checks/bridges.py` | `BRI`: Kruskal's chart, the white hole's outflow, radial fall with charge and the shift at a horizon, the matter, tides and null-energy integral of a throat |
 | `checks/lensing.py` | `LEN`: weak-field bends to third order, Schwarzschild's azimuth, SRKit's patch, rings and dark discs, the thin disc's flux, circular orbits |
-| `checks/methods.py` | the methods that replaced searches. `NUM-6`: a root without derivatives. `ELL-7`, `ELL-8`: Jacobi functions and complete integrals from arithmetic-geometric means, with the bounds. `KER-10`, `KER-11`: disc radii in closed form, azimuths in panels sized by the singularities, rays that graze the photon orbits. `LEN-10`: images up to order 205, captured rays by the photon sphere |
+| `checks/measured.py` | `MEA`: slopes and correlation of a hole's radii from its mass and spin. `CNV`: every tensor worked out from −g, and the signs of Riemann and Ricci from their definitions |
+| `checks/methods.py` | the methods that replaced searches. `NUM-6`: a root without derivatives. `NUM-7`: the 200 order conditions of DOP853 on the stored decimals, and the compiled step's order. `ELL-7`, `ELL-8`: Jacobi functions and complete integrals from arithmetic-geometric means, with the bounds. `KER-10`, `KER-11`: disc radii in closed form, azimuths in panels sized by the singularities, rays that graze the photon orbits. `LEN-10`: images up to order 205, captured rays by the photon sphere |
 | `checks/post_newtonian.py` | `PN`: TaylorT4's coefficients from the binding energy and the flux, the orbit's radius |
+| `checks/warp.py` | `WRP`: a warp bubble's profiles, the Einstein tensor of flat slices with any flow, energies, the centre, the horizon and the Mach cone, rays and dust |
+| `checks/exotic.py` | `EXO`: what an observer sees of a white hole and of a warp bubble: the path through the horizons, the sweep without roots, the shift of what comes out, light in a moving medium and who can see whom, a trip from rest to rest |
 | `checks/wide_types.py` | `NUM`: every ball holds the true value, double-doubles stay in their 106 bits, fixed point is exact, the arrival ladder decides rightly |
 
 What is taken from the literature and not derived here: the post-Newtonian binding energy and flux themselves (sources in the file). What is only numerical: a check with `code=` and no `sympy=`.
@@ -39,14 +43,14 @@ wolframscript -file oracle/cas/wolfram/run.wl
 
 ## The count
 
-`python3 oracle/cas/run.py --count path/to/coverage.tsv` sets these checks beside the Lean proofs' coverage map (`PhysLibRelativity/Kits/coverage.tsv` in `physlib_Relativity`). On 23 Dec 2026, for GRKit's functions:
+`python3 oracle/cas/run.py --count lean/coverage.tsv` sets these checks beside the coverage map of the Lean proofs in [`lean/`](../../lean/README.md). On 25 Dec 2026, for GRKit's functions:
 
 | Lean status | all | sympy | code | sympy or code | wolfram written | wolfram run |
 |---|---|---|---|---|---|---|
-| proved | 124 | 1 | 13 | 13 | 1 | 1 |
-| part | 10 | 5 | 6 | 6 | 0 | 0 |
-| open | 119 | 62 | 118 | 118 | 21 | 21 |
-| unsuited | 121 | 3 | 3 | 3 | 2 | 2 |
-| plumbing | 82 | 0 | 0 | 0 | 0 | 0 |
+| proved | 280 | 91 | 147 | 152 | 27 | 27 |
+| part | 33 | 18 | 24 | 26 | 7 | 7 |
+| open | 56 | 22 | 27 | 39 | 6 | 6 |
+| unsuited | 148 | 3 | 11 | 11 | 2 | 2 |
+| plumbing | 120 | 3 | 7 | 7 | 0 | 0 |
 
-The map was drawn before the methods of `checks/methods.py` existed, so 17 functions checked here are not in it yet.
+Private functions that the map names are counted. `Ball::from_f64` and `excess_time_log` are checked here and not in it.

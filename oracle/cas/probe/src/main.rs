@@ -1,9 +1,17 @@
 //! `name arg arg ...` on each input line, the kit's result on each output line. Numbers are written so that they
 //! read back to the same bits. Balls are written `mid_hex exp2 radius_hex exp2`, exactly.
-//! No physics is computed here: every line is one call of a public GRKit function.
+//! No physics is computed here: every line is one call of a public GRKit function, or a few. `oracle/cas` and `lean/bridge` use it.
+
+mod algorithms;
+mod bridges;
+mod exotic;
+mod more;
+mod warp;
 
 use grkit_match as gm;
 use grkit_methods::{binary, lens, pn};
+use grkit_metric::conventions::{Conventions, Object};
+use grkit_metric::measured::MeasuredHole;
 use grkit_metric::metric::{christoffel, kretschmann, ricci, riemann, Metric};
 use grkit_metric::ode::Options;
 use grkit_metric::{circular, geodesic, kerr_schild, spherical};
@@ -21,6 +29,7 @@ use grkit_render::kerr::ray::{trace, trace_with, Fate, Hole, Quad, Station};
 use grkit_render::kerr::roots::{roots, Roots};
 use grkit_render::shift;
 use grkit_schwarzschild::Schwarzschild;
+use srkit_core::uncertain::Uncertain;
 use std::io::{BufRead, Write};
 
 type Out = Vec<String>;
@@ -160,6 +169,7 @@ fn metric(kind: &str, what: &str, a: &[f64]) -> Out {
         "rn" => metric_all(&ReissnerNordstrom::new(a[0], a[1]), &x, what),
         "kottler" => metric_all(&Kottler::new(a[0], a[1]), &x, what),
         "ellis" => metric_all(&EllisWormhole::new(a[0]), &x, what),
+        "kruskal" => metric_all(&grkit_bridges::Kruskal::new(a[0]), &x, what),
         _ => vec!["unknown".into()],
     }
 }
@@ -342,8 +352,13 @@ fn call(name: &str, w: &[&str]) -> Out {
                 }
             }
         }
+        // grkit-exotic
+        n if n.starts_with("exotic.") => f(&exotic::call(&n[7..], &a)),
+        // grkit-warp
+        n if n.starts_with("warp.") => f(&warp::call(&n[5..], &a)),
         // grkit-metric
         "metric" => metric(w[0], w[1], &a),
+        n if n.starts_with("bridge.") => f(&bridges::call(&n[7..], w[0], &a)),
         "bl_to_ks" => {
             let (x, j) = kerr_schild::bl_to_ks(
                 &KerrNewman::new(a[0], a[1], a[2]),
@@ -378,6 +393,30 @@ fn call(name: &str, w: &[&str]) -> Out {
             let p = a[3] > 0.0;
             let ph = circular::photon_orbit(&k, p, a[4], a[5]);
             f(&[ph, circular::isco(&k, p, ph * 1.0001, a[5])])
+        }
+        "measured" => {
+            // M chi, their covariance (MM Mχ χχ) | horizon, ISCO, photon orbit: value σ bias each; correlation of the first two
+            let x = Uncertain::correlated([a[0], a[1]], [[a[2], a[3]], [a[3], a[4]]]).expect("cov");
+            let t = MeasuredHole::from_spin(x[0], x[1])
+                .through(|h| [h.horizons().0, h.isco_kerr(true), h.photon_orbit_kerr(true)]);
+            let mut o = vec![];
+            for u in t.out {
+                o.extend([u.v, u.sigma(), u.bias()]);
+            }
+            o.push(t.out[0].correlation(&t.out[1]));
+            f(&o)
+        }
+        "signs" => {
+            // S1 S2 S3 | Riemann, lowered, Ricci, scalar, metric
+            let c = Conventions::from_signs(a[0] > 0.0, a[1] > 0.0, a[2] > 0.0);
+            let all = [
+                Object::Riemann,
+                Object::RiemannLowered,
+                Object::Ricci,
+                Object::RicciScalar,
+                Object::Metric,
+            ];
+            f(&all.map(|o| c.sign(o)))
         }
         "mino" => {
             // m a q e l carter mu2 | r θ | λ
@@ -610,7 +649,7 @@ fn call(name: &str, w: &[&str]) -> Out {
             v.extend(k.at(&a[4]));
             f(&v)
         }
-        _ => vec!["unknown".into()],
+        _ => more::call(name, &a, w).unwrap_or_else(|| algorithms::call(name, &a, w)),
     }
 }
 

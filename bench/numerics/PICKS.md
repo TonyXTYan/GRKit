@@ -24,7 +24,7 @@ directory's `results/` unless a note says otherwise.
 | 10 | Light delay under steered thrust (SRKit) | bracketed Newton | the same quadratic, then one Newton step | 7.5 to 2 evaluations, always 2 |
 | 11 | Azimuth of a Kerr ray (GRKit) | adaptive Gauss-Kronrod | 16-node Gauss-Legendre panels, sized by the nearest singularity | 150 to 420 evaluations down to 48 for sky rays 0.01 rad or more from the shadow's edge; at most 144 in 20,000 random rays (note c) |
 | 12 | sn, cn, dn as `m → 1` (GRKit renderer) | Landen steps with arcsine | Bulirsch's form, no arcsine | worst relative error 7e-11 to 9e-14 |
-| 13 | Long orbits by stepping (GRKit) | Dormand-Prince 5(4) | DOP853 or Verner 9(8) below `rtol` 1e-7 | 200 radial periods in Kerr: 3.4 (DOP853) to 5.0 (Verner) times fewer evaluations at an error of 1e-6, and 4.5 to 7.9 times fewer at the same `rtol` from 1e-12 to 1e-14. **Not built** |
+| 13 | Long orbits by stepping, any metric (GRKit) | Dormand-Prince 5(4) | DOP853, as `integrate_high_order`, `trace_high_order` and `integrate_mino_high_order` | eleven runs of bound orbits: 3.1 to 5.9 times fewer evaluations at an error of 1e-6, 4.6 to 8.2 at 1e-8. Light passing once gains nothing at 1e-6 and 2 times at 1e-10. Added beside the old stepper; nothing calls it by default (note d) |
 
 Notes, for figures measured on the kits' own code after the picks were built:
 
@@ -35,6 +35,7 @@ Notes, for figures measured on the kits' own code after the picks were built:
 * **c** The renderer's own integrand: `cargo run --release -p grkit-render --example kerr_cost` prints the counts for old and new
   code alike, up to 1e-12 rad from the edge (810 to 870 before, 112 after). The bound of 144 is from the test
   `panels_resolve_every_ray` in `kerr_simd.rs`. The checks LEN-10 and KER-11 below compare values with references; they count nothing.
+* **d** `cargo run --release --bin long_orbits`, on the code as built; see "Which long orbits gain" below.
 
 One more change goes with 9: a bracketed Newton search tests its step before its bracket. At the root, rounding puts the next point
 on the bracket's edge, and the old order read that as an escape and started again from the middle.
@@ -42,6 +43,32 @@ on the bracket's edge, and the old order read that as an escape and started agai
 Already the best choice, and kept: bracketed Newton for light from a circling source, Dormand-Prince 5(4) in the merger
 renderer, the closed form for bound Kerr orbits, Kerr-Schild coordinates for falls to a horizon, and theta series for many sn
 values at one wide-precision `m`.
+
+## Which long orbits gain
+
+Pick 13 against the old stepper at the same final error: how many times fewer evaluations. Five bound Kerr orbits over 200 radial
+periods, against the closed form, each in Mino time and in proper time; one Kottler orbit over a proper time of 10,000 `M` and two light
+rays past a Kerr hole, against 128-bit runs. All are in `results/long_orbits.csv`.
+
+| Final position error, relative | 1e-2 | 1e-4 | 1e-6 | 1e-8 | 1e-10 |
+|---|---|---|---|---|---|
+| Kerr, `r` 6 to 10, `a` 0.9 | 1.6 to 1.7 | 2.3 to 2.6 | 3.4 to 4.4 | 5.3 to 7.2 | not reached by the old |
+| Kerr, `r` 5 to 45, `a` 0.9 | 1.6 to 2.6 | 3.1 to 3.9 | 3.6 to 5.9 | 5.7 (Mino time: not reached by the old) | not reached by the old |
+| Kerr, `r` 12 to 18, `a` 0.6, against the spin | 2.1 to 2.2 | 2.8 to 3.1 | 4.3 to 5.0 | 6.6 to 8.2 | not reached by the old |
+| Kerr, `r` 100 to 102, `a` 0.5 | 1.8 to 2.2 | 2.7 to 3.8 | 3.8 to 4.3 | 6.2 to 7.3 | 10.6 to 15 |
+| Kerr, `r` 3 to 12, `a` 0.9 | 1.7 to 2.6 | 2.1 to 3.3 | 3.1 to 4.9 | 5.0 to 7.5 | not reached by the old |
+| Kottler, `r` 7.0 to 13.5 | 1.2 | 2.4 | 3.1 | 4.6 | 7.8 |
+| Light passing a Kerr hole once | | 0.8 | 1.0 to 1.1 | 1.4 to 1.5 | 2.0 to 2.2 |
+
+"Not reached" is for `rtol` down to 1e-14. Time falls by about as much as evaluations, since almost all of it is the right-hand side; the
+times in the file are from a shared machine and scatter by up to half.
+
+* **Gains**: orbits of many periods followed to 1e-4 or better, in any metric.
+* **Does not gain**: light that passes once, unless wanted to 1e-8 or better; the merger renderer, at `rtol` 1e-6
+  (`results/geodesics_merger.csv`), which keeps Dormand-Prince. A bound Kerr orbit needs no stepping at all: `kerr_cf` gives it exactly.
+* **Why not Verner 9(8)**, which mostly needs up to 1.6 times fewer evaluations still: its error estimate drowns in rounding first. At
+  `rtol` 1e-14 it took 2.5 million evaluations on one orbit where DOP853 took 0.32 million, and on another it had not finished after
+  29 million where DOP853 took 0.26 million. DOP853 finished every run here down to 1e-14; at 1e-15 it can stall too.
 
 ## Three corrections
 
@@ -120,6 +147,7 @@ python3 timing/run.py SRKIT_OLD GRKIT_OLD SRKIT_NEW GRKIT_NEW
 | 10 Steered thrust | yes | KIN-8, KIN-9 | KIN-8 |
 | 11 Kerr azimuth | the length of the panels | KER-11 | no |
 | 12 sn, cn, dn | yes | ELL-7 | ELL-7 |
+| 13 Long orbits | no | no | no |
 
 Tested, not proved:
 
@@ -128,4 +156,5 @@ Tested, not proved:
 * the error of the 16-node rule on a panel, `ρ^−32` from the literature;
 * that the new root search closes its bracket within its 200 steps.
 
-Pick 13 is not built, so only the benchmark here speaks for it.
+Pick 13 rests on tests alone: the order conditions of its table and its measured order (`dop853.rs` and `high_order.rs` in `grkit-metric`),
+and the exact Kerr orbits and a 128-bit Kottler orbit (`long_orbits.rs` in `grkit-prec`).

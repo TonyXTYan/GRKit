@@ -65,6 +65,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "grkit-bridges"
+version = "0.1.0"
+dependencies = [
+ "grkit-metric",
+ "grkit-num",
+ "grkit-prec",
+ "libm",
+]
+
+[[package]]
+name = "grkit-exotic"
+version = "0.1.0"
+dependencies = [
+ "grkit-bridges",
+ "grkit-metric",
+ "grkit-num",
+ "grkit-prec",
+ "grkit-render",
+ "grkit-warp",
+ "libm",
+ "rayon",
+]
+
+[[package]]
 name = "grkit-match"
 version = "0.1.0"
 dependencies = [
@@ -89,6 +113,8 @@ version = "0.1.0"
 dependencies = [
  "grkit-num",
  "libm",
+ "srkit-core",
+ "srkit-uncertain",
 ]
 
 [[package]]
@@ -130,6 +156,17 @@ dependencies = [
  "libm",
  "srkit-core",
  "srkit-gr",
+]
+
+[[package]]
+name = "grkit-warp"
+version = "0.1.0"
+dependencies = [
+ "grkit-metric",
+ "grkit-num",
+ "grkit-prec",
+ "libm",
+ "srkit-core",
 ]
 
 [[package]]
@@ -182,6 +219,7 @@ version = "0.3.0"
 dependencies = [
  "bnum",
  "libm",
+ "srkit-uncertain",
 ]
 
 [[package]]
@@ -190,6 +228,13 @@ version = "0.3.0"
 dependencies = [
  "libm",
  "srkit-core",
+]
+
+[[package]]
+name = "srkit-uncertain"
+version = "0.3.0"
+dependencies = [
+ "libm",
 ]
 
 [[package]]

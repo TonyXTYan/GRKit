@@ -69,6 +69,27 @@ const QUAD_TOL: f64 = 1e-14;
 /// analytically, rather than from `2φ(∞) − π`, which loses about `b/(4m)` ULP to cancellation.
 const DIFFERENCE_FROM: f64 = 20.0;
 
+/// `1/lo − 1/hi` for `0 < lo ≤ hi`, from the radii (`hi = +∞` allowed).
+fn reciprocal_gap(lo: f64, hi: f64) -> f64 {
+    if hi.is_infinite() {
+        1.0 / lo
+    } else {
+        (hi - lo) / hi / lo
+    }
+}
+
+/// `asinh y − asinh x`, given `gap = y − x` to better than their difference shows it:
+/// `sinh(β − α) = y√(1 + x²) − x√(1 + y²)`, which is `(y − x)(y + x)/(y√(1 + x²) + x√(1 + y²))`. Of the two the one that adds
+/// terms of one sign.
+fn asinh_gap(x: f64, y: f64, gap: f64) -> f64 {
+    let (p, q) = (y * sqrt(1.0 + x * x), x * sqrt(1.0 + y * y));
+    asinh(if x * y > 0.0 {
+        gap * (x + y) / (p + q)
+    } else {
+        p - q
+    })
+}
+
 /// `(sinh s, cosh s)` for one exponential, with full relative accuracy at small `s`.
 fn sinh_cosh(s: f64) -> (f64, f64) {
     let e = expm1(fabs(s)); // of |s|: 1 + e would lose the digits of exp(s) at large negative s
@@ -345,12 +366,7 @@ impl Schwarzschild {
         if !(lo >= o.rp) {
             return f64::NAN;
         }
-        // 1/lo − 1/hi, from the radii
-        let du = if hi.is_infinite() {
-            1.0 / lo
-        } else {
-            (hi - lo) / hi / lo
-        };
+        let du = reciprocal_gap(lo, hi);
         if du == 0.0 {
             return 0.0;
         }
@@ -500,25 +516,35 @@ impl Schwarzschild {
     }
 
     /// The azimuth (`time = false`) or the excess of the time over `r₂ − r₁` (`true`) on a captured leg, `b ≤ b_c`,
-    /// between `u = ua` and `ub`. `1/√P` peaks at the photon sphere, with a width that shrinks as `b → b_c`:
+    /// between the radii `lo ≤ hi`. `1/√P` peaks at the photon sphere, with a width that shrinks as `b → b_c`:
     /// `P = A + d² q`, `d = u − 1/3m`, `q = 2m(u + 1/6m)`, `A` constant and `q = 1` at the peak. In `s` with
-    /// `d = √A sinh s` the peak is gone: `du/√P = cosh s ds/√(1 + q sinh² s)`.
-    fn captured_leg(&self, b: f64, ua: f64, ub: f64, time: bool) -> f64 {
+    /// `d = √A sinh s` the peak is gone: `du/√P = cosh s ds/√(1 + q sinh² s)`. The integral runs over the distance from
+    /// the leg's outer end in `s`, whose length is found from `1/lo − 1/hi`, so that a short leg keeps its digits.
+    fn captured_leg(&self, b: f64, lo: f64, hi: f64, time: bool) -> f64 {
         let m = self.m;
         let bc = self.critical_impact_parameter();
         let top = 1.0 / (3.0 * m);
+        // d at the two ends and the difference between them, from the radii
+        let from_top = |r: f64| {
+            if r.is_infinite() {
+                -top
+            } else {
+                (3.0 * m - r) / r * top
+            }
+        };
+        let (da, db, du) = (from_top(hi), from_top(lo), reciprocal_gap(lo, hi));
         let root_a = sqrt((bc - b) * (bc + b)) / (b * bc);
         if root_a == 0.0 {
             // b = b_c: finite only on a leg that keeps clear of the photon sphere
-            if (ua - top) * (ub - top) <= 0.0 {
+            if da * db <= 0.0 {
                 return f64::INFINITY;
             }
         }
         let width = root_a.max(1e-9 * top); // at b_c itself any width will do: the leg keeps clear
-        let (sa, sb) = (asinh((ua - top) / width), asinh((ub - top) / width));
+        let start = asinh(da / width);
         integrate(
-            |s| {
-                let (sh, ch) = sinh_cosh(s);
+            |t| {
+                let (sh, ch) = sinh_cosh(start + t);
                 // P from d itself: d = u − 1/3m would come back with the rounding of u, far above √A close to b_c
                 let d = width * sh;
                 let u = top + d;
@@ -534,8 +560,8 @@ impl Schwarzschild {
                     step / root
                 }
             },
-            sa,
-            sb,
+            0.0,
+            asinh_gap(da / width, db / width, du / width),
             QUAD_TOL,
         )
         .0
@@ -555,9 +581,9 @@ impl Schwarzschild {
 
     /// The azimuth swept along a leg of a ray of impact parameter `b` on which `r` is monotone, between radii
     /// `r1` and `r2` (either order; `+∞` allowed). NaN if no such leg exists (a turning point lies between).
-    /// For `b > b_c` one closed form, good to rounding however short the leg is; for `b ≤ b_c` by quadrature with the cancellation-free `P`, in a
-    /// variable that keeps the photon sphere's peak flat. Legs below the periapsis of a ray with `b > b_c` (inside the photon sphere) are not
-    /// supported (NaN).
+    /// For `b > b_c` one closed form; for `b ≤ b_c` by quadrature with the cancellation-free `P`, in a variable that keeps
+    /// the photon sphere's peak flat. Both are good to rounding however short the leg is. Legs below the periapsis of a ray
+    /// with `b > b_c` (inside the photon sphere) are not supported (NaN).
     pub fn sweep_between(&self, b: f64, r1: f64, r2: f64) -> f64 {
         let (lo, hi) = if r1 <= r2 { (r1, r2) } else { (r2, r1) };
         if !self.leg_allowed(b, lo, hi) {
@@ -569,11 +595,10 @@ impl Schwarzschild {
         match Roots::new(self.m, b) {
             Some(o) => self.sweep_leg(&o, lo, hi),
             None => {
-                let (ua, ub) = (if hi.is_infinite() { 0.0 } else { 1.0 / hi }, 1.0 / lo);
                 if self.m == 0.0 {
                     return f64::NAN; // b_c = 0, and b > 0 here
                 }
-                self.captured_leg(b, ua, ub, false)
+                self.captured_leg(b, lo, hi, false)
             }
         }
     }
@@ -597,7 +622,7 @@ impl Schwarzschild {
                 let split = (6.0 * self.m).clamp(lo, hi);
                 let mut excess = 0.0;
                 if split > lo {
-                    excess += self.captured_leg(b, 1.0 / split, 1.0 / lo, true);
+                    excess += self.captured_leg(b, lo, split, true);
                 }
                 if hi > split {
                     excess += self.excess_time_log(b, split, hi);

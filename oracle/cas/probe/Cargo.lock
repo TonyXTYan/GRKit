@@ -40,6 +40,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
+name = "grkit-arrival"
+version = "0.1.0"
+dependencies = [
+ "bnum",
+ "srkit-core",
+]
+
+[[package]]
+name = "grkit-bridges"
+version = "0.1.0"
+dependencies = [
+ "grkit-metric",
+ "grkit-num",
+ "libm",
+]
+
+[[package]]
+name = "grkit-exotic"
+version = "0.1.0"
+dependencies = [
+ "grkit-bridges",
+ "grkit-metric",
+ "grkit-num",
+ "grkit-prec",
+ "grkit-render",
+ "grkit-warp",
+ "libm",
+ "rayon",
+]
+
+[[package]]
 name = "grkit-match"
 version = "0.1.0"
 dependencies = [
@@ -64,6 +95,7 @@ version = "0.1.0"
 dependencies = [
  "grkit-num",
  "libm",
+ "srkit-uncertain",
 ]
 
 [[package]]
@@ -86,6 +118,9 @@ dependencies = [
 name = "grkit-probe"
 version = "0.0.0"
 dependencies = [
+ "grkit-arrival",
+ "grkit-bridges",
+ "grkit-exotic",
  "grkit-match",
  "grkit-methods",
  "grkit-metric",
@@ -93,6 +128,8 @@ dependencies = [
  "grkit-prec",
  "grkit-render",
  "grkit-schwarzschild",
+ "grkit-warp",
+ "srkit-core",
 ]
 
 [[package]]
@@ -112,6 +149,15 @@ dependencies = [
 name = "grkit-schwarzschild"
 version = "0.1.0"
 dependencies = [
+ "grkit-num",
+ "libm",
+]
+
+[[package]]
+name = "grkit-warp"
+version = "0.1.0"
+dependencies = [
+ "grkit-metric",
  "grkit-num",
  "libm",
 ]
@@ -147,5 +193,13 @@ name = "srkit-core"
 version = "0.3.0"
 dependencies = [
  "bnum",
+ "libm",
+ "srkit-uncertain",
+]
+
+[[package]]
+name = "srkit-uncertain"
+version = "0.3.0"
+dependencies = [
  "libm",
 ]

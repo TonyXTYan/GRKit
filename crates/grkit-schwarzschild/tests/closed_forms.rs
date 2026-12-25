@@ -545,3 +545,37 @@ fn short_legs_keep_their_digits() {
         }
     }
 }
+
+/// The same for captured rays, `b ≤ b_c`, on both sides of the photon sphere and across it. References as above.
+#[test]
+fn short_captured_legs_keep_their_digits() {
+    let s = Schwarzschild::new(1.0);
+    let bc = s.critical_impact_parameter();
+    let rows = [
+        (3.0, 8.0, 8.000000000008, 3.965_264_085_676_791_6e-13),
+        (5.0, 1e6, 1000000.001, 5.000_000_232_549_756e-15),
+        (1.0, 50.0, 50.0000001, 4.000_768_260_005_128_4e-11),
+        (4.0, 2.1, 2.1000000001, 9.972_582_751_370_309e-11),
+        (5.196, 2.9, 2.90000001, 1.014_669_163_617_375_2e-7),
+        (5.1, 2.999999, 3.000001, 5.918_640_303_313_03e-6),
+        (5.196152, 3.1, 3.1000001, 9.782_921_095_296_28e-7),
+        (1e-3, 1e9, 1e9 + 2.0, 1.999_999_996e-21),
+        (5.0, 2.0, 2.0000000000009095, 1.136_868_377_216_451_1e-12),
+        (5.0, 1e12, f64::INFINITY, 5e-12),
+        (4.0, 10.0, 11.0, 0.038_720_413_535_079_3),
+        // on the shadow's edge itself, clear of the photon sphere
+        (bc, 3.5, 3.5000001, 1.802_254_026_767_387_4e-7),
+        (bc, 2.5, 2.5000001, 2.254_407_640_483_109_3e-7),
+        (2.0, 3.0, 1e5, 0.693_610_758_043_179_2),
+    ];
+    for (b, r1, r2, sweep) in rows {
+        let got = s.sweep_between(b, r1, r2);
+        assert!(
+            rel(got, sweep) < 1e-14,
+            "{b} {r1} {r2}: {got:e}, {:e}",
+            rel(got, sweep)
+        );
+        assert_eq!(s.sweep_between(b, r2, r1), got);
+        assert_eq!(s.sweep_between(b, r1, r1), 0.0);
+    }
+}
