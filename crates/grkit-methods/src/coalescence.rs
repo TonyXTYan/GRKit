@@ -75,13 +75,15 @@ pub struct Two<T = f64> {
     pub a: [T; 2],
 }
 
+/// 0 below 0, 1 above 1, and a smooth step between. NaN where the type cannot prove which of the three it is: a ball that lies across a seam says
+/// nothing rather than something false.
 fn step<T: Real>(u: T) -> T {
-    if u.val() <= 0.0 {
-        T::cst(0.0)
-    } else if u.val() >= 1.0 {
-        T::cst(1.0)
-    } else {
-        u * u * (T::cst(3.0) - T::cst(2.0) * u)
+    let (zero, one) = (T::cst(0.0), T::cst(1.0));
+    match (zero.at_least(u), u.at_least(one)) {
+        (Some(true), _) => zero,
+        (_, Some(true)) => one,
+        (Some(false), Some(false)) => u * u * (T::cst(3.0) - T::cst(2.0) * u),
+        _ => T::cst(f64::NAN),
     }
 }
 
@@ -138,30 +140,39 @@ impl Coalescence {
         })
     }
 
-    /// The vector from the heavier hole to the lighter one, and its rate. It stands still beyond the ends of the signal.
+    /// The vector from the heavier hole to the lighter one, and its rate. It stands still beyond the ends of the signal. NaN for a ball of times that
+    /// is not proven to lie between two samples: the table is a function in pieces.
     pub fn separation<T: Real>(&self, t: T) -> ([T; 2], [T; 2]) {
+        let c = T::cst;
         let last = self.way.len() - 1;
-        let u = (t - T::cst(self.signal.from)) * T::cst(1.0 / self.signal.step);
+        let h = c(self.signal.step);
+        let u = (t - c(self.signal.from)) / h;
         let still = |k: usize| {
             let w = self.way[k];
-            ([T::cst(w[0]), T::cst(w[1])], [T::cst(0.0); 2])
+            ([c(w[0]), c(w[1])], [c(0.0); 2])
         };
-        if !(u.val() > 0.0) {
+        if c(0.0).at_least(u) == Some(true) {
             return still(0);
         }
-        if u.val() >= last as f64 {
+        if u.at_least(c(last as f64)) == Some(true) {
             return still(last);
         }
-        let k = u.val() as usize;
-        let s = u - T::cst(k as f64);
-        let (a, b, h) = (self.way[k], self.way[k + 1], self.signal.step);
+        // the midpoint only guesses the piece, which is then proven
+        let k = (u.val() as usize).min(last - 1);
+        let within = (u.at_least(c(k as f64)), c((k + 1) as f64).at_least(u));
+        if within != (Some(true), Some(true)) {
+            return ([c(f64::NAN); 2], [c(f64::NAN); 2]);
+        }
+        let s = u - c(k as f64);
+        let (a, b) = (self.way[k], self.way[k + 1]);
         // the cubic through both places with both rates
         let one = |i: usize| {
-            let (p, q, d) = (a[i], h * a[i + 2], b[i] - a[i]);
-            let (c2, c3) = (3.0 * d - 2.0 * q - h * b[i + 2], q + h * b[i + 2] - 2.0 * d);
-            let place = T::cst(p) + s * (T::cst(q) + s * (T::cst(c2) + s * T::cst(c3)));
-            let rate = T::cst(q) + s * (T::cst(2.0 * c2) + s * T::cst(3.0 * c3));
-            (place, rate * T::cst(1.0 / h))
+            let (two, three) = (c(2.0), c(3.0));
+            let (p, q, z, d) = (c(a[i]), h * c(a[i + 2]), h * c(b[i + 2]), c(b[i]) - c(a[i]));
+            let (c2, c3) = (three * d - two * q - z, q + z - two * d);
+            let place = p + s * (q + s * (c2 + s * c3));
+            let rate = q + s * (two * c2 + s * (three * c3));
+            (place, rate / h)
         };
         let (x, y) = (one(0), one(1));
         ([x.0, y.0], [x.1, y.1])
@@ -174,22 +185,27 @@ impl Coalescence {
 
     /// How far the two terms have turned into the remnant's, 0 to 1.
     pub fn merged<T: Real>(&self, t: T) -> T {
-        step((t - T::cst(BLEND[0])) * T::cst(1.0 / (BLEND[1] - BLEND[0])))
+        step((t - T::cst(BLEND[0])) / (T::cst(BLEND[1]) - T::cst(BLEND[0])))
     }
 
     /// The two terms at the time `t`.
     pub fn two<T: Real>(&self, t: T) -> Two<T> {
         let c = &self.model;
+        let (m1, m2) = (T::cst(c.m1), T::cst(c.m2));
         let (s, v) = self.separation(t);
         let w = self.merged(t);
-        let shares = [T::cst(-c.m2), T::cst(c.m1)];
-        let all = T::cst(1.0) + w * T::cst(c.mass - 1.0);
-        let spin = |own: f64| T::cst(own) + w * T::cst(c.chi * c.mass - own);
+        let shares = [-m2, m1];
+        let all = T::cst(1.0) + w * (T::cst(c.mass) - T::cst(1.0));
+        let left = T::cst(c.chi) * T::cst(c.mass);
+        let spin = |chi: f64, m: T| {
+            let own = T::cst(chi) * m;
+            own + w * (left - own)
+        };
         Two {
             at: shares.map(|k| s.map(|x| k * x)),
             v: shares.map(|k| v.map(|x| k * x)),
-            m: [T::cst(c.m1) * all, T::cst(c.m2) * all],
-            a: [spin(c.chi1 * c.m1), spin(c.chi2 * c.m2)],
+            m: [m1 * all, m2 * all],
+            a: [spin(c.chi1, m1), spin(c.chi2, m2)],
         }
     }
 

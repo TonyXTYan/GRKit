@@ -153,6 +153,14 @@ test("merger: another pair starts anew, another distance or side does not", () =
   }
   run.set({ spin: 0.5 });
   assert.equal(run.t, 0);
+  // how it plays takes hold by itself, and at once
+  run.seek(300);
+  run.set({ play: "eased" });
+  const eased = run.pace;
+  run.set({ play: "even" });
+  assert.ok(run.pace > 1.2 * eased && run.t === 300, `${eased}, ${run.pace}`);
+  run.set({ play: "real" });
+  assert.ok(run.pace > 1000);
   // by the clock of the Earth it plays as fast as it was
   run.set({ play: "real", heavy: 35.6, light: 30.6, distance: 440, spin: 0 });
   assert.ok(Math.abs(run.pace * 66.2 * 4.925491e-6 * 1.0929 - 1) < 1e-3, `${run.pace}`);

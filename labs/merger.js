@@ -164,7 +164,7 @@ export default define({
     other: spin("Spin of the lighter", 0),
     distance: range("Distance from the Earth", [40, 8000, 1], 440, { log: true, text: (v) => `${round(3.2615638 * v)} million light-years` }),
     tilt: range("Seen from", [0, 180, 1], 72, { text: (v) => (v < 3 ? "straight above the orbit" : v > 177 ? "straight below the orbit" : Math.abs(v - 90) < 3 ? "the side, along the orbit" : `${Math.round(v < 90 ? v : 180 - v)}° from straight ${v < 90 ? "above" : "below"}`) }),
-    play: choice("It plays", [["eased", "Slower as they speed up"], ["even", "Evenly"], ["real", "As fast as it was"]], "eased", { look: true }),
+    play: choice("It plays", [["eased", "Slower as they speed up"], ["even", "Evenly"], ["real", "As fast as it was"]], "eased"),
     turn: range("Seen from, round the orbit", [-180, 180, 1], 20, { advanced: true, text: (v) => `${Math.round(v)}°` }),
     rounds: range("Begins", [4, 20, 1], 8, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "The holes had been going round for millions of years. The model of the signal reaches back further than this too." }),
     pitch: choice("Sound", [["raised", "Two octaves up"], ["true", "At its own pitch"]], "raised", { advanced: true, look: true, note: "The wave's own pitch is often too low for a small loudspeaker." }),
@@ -407,9 +407,7 @@ function above(c, { x, y, w, h }, frame, params, look, small) {
   }
   const gone = t >= 0; // one horizon round both from about here on
   if (gone) {
-    const it = gr.merger(asked(params));
-    const r = it.mass * (1 + Math.sqrt(1 - it.chi ** 2));
-    disc(c, mx, my, size * r, "#000000", look.ink, 1.25);
+    disc(c, mx, my, size * gr.merger(asked(params)).horizon, "#000000", look.ink, 1.25);
   } else holes.forEach((it, k) => disc(c, ...at([it.x, it.y]), Math.max(size * it.r, 1.5), "#000000", hues[k], 1.5));
   if (!small) {
     c.font = `600 14px ${SANS}`;

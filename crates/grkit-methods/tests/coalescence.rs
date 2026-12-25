@@ -230,3 +230,47 @@ fn time_starts_early_enough_for_the_light() {
         assert!(Coalescence::new(q, 0.9, 0.0, 4.0, 80.0).is_none());
     }
 }
+
+/// A ball encloses, or says nothing: never a value that part of its times does not have.
+#[test]
+fn a_ball_of_times_is_enclosed_or_undecided() {
+    use grkit_metric::real::Real;
+    use grkit_prec::mag::Mag;
+    use grkit_prec::Ball;
+    type B = Ball<4>;
+    let c = Coalescence::new(3.0, 0.6, -0.2, 5.0, 80.0).unwrap();
+    let ball = |mid: f64, log2: i32| <B as Real>::cst(mid).inflate_mag(&Mag::pow2(log2 as i64));
+    let undecided = |v: B| v.at_least(<B as Real>::cst(0.0)).is_none() && v.nan;
+    // across a seam of the blend, and of the table
+    assert!(undecided(c.merged(ball(-0.5, 1))));
+    assert!(undecided(c.merged(ball(30.0, -3))));
+    assert!(undecided(c.separation(ball(-100.0, 1)).0[0]));
+    let x = [0.0, 3.0, 1.0, 0.5];
+    // away from the samples of the table
+    let between = |t: f64| c.signal.from + (t - c.signal.from).floor() + 0.4;
+    for (t, log2) in [(-100.0, -20), (-40.0, -30), (15.0, -20), (60.0, -3)] {
+        let t = between(t);
+        let within = |ball: B, own: f64| {
+            // the f64 value has its own rounding, so the ball gets that much more
+            let d = ball.inflate_mag(&Mag::pow2(-44)) - <B as Real>::cst(own);
+            assert!(!ball.nan, "{t}");
+            assert!(d.at_least(<B as Real>::cst(0.0)).is_none(), "{t}: {own}");
+        };
+        let wide = [
+            ball(t, log2),
+            Real::cst(x[1]),
+            Real::cst(x[2]),
+            Real::cst(x[3]),
+        ];
+        let (own, all) = (c.components(&[t, x[1], x[2], x[3]]), c.components(&wide));
+        for i in 0..16 {
+            within(all[i / 4][i % 4], own[i / 4][i % 4]);
+        }
+        // and so are the ends of the ball
+        let end = t + 0.99 * 2f64.powi(log2);
+        let own = c.components(&[end, x[1], x[2], x[3]]);
+        for i in 0..16 {
+            within(all[i / 4][i % 4], own[i / 4][i % 4]);
+        }
+    }
+}

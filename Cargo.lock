@@ -103,6 +103,7 @@ version = "0.1.0"
 dependencies = [
  "grkit-match",
  "grkit-metric",
+ "grkit-prec",
  "grkit-schwarzschild",
  "libm",
 ]

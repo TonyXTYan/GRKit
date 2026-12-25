@@ -375,7 +375,7 @@ pub extern "C" fn gr_look(
 
 /// Works out a binary, and keeps it for the calls below: mass ratio, 1 or more, the spins of the heavier and the lighter hole, and how many
 /// rounds before the peak it begins. Gives when it begins and ends, the remnant's mass and spin, the frequency and damping of its mode,
-/// the greatest power and when, the energy that the signal carries from the beginning on, and the shares of the two masses: 11 numbers.
+/// the greatest power and when, the energy that the signal carries from the beginning on, the shares of the two masses, and the radius of the remnant's horizon: 12 numbers.
 /// None where the model of the signal does not hold.
 #[no_mangle]
 pub extern "C" fn gr_merger(ratio: f64, chi1: f64, chi2: f64, orbits: f64) -> usize {
@@ -404,6 +404,7 @@ pub extern "C" fn gr_merger(ratio: f64, chi1: f64, chi2: f64, orbits: f64) -> us
             energy,
             m.m1,
             m.m2,
+            m.mass * (1.0 + libm::sqrt(1.0 - m.chi * m.chi)),
         ])
     })
 }

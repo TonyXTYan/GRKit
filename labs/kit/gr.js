@@ -125,9 +125,9 @@ let facts_ = null;
 export function merger({ ratio, chi: [one, other], rounds }) {
   const key = `${ratio} ${one} ${other} ${rounds}`;
   if (key === pair) return facts_;
-  const [start, end, mass, chi, tone, damping, peak, peakAt, energy, m1, m2] = out(x.gr_merger(ratio, one, other, rounds));
+  const [start, end, mass, chi, tone, damping, peak, peakAt, energy, m1, m2, horizon] = out(x.gr_merger(ratio, one, other, rounds));
   pair = key;
-  return (facts_ = start === undefined ? null : { key, start, end, mass, chi, tone, damping, peak, peakAt, energy, m: [m1, m2] });
+  return (facts_ = start === undefined ? null : { key, start, end, mass, chi, tone, damping, peak, peakAt, energy, m: [m1, m2], horizon });
 }
 /** The signal at `n` times from `from` to `to`, and the strain times distance for an observer at `tilt` from the axis, as a list of each. */
 export function signal(from, to, n, tilt = 0, turn = 0) {
