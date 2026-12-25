@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          git fetch -q --depth 1 origin assets-only && git archive "$(cat assets-only.lock)" media | tar -x -C site
+          git fetch -q --depth 1 origin "$(cat assets-only.lock)" && git archive "$(cat assets-only.lock)" media | tar -x -C site
           (cd site && python3 -m http.server 8000 > /dev/null 2>&1 &)
           mkdir pw && cd pw && npm install --silent playwright@1.66.1 && npx playwright install --with-deps webkit > /dev/null
           cat > a.js <<'J'
