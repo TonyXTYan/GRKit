@@ -772,6 +772,15 @@ test("message: free masses move by half the strain added up on the way from the 
   }
 });
 
+test("message: a long list still arrives when the memory has to grow for it", () => {
+  const { wave } = start("message").frame;
+  const n = 400000; // some 10 MB, more than was ever asked for
+  const list = Array.from({ length: n }, () => wave.x).flat();
+  const got = gr.stretched(0, "ripples", 0.1 / wave.peak, list);
+  assert.equal(got.length, n);
+  assert.equal(got.at(-1), gr.stretched(0, "ripples", 0.1 / wave.peak, wave.x)[0]);
+});
+
 test("every lab has notes, a line and a still of its own", () => {
   assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "message", "generator"]);
   for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);

@@ -204,7 +204,10 @@ export const dragged = (a, from, to, n) => out(x.gr_dragged(a, from, to, n));
 
 // --- a wave past the Earth: crates/grkit-web/src/waves.rs. Metres and seconds, directions Earth-fixed; the time 0 is the middle of the signal at the middle of the Earth ------------
 export const EARS = ["Hanford", "Livingston", "Virgo", "KAGRA", "LISA"];
-const take = (list) => new Float64Array(x.memory.buffer, x.gr_in(list.length), list.length).set(list);
+function take(list) {
+  const at = x.gr_in(list.length); // first, because the memory may have to grow for it, and then its old buffer is gone
+  new Float64Array(x.memory.buffer, at, list.length).set(list);
+}
 let passing = "";
 let passes = null;
 function wave(key, ask, more = () => ({})) {

@@ -153,7 +153,7 @@ const HANDS = {
     await page.screenshot({ path: join(shots, `${title}-drawing.png`) });
     await page.mouse.up();
     await page.waitForTimeout(500);
-    assert.equal(await page.getByLabel("The source follows").inputValue(), "own");
+    assert.ok(await page.locator('.demo input[data-param="source"][value="own"]').first().isChecked(), "the line that was drawn is the source");
     await page.waitForTimeout(5500);
     await page.screenshot({ path: join(shots, `${title}-passing.png`) });
     await page.waitForFunction(() => /Where it came from\s+(within|cannot)/.test(document.querySelector(".demo").innerText), null, { timeout: 20000 });
