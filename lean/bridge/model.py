@@ -5,10 +5,13 @@ above it. Floats of the first part are the machine's own (`Arith` is the hypothe
 exact, and the rest runs in mpmath at the precision set there. If a definition changes in one place, change it in the other.
 """
 import math
+import re
 import struct
 from fractions import Fraction
+from pathlib import Path
 
-from mpmath import acos, asin, asinh, cos, inf, log, mpf, pi, quad, sin, sqrt  # noqa: F401
+from mpmath import (acos, asin, asinh, cos, cosh, diff, exp, inf, lambertw, log, matrix, mpf, pi, quad, sin, sinh,  # noqa: F401
+                    sqrt)
 
 # ---- Interval (binary64, by its bits)
 
@@ -454,3 +457,127 @@ def patchBetween(m, b, x0, x1): return quad(lambda x: b / sqrt(1 + 4 * m * x + (
 def patchTime(m, b, rho):
     W = sqrt((rho + 2 * m) ** 2 - b ** 2)
     return W + 2 * m * asinh(W / b) + 4 * m * m / b * patchSweep(m, b, 1 / rho)
+
+
+# ---- Tensor: metrics as matrices, everything else from the definition
+
+def knMetric(M, a, Q, x):
+    """Kerr and Newman's metric in Boyer and Lindquist's coordinates"""
+    r, s, c = x[1], sin(x[2]), cos(x[2])
+    S, w = Sig(a, r, c), 2 * M * r - Q * Q
+    g = matrix(4, 4)
+    g[0, 0], g[1, 1], g[2, 2] = -(1 - w / S), S / Del(M, a, Q, r), S
+    g[0, 3] = g[3, 0] = -a * w * s * s / S
+    g[3, 3] = (r * r + a * a + a * a * w * s * s / S) * s * s
+    return g
+
+
+def ksMetric(M, a, Q, x):
+    """`η + f l lᵀ`, the same hole in Kerr and Schild's"""
+    _, X, Y, Z = x
+    d = X * X + Y * Y + Z * Z - a * a
+    r = sqrt((d + sqrt(d * d + 4 * a * a * Z * Z)) / 2)
+    f = r * r * (2 * M * r - Q * Q) / (r ** 4 + a * a * Z * Z)
+    ln = [mpf(1), (r * X + a * Y) / (r * r + a * a), (r * Y - a * X) / (r * r + a * a), Z / r]
+    return matrix(4, 4) + matrix([[(-1 if i == 0 else 1) * (i == j) + f * ln[i] * ln[j] for j in range(4)] for i in range(4)])
+
+
+def slopes(g, x):
+    """`∂_μ g_ab`"""
+    h = mpf(10) ** -6
+    at = lambda mu, k: g([v + k * h * (i == mu) for i, v in enumerate(x)])
+    return [(8 * (at(mu, 1) - at(mu, -1)) - (at(mu, 2) - at(mu, -2))) / (12 * h) for mu in range(4)]
+
+
+def ringRate(g, dg, sign):
+    """`circular_omega`: `Ω` of the circular orbit, from `∂_r` of the metric"""
+    return (-dg[0, 3] + sign * sqrt(dg[0, 3] ** 2 - dg[0, 0] * dg[3, 3])) / dg[3, 3]
+
+
+def boosted(V, b):
+    """`b` seen from a frame that moves at `−V` along the third axis"""
+    g, d = sqrt(1 - V * V), 1 + V * b[2]
+    return [b[0] * g / d, b[1] * g / d, (b[2] + V) / d]
+
+
+# ---- Kruskal, RadialFall, Throats
+
+def ratio(s): return 1 + lambertw(s * exp(-1)).real
+
+
+def kruskalRates(m, U, V, e, mu2, sign):
+    """`radial_velocity`: `V U̇ = (4M/F)(E − ṙ)`, `U V̇ = −(4M/F)(E + ṙ)`"""
+    y = ratio(-U * V)
+    F, rd = 16 * m * m * exp(-y) / y, sign * sqrt(e * e - mu2 * (1 - 1 / y))
+    return F, [4 * m / F * (e - rd) / V, -4 * m / F * (e + rd) / U]
+
+
+def throat(A, B, R, r):
+    """`shape`: `R`, `R_l`, `R_ll`, `Φ_l`, `Φ_ll` with `dl = √B dr`"""
+    along = lambda f: lambda r: diff(f, r) / sqrt(B(r))
+    phi = lambda r: log(A(r)) / 2
+    return [R(r), along(R)(r), along(along(R))(r), along(phi)(r), along(along(phi))(r)]
+
+
+# ---- Warp
+
+def wall(inner, outer): return lambda u: (lambda q: q ** 4 * (35 - 84 * q + 70 * q ** 2 - 20 * q ** 3))(
+    min(max((outer - sqrt(u)) / (outer - inner), mpf(0)), mpf(1)))
+
+
+def tanhProfile(R, sigma): return lambda u: 1 / (1 + sinh(sigma * sqrt(u)) ** 2 / cosh(sigma * R) ** 2)
+
+
+def flow(natario, v, f, d):
+    """`β`"""
+    u = d[0] ** 2 + d[1] ** 2 + d[2] ** 2
+    if not natario:
+        return [v * f(u), mpf(0), mpf(0)]
+    a = diff(f, u)
+    return [v * (f(u) + a * (d[1] ** 2 + d[2] ** 2)), -v * a * d[0] * d[1], -v * a * d[0] * d[2]]
+
+
+def eulerianDensity(natario, v, f, d):
+    """`energy_density`, over `8π`"""
+    r, s2 = sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2), d[1] ** 2 + d[2] ** 2
+    f1, f2 = diff(lambda r: f(r * r), r), diff(lambda r: f(r * r), r, 2)
+    k = f1 ** 2 * s2 / r ** 2 if not natario else 3 * f1 ** 2 * d[0] ** 2 / r ** 2 + (f1 + r * f2 / 2) ** 2 * s2 / r ** 2
+    return -v * v / 4 * k / (8 * pi)
+
+
+# ---- HighOrder
+
+LEAN = (Path(__file__).resolve().parents[1] / "GRKitChecks" / "HighOrder.lean").read_text()
+
+
+def leanRows(name):
+    """The rows of a table as the Lean file has them, whole numbers of `10⁻¹⁸`"""
+    text = re.search(r"def " + name + r" : (?:List )?Row :=(.*?)\n\n", LEAN, re.S)[1]
+    return [[(int(s), int(c)) for s, c in re.findall(r"\((\d+), (-?\d+)\)", row)] for row in re.findall(r"\[(\([^\]]*)\]", text)]
+
+
+hoA, hoE5, hoE3 = leanRows("A"), leanRows("E5")[0], leanRows("E3")[0]
+
+
+def comb(row, k): return [sum((mpf(c) / 10 ** 18 * k[s][i] for s, c in row), mpf(0)) for i in range(len(k[0]))]
+
+
+def highOrder(f, y, h, rtol, atol, steps):
+    """The steps `(λ, y)` that DOP853 accepts, with Hairer's control `err = e₅²/√(e₅² + 0.01 e₃²)`"""
+    out, lam, rejected = [(mpf(0), *y)], mpf(0), False
+    while len(out) <= steps:
+        k = [f(y)]
+        for row in hoA:
+            new = [v + h * d for v, d in zip(y, comb(row, k))]
+            k.append(f(new))
+        size = lambda row: max(abs(h * e) / (atol + rtol * max(abs(p), abs(q))) for e, p, q in zip(comb(row, k), y, new))
+        e5, e3 = size(hoE5), size(hoE3)
+        err = e5 * e5 / sqrt(e5 * e5 + e3 * e3 / 100)
+        fac = mpf("0.9") * err ** (-mpf(1) / 8)
+        if err > 1:
+            h, rejected = h * min(max(fac, mpf("0.1")), mpf("0.9")), True
+            continue
+        lam, y = lam + h, new
+        out.append((lam, *y))
+        h, rejected = h * min(max(fac, mpf("0.2")), 1 if rejected else 5), False
+    return out

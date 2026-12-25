@@ -11,6 +11,7 @@ of the same functions against numbers derived another way.
 """
 import math
 import random
+import re
 import subprocess
 import sys
 from fractions import Fraction
@@ -445,6 +446,169 @@ def search(n):
             if x is not None:
                 lo, hi = (x * lg(-2, -.01), x * lg(.01, 2)) if k in (2, 5) else (x - lg(-3, 2), x + lg(-3, 2))
                 ask("num.root", [k, p, lo, hi], lambda w, x=x, k=k: [(mpf(w[0]), (x, abs(x) + 1)), (True, float(w[1]) <= 200)], 1e-14)
+
+
+@group
+def tensors(n):
+    """`metric.rs` and `circular.rs`, against metrics written as matrices, inverted and differentiated by mpmath."""
+    for i in range(n // 2):
+        m, a, q = mpf(1), u(-.7, .7), u(-.6, .6)
+        if i % 2:
+            name, g, x = "kn", M.knMetric, [u(-9, 9), u(2.5, 15), u(.3, 2.8), u(-3, 3)]
+        else:
+            name, g, x = "ks", M.ksMetric, [u(-9, 9), *[u(2, 12) * t for t in unit()]]
+            if abs(x[3]) < .1:
+                continue
+        at = lambda y, g=g, a=a, q=q: g(mpf(1), a, q, y)
+        G, dG = at(x), M.slopes(at, x)
+        Gi, p, v = G ** -1, mp.matrix([u(-3, 3) for _ in range(4)]), mp.matrix([u(-2, 2) for _ in range(4)])
+        up = Gi * p
+        rest = 1 + sum(Gi[j, k] * p[j] * p[k] for j in (1, 2, 3) for k in (1, 2, 3))
+        half = sum(Gi[0, j] * p[j] for j in (1, 2, 3))
+        pt = (-half + sqrt(half ** 2 - Gi[0, 0] * rest)) / Gi[0, 0]
+        ends = sorted([pt, (-half - sqrt(half ** 2 - Gi[0, 0] * rest)) / Gi[0, 0]])
+        force = [sum(d[j, k] * up[j] * up[k] for j in range(4) for k in range(4)) / 2 for d in dG]
+        big = max(abs(e) for e in up) ** 2 * max(abs(G[j, k]) for j in range(4) for k in range(4)) + 1
+        geo = [*[(e, big) for e in up], *[(e, big) for e in force]]
+        ask("tensor", [name, m, a, q, *x, *p, *v],
+            [mp.det(G), ((p.T * up)[0], big), *[(Gi[j, k], 1) for j in range(4) for k in range(4)],
+             *[(d[j, k], (1, 300)[j == 3 and k == 3]) for d in dG for j in range(4) for k in range(4)], *[(e, big) for e in up],
+             *[(e, 1000) for e in G * v], (ends[0], big), *p[1:], *geo, *geo])
+    for _ in range(n):
+        m, a, q, r, on = mpf(1), u(-.7, .7), u(-.6, .6), u(6.5, 40), rng.random() < .5
+        at = lambda r, a=a, q=q: M.knMetric(mpf(1), a, q, [0, r, pi / 2, 0])
+
+        def orbit(r, at=at, on=on):
+            h = mpf(10) ** -5
+            g, dg = at(r), (8 * (at(r + h) - at(r - h)) - (at(r + 2 * h) - at(r - 2 * h))) / (12 * h)
+            w = M.ringRate(g, dg, 1 if on else -1)
+            N = g[0, 0] + 2 * g[0, 3] * w + g[3, 3] * w * w
+            t, l = g[0, 0] + g[0, 3] * w, g[0, 3] + g[3, 3] * w
+            return w, N, -t / sqrt(-N), l / sqrt(-N), -l / t
+        w, N, E, L, b = orbit(r)
+        dE = mp.diff(lambda r: orbit(r)[2], r, h=mpf(10) ** -8)
+        ask("circle", [m, a, q, r, int(on)], [w, (N, 1), E, L, (dE, mpf(1) / r), b])
+        x, k = u(-4, 4), u(-4, 4)
+        ask("duals", [x, k], [x, 1, k, 0, x, 0, k, 1, x, 0, 1])
+        e = lg(-9, -1)
+        a, q = sqrt(1 - e) * .8, sqrt(1 - e) * .6
+        root = sqrt(1 - a * a - q * q)
+        ask("horizons_in", [1, a, q], [(1 + root, 1e6), (1 - root, 1e6)])
+        a, r, th = u(.3, .95), u(1.6, 3.9), u(.4, 1.5)
+        want = mp.nan
+        D = r * r - 2 * r + a * a
+        xi = (r * r + a * a - 4 * r * D / (2 * r - 2)) / a
+        eta = 16 * r * r * D / (2 * r - 2) ** 2 - (xi - a) ** 2
+        want = eta + a * a * cos(th) ** 2 - xi ** 2 / mp.tan(th) ** 2
+        if want > .01:
+            ask("shadow_point", [1, a, 0, r, th], [-xi / sin(th), sqrt(want)], 1e-9)
+
+
+@group
+def fall(n):
+    """`grkit-bridges`: the chart by Lambert's function, throats by differentiating `R` and `Φ` along the proper distance."""
+    for _ in range(2 * n):
+        m, U, V, e = lg(-1, 1), u(-1.6, 1.6), u(-1.6, 1.6), u(.2, 2)
+        inside = U * V < 1
+        mu2, y = rng.choice([0.0, 1.0]), M.ratio(-U * V) if inside else mpf(1)
+        if abs(U * V) < 1e-2 or abs(U * V - 1) < 1e-2 or mu2 * (1 - 1 / y) > e * e * .98 or abs(U) > .99:
+            continue
+        region = 0 if not inside else {(False, True): 1, (True, True): 2, (True, False): 3, (False, False): 4}[U >= 0, V >= 0]
+        wide = 2 * m * M.ratio(-U * U)
+        if not inside:
+            ask("kruskal", [m, U, V, e, mu2], lambda w, r=region, b=wide: [(float(w[0]), r), (mpf(w[1]), b)])
+            continue
+        F, out = M.kruskalRates(m, U, V, e, mu2, 1)
+        _, back = M.kruskalRates(m, U, V, e, mu2, -1)
+        ask("kruskal", [m, U, V, e, mu2], [region, wide, *out, *back, F, (e, 1)], 1e-10)
+    for _ in range(n):
+        m, k, t = lg(-1, 1), u(1.1, 9), u(.05, .95)
+        ask("cycloid_angle", [m, 2 * m * k, 2 * m * k * t], [2 * mp.acos(sqrt(t))])
+        q, a, r = u(0, .9) * m, u(.1, 5) * m, u(2.3, 9) * m
+        b, z = lg(-1, 1), u(-.97, .97)
+        one = lambda r: mpf(1)
+        for kind, args, A, B, R, at in (
+                ("rn", [m, q], lambda r, m=m, q=q: 1 - 2 * m / r + q * q / r ** 2, None, lambda r: r, r),
+                ("bounce", [m, a], lambda r, m=m, a=a: 1 - 2 * m / sqrt(r * r + a * a), None, lambda r, a=a: sqrt(r * r + a * a), r),
+                ("compact", [b, a], one, one, lambda l, b=b, a=a: b + a / 16 * (l / a) ** 2 * (15 - (l / a) ** 2 * (5 - (l / a) ** 2)), z * a)):
+            s = M.throat(A, B or (lambda r, A=A: 1 / A(r)), R, at)
+            ask("throat", [kind, *args, at], [s[0], (s[1], 1), (s[2], 1 / m), (s[3], 1 / m), (s[4], 1 / m ** 2), (s[0] * (1 - s[1] ** 2), s[0])], 1e-10)
+
+
+@group
+def warp(n):
+    """`grkit-warp`: the flow and the matter from the profile, by mpmath's derivatives."""
+    for i in range(n):
+        nat, soft, v = i % 2, i // 2 % 2, u(.1, .9)
+        one, two = (u(.8, 1.5), u(3, 8)) if soft else (u(.5, 1), u(1.6, 2.5))
+        f = M.tanhProfile(one, two) if soft else M.wall(one, two)
+        n_, r = unit(), u(one * .7, one * 1.3) if soft else u(one * 1.05, two * .95)
+        d, look, om = [r * t for t in unit()], unit(), u(.5, 2)
+        b = M.flow(nat, v, f, d)
+        w = [b[0] - v, b[1], b[2]]
+        rho = M.eulerianDensity(nat, v, f, d)
+
+        def pairs(g, w=w, look=look, om=om, rho=rho, v=v, soft=soft):
+            g = [mpf(x) for x in g]
+            out = [(a, (b, 1)) for a, b in zip(g[:3], w)]
+            out += [(g[3], (-om * (1 + sum(a * b for a, b in zip(w, look))), 1))] + [(a, om * b) for a, b in zip(g[4:7], look)]
+            out += [(g[7], (rho, abs(rho) + 1e-3)), (g[10], (g[9] / (8 * pi), 1))]
+            # what the centre sees: a unit direction and the shift it goes with; the soft profile never quite ends
+            tail = 1e3 if soft else 10
+            return out + [(sum(x * x for x in g[11:14]), (1, 1)), (g[14], (1 + v * g[11], tail))]
+        ask("bubble", [nat, soft, one, two, v, *d, *look, om, 60], pairs, 1e-9)
+
+
+@group
+def high_order(n):
+    """DOP853: the decimals in `dop853.rs` are those of the Lean file, and two compiled steps with the step control are what they say."""
+    text = (PROBE.parents[2] / "crates/grkit-metric/src/dop853.rs").read_text().split("#[cfg(test)]")[0]
+    rows = [[(int(s), Fraction(c) * 10 ** 18) for s, c in re.findall(r"\(\s*(\d+),\s*(-?[\d.]+)\s*,?\s*\)", b)]
+            for b in re.findall(r"&\[(.*?)\]", text, re.S)]
+    if rows != [*M.hoA, M.hoE5, M.hoE3]:
+        sys.exit("dop853.rs and lean/GRKitChecks/HighOrder.lean hold different numbers")
+    f = lambda y: [y[1], -sin(y[0]) + y[0] * y[1] / 2]
+    for _ in range(n):
+        y, h = [u(-1.5, 1.5), u(-1.5, 1.5)], lg(-.3, .3)
+        got = M.highOrder(f, y, h, mpf(1e-7), mpf(1e-9), 2)
+        # the length of the second step goes as the eighth root of the estimate
+        ask("high_order", [*y, h], [(v, 1 + abs(v)) for s in got for v in s], 1e-9)
+    for _ in range(n // 6):
+        a, q, r, th = u(-.7, .7), u(-.4, .4), u(8, 15), u(.8, 2.2)
+        p = [mpf("-0.96"), u(-.05, .05), u(-1, 1), u(2, 4)]
+        ask("two_ways", [1, a, q, 0, r, th, 0, *p, 12, mpf("0.95"), 3, 2, 10, mpf("1.6"), 1],
+            lambda w: [(mpf(w[i]), (mpf(w[i + k]), 1 + abs(mpf(w[i])))) for s, k in ((0, 8), (16, 6)) for i in range(s, s + k)], 1e-8)
+
+
+@group
+def odds(n):
+    """The small ones."""
+    for _ in range(4 * n):
+        x, lo, hi = wild(), wild(), wild()
+        lo, hi = min(lo, hi), max(lo, hi)
+        ask("floats", [x, lo, hi], (lambda w, x=x, lo=lo, hi=hi: [
+            (float(w[0]), M.up(x)), (float(w[1]), M.down(x)), (w[2], str(lo <= x <= hi).lower()), (w[3], str(lo > 0).lower())]))
+    for _ in range(n):
+        x, k = abs(near_one()), rng.randint(-300, 300)
+        ask("zeros", [x, k], lambda w, x=x, k=k: [
+            (w[0], "true"), (w[1], "false"), (float(w[2]), 0.0), (int(w[3]), 0), ((int(w[4]), int(w[5]) + k), (int(w[6]), int(w[7]))),
+            (Fraction(int(w[4])) * Fraction(2) ** int(w[5]) >= Fraction(x), True)])
+        m, R = lg(-2, 2), lg(-2, 2)
+        ask("small", [m, R], [R + 2 * m, 3 * m])
+        b = 2 * m * u(1.05, 8)
+        rho = (b - 2 * m) * u(1.1, 30)
+        way = lambda s, m=m, b=b: 2 * mp.sqrt((s * s + b) ** 2) / sqrt(s * s + 2 * b) * (1 + 2 * m / (s * s + b - 2 * m))
+        ask("patch_turning", [m, b, rho], [mp.quad(way, [0, sqrt(rho - b + 2 * m)])])
+        c = lg(-3, 3)
+        x = mp.cbrt(c)
+        ask("bisect", [c, x * u(.1, .9), x * u(1.1, 9)], [x, x], 1e-15)
+        a, r, th, lam = u(-.95, .95), u(2.2, 20), u(.2, 2.9), u(-3, 3)
+        al, om, vp = M.station(1, a, r, sin(th), cos(th))[:3]
+        Om, A = om + u(-.9, .9) * al / vp, sqrt(1 - 2 * r / M.Sig(a, r, cos(th)))
+        ut = 1 / sqrt(al ** 2 - vp ** 2 * (Om - om) ** 2)
+        ask("static_kerr", [a, r, th, lam, Om], [1 / A, 0, (ut * (1 - Om * lam) * A, 1 + ut * abs(Om * lam))], 1e-10)
+        beta = [u(0, .95) * t for t in unit()]
+        ask("beta_zamo", [a, r, th, *beta], [(t, 1) for t in M.boosted(-vp * om / al, beta)])
 
 
 def main():

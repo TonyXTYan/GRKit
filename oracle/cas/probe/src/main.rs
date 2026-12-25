@@ -4,6 +4,7 @@
 
 mod algorithms;
 mod bridges;
+mod more;
 mod warp;
 
 use grkit_match as gm;
@@ -645,7 +646,7 @@ fn call(name: &str, w: &[&str]) -> Out {
             v.extend(k.at(&a[4]));
             f(&v)
         }
-        _ => algorithms::call(name, &a, w),
+        _ => more::call(name, &a, w).unwrap_or_else(|| algorithms::call(name, &a, w)),
     }
 }
 

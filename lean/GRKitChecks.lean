@@ -7,6 +7,7 @@ import GRKitChecks.CarlsonSeries
 import GRKitChecks.CertifiedArrival
 import GRKitChecks.Elliptic
 import GRKitChecks.Gaps
+import GRKitChecks.HighOrder
 import GRKitChecks.Images
 import GRKitChecks.Integrators
 import GRKitChecks.Interval
@@ -14,10 +15,12 @@ import GRKitChecks.Jacobi
 import GRKitChecks.Kerr
 import GRKitChecks.KerrRays
 import GRKitChecks.KerrStep
+import GRKitChecks.Kruskal
 import GRKitChecks.Legs
 import GRKitChecks.Lensing
 import GRKitChecks.Mean
 import GRKitChecks.Quadrature
+import GRKitChecks.RadialFall
 import GRKitChecks.Radius
 import GRKitChecks.RaySweep
 import GRKitChecks.Roots
@@ -26,3 +29,5 @@ import GRKitChecks.Subnormal
 import GRKitChecks.Tables
 import GRKitChecks.Tensor
 import GRKitChecks.Theta
+import GRKitChecks.Throats
+import GRKitChecks.Warp
