@@ -178,7 +178,7 @@ export default define({
     wide: range("Width of your view", [8, 100, 1], 38, { text: (v) => `${Math.round(v)}°` }),
     tilt: range("Seen from", [0, 180, 1], 72, { text: (v) => (v < 3 ? "straight above the orbit" : v > 177 ? "straight below the orbit" : Math.abs(v - 90) < 3 ? "the side, along the orbit" : `${Math.round(v < 90 ? v : 180 - v)}° from straight ${v < 90 ? "above" : "below"}`) }),
     play: choice("It plays", [["eased", "Slower as they speed up"], ["even", "Evenly"], ["real", "As fast as it was"]], "eased"),
-    ride: choice("Your eye", [["hover", "Hovers"], ["round", "Goes round with the holes"]], "hover", { note: "Going round with them, it is another hovering eye at each moment: none could fly that fast so far out." }),
+    ride: choice("Your eye", [["hover", "Hovers"], ["round", "Goes round with the holes"]], "hover"),
     turn: range("Seen from, round the orbit", [-180, 180, 1], 20, { advanced: true, text: (v) => `${Math.round(v)}°` }),
     rounds: range("Begins", [4, 20, 1], 8, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "The holes had been going round for millions of years. The model of the signal reaches back further than this too." }),
     pitch: choice("Sound", [["raised", "Two octaves up"], ["true", "At its own pitch"]], "raised", { advanced: true, look: true, note: "The wave's own pitch is often too low for a small loudspeaker." }),
@@ -255,7 +255,7 @@ export default define({
     ["The picture of the sky", "Rays of light are followed back past both holes, which move while they do. While the picture moves, a browser with WebGPU follows a net of them first, and then one for each pixel wherever neighbours do not go smoothly over into each other, which is round the holes. Once it stands still every pixel has its own. But nobody has a formula for the spacetime of two holes, so the fields of the two are added up. At ten times GM/c² apart that misses Einstein's equations by about an eighth of the curvature. Closer than that the picture is an illustration. From 30 GM/c³ after the peak it is exact again, with one spinning hole. The words in the picture say which it is."],
     ["What it was checked against", "The wave agrees with the detectors' own software to 0.07 radians in phase over the whole signal. Laid over thirteen simulations of the SXS collaboration it is 99.6% alike or better. For GW150914 it gives the last hole's mass and spin, the energy and the greatest power within the published errors. The graphics card's rays agree with GRKit's in double precision to 0.0003 radians for 99% of the pixels, from every distance and for every pair of holes that was tried. The last hole's disc is as large as the formula for its orbiting light has it, to 0.1%, from 20 to 120 GM/c² away."],
     ["What is left out", "The orbit is round, and both spins stand upright on it, with or against it. Only the strongest part of the wave is here, the one with twice the rate of the orbit. For equal masses that is about 98% of the energy, but at ten to one only three quarters, so the power shown there is too low. The model is meant for spins up to 85% of the most and mass ratios up to 18. The sliders stop at 85% and at 10."],
-    ["What is invented", "The sky and its colours, which are drawn without a shift in frequency. Its thin lines stand 15 degrees apart, to show how light is bent. The eye hovers, also where you have it go round with the holes: it is then another hovering eye at each moment. At each moment you see the light that passed the holes when they sent out the part of the wave that is marked below. The horizons drawn from above are as large as those of single holes at rest."],
+    ["What is invented", "The sky and its colours, which are drawn without a shift in frequency. Its thin lines stand 15 degrees apart, to show how light is bent. The eye hovers, also where you have it go round with the holes: it is then another hovering eye at each moment, because none could fly that fast so far out. At each moment you see the light that passed the holes when they sent out the part of the wave that is marked below. The horizons drawn from above are as large as those of single holes at rest."],
     ["The supercomputer's runs", "Where masses and spins are near those of a run that comes with GRKit, its wave is laid over the model's as a dotted line. They are SXS:BBH:0180 and SXS:BBH:0305 of the Simulating eXtreme Spacetimes collaboration's catalogue, used under CC BY 4.0 and thinned out: doi.org/10.5281/zenodo.13159590 and doi.org/10.5281/zenodo.13182440. The second was made to match GW150914."],
   ],
 });
@@ -378,9 +378,8 @@ function draw(c, state) {
   const eye = eyeOf(params, frame.t);
   const fine = STEPS[params.steps];
   const by = ["auto", "webgl"].includes(params.detail);
-  const best = params.detail === "auto" && !state.still && hasCard() ? gpu() : null;
-  if (best === undefined) state.again?.(); // the browser is still being asked
-  const card = !by ? null : best === undefined ? undefined : windowOn(state, sky, { binary, fine, ...eye }, best);
+  const best = params.detail === "auto" && !state.still && hasCard() ? gpu(state.again) : null;
+  const card = by ? windowOn(state, sky, { binary, fine, ...eye }, best) : null;
   c.fillStyle = "#000000";
   c.fillRect(sky.x, sky.y, sky.w, sky.h);
   if (card && best) {
