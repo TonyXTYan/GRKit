@@ -88,14 +88,15 @@ impl WhiteHole {
             inside,
         })
     }
-    /// A charged one, seen through to the universe before.
+    /// A charged one, seen through to the universe before. `None` for a charge below 1e-30, whose turn at `r ≈ Q²/2`
+    /// overflows. Below about 0.01 only the closed form is to be trusted: the other engines step too close to `r = 0`.
     pub fn charged(q: f64, r_eye: f64) -> Option<Self> {
         let s = WhiteHole {
             q,
             r_eye,
             inside: Inside::Universe,
         };
-        (q > 0.0 && q < 1.0 && r_eye > s.photon_radius() && r_eye.is_finite()).then_some(s)
+        ((1e-30..1.0).contains(&q) && r_eye > s.photon_radius() && r_eye.is_finite()).then_some(s)
     }
     /// `A(r) = 1 − 2/r + Q²/r²`.
     pub fn a(&self, r: f64) -> f64 {
@@ -236,8 +237,8 @@ pub mod closed {
         // the turn: the first zero of p beyond u0, bracketed, then Newton
         let (mut lo, mut hi) = if enters {
             // p falls for good beyond the inner stationary point, where it is still positive
-            let r = 0.5 * (3.0 - sqrt(9.0 - 8.0 * q2));
-            let inner = 1.0 / r;
+            // (its radius (3 − √(9 − 8Q²))/2, turned over so that a small charge keeps its figures)
+            let inner = 0.25 * (3.0 + sqrt(9.0 - 8.0 * q2)) / q2;
             let mut h = 2.0 * inner;
             while p(h) > 0.0 {
                 h *= 2.0;
@@ -255,12 +256,13 @@ pub mod closed {
                 hi = t;
             }
             let n = t - v / slope(t);
-            let next = if n > lo && n < hi { n } else { 0.5 * (lo + hi) };
-            if fabs(next - t) <= 1e-16 * t {
-                t = next;
+            // settled, asked before the bracket is: a settled step may land on the bracket's end, and to refuse it there
+            // would send the search away again
+            if fabs(n - t) <= 4e-16 * t {
+                t = n;
                 break;
             }
-            t = next;
+            t = if n > lo && n < hi { n } else { 0.5 * (lo + hi) };
         }
         let legs = quartic_integral(&c, u0, t, 0.0) + quartic_integral(&c, 0.0, t, 0.0);
         (enters, l.b * legs)

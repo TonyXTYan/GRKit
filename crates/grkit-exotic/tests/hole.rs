@@ -84,6 +84,34 @@ fn engines_agree() {
 }
 
 /// The step rule is of fourth order: halving the step divides the error by 16.
+/// A small charge still opens the disc: the ray turns at `r ≈ Q²/2` and leaves. Against the wide floats while they can
+/// follow it, then against the limit `Q → 0`, `b(∫_{u_eye}^∞ + ∫_0^∞) du/√(1 − b²u² + 2b²u³)`, by mpmath's quadrature.
+#[test]
+fn a_small_charge() {
+    for q in [0.1, 0.01] {
+        let s = WhiteHole::charged(q, 15.0).unwrap();
+        let d = fan(&s, 24, 1.5);
+        let c: Vec<Hit> = d.iter().map(|d| closed::ray(&s, d)).collect();
+        assert!(c.iter().any(|h| h.fate == Fate::OtherSky));
+        let w: Vec<Hit> = d.par_iter().map(|d| reference::ray(&s, d)).collect();
+        small(&format!("Q = {q}"), &compare(&c, &w), 1e-12, 1e-14);
+    }
+    for q in [1e-7, 1e-8, 1e-12, 1e-30] {
+        let s = WhiteHole::charged(q, 15.0).unwrap();
+        for (b, phi) in [
+            (1.8663513883595767, 6.246688998531974),
+            (3.218099457939429, 8.3606000019138),
+            (4.135859001026152, 10.212184059289182),
+        ] {
+            let sin = b * s.a(15.0).sqrt() / 15.0;
+            let l = s.launch(&[-(1.0 - sin * sin).sqrt(), sin, 0.0]);
+            let (entered, swept) = closed::sweep(&s, &l);
+            assert!(entered && (swept - phi).abs() < 1e-13, "Q = {q}, b = {b}");
+        }
+    }
+    assert!(WhiteHole::charged(1e-31, 15.0).is_none());
+}
+
 #[test]
 fn order_of_the_steps() {
     let s = WhiteHole::neutral(15.0, Inside::Dust(2.0)).unwrap();
