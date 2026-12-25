@@ -22,13 +22,13 @@ functions that have no row yet.
 
 | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|
-| 223 | 15 | 24 | 85% | 92 | 120 |
+| 223 | 15 | 43 | 79% | 96 | 120 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
 loops and GPU previews, where a test is the right check. Coverage is proved / (proved + part + open). Most of the open ones are of
 low value: double-double arithmetic, for which the kit claims no bound; drivers of adaptive integrators; two weak-deflection
-series.
+series. Nineteen are `grkit-warp`'s, the toy warp bubbles, checked in SymPy and not in Lean.
 
 ## What is proved
 
