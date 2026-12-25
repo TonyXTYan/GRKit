@@ -1,0 +1,279 @@
+// A black hole in front of a sky, to be dragged about. Where each ray came from is GRKit's: crates/grkit-web/src/lens.rs.
+
+import { STORY, choice, define, range } from "./kit/define.js";
+import { SERIF, disc, pixels, polyline } from "./kit/draw.js";
+import * as gr from "./kit/gr.js";
+import { canvas } from "./kit/pictures.js";
+import { photo } from "./kit/style.js";
+import { putSky } from "./parts/lens-view.js";
+import { GALAXIES, cross, sky } from "./parts/sky.js";
+
+await gr.load();
+
+const DEGREE = Math.PI / 180;
+const WIDE = 34; // degrees that the hole can go from the middle
+const ROWS = 721; // values of beta that images are kept for
+const TARGET = GALAXIES[0].at;
+const LINED = 0.7; // degrees from exactly behind that still look like a ring
+
+const toward = (x, y) => {
+  const v = [Math.tan(x * DEGREE), Math.tan(y * DEGREE), 1];
+  const n = Math.hypot(...v);
+  return v.map((c) => c / n);
+};
+const angle = (a, b) => Math.atan2(Math.hypot(...cross(a, b)), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
+const deg = (v, digits = 1) => `${(v / DEGREE).toFixed(digits)}°`;
+
+/** Left to itself the hole goes to and fro along a flat eight, and right across the galaxy in the middle of it. */
+const drift = (t) => [26 * Math.sin(0.23 * t - 0.72), 9.5 * Math.sin(0.46 * t - 1.44)];
+
+class Lens {
+  t = 0;
+  #seen = {};
+  constructor(p) {
+    this.p = p;
+  }
+  set(p) {
+    this.p = p;
+    return true;
+  }
+  advance(by) {
+    this.t += by;
+  }
+  seek(t) {
+    this.t = t;
+  }
+  frame() {
+    const { p, t } = this;
+    if (this.#seen.r !== p.distance) this.#seen = { r: p.distance, lens: gr.lens(p.distance), images: gr.images(p.distance, ROWS) };
+    const { lens, images } = this.#seen;
+    const [x, y] = p.drift === "on" ? drift(t) : [p.x, p.y];
+    const hole = toward(x, y);
+    const off = angle(hole, TARGET);
+    const [one, two] = [gr.image(p.distance, off, 0), gr.image(p.distance, off, 1)];
+    return { x, y, hole, off, one, two, lens, images, ring: gr.image(p.distance, 0, 0).theta };
+  }
+}
+
+export default define({
+  name: "lens",
+  title: "A black hole lens",
+  tab: "Lens",
+  line: "Drag a black hole across the sky and see round it, and what is behind it.",
+  thumb: { from: 0.5, to: 14.5, seconds: 9 },
+  backends: ["js"],
+  params: {
+    distance: range("Your distance from the hole", [8, 120, 1], 40, { text: (v) => `${Math.round(v)} GM/c²` }),
+    light: choice("Light goes", [["bent", "Where gravity bends it"], ["straight", "Straight on"]], "bent", { look: true }),
+    sky: choice("Behind it", [["stars", "Stars and galaxies"], ["grid", "A chequered sky"]], "stars", { look: true }),
+    drift: choice("The hole", [["on", "Drifts by itself"], ["off", "Stays where you put it"]], "on"),
+    x: range("The hole, left to right", [-WIDE, WIDE, 0.1], 0, { advanced: true, off: (p) => p.drift === "on", text: (v) => `${v.toFixed(1)}°` }),
+    y: range("The hole, down to up", [-WIDE, WIDE, 0.1], 0, { advanced: true, off: (p) => p.drift === "on", text: (v) => `${v.toFixed(1)}°` }),
+    marks: choice("Where the galaxy is", [["on", "Marked"], ["off", "Not marked"]], "on", {
+      advanced: true, look: true, note: "The cross is where the galaxy would be seen without the hole. The two circles are where GRKit finds its first two images.",
+    }),
+  },
+  presets: {
+    "Line it up": { drift: "off", x: 0, y: 0, light: "bent" },
+    "Two images": { drift: "off", x: 7, y: 2.5, light: "bent" },
+    "Come close": { distance: 10, light: "bent" },
+  },
+  clock: { unit: "s", pace: () => 1, step: 0.25, hold: false },
+  still: 1.2,
+  simulate: (p) => new Lens(p),
+  readings: ({ off, one, two, ring, lens, x, y }) => ({
+    x, y, off: off / DEGREE, first: one.theta / DEGREE, second: two.theta / DEGREE, ring: ring / DEGREE, shadow: lens.edge / DEGREE, brighter: (one.spread + two.spread) / Math.sin(off),
+  }),
+  pictures: {
+    stage: canvas(draw, {
+      label: "The sky with a black hole in front of it: a black disc, and round it the stars and galaxies bent into arcs and rings.",
+      hand: { down, move, up, cancel: up, key, cursor: "grab" }, dense: 2,
+    }),
+    chart: canvas(chart, { label: "From the side: the two ways that the galaxy's light takes round the hole to you." }),
+  },
+  words: [
+    STORY,
+    "Drag the hole. Put it right in front of the galaxy, and the galaxy does not vanish: it opens into a ring.",
+    "All of the sky is in this picture at once. Close to the black disc, light from every direction is squeezed into thinner and thinner rings, even from behind you, and the whole sky comes again and again.",
+  ],
+  tell({ off, one, two, ring, lens }, p) {
+    const straight = p.light === "straight";
+    const bare = Math.asin(2 / p.distance);
+    const near = off < LINED * DEGREE;
+    const light = (one.spread + two.spread) / Math.sin(off);
+    return {
+      story: straight ? "If light went straight on, the hole would be a plain black disc, less than half as wide, and what is behind it would be gone."
+        : near ? "Einstein's ring. The galaxy is exactly behind the hole, and its light comes to you round every side at once."
+          : off < 2 * ring ? "You see the galaxy twice: once on its own side, pushed outwards, and once more, small and mirrored, on the far side of the hole."
+            : "The hole pushes everything near it outwards. Bring it in front of the bright galaxy.",
+      figure: straight ? [deg(2 * bare), "across, if light went straight"] : [deg(2 * ring), "across, the ring that it can make"],
+      rows: [
+        ["From the hole to the galaxy", deg(off)],
+        ["Its images are seen at", straight ? null : near ? `${deg(ring)} all round` : `${deg(one.theta)} and ${deg(two.theta)}`],
+        ["Its light was bent by", straight || near ? null : `${deg(one.bend)} and ${deg(two.bend)}`],
+        ["Brighter than without the hole", straight ? null : near ? "more than 20 times" : `${light.toFixed(light < 9.95 ? 2 : 0)} times`],
+        ["The black disc is", straight ? null : `${deg(2 * lens.edge)} across`],
+        ["and the horizon would be", straight ? null : `${deg(2 * bare)}, were light straight`],
+      ],
+    };
+  },
+  notes: [
+    ["What is computed", "The hole does not spin, and you hover at rest at the distance that is set. Seen from there, a ray depends on one angle only: how far from the middle of the hole you look. GRKit's closed form, one elliptic integral, says where on the sky that ray came from. A table of 1,024 of them makes the picture, and the shader looks each pixel up in it."],
+    ["How exact it is", "Between its rows the table is right to 0.0001 radians. The graphics card then works in single precision. Both together move nothing in the picture by more than a thirtieth of a pixel, measured pixel by pixel against the closed form on a software renderer. The documentation has the figures."],
+    ["What is drawn", "The sky is invented. Stars are points, so the hole changes how bright they are: each is drawn at its first two images, by the brightness that the lens gives it. Galaxies and clouds have an extent and keep the brightness of their surface, but grow and shrink. Colours are as without the hole. At rest at this distance everything would be a few per cent bluer."],
+    ["The black disc", "It is not the horizon. Any ray aimed closer than √27 GM/c² ends in the hole, so far away the disc looks 2.6 times as wide as the horizon would if light went straight."],
+  ],
+});
+
+// --- the hand ---------------------------------------------------------------------------------------------------------------------
+/** tan of half the view across and up. The shorter side has 66 degrees, unless that made the longer one absurd. */
+function halves({ w, h }) {
+  const least = Math.tan(33 * DEGREE);
+  const k = Math.min(least / Math.min(w, h), Math.tan(56 * DEGREE) / Math.max(w, h));
+  return [k * w, k * h];
+}
+const spot = (at, state) => {
+  const [a, b] = halves(state);
+  return [((2 * at.x) / state.w - 1) * a, (1 - (2 * at.y) / state.h) * b];
+};
+const bounded = (v) => Math.min(Math.max(v / DEGREE, -WIDE), WIDE);
+function down(at, state, view) {
+  const [px, py] = spot(at, state);
+  const { frame, keep } = state;
+  // take hold of the hole where it is touched, and elsewhere bring it to the finger
+  const [hx, hy] = [Math.tan(frame.x * DEGREE), Math.tan(frame.y * DEGREE)];
+  const held = Math.hypot(px - hx, py - hy) < Math.tan(frame.ring);
+  keep.grip = held ? [hx - px, hy - py] : [0, 0];
+  place([px, py], keep.grip, view);
+  return true;
+}
+const place = ([px, py], [gx, gy], view) => view.set({ drift: "off", x: bounded(Math.atan(px + gx)), y: bounded(Math.atan(py + gy)) });
+function move(at, state, view) {
+  if (!state.keep.grip) return false;
+  place(spot(at, state), state.keep.grip, view);
+  return true;
+}
+function up(at, { keep }) {
+  keep.grip = null;
+  return true;
+}
+function key(name, { frame }, view) {
+  const by = { ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, 0.5], ArrowDown: [0, -0.5] }[name];
+  if (!by) return false;
+  const [x, y] = [frame.x + by[0], frame.y + by[1]].map((v) => Math.min(Math.max(v, -WIDE), WIDE));
+  view.set({ drift: "off", x, y });
+  return true;
+}
+
+// --- the picture ------------------------------------------------------------------------------------------------------------------
+function draw(c, state) {
+  const { frame, params, w, h, keep } = state;
+  const theme = photo(state.theme); // a sky is dark on any paper
+  const half = halves(state);
+  const { hole, lens, images } = frame;
+  const straight = params.light === "straight";
+  const edge = straight ? Math.asin(2 / params.distance) : lens.edge;
+  const side = cross(hole, Math.abs(hole[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]);
+  const long = Math.hypot(...side);
+  const across = side.map((v) => v / long);
+  const scene = { lens, hole, side: across, half, edge, straight, grid: params.sky === "grid" };
+  putSky(c, scene, { ...state, keep: (keep.sky ??= {}), pixels });
+
+  /** Where a direction shows, or null. */
+  const show = (d) => {
+    if (d[2] < 0.05) return null;
+    const [x, y] = [d[0] / d[2] / half[0], d[1] / d[2] / half[1]];
+    return Math.abs(x) > 1.05 || Math.abs(y) > 1.05 ? null : [((1 + x) * w) / 2, ((1 - y) * h) / 2];
+  };
+  /** The direction at `theta` from the hole on the side of `d`, or with a negative one on the other side. */
+  const beside = (d, theta) => {
+    const n = cross(hole, d);
+    const s = Math.hypot(...n);
+    const u = s > 1e-9 ? cross(n.map((v) => v / s), hole) : across;
+    return hole.map((v, k) => Math.cos(theta) * v + Math.sin(theta) * u[k]);
+  };
+
+  if (params.sky === "stars") {
+    const small = Math.min(w, h) < 420 ? 0.8 : 1;
+    for (const star of sky().stars) {
+      const beta = angle(hole, star.at);
+      if (straight) {
+        if (beta > edge) dot(c, show(star.at), star, 1, small);
+        continue;
+      }
+      const u = (beta / Math.PI) * (ROWS - 1);
+      const i = Math.min(Math.floor(u), ROWS - 2);
+      const of = (k) => images[4 * i + k] + (images[4 * i + 4 + k] - images[4 * i + k]) * (u - i);
+      const by = 1 / Math.max(Math.sin(beta), 0.004);
+      dot(c, show(beside(star.at, of(0))), star, of(1) * by, small);
+      const second = of(3) * by;
+      if (second * star.light > 0.06) dot(c, show(beside(star.at, -of(2))), star, second, small);
+    }
+  }
+
+  if (params.marks === "on" && !state.still && params.sky === "stars" && frame.off < 2.6 * frame.ring) {
+    const true_ = show(TARGET);
+    c.globalAlpha = 0.8;
+    if (true_ && frame.off > 0.012) {
+      for (const [dx, dy] of [[5, 0], [0, 5]]) polyline(c, [[true_[0] - dx, true_[1] - dy], [true_[0] + dx, true_[1] + dy]], theme.apart[1], 1.5);
+      if (!straight) {
+        for (const theta of [frame.one.theta, -frame.two.theta]) {
+          const it = show(beside(TARGET, theta));
+          if (it) disc(c, ...it, 9, null, theme.apart[1], 1.25);
+        }
+      }
+    }
+    c.globalAlpha = 1;
+  }
+}
+/** A star: a point of light, larger where there is more of it. */
+function dot(c, at, { light, colour }, times, small) {
+  if (!at) return;
+  const full = light * times;
+  if (full < 0.05) return;
+  const r = small * Math.min(0.55 + 0.42 * Math.sqrt(full), 2.6);
+  c.globalAlpha = Math.min(0.25 + 0.75 * full, 1);
+  c.fillStyle = `rgb(${colour.join(" ")})`;
+  if (r < 0.9) return c.fillRect(at[0] - r, at[1] - r, 2 * r, 2 * r);
+  c.beginPath();
+  c.arc(at[0], at[1], r, 0, 2 * Math.PI);
+  c.fill();
+  c.globalAlpha = 1;
+}
+
+/** From the side, in the plane of the eye, the hole and the galaxy: you at the left, and the light's two ways. */
+function chart(c, state) {
+  const { frame, params, theme, w, h, keep } = state;
+  const { distance } = params;
+  const straight = params.light === "straight";
+  const name = `${distance} ${frame.off.toFixed(4)} ${straight}`;
+  const far = 1.25 * distance;
+  if (keep.name !== name) {
+    const way = (theta) => gr.path(distance, theta, far, 40);
+    Object.assign(keep, { name, ways: straight ? [] : [way(frame.one.theta), way(frame.two.theta)] });
+  }
+  const size = Math.min((w - 24) / (2.15 * distance), (h - 22) / (0.95 * distance));
+  const [x0, y0] = [w / 2 - 0.06 * distance * size, h / 2];
+  const at = (x, y) => [x0 + x * size, y0 - y * size];
+  const line = (flat, sign) => Array.from({ length: flat.length / 2 }, (_, i) => at(flat[2 * i], sign * flat[2 * i + 1]));
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, w, h);
+  c.clip();
+  const eye = at(-distance, 0);
+  if (straight) polyline(c, [eye, at(far, Math.tan(frame.off) * (far + distance))], theme.strong, 1.5, frame.off < Math.asin(2 / distance) ? [3, 5] : []);
+  else {
+    // where it seems to come from
+    [frame.one.theta, -frame.two.theta].forEach((theta) => polyline(c, [eye, at(-distance + 2.4 * distance * Math.cos(theta), 2.4 * distance * Math.sin(theta))], theme.rule, 1, [2, 4]));
+    keep.ways.forEach((way, k) => polyline(c, line(way, k ? -1 : 1), k ? theme.apart[0] : theme.apart[1], 1.75));
+  }
+  disc(c, ...at(0, 0), Math.max(2 * size, 2.5), "#000000", theme.bar, 1);
+  disc(c, ...eye, 4, theme.strong);
+  c.restore();
+  c.font = `italic 14px ${SERIF}`;
+  c.fillStyle = theme.soft;
+  c.textAlign = "left";
+  c.fillText("you", Math.max(eye[0] - 8, 2), eye[1] + 18);
+  c.textAlign = "right";
+  c.fillText("to the galaxy", w - 2, h - 4);
+}

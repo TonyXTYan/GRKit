@@ -2,7 +2,7 @@
 
 The general-relativity sibling of [SRKit](https://github.com/TonyXTYan/SRKit): curved spacetime, for black holes, horizons, photon spheres, geodesics and what an observer near a hole sees. SRKit stays flat; its gravity (`srkit-gravity`) is a gravity patch to special relativity, not general relativity.
 
-Status (23 Dec 2026): public, early. Work goes on `claude/dev` and reaches `main` when it has been checked and approved. Site with renders: [tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/) (from `site/`, deployed by `.github/workflows/pages.yml` on pushes to `main` or `claude/dev`). Physics numbers are backed by tests and oracles; timings in the crate READMEs are indicative only.
+Status (23 Dec 2026): public, early. Work goes on `claude/dev` and reaches `main` when it has been checked and approved. Site with renders: [tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/) (from `site/` and `labs/`, deployed by `.github/workflows/pages.yml` on pushes to `main` or `claude/dev`). Physics numbers are backed by tests and oracles; timings in the crate READMEs are indicative only.
 
 ## Crates
 
@@ -19,11 +19,12 @@ Status (23 Dec 2026): public, early. Work goes on `claude/dev` and reaches `main
 | [`grkit-methods`](crates/grkit-methods/README.md) | one interface for exact, approximate and data methods, each tagged with its domain and predicted error ([docs/methods.md](docs/methods.md)): exact Schwarzschild and Kerr, Born, the SR gravity patch, the thin-lens ring, and two holes by superposed boosted Kerr–Schild metrics (approximate); two SXS numerical-relativity runs as data (CC-BY 4.0); Kerr quasi-normal modes by Leaver's method (exact); TaylorT4 inspiral (approximate); renderer meta files carry the active method's tag |
 | [`grkit-warp`](crates/grkit-warp/README.md) | a toy geometry: warp bubbles (Alcubierre, Natário) with the metric prescribed and the matter solved for, light and free fallers through them, and the horizons and Mach cone of a fast one ([docs/warp.md](docs/warp.md)) |
 | [`grkit-exotic`](crates/grkit-exotic/README.md) | pictures of a white hole and of a warp bubble by several engines whose differences are measured ([docs/exotic-views.md](docs/exotic-views.md)): what comes out of the white hole is an assumption, named in each; the bubble's metric is prescribed. Also one warp trip as both ends and the traveller see it |
+| `grkit-web` | what the labs on the site ask of the crates above, as WebAssembly with a plain C interface ([docs/labs.md](docs/labs.md)): orbits and plunges, where lensed light came from, and a warp trip's four views |
 | [`grkit-render-gpu`](crates/grkit-render-gpu/README.md) | the Kerr rays in WGSL, `f32`; outside the workspace and CI. Measured on a software adapter (llvmpipe) only: direct image within about 2.5e-5 rad, order 2 about 1.2e-3, order ≥ 3 up to 0.2 rad, so previews only; no redshift |
 
 The Schwarzschild renderers are unchanged by the redshift work; for a shaded Schwarzschild picture use `grkit-render kerr 0 …`.
 
-Also here: `tools/sxs/` (the SXS import script), [`site/`](site/README.md) (the Pages site, whose pictures and clips live on the branch `assets-only`), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), [`lean/`](lean/README.md) (Lean 4 proofs of what the algorithms claim, and a script that holds the code against them), and `srkit/` (SRKit as a git submodule).
+Also here: `tools/sxs/` (the SXS import script), [`site/`](site/README.md) (the front page of the site, whose pictures and clips live on the branch `assets-only`), [`labs/`](docs/labs.md) (its labs, which run in the browser on `grkit-web`), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), [`lean/`](lean/README.md) (Lean 4 proofs of what the algorithms claim, and a script that holds the code against them), and `srkit/` (SRKit as a git submodule).
 
 ## Build and test
 
@@ -34,7 +35,13 @@ python3 oracle/oracle_check.py --check        # needs mpmath
 cargo run --release -p grkit-render -- kerr 0.9 30 80 512 512 out.bin --fov=40 --ppm=out.ppm
 ```
 
-The GPU crate builds on its own: `cd crates/grkit-render-gpu && cargo run --release --bin kerr-gpu -- 0.9 20 85 1024 1024 --fov=40`. CI (pushes to `claude/**` and pull requests) runs fmt, clippy, the workspace tests, a `wasm32` build of `grkit-schwarzschild`, the oracle check, and the comparison of the code with the proofs' formulas; a second workflow checks the proofs when `lean/` changes.
+The site, labs and all, on your own computer (needs Node 22 too):
+
+```sh
+labs/tools/build_site.sh /tmp/grkit-site && python3 -m http.server -d /tmp/grkit-site
+```
+
+The GPU crate builds on its own: `cd crates/grkit-render-gpu && cargo run --release --bin kerr-gpu -- 0.9 20 85 1024 1024 --fov=40`. CI (pushes to `claude/**` and pull requests) runs fmt, clippy, the workspace tests, a `wasm32` build of `grkit-schwarzschild`, the oracle check, and the comparison of the code with the proofs' formulas; a second workflow checks the proofs when `lean/` changes, and a third the labs, in Node and in two browsers, when they or a crate change.
 
 Notes for agents: [AGENTS.md](AGENTS.md). Settled results: `.ai/memory/results/`.
 

@@ -1,13 +1,14 @@
 name: Pages
 
-# Publishes site/ (a small landing page with renders) to GitHub Pages from main and claude/dev.
+# Publishes the site to GitHub Pages from main and claude/dev: site/ (the front page with its renders) and the labs, which are compiled here
+# from labs/ and crates/grkit-web by the script that anyone can run at home, labs/tools/build_site.sh.
 # Both branches deploy to the same site, so the last push wins.
 # The pictures and clips live on the branch assets-only (its own root, no shared history). assets-only.lock pins one commit
 # of it, so a push there changes nothing until the lock points at it. Only plain files come from it: nothing in it runs.
 on:
   push:
     branches: [main, 'claude/dev']
-    paths: ['site/**', assets-only.lock, tools/site_assets.py, '.github/workflows/pages.yml']
+    paths: ['site/**', 'labs/**', 'crates/**', 'Cargo.*', srkit, assets-only.lock, tools/site_assets.py, '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -22,12 +23,19 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install the pinned toolchain
+        run: rustup show
       - name: Read the pinned assets-only commit
         id: assets
         run: |
@@ -40,12 +48,9 @@ jobs:
           path: .assets-only
           persist-credentials: false
           sparse-checkout: media
-      - name: Stage the site
+      - name: Build the site
         run: |
-          mkdir _site
-          cp site/index.html _site/
-          python3 -I tools/site_assets.py place .assets-only _site
-          python3 -I tools/site_assets.py check _site
+          labs/tools/build_site.sh _site .assets-only
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -1,0 +1,116 @@
+// GRKit for the labs: the library's own Rust, compiled for a browser (crates/grkit-web). No physics is written down here or in a lab, only
+// what to ask for. `await load()` once, before anything else, in a page, a worker or Node alike: open.js gets a lab's file, and that file waits for it.
+
+const ABI = 1;
+const VERSION = ""; // of the module: labs/tools/build_site.sh puts its mark here, so that no page uses a kept file of another version
+let x = null; // what the module exports
+
+/** Gets the module, once. */
+export const load = () => (load.once ??= (async () => {
+  const at = new URL(`../grkit.wasm${VERSION}`, import.meta.url);
+  let bytes;
+  if (at.protocol === "file:") bytes = await (await import("node:fs/promises")).readFile(at);
+  else {
+    const answer = await fetch(at);
+    if (!answer.ok) throw new Error(`GRKit did not come: ${answer.status}`);
+    bytes = await answer.arrayBuffer(); // and not instantiateStreaming, which wants a server that knows what a .wasm file is
+  }
+  const { exports } = (await WebAssembly.instantiate(bytes, {})).instance;
+  if (exports.gr_abi() !== ABI) throw new Error(`GRKit's module is of version ${exports.gr_abi()}, and these labs need ${ABI}`);
+  x = exports;
+})());
+
+/** A copy of the `n` numbers of the last answer. */
+const out = (n, from = 0) => new Float64Array(x.memory.buffer, x.gr_out() + 8 * from, n - from).slice();
+
+// --- orbits: crates/grkit-web/src/orbits.rs. Lengths and times in GM/c² and GM/c³, `a` the spin from 0 up to 1 ---------------------
+/** Radii of a hole: `{ horizon, inner, photon: [with the spin, against it], isco: [with, against], ergo }`. */
+export function places(a) {
+  const [horizon, inner, p, q, i, j, ergo] = out(x.gr_places(a));
+  return { horizon, inner, photon: [p, q], isco: [i, j], ergo };
+}
+export const ENDS = ["round", "swallowed", "away"];
+/** A body thrown from radius `r` at `speed` and `heading` (radians from outwards), as `{ end, n, tau, t, r, far, near }`, a list of each. */
+export function orbit({ a, r, speed, heading }, { rounds = 40, away = 200, rows = 6000 } = {}) {
+  const all = out(x.gr_orbit(a, r, speed, heading, rounds, away, rows));
+  if (!all.length) return null;
+  const n = (all.length - 1) / 5;
+  const column = (k) => Float64Array.from({ length: n }, (_, i) => all[1 + 5 * i + k]);
+  return { end: ENDS[all[0]], n, tau: column(0), t: column(1), r: column(2), far: column(3), near: column(4) };
+}
+/** What is conserved, and the shape of a bound orbit by the closed form. */
+export function facts({ a, r, speed, heading }) {
+  const [energy, momentum, near, far, advance, period, slow] = out(x.gr_facts(a, r, speed, heading));
+  return energy === undefined ? null : { energy, momentum, near, far, advance, period, slow };
+}
+/** The same throw in Newton's gravity: `n` points of its whole orbit within `reach`, as x, y pairs, the throw starting at (r, 0). */
+export const newton = ({ a, r, speed, heading }, reach, n) => out(x.gr_newton(a, r, speed, heading, reach, n));
+export const circularSpeed = (a, r, withSpin = true) => x.gr_circular_speed(a, r, Number(withSpin));
+/** The least energy that a body of angular momentum `l` needs to be at each of `n` radii. */
+export const barrier = (a, l, from, to, n) => out(x.gr_barrier(a, l, from, to, n));
+
+/** What GM/c² and GM/c³ come to for a hole of so many Suns. */
+export function unit(suns) {
+  const [km, seconds] = out(x.gr_unit(suns));
+  return { km, seconds };
+}
+
+// --- the lens: crates/grkit-web/src/lens.rs. Angles in radians ------------------------------------------------------------------------
+/** ln of the smallest distance from the shadow's edge in a table, as a share of the whole. The same as in lens.rs. */
+export const DEEP = -18;
+/** For an eye at rest at `r`: `{ edge, raised, thin, beta }`, `beta` being where the light of `n` angles came from. See `betaOf`. */
+export function lens(r, n = 1024) {
+  const count = x.gr_lens(r, n);
+  if (!count) return null;
+  const [edge, raised, thin] = out(3);
+  return { r, edge, raised, thin, beta: out(count, 3) };
+}
+/** β for a ray seen at `theta` from the middle of the hole, out of the table, as the shader does it. NaN in the shadow. */
+export function betaOf({ edge, beta }, theta) {
+  if (!(theta > edge)) return NaN;
+  const last = beta.length - 1;
+  const u = Math.max(1 - Math.log((theta - edge) / (Math.PI - edge)) / DEEP, 0) * last;
+  const i = Math.min(Math.floor(u), last - 1);
+  return beta[i] + (beta[i + 1] - beta[i]) * (u - i);
+}
+/** Where a point of the sky at each of `n` β from 0 to π is seen: `[θ₁, spread₁, θ₂, spread₂]` for each, one after the other. */
+export const images = (r, n = 721) => out(x.gr_images(r, n));
+/** One image by its order: `{ theta, spread, bend }`. The light it brings, against no hole, is spread / sin β. */
+export function image(r, beta, order) {
+  const [theta, spread, bend] = out(x.gr_image(r, beta, order));
+  return { theta, spread, bend };
+}
+/** β straight from the closed form, without a table. */
+export const beta = (r, theta) => x.gr_beta(r, theta);
+/** The way of a ray seen at `theta`, from the eye at (−r, 0) out to `far`: x, y pairs. */
+export const path = (r, theta, far, n = 60) => out(x.gr_path(r, theta, far, n));
+
+// --- the trip: crates/grkit-web/src/trip.rs. c = 1, and the bubble's inside has the radius 1 ----------------------------------------------
+export const VIEWS = ["origin", "destination", "ahead", "astern"];
+/** `{ stop, place, speed }`: when it is over, and where the ship is and how fast at `n` times from `from` to `to`. Null if there is no such trip. */
+export function trip(v, length, from, to, n) {
+  const all = out(x.gr_trip(v, length, from, to, n));
+  if (!all.length) return null;
+  return { stop: all[0], from, to, place: Float64Array.from({ length: n }, (_, i) => all[1 + 2 * i]), speed: Float64Array.from({ length: n }, (_, i) => all[2 + 2 * i]) };
+}
+/** What one of VIEWS shows at `t`: its pixels, and for each body how much of the view it takes, when its light left, and its frequency. */
+export function look({ v, length, natario = false, view, t, w, h, fine = 8 }) {
+  const all = out(x.gr_look(v, length, Number(natario), VIEWS.indexOf(view), t, w, h, fine));
+  const pixels = new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * w * h).slice();
+  const body = (k) => (all[5 * k] ? { share: all[5 * k], first: all[5 * k + 1], left: all[5 * k + 2], last: all[5 * k + 3], g: all[5 * k + 4] } : null);
+  return { w, h, pixels, ship: body(0), origin: body(1), destination: body(2) };
+}
+/** The scene of one view for a shader, as numbers and lists of three. `eye` is null aboard. */
+export function scene({ v, length, view }) {
+  const n = out(x.gr_scene(v, length, VIEWS.indexOf(view)));
+  const three = (k) => [n[k], n[k + 1], n[k + 2]];
+  const [inner, outer, ship, ramp, stop] = n.slice(21);
+  return { eye: Number.isNaN(n[0]) ? null : three(0), look: three(3), right: three(6), up: three(9), wide: n[12], worlds: [[...n.slice(13, 17)], [...n.slice(17, 21)]], inner, outer, ship, ramp, stop };
+}
+export const WHAT = ["dark", "sky", "ship", "origin", "destination"];
+/** What each pixel of a view ends on, for the check of the shader: six numbers for each, see gr_hits in crates/grkit-web/src/lib.rs. */
+export const hits = ({ v, length, natario = false, view, t, w, h, fine = 8 }) => out(x.gr_hits(v, length, Number(natario), VIEWS.indexOf(view), t, w, h, fine));
+/** What the trip is painted with: rows of a map of clouds, the stars, and the colours of blackbodies. */
+export const clouds = (w, h, row, rows) => out(x.gr_clouds(w, h, row, rows));
+export const stars = () => out(x.gr_stars());
+export const blackbody = (from, to, n) => out(x.gr_blackbody(from, to, n));

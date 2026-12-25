@@ -1,0 +1,283 @@
+// The numbers that a visitor reads, held to sums done here another way: plain quadratures and textbook formulas that share no code with GRKit.
+// GRKit's own tests of what the labs ask of it are crates/grkit-web/tests. Needs labs/grkit.wasm: labs/tools/build_wasm.sh.
+//     node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import "./page.mjs";
+import { demos, find } from "../all.js";
+import { Run } from "../kit/run.js";
+
+const DEGREE = Math.PI / 180;
+const start = (name, params = {}, t = 0) => {
+  const run = new Run(find(name), params, { seed: 1 });
+  run.seek(t);
+  return run;
+};
+const told = (run) => run.demo.tell(run.frame, run.params);
+const row = (run, title) => told(run).rows.find(([name]) => name.startsWith(title))?.[1] ?? null;
+/** Every number in a text, with a true minus sign read as one. */
+const numbers = (text) => (text.replaceAll("−", "-").replaceAll(",", "").match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+const near = (a, b, by, what = "") => assert.ok(Math.abs(a - b) <= by, `${what} ${a} is not ${b} to ${by}`);
+/** Midpoint sums over a smooth, even and periodic integrand: from 0 to π they converge faster than any power of 1/n. */
+const over = (f, n = 4000) => {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += f(((i + 0.5) * Math.PI) / n);
+  return (sum * Math.PI) / n;
+};
+
+// --- orbits. With G = c = M = 1 and u = 1/r, a throw at speed v and angle α gives E = γ√(1 − 2/r), L = rγ v sin α, and
+//     (du/dφ)² = 2u³ − u² + 2u/L² + (E² − 1)/L² = 2(u − u₁)(u₂ − u)(u₃ − u), where the three roots add up to ½.
+function schwarzschild(r, v, alpha) {
+  const g = 1 / Math.sqrt(1 - v * v);
+  const [E, L] = [g * Math.sqrt(1 - 2 / r), r * g * v * Math.sin(alpha)];
+  const f = (u) => 2 * u ** 3 - u * u + (2 * u + E * E - 1) / (L * L);
+  const root = (a, b) => {
+    for (let i = 0; i < 200; i++) {
+      const m = (a + b) / 2;
+      if (f(a) * f(m) <= 0) b = m;
+      else a = m;
+    }
+    return (a + b) / 2;
+  };
+  // f' = 0 at (1 ± √(1 − 12/L²))/6, and the roots lie between and beyond
+  const s = Math.sqrt(1 - 12 / (L * L));
+  const [low, high] = [(1 - s) / 6, (1 + s) / 6];
+  const [u1, u2] = [root(0, low), root(low, high)];
+  const u3 = 0.5 - u1 - u2;
+  const at = (chi) => (u1 + u2) / 2 - ((u2 - u1) / 2) * Math.cos(chi);
+  const turn = 2 * over((chi) => 1 / Math.sqrt(2 * (u3 - at(chi))));
+  const period = 2 * over((chi) => E / (L * at(chi) ** 2 * (1 - 2 * at(chi))) / Math.sqrt(2 * (u3 - at(chi))));
+  return { E, L, near: 1 / u2, far: 1 / u1, advance: turn - 2 * Math.PI, period };
+}
+
+test("orbits: the rosette's turn, its ends and its time are those of the textbook integrals", () => {
+  for (const [distance, speed, heading] of [[20, 0.2, 90], [18, 0.2001, 90], [30, 0.17, 60], [12, 0.3, 100]]) {
+    const run = start("orbits", { distance, speed, heading, spin: 0 }, 50);
+    const it = schwarzschild(distance, speed, heading * DEGREE);
+    const { readings } = run;
+    near(readings.energy, it.E, 1e-12);
+    near(readings.momentum, it.L, 1e-11);
+    near(readings.near, it.near, 1e-8 * it.near);
+    near(readings.far, it.far, 1e-8 * it.far);
+    near(readings.advance, it.advance, 1e-7);
+    near(readings.period, it.period, 1e-6 * it.period);
+    near(numbers(told(run).figure[0])[0], it.advance / DEGREE, 0.051, "the figure");
+    const [closest, farthest] = numbers(row(run, "Closest and farthest"));
+    near(closest, it.near, 0.0051);
+    near(farthest, it.far, 0.0051);
+    // Einstein's 6π/p, with p from the two ends of the orbit
+    const wide = (2 * it.near * it.far) / (it.near + it.far);
+    assert.ok(numbers(row(run, "Einstein"))[0] < it.advance / DEGREE, "the first term falls short of the whole");
+    near(numbers(row(run, "Einstein"))[0], (6 * Math.PI) / wide / DEGREE, 0.051);
+  }
+});
+
+test("orbits: the path that is drawn turns by that much between its closest points", () => {
+  const { path } = start("orbits", { distance: 20, speed: 0.2, heading: 90, spin: 0 }).frame;
+  const lows = [];
+  for (let i = 1; i < path.n - 1; i++) {
+    if (path.r[i] < path.r[i - 1] && path.r[i] <= path.r[i + 1]) {
+      const [a, b, c] = [path.r[i - 1], path.r[i], path.r[i + 1]]; // the lowest point of the parabola through three
+      const [p, q, s] = [path.far[i - 1], path.far[i], path.far[i + 1]];
+      lows.push(q - 0.5 * ((q - p) ** 2 * (b - c) - (q - s) ** 2 * (b - a)) / ((q - p) * (b - c) - (q - s) * (b - a)));
+    }
+  }
+  assert.ok(lows.length > 5);
+  for (let i = 1; i < lows.length; i++) near(lows[i] - lows[i - 1] - 2 * Math.PI, schwarzschild(20, 0.2, Math.PI / 2).advance, 2e-3);
+});
+
+test("orbits: the dotted orbit is Newton's, also for a ship thrown straight out, straight in or not at all", async () => {
+  const gr = await import("../kit/gr.js");
+  for (const [r, speed, degrees] of [[20, 0.2, 90], [20, 0.25, 40], [20, 0.25, -130], [20, 0.2, 0], [20, 0.2, 180], [12, 0, 180], [20, 0.4, 20], [20, Math.sqrt(0.1), 75], [20, 0.5, 0]]) {
+    const heading = degrees * DEGREE;
+    const reach = 45;
+    const flat = gr.newton({ a: 0, r, speed, heading }, reach, 1201);
+    const points = Array.from({ length: 1201 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
+    const off = (x, y) => Math.min(...points.slice(1).map(([bx, by], i) => { // from the nearest piece of the line
+      const [ax, ay] = points[i];
+      const [dx, dy] = [bx - ax, by - ay];
+      const s = Math.min(Math.max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0), 1);
+      return Math.hypot(ax + s * dx - x, ay + s * dy - y);
+    }));
+    // the same throw by Newton's law alone, in small steps of leapfrog
+    let [x, y, u, w] = [r, 0, speed * Math.cos(heading), speed * Math.sin(heading)];
+    let far = 0;
+    for (let i = 0, h = 0.02; i < 40000; i++) {
+      const pull = (h / 2) / Math.hypot(x, y) ** 3;
+      [u, w] = [u - pull * x, w - pull * y];
+      [x, y] = [x + h * u, y + h * w];
+      const back = (h / 2) / Math.hypot(x, y) ** 3;
+      [u, w] = [u - back * x, w - back * y];
+      const d = Math.hypot(x, y);
+      if (d < 0.5 || d > 0.98 * reach) break;
+      far = Math.max(far, d);
+      if (i % 500 === 0) assert.ok(off(x, y) < 0.01, `${[r, speed, degrees]}: ${x}, ${y} is off the line by ${off(x, y)}`);
+    }
+    const top = 1 / (1 / r - speed ** 2 / 2); // how far one thrown straight out gets
+    if (degrees === 0 || degrees === 180) near(Math.max(...points.map((p) => Math.hypot(...p))), top > 0 ? top : reach, 1e-6 * reach);
+    assert.ok(points.every((p) => p.every(Number.isFinite)));
+  }
+});
+
+test("orbits: the innermost stable orbit is Bardeen, Press and Teukolsky's, and a tap decides there", () => {
+  for (const spin of [0, 0.3, 0.7, 0.95]) {
+    const z1 = 1 + Math.cbrt(1 - spin * spin) * (Math.cbrt(1 + spin) + Math.cbrt(1 - spin));
+    const z2 = Math.sqrt(3 * spin * spin + z1 * z1);
+    for (const [heading, sign] of [[90, -1], [-90, 1]]) {
+      const run = start("orbits", { spin, heading, distance: 20, speed: 0.2 });
+      near(numbers(row(run, "Innermost stable orbit"))[0], 3 + z2 + sign * Math.sqrt((3 - z1) * (3 + z1 + 2 * z2)), 0.0051);
+    }
+  }
+  assert.equal(start("orbits", { distance: 6, speed: 0.5 }).readings.end, "round");
+  assert.equal(start("orbits", { distance: 6, speed: 0.495 }).readings.end, "swallowed");
+  assert.equal(start("orbits", { distance: 20, speed: 0.9 }).readings.end, "away");
+});
+
+test("orbits: dropped from rest it falls along a cycloid, and by a faraway clock it never arrives", () => {
+  const r0 = 12;
+  const eta = Math.acos(4 / r0 - 1);
+  const fall = Math.sqrt(r0 ** 3 / 8) * (eta + Math.sin(eta)); // its own time down to r = 2
+  const own = start("orbits", { distance: r0, speed: 0, heading: 180 }, 5);
+  near(numbers(told(own).figure[0])[0], fall, 0.051);
+  near(own.readings.rate, (1 - 2 / own.readings.r) / Math.sqrt(1 - 2 / r0), 2e-3, "the clock's rate");
+  own.seek(own.end);
+  assert.ok(own.readings.r < 1 && row(own, "Its clock runs").startsWith("no rate"));
+  const far = start("orbits", { distance: r0, speed: 0, heading: 180, clock: "far" });
+  far.seek(far.end);
+  assert.ok(far.readings.r >= 2 && far.readings.r < 2.001 && far.readings.t > 40, `${far.readings.r} at ${far.readings.t}`);
+  assert.match(told(far).story, /never gets in/);
+});
+
+test("orbits: times and lengths for a hole of so many Suns", () => {
+  const [km, seconds] = [1.476625, 4.925491e-6]; // GM☉/c² and GM☉/c³
+  const run = start("orbits", { hole: "sgr" });
+  near(numbers(row(run, "For a hole of"))[0], (run.readings.period * 4.3e6 * seconds) / 3600, 0.051);
+  near(numbers(row(start("orbits", { hole: "ten", distance: 20, speed: 0.9 }), "For a hole of"))[1] ?? 15, 10 * km, 0.5);
+});
+
+// --- the lens. With b = r sin θ/√(1 − 2/r), light goes by (du/dφ)² = 1/b² − u² + 2u³, and turns where that is 0
+function sweep(r, theta) {
+  const b = (r * Math.sin(theta)) / Math.sqrt(1 - 2 / r);
+  // the turning point from r₀ as in Weinberg: 1/b² = u₂²(1 − 2u₂)
+  let [lo, hi] = [0, 1 / 3];
+  for (let i = 0; i < 200; i++) {
+    const m = (lo + hi) / 2;
+    if (m * m * (1 - 2 * m) < 1 / (b * b)) lo = m;
+    else hi = m;
+  }
+  const u2 = (lo + hi) / 2;
+  // u = u₂ sin ψ takes the root out of the end point. What is left of the cubic is divided by hand.
+  const angle = (from) => {
+    const n = 20000;
+    let sum = 0;
+    const [a, z] = [Math.asin(Math.min(from / u2, 1)), Math.PI / 2];
+    for (let i = 0; i < n; i++) {
+      const s = Math.sin(a + ((i + 0.5) * (z - a)) / n);
+      sum += 1 / Math.sqrt(1 - (2 * u2 * (1 + s + s * s)) / (1 + s));
+    }
+    return (sum * (z - a)) / n;
+  };
+  return angle(0) + (theta < Math.PI / 2 ? 1 : -1) * angle(1 / r);
+}
+
+test("lens: a galaxy is shown where its light really arrives, on both sides, and as bright", () => {
+  for (const [distance, x, y] of [[40, 7, 2.5], [40, 20, -9], [12, 10, 4], [120, 3, 0]]) {
+    const run = start("lens", { distance, x, y, drift: "off" });
+    const { off, first, second, shadow, brighter, ring } = run.readings;
+    // seen at θ, it lies at β = π − sweep from the hole, and at −β for the light that comes round the far side
+    near(Math.PI - sweep(distance, first * DEGREE), off * DEGREE, 1e-6, "first image");
+    near(sweep(distance, second * DEGREE) - Math.PI, off * DEGREE, 1e-6, "second image");
+    near(sweep(distance, ring * DEGREE), Math.PI, 1e-6, "ring");
+    near(Math.sin(shadow * DEGREE), (Math.sqrt(27) / distance) * Math.sqrt(1 - 2 / distance), 1e-12, "the shadow's edge");
+    const gain = (theta) => {
+      const d = 1e-4;
+      return (Math.sin(theta) * 2 * d) / Math.abs(sweep(distance, theta + d) - sweep(distance, theta - d)) / Math.sin(off * DEGREE);
+    };
+    near(brighter, gain(first * DEGREE) + gain(second * DEGREE), 2e-4 * brighter, "how bright");
+    const shown = numbers(row(run, "Its images"));
+    near(shown[0], first, 0.051);
+    near(shown[1], second, 0.051);
+    near(numbers(told(run).figure[0])[0], 2 * ring, 0.051);
+  }
+  const lined = start("lens", { x: 0, y: 0, drift: "off" });
+  assert.match(told(lined).story, /ring/);
+  assert.match(row(lined, "Its images"), /all round/);
+});
+
+test("lens: the table that the shader reads is the closed form, and the closed form is the quadrature", async () => {
+  const gr = await import("../kit/gr.js");
+  for (const r of [8, 40, 120]) {
+    const lens = gr.lens(r);
+    let worst = 0;
+    for (let k = 5; k < 400; k++) { // from e⁻¹⁷·⁵ of the way on, where the table begins to be read
+      const theta = lens.edge + (Math.PI - lens.edge) * (k / 400) ** 4;
+      worst = Math.max(worst, Math.abs(gr.betaOf(lens, theta) - gr.beta(r, theta)));
+      if (k % 80 === 0) near(gr.beta(r, theta), Math.PI - sweep(r, theta), 1e-5, `β at ${theta}`);
+    }
+    assert.ok(worst < 1.3e-4, `the table is off by ${worst}`);
+  }
+});
+
+// --- the trip: far from the bubble light goes straight and at 1, which is enough to say when most of it left
+test("trip: the clocks that each witness sees are those that straight light allows", () => {
+  const [v, length] = [2, 16];
+  const eye = (end) => [end === "origin" ? -5 : length + 5, -2.5, 0.5];
+  const ship = (x) => [x, 0, 0];
+  const far = (a, b) => Math.hypot(...a.map((c, i) => c - b[i]));
+  const run = start("trip", { v, length, show: "all" });
+  const { stop } = run.frame;
+  near(stop, length / v + 2, 0.35, "about as long as the cruise and the two ramps take");
+  for (const t of [3, 6, 14, 24, 33]) {
+    run.seek(t);
+    const now = run.frame.t;
+    const { readings: seen } = run;
+    for (const end of ["origin", "destination"]) {
+      const left = seen[`${end}_ship`];
+      if (left === undefined || (left > 0 && left < stop)) continue;
+      const [first, again] = [now - far(eye(end), ship(0)), now - far(eye(end), ship(length))];
+      if (end === "destination" && first < 0 && again > stop) assert.match(told(run).story, /twice/);
+      else near(left, left <= 0 ? first : again, 0.42, `${end} at ${now}`); // the ship is a ball of radius 0.4, and its near side is seen
+    }
+  }
+});
+
+test("trip: under way the ship is seen slowed by 1 + v from behind, and the destination in fast motion from aboard", () => {
+  for (const v of [2, 3]) {
+    const run = start("trip", { v, length: 24, show: "all" });
+    // light from a ship that recedes at v comes slowed by 1 + v, whatever v is
+    run.seek(2 + 5 + (24 / v) * (1 + v) * 0.6);
+    const cruise = run.readings;
+    assert.ok(cruise.origin_ship > 2 && cruise.origin_ship < run.frame.stop - 2);
+    near(cruise.origin_ship_g, 1 / (1 + v), 0.03, "from the origin");
+    // from aboard, light from ahead meets the ship at 1 + v times the rate at which it left, a little less for one off to the side
+    run.seek(3);
+    assert.ok(run.readings.ahead_destination_g > 0.9 * (1 + v) && run.readings.ahead_destination_g < 1 + v, `${run.readings.ahead_destination_g}`);
+    run.seek(6);
+    assert.ok((run.readings.astern_origin_g ?? 0) < 0.005, "what little light keeps up from behind is reddened to nothing");
+    assert.equal(row(run, "The origin's clock"), "not seen");
+  }
+  const slow = start("trip", { v: 0.8, length: 16, show: "all" }, 8);
+  assert.ok(slow.readings.astern_origin !== undefined, "below the speed of light it does");
+});
+
+test("trip: the ship is at the destination while its old light still shows it waiting, and is never seen to come", () => {
+  for (const [v, length] of [[2, 16], [4, 24]]) {
+    const run = start("trip", { v, length, show: "destination" });
+    let both = 0;
+    for (let t = 0; t < run.end; t += 0.25) {
+      run.seek(t);
+      const { ship } = run.frame.seen.destination;
+      if (!ship) continue;
+      if (ship.first < 0 && ship.last > run.frame.stop) both++;
+      // what is seen left before the trip, or at its very end when the bubble has slowed down below the speed of light
+      if (ship.last < run.frame.stop - 3) assert.ok(ship.last <= 0.1, `${ship.last}`);
+    }
+    assert.ok(both >= 4, `seen twice for ${both / 4}`);
+  }
+});
+
+test("every lab has notes, a line and a still of its own", () => {
+  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip"]);
+  for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);
+});

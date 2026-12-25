@@ -1,0 +1,161 @@
+// The built site in real browsers: Chromium, and WebKit, which is the engine of Safari, each as wide as a desktop and as a phone. It fails on any error in the
+// console, on anything that does not load, on a page wider than its screen, on a picture that stays empty or stands still, and on a hand that does nothing.
+//     node labs/tests/browser.mjs SITE SHOTS [chromium|webkit]     SITE is what labs/tools/build_site.sh wrote; the pictures go to SHOTS
+// Needs Playwright, which CI installs (.github/workflows/labs.yml): `import("playwright")` has to find it.
+
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
+import { extname, join, resolve } from "node:path";
+import { demos } from "../all.js";
+
+const [site, shots, only] = process.argv.slice(2);
+if (!shots) throw new Error("usage: node labs/tests/browser.mjs SITE SHOTS [chromium|webkit]");
+mkdirSync(shots, { recursive: true });
+const playwright = createRequire(join(resolve(process.env.PLAYWRIGHT_AT ?? "."), "x.js"))("playwright");
+
+// the site at the address that it has, /GRKit/, with parts of files for the films, which WebKit asks for
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4" };
+const server = createServer((ask, answer) => {
+  const path = decodeURIComponent(new URL(ask.url, "http://x").pathname);
+  let file = path.startsWith("/GRKit/") && !path.includes("..") ? join(site, path.slice(7)) : "";
+  if (file && existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
+  if (!file || !existsSync(file)) return answer.writeHead(path === "/favicon.ico" ? 204 : 404).end();
+  const all = readFileSync(file);
+  const head = { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "accept-ranges": "bytes" };
+  const part = /^bytes=(\d+)-(\d*)$/.exec(ask.headers.range ?? "");
+  if (!part) return answer.writeHead(200, { ...head, "content-length": all.length }).end(all);
+  const [from, to] = [+part[1], part[2] ? Math.min(+part[2], all.length - 1) : all.length - 1];
+  answer.writeHead(206, { ...head, "content-range": `bytes ${from}-${to}/${all.length}`, "content-length": to - from + 1 }).end(all.subarray(from, to + 1));
+});
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const base = `http://127.0.0.1:${server.address().port}/GRKit/`;
+
+const SCREENS = { desktop: { viewport: { width: 1280, height: 860 } }, phone: { ...playwright.devices["iPhone 13"], defaultBrowserType: undefined } };
+const words = (page) => page.locator(".demo").innerText();
+const row = async (page, title) => (await page.locator(".demo dl div").filter({ hasText: title }).first().innerText()).replace(/\s+/g, " ");
+/** Presses, drags by steps and lets go, in shares of the picture. */
+async function drag(page, from, to) {
+  const canvas = page.locator(".demo .stage canvas").first();
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  const at = ([x, y]) => [box.x + x * box.width, box.y + y * box.height];
+  await page.mouse.move(...at(from));
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(...at(from.map((v, k) => v + ((to[k] - v) * i) / 8)));
+    await page.waitForTimeout(30);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+}
+/** What a hand does in each lab, and what must come of it. */
+const HANDS = {
+  async orbits(page) {
+    await page.getByRole("button", { name: "The same, 1% slower" }).click();
+    await page.waitForTimeout(500);
+    assert.match(await words(page), /to the horizon, by its own clock/);
+    await page.getByRole("button", { name: "Rosette", exact: true }).click();
+    const before = await row(page, "Closest and farthest");
+    await drag(page, [0.8, 0.45], [0.8, 0.33]);
+    assert.notEqual(await row(page, "Innermost"), "");
+    assert.doesNotMatch(await words(page), new RegExp(before.replace(/[.*+?^$()|[\]\\]/g, "\\$&")), "another throw, another orbit");
+    await page.waitForTimeout(2500);
+  },
+  async lens(page) {
+    await drag(page, [0.25, 0.3], [0.5, 0.47]);
+    const off = await row(page, "From the hole to the galaxy");
+    assert.ok(parseFloat(off.match(/([\d.]+)°/)[1]) < 6, off);
+    await page.getByRole("button", { name: "Line it up" }).click();
+    await page.waitForTimeout(600);
+    assert.match(await words(page), /Einstein's ring/);
+  },
+  async trip(page) {
+    const pause = page.getByRole("button", { name: "Pause", exact: true });
+    if (await pause.count()) await pause.first().click();
+    await drag(page, [0.3, 0.8], [0.52, 0.8]);
+    const now = await row(page, "Time now");
+    assert.ok(parseFloat(now.match(/t ([\d.]+)$/)[1]) > 8, now);
+    // one clock: the time that the panel gives is the time that it stays at
+    const stay = await page.getByLabel("The time to stay at").inputValue();
+    assert.ok(Math.abs(parseFloat(stay) - parseFloat(now.match(/t ([\d.]+)$/)[1])) < 0.11, `${stay} and ${now}`);
+    await page.waitForTimeout(1500);
+  },
+};
+
+const trouble = [];
+for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) {
+  const browser = await playwright[name].launch();
+  console.log(`${name} ${browser.version()}`);
+  for (const [screen, options] of Object.entries(SCREENS)) {
+    const context = await browser.newContext({ ...options, colorScheme: "dark" });
+    const visit = async (path, title, act) => {
+      const page = await context.newPage();
+      const wrong = [];
+      page.on("console", (m) => m.type() === "error" && wrong.push(`console: ${m.text()}`));
+      page.on("pageerror", (e) => wrong.push(`error: ${e.message}`));
+      page.on("response", (r) => r.status() >= 400 && wrong.push(`${r.status()} ${r.url()}`));
+      try {
+        await page.goto(base + path, { waitUntil: "load" });
+        await act(page);
+        const { wide, seen } = await page.evaluate(() => ({ wide: document.documentElement.scrollWidth, seen: document.documentElement.clientWidth }));
+        assert.ok(wide <= seen + 1, `the page is ${wide} wide on a screen of ${seen}`);
+      } catch (e) {
+        wrong.push(e.message);
+      }
+      await page.evaluate(() => scrollTo(0, 0)).catch(() => {});
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: join(shots, `${title}-${screen}-${name}.png`) });
+      console.log(`  ${wrong.length ? "✗" : "✓"} ${title}, ${screen}${wrong.map((w) => `\n      ${w}`).join("")}`);
+      trouble.push(...wrong);
+      await page.close();
+    };
+    await visit("", "front", async (page) => {
+      const cards = page.locator("#labs ul.labs li");
+      assert.equal(await cards.count(), demos.length);
+      await page.locator("#labs").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1500);
+      assert.ok(await page.evaluate(() => [...document.querySelectorAll("#labs img")].every((i) => i.complete && i.naturalWidth > 0)), "every card has its picture");
+      await page.locator("#labs").screenshot({ path: join(shots, `front-labs-${screen}-${name}.png`) });
+    });
+    for (const { name: lab } of demos) {
+      await visit(`lab/${lab}/`, lab, async (page) => {
+        const canvas = page.locator(".demo .stage canvas").first();
+        await canvas.waitFor();
+        await page.waitForTimeout(1500);
+        const [one, frames] = [await canvas.screenshot(), await page.evaluate(() => new Promise((done) => {
+          let n = 0;
+          const from = performance.now();
+          const next = () => (n++, performance.now() - from < 2000 ? requestAnimationFrame(next) : done(n / 2));
+          requestAnimationFrame(next);
+        }))];
+        assert.ok(!one.equals(await canvas.screenshot()), "it moves");
+        assert.ok(one.length > 4000, "there is something in the picture");
+        const card = lab === "lens" ? `, WebGL 2: ${await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")))}` : "";
+        console.log(`    ${lab}: ${frames.toFixed(0)} frames a second on this machine${card}`);
+        await HANDS[lab](page);
+        assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|did not load/);
+      });
+      if (screen === "phone") {
+        await visit(`embed/${lab}/?caption=on&theme=light`, `embed-${lab}`, async (page) => {
+          await page.locator("canvas").first().waitFor();
+          await page.waitForTimeout(2500);
+          // a lens has a dark sky on any paper; the others stay light round their pictures
+          const [r, g, b, a] = await page.evaluate(() => {
+            const it = document.querySelector("canvas");
+            return [...it.getContext("2d").getImageData(it.width - 3, it.height - 3, 1, 1).data];
+          });
+          assert.ok(lab === "lens" || a === 0 || r + g + b > 600, `the paper is ${[r, g, b, a]} on a light page`);
+        });
+      }
+    }
+    await context.close();
+  }
+  await browser.close();
+}
+server.close();
+if (trouble.length) {
+  console.error(`${trouble.length} things are wrong`);
+  process.exitCode = 1;
+}

@@ -1,0 +1,26 @@
+[package]
+name = "grkit-web"
+description = "GRKit in a browser: a plain C ABI over the crates that the labs on the site use, for WebAssembly"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+grkit-exotic = { path = "../grkit-exotic" }
+grkit-metric.workspace = true
+grkit-num.workspace = true
+grkit-prec = { path = "../grkit-prec" }
+grkit-schwarzschild.workspace = true
+grkit-warp = { path = "../grkit-warp" }
+libm.workspace = true
+srkit-core.workspace = true
+
+[dev-dependencies]
+srkit-gr.workspace = true
