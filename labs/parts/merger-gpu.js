@@ -1,7 +1,8 @@
 // The sky of merger-view.js by WebGPU: the same rays by the same steps, in single precision. What it adds is that not every pixel needs a ray of its own
 // while things move. A net of rays 4 pixels apart is followed first. Where the light of 16 neighbours of the net goes smoothly over into each other the pixels
 // between them are read off by a cubic, and everywhere else, which is round the holes, each pixel gets its own ray. A picture that stands still gets one for every pixel.
-// labs/tools/check_merger_shader.mjs holds both against GRKit in double precision.
+// labs/tools/check_merger_gpu.mjs holds both against GRKit in double precision. The pixels come back to the page as numbers, a picture later, and not by way of a
+// canvas of WebGPU's own: a browser without a graphics card cannot show such a canvas, and so nobody could try this one without a card.
 
 import { CLOUDS, HEAT, MOVING, RESTING, SLICE, STARS, clouds, stock } from "./card.js";
 import { uniforms, wayFor } from "./merger-view.js";
@@ -203,6 +204,7 @@ fn third(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> f32 { return length((d - a -
 }`,
   /** The sky in the direction of each ray, as SKY and TONE of card.js have it. */
   paint: `${HEAD}@group(0) @binding(3) var<storage, read> light: array<vec4f>;
+@group(0) @binding(6) var<storage, read_write> pixels: array<u32>;
 @group(1) @binding(0) var clouds: texture_2d<f32>;
 @group(1) @binding(1) var cells: texture_2d<f32>;
 @group(1) @binding(2) var stars: texture_2d<f32>;
@@ -262,13 +264,14 @@ fn tone(c: vec3f) -> vec3f {
   if (top > 1.) { q = clamp(full + (q - full) * clamp((full - 1.) / (full - top - 1e-6), 0., 1.), vec3f(0.), vec3f(1.)); }
   return select(12.92 * q, 1.055 * pow(max(q, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, q >= vec3f(.0031308));
 }
-@vertex fn corner(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i & 1u) * 4. - 1., f32(i >> 1u) * 4. - 1., 0., 1.); }
-/* the window begins at the first pixel of the target */
-@fragment fn main(@builtin(position) at: vec4f) -> @location(0) vec4f {
-  let p = vec2u(at.xy);
-  let came = light[p.y * u32(U.size.x) + p.x];
-  if (came.w < .5) { return vec4f(0., 0., 0., 1.); }
-  return vec4f(tone(sky(came.xyz)), 1.);
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  let wide = vec2u(u32(U.size.x), u32(U.size.w));
+  if (any(id.xy >= wide)) { return; }
+  let k = id.y * wide.x + id.x;
+  let came = light[k];
+  var c = vec3f(0.);
+  if (came.w > .5) { c = tone(sky(came.xyz)); }
+  pixels[k] = pack4x8unorm(vec4f(c, 1.));
 }`,
 };
 /** What the net comes to for a window of so many pixels. */
@@ -284,21 +287,13 @@ export function told({ half, set: s }, w, h, from = 0, rows = h) {
 
 /** Does all of it on a device, for the lab and for its check alike. */
 export class Tracer {
-  static async make(device, format) {
-    const it = new Tracer();
-    Object.assign(it, { device, format, buffers: {} });
-    const module = (code) => device.createShaderModule({ code });
-    const compute = async (name) => [name, await device.createComputePipelineAsync({ layout: "auto", compute: { module: module(CODE[name]), entryPoint: "main" } })];
-    const paint = module(CODE.paint);
-    // a texture of whole floats is not to be blended, which layout: "auto" would not know from textureLoad alone
-    const [seen, all] = [GPUShaderStage.FRAGMENT, { type: "read-only-storage" }];
-    it.sky = device.createBindGroupLayout({ entries: [0, 1, 2, 3].map((binding) => ({ binding, visibility: seen, texture: { sampleType: "unfilterable-float" } })) });
-    const one = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: seen, buffer: { type: "uniform" } }, { binding: 3, visibility: seen, buffer: all }] });
-    const layout = device.createPipelineLayout({ bindGroupLayouts: [one, it.sky] });
-    const painted = device.createRenderPipelineAsync({ layout, vertex: { module: paint, entryPoint: "corner" }, fragment: { module: paint, entryPoint: "main", targets: [{ format }] } });
-    it.does = Object.fromEntries(await Promise.all(["net", "fill", "count", "rest", "every"].map(compute)));
-    it.does.paint = await painted;
-    return it;
+  /** Another one with the same programs and the same sky, and with rays and pixels of its own. */
+  twin() {
+    return Object.assign(new Tracer(), this, { buffers: {} });
+  }
+  static async make(device) {
+    const compute = async ([name, code]) => [name, await device.createComputePipelineAsync({ layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" } })];
+    return Object.assign(new Tracer(), { device, buffers: {}, does: Object.fromEntries(await Promise.all(Object.entries(CODE).map(compute))) });
   }
   /** A buffer by its name, made anew where it is too small. */
   buffer(name, size, usage) {
@@ -316,34 +311,35 @@ export class Tracer {
     const entries = Object.entries(bound).map(([binding, resource]) => ({ binding: +binding, resource }));
     return this.device.createBindGroup({ layout: this.does[name].getBindGroupLayout(k), entries });
   }
+  /** One program over so many groups, or as many as a buffer says. */
+  #run(encoder, name, bound, groups, more) {
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(this.does[name]);
+    pass.setBindGroup(0, this.#group(name, Object.fromEntries(Object.entries(bound).map(([k, b]) => [k, b.buffer ? b : { buffer: b }]))));
+    if (more) pass.setBindGroup(1, more);
+    if (Array.isArray(groups)) pass.dispatchWorkgroups(...groups);
+    else pass.dispatchWorkgroupsIndirect(groups, 0);
+    pass.end();
+  }
   /** Follows the rays of a window, all of them or as many as it needs: into the buffer "light", four numbers a pixel. */
   rays(encoder, given, w, h, { from = 0, rows = h, every = false } = {}) {
     const { STORAGE, UNIFORM, INDIRECT, COPY_SRC } = GPUBufferUsage;
-    const { device } = this;
-    const whole = (buffer) => ({ buffer });
     const numbers = told(given, w, h, from, rows);
-    const U = whole(this.buffer("told", numbers.byteLength, UNIFORM));
-    device.queue.writeBuffer(U.buffer, 0, numbers);
+    const U = this.buffer("told", numbers.byteLength, UNIFORM);
+    this.device.queue.writeBuffer(U, 0, numbers);
     const way = { buffer: this.buffers.way, size: this.rows };
-    const light = whole(this.buffer("light", 16 * w * rows, STORAGE | COPY_SRC));
-    const run = (name, bound, ...groups) => {
-      const pass = encoder.beginComputePass();
-      pass.setPipeline(this.does[name]);
-      pass.setBindGroup(0, this.#group(name, bound));
-      if (typeof groups[0] === "number") pass.dispatchWorkgroups(...groups);
-      else pass.dispatchWorkgroupsIndirect(groups[0], 0);
-      pass.end();
-    };
-    if (every) return run("every", { 0: U, 1: way, 3: light }, Math.ceil(w / 8), Math.ceil(rows / 8));
+    const light = this.buffer("light", 16 * w * rows, STORAGE | COPY_SRC);
+    const run = (...all) => this.#run(encoder, ...all);
+    if (every) return run("every", { 0: U, 1: way, 3: light }, [w, rows].map((n) => Math.ceil(n / 8)));
     const wide = netOf(w, h);
-    const net = whole(this.buffer("net", 16 * wide[0] * wide[1], STORAGE));
-    const left = whole(this.buffer("left", 4 + 4 * w * h, STORAGE | COPY_SRC));
-    const groups = whole(this.buffer("groups", 12, STORAGE | INDIRECT));
-    encoder.clearBuffer(left.buffer, 0, 4);
-    run("net", { 0: U, 1: way, 2: net }, ...wide.map((n) => Math.ceil(n / 8)));
-    run("fill", { 0: U, 2: net, 3: light, 4: left }, ...[w, h].map((n) => Math.ceil(n / NET / 8)));
-    run("count", { 4: left, 5: groups }, 1);
-    run("rest", { 0: U, 1: way, 3: light, 4: left }, groups.buffer);
+    const net = this.buffer("net", 16 * wide[0] * wide[1], STORAGE);
+    const left = this.buffer("left", 4 + 4 * w * h, STORAGE | COPY_SRC);
+    const groups = this.buffer("groups", 12, STORAGE | INDIRECT);
+    encoder.clearBuffer(left, 0, 4);
+    run("net", { 0: U, 1: way, 2: net }, wide.map((n) => Math.ceil(n / 8)));
+    run("fill", { 0: U, 2: net, 3: light, 4: left }, [w, h].map((n) => Math.ceil(n / NET / 8)));
+    run("count", { 4: left, 5: groups }, [1]);
+    run("rest", { 0: U, 1: way, 3: light, 4: left }, groups);
   }
   /** Which textures the sky is painted from, once. */
   stars({ clouds, cells, stars, heat }) {
@@ -354,148 +350,145 @@ export class Tracer {
       return texture;
     });
     this.clouds = made[0];
-    this.painted = this.device.createBindGroup({ layout: this.sky, entries: made.map((t, binding) => ({ binding, resource: t.createView() })) });
+    this.painted = this.#group("paint", made.map((t) => t.createView()), 1);
   }
-  /** Paints what "light" holds from the first pixel of `view` on. */
-  paint(encoder, view, w, rows) {
-    const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: "clear", clearValue: [0, 0, 0, 1], storeOp: "store" }] });
-    pass.setPipeline(this.does.paint);
-    pass.setBindGroup(0, this.#group("paint", { 0: { buffer: this.buffers.told }, 3: { buffer: this.buffers.light } }));
-    pass.setBindGroup(1, this.painted);
-    pass.setScissorRect(0, 0, w, rows);
-    pass.draw(3);
-    pass.end();
+  /** Paints what "light" holds, into the buffer "pixels", four bytes each. */
+  paint(encoder, w, rows) {
+    const { told, light } = this.buffers;
+    const pixels = this.buffer("pixels", 4 * w * rows, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
+    this.#run(encoder, "paint", { 0: told, 3: light, 6: pixels }, [w, rows].map((n) => Math.ceil(n / 8)), this.painted);
+  }
+  /** Follows and paints, and gives `{ pixels, rays }`: RGBA row by row from the top, and how many rays that took. */
+  async picture(given, w, h, how = {}) {
+    const { device } = this;
+    const { rows = h, every = false } = how;
+    const encoder = device.createCommandEncoder();
+    this.rays(encoder, given, w, h, how);
+    this.paint(encoder, w, rows);
+    const bytes = 4 * w * rows;
+    const back = this.buffer("back", bytes + 4, GPUBufferUsage.MAP_READ);
+    encoder.copyBufferToBuffer(this.buffers.pixels, 0, back, 0, bytes);
+    if (!every) encoder.copyBufferToBuffer(this.buffers.left, 0, back, bytes, 4);
+    device.queue.submit([encoder.finish()]);
+    await back.mapAsync(GPUMapMode.READ, 0, bytes + 4);
+    const all = back.getMappedRange(0, bytes + 4).slice(0);
+    back.unmap();
+    const [i, j] = netOf(w, h);
+    return { pixels: new Uint8ClampedArray(all, 0, bytes), rays: every ? w * rows : i * j + new Uint32Array(all, bytes, 1)[0] };
   }
 }
 
-/** A card of drawn() in card.js that does it with WebGPU. */
+/**
+ * A card of drawn() in card.js that does it with WebGPU. One picture is on its way at a time. What it gives is the last one that has come, which holds the
+ * window alone and not all of the lab's picture, and it asks for the lab to be drawn once more when the next has.
+ */
 class Card {
   share = FIRST;
   pace = 300; // pixels in a millisecond, as last measured
-  rays = null; // that were followed for one of the last pictures
-  #rows = 0;
-  #busy = 0;
+  rays = null; // that were followed for the last picture
+  canvas = null;
+  whole = false; // a picture that stands still is worth a ray for every pixel in any case
+  #busy = false;
   #way = null;
-  #seen = 0;
-  constructor(tracer, canvas) {
-    Object.assign(this, { tracer, canvas, device: tracer.device });
-    this.context = canvas.getContext("webgpu");
-    this.context.configure({ device: this.device, format: tracer.format, alphaMode: "opaque" });
-    tracer.stars({ ...stock(0), clouds: { w: CLOUDS[0], h: 0, full: CLOUDS[1], parts: 4 } });
+  #has = null; // what the canvas shows
+  constructor(tracer, again) {
+    Object.assign(this, { tracer, again });
   }
+  /** The next rows of the map of clouds, which all cards share. True once all are there. */
   ready() {
-    if (this.#rows >= CLOUDS[1]) return true;
-    this.device.queue.writeTexture({ texture: this.tracer.clouds, origin: [0, this.#rows] }, clouds(this.#rows, SLICE), { bytesPerRow: 16 * CLOUDS[0] }, [CLOUDS[0], SLICE]);
-    this.#rows += SLICE;
-    return this.#rows >= CLOUDS[1];
+    const { device, clouds: texture } = this.tracer;
+    if (rows >= CLOUDS[1]) return true;
+    device.queue.writeTexture({ texture, origin: [0, rows] }, clouds(rows, SLICE), { bytesPerRow: 16 * CLOUDS[0] }, [CLOUDS[0], SLICE]);
+    rows += SLICE;
+    return rows >= CLOUDS[1];
   }
-  /** `rows` rows of a window `w` by `h`, on the canvas from its first pixel on. */
-  #draw(scene, one, w, h, how) {
-    const rows = how.rows ?? h;
-    const given = uniforms(scene, one, this.#laid(scene));
-    const encoder = this.device.createCommandEncoder();
-    this.tracer.rays(encoder, given, w, h, how);
-    this.tracer.paint(encoder, this.context.getCurrentTexture().createView(), w, rows);
-    // now and then: how long it takes, and how many rays there were
-    const timed = this.#busy === 0;
-    let count = null;
-    if (timed && !how.every) {
-      count = this.device.createBuffer({ size: 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-      encoder.copyBufferToBuffer(this.tracer.buffers.left, 0, count, 0, 4);
-    }
+  /** Sends for a picture, and does `then` with it and with the milliseconds that it took. */
+  #send(scene, one, w, h, how, then) {
+    const way = wayFor(scene.binary);
+    if (this.#way?.key !== way.key) this.tracer.lay(way.data);
+    this.#way = way;
+    this.#busy = true;
     const from = performance.now();
-    this.device.queue.submit([encoder.finish()]);
-    this.#busy++;
-    this.device.queue.onSubmittedWorkDone().then(() => {
-      this.#busy--;
-      if (!timed) return;
-      const took = Math.max(performance.now() - from, 0.5);
-      if (how.every) this.pace = Math.min((w * rows) / took, 2 * this.pace);
-      else this.share = Math.min(Math.max(this.share * Math.min(Math.max(Math.sqrt(MOVING / took), 0.5), 1.25), 0.2), 1);
-    }, () => {});
-    if (how.every) this.rays = w * h;
-    count?.mapAsync(GPUMapMode.READ).then(() => {
-      const [i, j] = netOf(w, h);
-      this.rays = i * j + new Uint32Array(count.getMappedRange())[0];
-      count.destroy();
-    }, () => {});
+    this.tracer.picture(uniforms(scene, one, way), w, h, how).then(({ pixels, rays }) => {
+      this.#busy = false;
+      then(pixels, rays, Math.max(performance.now() - from, 0.5));
+      this.again?.();
+    }).catch((e) => fail(e.message));
   }
-  #laid(scene) {
-    const it = wayFor(scene.binary);
-    if (this.#way?.key !== it.key) this.tracer.lay(it.data);
-    return (this.#way = it);
-  }
-  #size(w, h) {
-    if (this.canvas.width !== w || this.canvas.height !== h) Object.assign(this.canvas, { width: w, height: h });
-  }
-  /** As for WebGL 2, but for one window, and the canvas holds that alone. */
   draw({ windows: [one], scene, ratio }) {
-    this.whole = false; // a picture that stands still is worth a ray for every pixel in any case
+    const key = JSON.stringify([one, scene, ratio]);
+    if (this.#busy || this.#has === key) return this.canvas;
     const [w, h] = [one.w, one.h].map((v) => Math.max(Math.round(v * ratio * this.share), NET));
-    this.#size(w, h);
-    this.#draw(scene, one, w, h, {});
-    return this.#shows();
-  }
-  finer(sheet) {
-    const { windows: [one], scene, ratio } = sheet;
-    const [w, h] = [one.w, one.h].map((v) => Math.round(v * ratio));
-    if (!sheet.canvas) {
-      const quick = this.draw(sheet);
-      if (!quick) return null;
-      sheet.canvas = Object.assign(document.createElement("canvas"), { width: w, height: h });
-      sheet.canvas.getContext("2d").drawImage(quick, 0, 0, w, h);
-      return Object.assign(sheet, { rows: 0 }).canvas;
-    }
-    if (this.#busy) return sheet.canvas;
-    const rows = Math.min(Math.max(Math.round((this.pace * RESTING) / w), 1), h - sheet.rows);
-    this.#size(w, rows);
-    this.#draw(scene, one, w, h, { from: sheet.rows, rows, every: true });
-    sheet.canvas.getContext("2d").drawImage(this.canvas, 0, 0, w, rows, 0, sheet.rows, w, rows);
-    sheet.rows += rows;
-    sheet.done = sheet.rows >= h;
-    return sheet.canvas;
-  }
-  /** The canvas, unless this browser turns out to give nothing but black when it is copied. */
-  #shows() {
-    if (this.#seen < 0) return null;
-    if (this.#seen < 3) {
-      const c = Object.assign(document.createElement("canvas"), { width: 32, height: 32 }).getContext("2d", { willReadFrequently: true });
-      c.drawImage(this.canvas, 0, 0, 32, 32);
-      if (c.getImageData(0, 0, 32, 32).data.some((v, k) => k % 4 < 3 && v > 0)) this.#seen = 3;
-      else if (++this.#seen === 3) fail("nothing but black came of it");
-    }
+    this.#send(scene, one, w, h, {}, (pixels, rays, took) => {
+      this.canvas ??= document.createElement("canvas");
+      if (this.canvas.width !== w || this.canvas.height !== h) Object.assign(this.canvas, { width: w, height: h });
+      this.canvas.getContext("2d").putImageData(new ImageData(pixels, w, h), 0, 0);
+      [this.rays, this.#has] = [rays, key];
+      this.share = Math.min(Math.max(this.share * Math.min(Math.max(Math.sqrt(MOVING / took), 0.5), 1.25), 0.2), 1);
+    });
     return this.canvas;
   }
+  /** The next strip of a picture that stands still, as for WebGL 2. */
+  finer(sheet) {
+    const { windows: [one], scene, ratio } = sheet;
+    if (this.#busy) return sheet.canvas ?? this.canvas;
+    const [w, h] = [one.w, one.h].map((v) => Math.round(v * ratio));
+    if (!sheet.canvas) { // what is there already, until the strips have covered it
+      const quick = this.draw(sheet);
+      if (!quick || this.#busy) return quick;
+      Object.assign(sheet, { canvas: Object.assign(document.createElement("canvas"), { width: w, height: h }), rows: 0 });
+      sheet.canvas.getContext("2d").drawImage(quick, 0, 0, w, h);
+    }
+    const from = sheet.rows;
+    const rows = Math.min(Math.max(Math.round((this.pace * RESTING) / w), 1), h - from);
+    this.#send(scene, one, w, h, { from, rows, every: true }, (pixels, rays, took) => {
+      sheet.canvas.getContext("2d").putImageData(new ImageData(pixels, w, rows), 0, from);
+      this.pace = Math.min((w * rows) / took, 2 * this.pace);
+      sheet.rows += rows;
+      sheet.done = sheet.rows >= h;
+      if (sheet.done) this.rays = w * h;
+    });
+    return sheet.canvas;
+  }
 }
-let card; // undefined until it is known whether there is one, and null if not
+let rows = 0; // of the clouds that are on the device
+let first; // the tracer that the cards are made from: undefined until it is known whether there is one, and null if not
 let why = null;
-function fail(what) {
-  why = what;
-  card = null;
+const waiting = new Set(); // who wants to draw once more when that is known, or has changed
+function known(tracer, what = null) {
+  if (first === null) return;
+  [first, why] = [tracer, what];
+  const all = [...waiting];
+  waiting.clear();
+  for (const again of all) again();
+}
+const fail = (what) => known(null, what);
+async function ask() {
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) return fail("no adapter");
+  const { maxBufferSize, maxStorageBufferBindingSize } = adapter.limits;
+  const device = await adapter.requestDevice({ requiredLimits: { maxBufferSize, maxStorageBufferBindingSize } });
+  device.lost.then((it) => fail(`the device was lost: ${it.message}`));
+  device.addEventListener("uncapturederror", (e) => fail(e.error.message));
+  const tracer = await Tracer.make(device);
+  tracer.stars({ ...stock(0), clouds: { w: CLOUDS[0], h: 0, full: CLOUDS[1], parts: 4 } });
+  known(tracer);
 }
 /**
- * The card for drawn() in card.js. It is null where there is no WebGPU, and undefined while the browser is still being asked: until then, and from the moment
- * on that anything goes wrong, WebGL 2 draws. `again` asks for the picture to be drawn once more, for one that stands still meanwhile.
+ * The card for drawn() in card.js, one for each picture, whose `keep` holds it. It is null where there is no WebGPU, and while the browser is still being
+ * asked, and from the moment on that anything goes wrong: then WebGL 2 draws. `again` asks for the picture to be drawn once more.
  */
-export function gpu(again) {
-  if (card === undefined && again) gpu.again = again;
-  if (gpu.asked) return card;
-  gpu.asked = true;
-  if (typeof document === "undefined" || !globalThis.navigator?.gpu) return (card = null);
-  (async () => {
-    const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
-    if (!adapter) return fail("no adapter");
-    const { maxBufferSize, maxStorageBufferBindingSize } = adapter.limits;
-    const device = await adapter.requestDevice({ requiredLimits: { maxBufferSize, maxStorageBufferBindingSize } });
-    device.lost.then((it) => fail(`the device was lost: ${it.message}`));
-    device.addEventListener("uncapturederror", (e) => fail(e.error.message));
-    const tracer = await Tracer.make(device, navigator.gpu.getPreferredCanvasFormat());
-    if (card !== undefined) return;
-    card = new Card(tracer, document.createElement("canvas"));
-    gpu.again?.();
-  })().catch((e) => fail(e.message));
-  setTimeout(() => card === undefined && fail("it took too long"), 30000);
-  return card;
+export function gpu(keep, again) {
+  if (!gpu.asked) {
+    gpu.asked = true;
+    if (typeof document === "undefined" || !globalThis.navigator?.gpu) first = null;
+    else {
+      ask().catch((e) => fail(e.message));
+      setTimeout(() => first === undefined && fail("it took too long"), 30000);
+    }
+  }
+  if (first !== null && again) waiting.add((keep.again ??= again));
+  return first ? (keep.gpu ??= gpu.last = new Card(first.twin(), again)) : null;
 }
-/** Why there is none, for whoever looks into it. */
+/** How it stands, for whoever looks into it: the reason why there is none, if one is known. */
 gpu.why = () => why;
