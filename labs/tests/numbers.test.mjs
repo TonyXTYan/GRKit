@@ -301,7 +301,7 @@ test("trip: without a graphics card a picture that stands still gets finer by st
   const run = start("trip", { show: "origin" });
   for (let i = 0; i < 3; i++) (run.advance(0.4), void run.frame);
   const wide = [run.frame.seen.origin.w];
-  while (run.frame.more && wide.length < 9) {
+  while (run.frame.finer && wide.length < 9) {
     run.seek(run.t); // as a view does that has stood still for a moment
     wide.push(run.frame.seen.origin.w);
   }
