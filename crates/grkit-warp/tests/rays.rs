@@ -81,6 +81,22 @@ fn axis_times_equal_the_quadrature() {
             }
         }
     }
+    // v < 0 is the mirror image, inside the flat ball, up to its horizon and beyond it
+    for v in [0.5, 1.0, 2.0, 3.0] {
+        for (there, back) in both(v, wall()).into_iter().zip(both(-v, wall())) {
+            for (x0, x1) in [(0.0, 0.5), (0.0, 1.1), (0.0, 1.4), (0.0, 3.0), (2.5, -2.0)] {
+                let (t, m) = (axis_time(&there, x0, x1), axis_time(&back, -x0, -x1));
+                let same = t == m || (t / m - 1.0).abs() < 1e-13;
+                assert!(same && t > 0.0, "{v}: {x0} to {x1}: {t}, {m}");
+            }
+        }
+    }
+    close(
+        axis_time(&Bubble::alcubierre(-2.0, wall()), 0.0, -0.5),
+        0.5,
+        1e-15,
+        "flat inside",
+    );
     let one = Bubble::alcubierre(1.0, wall());
     assert!(axis_time(&one, 0.0, 1.6).is_infinite() && axis_time(&one, 0.0, 1.2).is_finite());
 }

@@ -211,15 +211,18 @@ fn along<S: Shape>(s: &S, a: f64, b: f64, mut g: impl FnMut(f64) -> f64) -> f64 
 }
 
 /// Coordinate time for light along the axis from `X = a` to `X = b`, `∫ dX/(±1 − v(1 − f))` by quadrature. Both
-/// flows. Infinite if the light cannot get there: a forward ray (`b > a`) needs `v (1 − f) < 1` all the way.
+/// flows. Infinite if the light cannot get there: a ray that goes the bubble's way needs `|v| (1 − f) < 1` all along.
 pub fn axis_time<S: Shape>(b: &Bubble<S>, from: f64, to: f64) -> f64 {
     let s = if to > from { 1.0 } else { -1.0 };
     let rate = |x: f64| s - b.v * (1.0 - b.shape.radial(fabs(x)).0);
     let far = fabs(from).max(fabs(to));
-    let r = horizon_radius(b);
-    if (s > 0.0 && b.v >= 1.0 && (far >= r || (b.v == 1.0 && far >= b.shape.outer())))
-        || (s < 0.0 && b.v <= -1.0)
-    {
+    // a bubble that goes the other way is the mirror image, with the same horizon
+    let along_with = s * b.v;
+    let r = horizon_radius(&Bubble {
+        v: along_with,
+        ..*b
+    });
+    if along_with >= 1.0 && (far >= r || (along_with == 1.0 && far >= b.shape.outer())) {
         return f64::INFINITY;
     }
     along(&b.shape, from, to, |x| 1.0 / rate(x))
@@ -256,12 +259,16 @@ pub fn dust_drag<S: Shape>(b: &Bubble<S>, rho: f64) -> f64 {
     if rho >= o {
         return 0.0;
     }
-    let half = sqrt((o - rho) * (o + rho));
-    let g = |x: f64| {
-        let f = b.shape.radial(sqrt(rho * rho + x * x)).0;
-        f / (1.0 - f)
+    // With r² = inner² + e₀ cosh²t, X = √e₀ sinh t, the peak of a close pass is resolved at any distance.
+    let i = b.shape.inner();
+    let near = sqrt((rho - i) * (rho + i));
+    let end = libm::asinh(sqrt((o - rho) * (o + rho)) / near);
+    let g = |t: f64| {
+        let c = near * libm::cosh(t);
+        let gap = b.shape.gap(c * c);
+        (1.0 - gap) / gap * c
     };
-    2.0 * integrate(g, 0.0, half, 1e-13).0
+    2.0 * integrate(g, 0.0, end, 1e-13).0
 }
 
 /// The edge of what the centre can ever signal to, for `v > 1`.
