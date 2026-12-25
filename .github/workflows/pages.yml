@@ -26,11 +26,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Stage the site (render.sh stays in the repo, not on the site)
-        run: |
-          mkdir -p _site
-          cp -R site/index.html site/media _site/
-          touch _site/.nojekyll
+      - name: Stage the site, with the media of the branch `assets`
+        run: sh site/stage.sh _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

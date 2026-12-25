@@ -5,6 +5,7 @@ import sympy as sp
 from cas import check, kitf
 
 HO, OU, BU = (f"grkit-exotic/{f}.rs:" for f in ("hole", "outburst", "bubble"))
+VO = "grkit-exotic/voyage.rs:"
 r, b, u, w, Q, v = sp.symbols("r b u w Q v", positive=True)
 A = 1 - 2 / r + Q**2 / r**2
 Au = 1 - 2 * u + Q**2 * u**2
@@ -251,3 +252,81 @@ def back(prof, q, vv, T, flow):
             row.append([x + (x - y) / ((mp.mpf(j) / (j - k))**2 - 1) for x, y in zip(row[k - 1], tab[-1][k - 1])])
         tab.append(row)
     return tab[-1][-1]
+
+
+@check("EXO-5", "a trip from rest to rest", sympy=f"{VO}speed {VO}place {VO}stop", code=f"{VO}optics {VO}hamilton {VO}place {VO}speed")
+def trip(t):
+    T = sp.Symbol("t", real=True)
+    X = sp.symbols("X y z", real=True)
+    P = sp.symbols("p1:4", real=True)
+    s, ramp = sp.symbols("s tau", positive=True)
+    V = sp.Function("V")(T)
+    # the inside: dx = dX + V dt, β = V x̂, whatever V(t): flat, and the ship's clock reads t
+    dt, dX, dy, dz = sp.symbols("dt dX dy dz")
+    t.zero("inside, ds² = −dt² + |dX|²", sp.expand(-dt**2 + (dX + V * dt - V * dt)**2 + dy**2 + dz**2 - (-dt**2 + dX**2 + dy**2 + dz**2)))
+    # the ray equations hold with the speed of the moment: H = ½(−(p_t + w·p)² + p²), w = β(t, X) − V x̂
+    B = [sp.Function(f"b{i}")(T, *X) for i in range(3)]
+    size, pt = sp.sqrt(sum(p**2 for p in P)), sp.Symbol("p_t", real=True)
+    wind = [B[0] - V, B[1], B[2]]
+    wp = sum(a * c for a, c in zip(wind, P))
+    H = (-(pt + wp)**2 + size**2) / 2
+    on = {pt: -size - wp}
+    for i in range(3):
+        t.zero("dX/dt = n + w", sp.simplify(H.diff(P[i]).subs(on) / size - (P[i] / size + wind[i])))
+        t.zero("dp/dt = −∇(β·p)", sp.simplify(-H.diff(X[i]).subs(on) / size + sum(P[j] * B[j].diff(X[i]) for j in range(3))))
+    # the speed's law: from rest to v with no jump in it or its first two derivatives; the place is its integral
+    up = 10 * s**3 - 15 * s**4 + 6 * s**5
+    way = s**4 * (sp.Rational(5, 2) - s * (3 - s))
+    t.zero("x_s′ = v", sp.expand(way.diff(s) - up))
+    for k in range(3):
+        t.zero("smooth at rest", up.diff(s, k).subs(s, 0))
+        t.zero("smooth at the cruise", up.diff(s, k).subs(s, 1) - (1 if k == 0 else 0))
+    L = sp.Symbol("L", positive=True)
+    end = L / v + ramp
+    t.zero("it covers L", sp.simplify(2 * v * ramp * way.subs(s, 1) + v * (end - 2 * ramp) - L))
+    # seen from the origin in the cruise: an extra second at the ship is 1 + v at the eye
+    t.zero("rate of the clock seen", 1 / (1 + v) - 1 / sp.diff(s + v * s, s))
+    # the compiled engines on the axis against a plain Runge-Kutta in one dimension
+    for vv, l, r, x, d, at in ((2.0, 20.0, 2.0, -5.0, 1.0, 15.0), (2.0, 20.0, 2.0, 25.0, -1.0, 15.0), (2.0, 20.0, 2.0, 25.0, -1.0, 14.6),
+                               (0.8, 12.0, 3.0, -4.0, 1.0, 22.0), (3.0, 16.0, 1.0, 20.0, -1.0, 9.7)):
+        got = kitf("exotic.trip", [[vv, l, r, x, d, at]])[0]
+        left, g, stop = along(vv, l, r, x, d, at)
+        t.near(f"stop {vv}", got[4], stop, 1e-14)
+        for e, tol in enumerate((1e-7, 1e-7)):
+            t.near(f"when the light left, {vv} from {x}, engine {e}", got[2 * e], left, tol, 1)
+            t.near(f"its shift, {vv} from {x}, engine {e}", got[2 * e + 1], g, 10 * tol)
+
+
+def along(v, L, ramp, x, d, t):
+    """Light on the axis back from `x` at `t`, seen looking along `d`, to the hull of a ship of radius 0.4: when, and g."""
+    end = L / v + ramp
+
+    def speed(t):
+        s = min(max(min(t, end - t) / ramp, 0.0), 1.0)
+        return v * s**3 * (10 - s * (15 - 6 * s))
+
+    def rate(t, y):
+        # X from the ship, ln p; back in time, n = −d
+        r = abs(y[0])
+        q = min(max(3 - 2 * r, 0.0), 1.0)
+        f, f1 = q**4 * (35 - q * (84 - q * (70 - 20 * q))), -280 * (q * (1 - q))**3
+        w = speed(t)
+        return (d + w * (1 - f), w * f1 * (1 if y[0] > 0 else -1)), w
+    h = 2e-4
+    # the ship's place, by the same rule
+    n = round(max(end, t) / h) + 1
+    k, xs, u = max(t, 0.0) / n, 0.0, 0.0
+    for i in range(n):
+        xs += k / 6 * (speed(u) + 4 * speed(u + k / 2) + speed(u + k))
+        u += k
+    y = [x - xs, 0.0]
+    while True:
+        a, _ = rate(t, y)
+        b, _ = rate(t - h / 2, [y[0] + h / 2 * a[0], y[1] + h / 2 * a[1]])
+        c, _ = rate(t - h / 2, [y[0] + h / 2 * b[0], y[1] + h / 2 * b[1]])
+        e, _ = rate(t - h, [y[0] + h * c[0], y[1] + h * c[1]])
+        z = [y[i] + h / 6 * (a[i] + 2 * (b[i] + c[i]) + e[i]) for i in (0, 1)]
+        if abs(z[0]) <= 0.4:
+            # the inside is flat, so the last piece is straight
+            return t - (abs(y[0]) - 0.4), mp.exp(-y[1]), end
+        y, t = z, t - h

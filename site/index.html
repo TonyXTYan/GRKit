@@ -24,6 +24,12 @@
   figcaption { padding: 10px 14px 14px; font-size: 0.93rem; color: #c3c8d6; }
   figcaption b { color: #fff; }
   #flyby { margin-top: 24px; }
+  #trip figcaption { display: grid; gap: 8px; padding: 14px 18px 16px; }
+  #trip h3 { margin: 0; color: #fff; font-size: 1.1rem; }
+  #trip p { margin: 0; max-width: none; }
+  #trip ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+  #trip small { color: #a1aabd; }
+  #trip + .grid { margin-top: 22px; }
   #flyby figcaption { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 14px 18px 16px; }
   #flyby h2 { margin: 0; color: #fff; font-size: 1.1rem; }
   #flyby nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px 18px; }
@@ -94,6 +100,55 @@
     </figcaption>
   </figure>
 
+  <h2 id="exotic">A white hole and a warp bubble</h2>
+  <p>Two spacetimes that nobody has seen. The white hole is an exact solution of Einstein’s equations, idealised: no collapsing star makes one. The warp bubble is the other way round: its metric is prescribed (Alcubierre 1994), and the matter it would need has negative energy. No such matter is known, so it is a toy for studying light and not a way to travel. What GRKit computes is how light would travel through them, by several methods whose differences are measured.</p>
+
+  <figure id="trip">
+    <video controls playsinline muted loop preload="none" width="1280" height="980"
+           poster="media/warp-trip.jpg" src="media/warp-trip.mp4" aria-labelledby="trip-title" aria-describedby="trip-what">
+      <a href="media/warp-trip.mp4">Watch one trip from four windows (MP4)</a>
+    </video>
+    <figcaption>
+      <h3 id="trip-title">One trip at twice the speed of light, seen by everyone</h3>
+      <p id="trip-what">A ship crosses 16 light-seconds in 10 seconds, starting and ending at rest. All four windows show the same moment, and the chart below them joins each end to the ship as it sees it. The balls turn once in 12 seconds, so you can read their clocks from afar.</p>
+      <ul>
+        <li><b>From the origin</b> the ship seems to leave at two thirds of the speed of light, its clock running at a third of the usual rate. The 10 second trip takes about 26 seconds to watch.</li>
+        <li><b>From the destination</b> the ship is suddenly there, and for 3 seconds it is also still seen waiting at the origin. The dark ball running back is where the bubble overtook the light.</li>
+        <li><b>The traveller, looking ahead,</b> sees the destination’s clock run up to three times as fast, and its light turn blue.</li>
+        <li><b>The traveller, looking astern,</b> sees the origin fade and its clock stop. After stopping, they at first see the origin as it was before they left.</li>
+      </ul>
+      <small>The clocks at both ends and aboard agree throughout: inside the bubble space is flat and the ship falls freely. Nobody aboard could steer or stop it, since no signal of theirs reaches the front of the bubble.</small>
+    </figcaption>
+  </figure>
+
+  <div class="grid">
+    <figure>
+      <video controls muted playsinline loop preload="none" width="800" height="450" poster="media/warp-trip-origin.jpg" src="media/warp-trip-origin.mp4"></video>
+      <figcaption><b>The trip from the origin.</b> Light sent backwards from the bubble always gets out, lowered to a third of its frequency during the cruise.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" width="800" height="450" poster="media/warp-trip-destination.jpg" src="media/warp-trip-destination.mp4"></video>
+      <figcaption><b>The trip from the destination.</b> Light sent ahead is held in the bubble’s front wall until it slows down. This eye stands to the side of the path. Straight ahead, almost the whole trip would arrive within 0.02 seconds, raised in frequency more than 10<sup>13</sup> times.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" width="800" height="902" poster="media/warp-trip-traveller.jpg" src="media/warp-trip-traveller.mp4"></video>
+      <figcaption><b>The trip from aboard,</b> ahead (top) and astern. The frequency of light from straight ahead rises by 1 + v. Above the speed of light, nothing from straight behind catches up.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" width="1280" height="720" poster="media/warp-flyby.jpg" src="media/warp-flyby.mp4"></video>
+      <figcaption><b>A bubble passing at twice the speed of light,</b> 4 bubble radii away. There is nothing to see until it has gone by. In flat space such a source would show a second image running backwards. The ship shows none, because its light starts inside the bubble.</figcaption>
+    </figure>
+    <figure>
+      <img loading="lazy" width="1600" height="986" src="media/white-hole.jpg" alt="Four views of a white hole: black, with bright dust at its horizon, with a point of light in the middle, and with another universe's sky inside">
+      <figcaption><b>A white hole looks like what you assume comes out of it.</b> Outside its disc it cannot be told from a black hole. Inside the disc one sees the past horizon, and no equation says what shines there. These are four assumptions.</figcaption>
+    </figure>
+    <figure>
+      <video controls muted playsinline loop preload="none" width="1280" height="720" poster="media/white-hole-outburst.jpg" src="media/white-hole-outburst.mp4"></video>
+      <figcaption><b>A ball of dust bursts out of a white hole,</b> rises to 10 GM/c² and collapses into a black hole. It is the textbook collapse joined to its own time reverse, seen from 30 GM/c². The first light is blue, the last fades to red.</figcaption>
+    </figure>
+  </div>
+  <p>The derivations, the comparisons between methods and what is only inferred are in <a href="https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/exotic-views.md">docs/exotic-views.md</a>. Skies, colours and temperatures are invented; the frequency shifts are computed.</p>
+
   <h2>A spinning black hole and its disc</h2>
   <p>Kerr hole with spin a = 0.9, radii in units of GM/c². A thin disc orbits in the equatorial plane from the innermost stable circular orbit (2.32) out to 20, with the Novikov–Thorne temperature profile peaking at 10 000 K. Each pixel shows the blackbody seen at g·T, where g is the ratio of observed to emitted frequency along that ray (by Liouville's theorem the observer sees a blackbody at g·T). The camera is the local zero-angular-momentum observer unless it says it moves.</p>
   <div class="grid">
@@ -155,10 +210,11 @@
     <li>Exact Schwarzschild light rays: deflection, capture, travel time and images.</li>
     <li>Metrics, curvature and geodesics for Kerr, Kerr–Newman, Reissner–Nordström and more.</li>
     <li>A Kerr camera by closed forms in Mino time, at any spin, inclination and camera speed, with per-pixel redshift and disc brightness.</li>
+    <li>White holes, wormholes and warp bubbles, each labelled by whether it is an exact solution or a prescribed metric.</li>
     <li>Number types from fast floats to certified intervals, and a prototype for exact arrival decisions on SRKit's integer clocks.</li>
   </ul>
 
-  <footer>Rebuild the thin-disc gallery with <code>sh site/render.sh</code>. GRKit code is available under the MIT licence.</footer>
+  <footer>Rebuild the thin-disc gallery with <code>sh site/render.sh</code>, and the white hole and warp bubble with <code>tools/exotic/media.py</code>. Their videos are on the repository’s <code>assets</code> branch. GRKit code is available under the MIT licence.</footer>
 </main>
 <script>
 (() => {

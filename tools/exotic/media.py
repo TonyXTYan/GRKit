@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -217,6 +218,162 @@ def slow(out, tmp):
     headed(grid(ims, 3), "Slower than light: the same walls, the same ship", [BUB]).save(out / "warp-slow.png")
 
 
+TRIP = dict(v=2, length=16, ramp=2)
+SPAN = (-1.5, 33.0)
+WHO = {
+    "origin": dict(who="origin", fov=75),
+    "destination": dict(who="destination", fov=75),
+    "ahead": dict(who="traveller", look="ahead", fov=100),
+    "astern": dict(who="traveller", look="astern", fov=100),
+}
+TINT = {"origin": (150, 175, 255), "destination": (240, 170, 100), "ship": (235, 235, 235)}
+
+
+def speed(t):
+    """As in grkit-exotic's voyage."""
+    v, ramp, stop = TRIP["v"], TRIP["ramp"], TRIP["length"] / TRIP["v"] + TRIP["ramp"]
+    s = min(max(min(t, stop - t) / ramp, 0), 1)
+    return v * s**3 * (10 - s * (15 - 6 * s))
+
+
+def place(t):
+    v, ramp, stop = TRIP["v"], TRIP["ramp"], TRIP["length"] / TRIP["v"] + TRIP["ramp"]
+    up = lambda t: v * ramp * (t / ramp)**4 * (2.5 - t / ramp * (3 - t / ramp))
+    if t <= 0 or t >= stop:
+        return 0 if t <= 0 else TRIP["length"]
+    return up(t) if t < ramp else TRIP["length"] - up(stop - t) if t > stop - ramp else v * (t - ramp / 2)
+
+
+def trip_frames(folder, n):
+    """Four views of one trip; beside each folder a file that says what is seen, and from when."""
+    for name, k in WHO.items():
+        (folder / name).mkdir(parents=True)
+        r = subprocess.run([str(BIN), "voyage", str(folder / name), "--w=800", "--h=450", "--ss=2", "--fine=12", f"--from={SPAN[0]}", f"--to={SPAN[1]}",
+                            f"--frames={n}", *(f"--{a}={v}" for a, v in {**TRIP, **k}.items())], check=True, capture_output=True, text=True)
+        (folder / f"{name}.txt").write_text(r.stdout)
+
+
+def seen(path):
+    """Frame by frame: the time, and for each body its share of the view, when the light left (first, middle, last), and g."""
+    rows = []
+    for line in path.read_text().splitlines():
+        w = line.split()
+        rows.append((float(w[0]), {w[i]: tuple(map(float, w[i + 1:i + 6])) for i in range(1, len(w), 6)}))
+    return rows
+
+
+def words(name, t, b):
+    """What the caption of a view says."""
+    stop, v, ship = TRIP["length"] / TRIP["v"] + TRIP["ramp"], speed(t), b.get("ship")
+    if name == "origin":
+        s = ship[2]
+        what = ("the ship is seen waiting" if s < 0 else "the ship is seen at rest at the far end" if s > stop else
+                f"the ship is seen going, its light lowered to {ship[4]:.2f}")
+        return "From the origin", f"{what}; its clock shows {s:.1f}"
+    if name == "destination":
+        if ship[3] < 0:
+            return "From the destination", f"the ship is seen waiting at the origin; its clock shows {ship[2]:.1f}"
+        if ship[1] < 0:
+            return "From the destination", f"the ship is here, and still seen waiting at the origin, {-ship[1]:.0f} before it left"
+        return "From the destination", "the ship is here" + ("; the dark ball is where the bubble ran over the light" if b.get("fading") else "")
+    if name == "ahead":
+        d = b.get("destination")
+        if 0 < t < stop:
+            return "The traveller, looking ahead", f"v = {v:.2f}" + (f"; the destination's clock is seen to run {d[4]:.2f} times as fast" if d else "")
+        return "The traveller, looking ahead", "at rest" + (", the destination ahead" if t <= 0 else "; the destination is beside the ship")
+    o = b.get("origin")
+    if t <= 0:
+        return "The traveller, looking astern", "at rest, the origin beside the ship"
+    if t < stop:
+        return "The traveller, looking astern", (f"the origin's clock is seen to run at {o[4]:.2f}" if o and o[4] > 0.01 else "dark: light from behind cannot keep up")
+    if t < stop + 11.5:
+        return "The traveller, looking astern", "stopped; dark is where the bubble ran over the light"
+    return "The traveller, looking astern", f"at rest, the origin seen as it was at {o[2]:.0f}" if o else "at rest"
+
+
+def diagram(w, h, t, rows):
+    """Time across, distance up: the ship, both eyes, and what each sees of the ship joined to when it left."""
+    im = Image.new("RGB", (w, h), (11, 13, 20))
+    d = ImageDraw.Draw(im)
+    small, big = font(max(12, h // 15)), font(max(15, h // 10))
+    l, r, top, bot = int(w * 0.13), w - 14, 12, h - int(small.size * 3.4)
+    X = lambda t: l + (t - SPAN[0]) / (SPAN[1] - SPAN[0]) * (r - l)
+    Y = lambda x: bot - (x + 6) / (TRIP["length"] + 12) * (bot - top)
+    ends = {"origin": -5, "destination": TRIP["length"] + 5}
+    for k in range(0, int(SPAN[1]) + 1, 5):
+        d.line([X(k), top, X(k), bot], fill=(34, 39, 54))
+        d.text((X(k), bot + 4), str(k), font=small, fill=(150, 156, 172), anchor="ma")
+    d.text((w / 2, h - 6), "Time across, distance up. A line joins each end to the ship as it sees it now. " + NOTE, font=font(max(11, h // 20)), fill=(150, 156, 172), anchor="mb")
+    for name, x in ends.items():
+        d.line([l, Y(x), r, Y(x)], fill=TINT[name], width=2)
+        d.text((l - 8, Y(x)), name, font=small, fill=TINT[name], anchor="rm")
+    path = [(X(SPAN[0] + i * 0.05), Y(place(SPAN[0] + i * 0.05))) for i in range(int((SPAN[1] - SPAN[0]) / 0.05) + 1)]
+    d.line(path, fill=(95, 98, 108), width=2)
+    past = [p for p in path if p[0] <= X(t)]
+    if len(past) > 1:
+        d.line(past, fill=TINT["ship"], width=3)
+    d.text((l - 8, Y(0)), "ship", font=small, fill=TINT["ship"], anchor="rm")
+    for name, x in ends.items():
+        s = rows[name].get("ship")
+        for left in ([] if not s else [s[1], s[3]] if s[3] - s[1] > 3 else [s[2]]):
+            p, q = (X(max(left, SPAN[0])), Y(place(left))), (X(t), Y(x))
+            if left < SPAN[0]:
+                k = (SPAN[0] - left) / (t - left)
+                p = (X(SPAN[0]), Y(place(left) + k * (x - place(left))))
+            d.line([p, q], fill=tuple(int(c * 0.75) for c in TINT[name]), width=2)
+            if left >= SPAN[0]:
+                d.ellipse([p[0] - 4, p[1] - 4, p[0] + 4, p[1] + 4], fill=TINT[name])
+    d.line([X(t), top, X(t), bot], fill=(255, 255, 255))
+    for x in (*ends.values(), place(t)):
+        d.ellipse([X(t) - 5, Y(x) - 5, X(t) + 5, Y(x) + 5], fill=(255, 255, 255))
+    d.text((14, (Y(ends["destination"]) + Y(0)) / 2), f"t = {t:.1f}", font=big, fill=(255, 255, 255), anchor="lm")
+    return im
+
+
+NOTE = "Metric prescribed; its matter would need negative energy. v up to 2, c = 1, distance 16, bubble radius 1.5."
+
+
+def trip_clips(folder, out):
+    """All four together with the diagram, and one clip for each who looks."""
+    rows = {k: seen(folder / f"{k}.txt") for k in WHO}
+    n = len(rows["origin"])
+    sets = {"warp-trip": [], "warp-trip-origin": [], "warp-trip-destination": [], "warp-trip-traveller": []}
+    for name in sets:
+        (folder / f"_{name}").mkdir(exist_ok=True)
+    save = lambda im, name, i: im.save(folder / f"_{name}" / f"{i:04d}.png", compress_level=1)
+
+    def one(i):
+        t = rows["origin"][i][0]
+        now = {k: dict(rows[k][i][1]) for k in WHO}
+        now["destination"]["fading"] = t < TRIP["length"] + 11
+        im = {k: Image.open(folder / k / f"{i:04d}.ppm").convert("RGB") for k in WHO}
+        cap = lambda k, size: caption(im[k].resize(size, Image.LANCZOS) if size != im[k].size else im[k].copy(), ": ".join(words(k, t, now[k])), [NOTE] if size[0] > 700 and k != "ahead" else [])
+        W, H = 640, 360
+        all4 = Image.new("RGB", (2 * W, 2 * H + 260))
+        for j, k in enumerate(WHO):
+            all4.paste(cap(k, (W, H)), (W * (j % 2), H * (j // 2)))
+        all4.paste(diagram(2 * W, 260, t, now), (0, 2 * H))
+        save(all4, "warp-trip", i)
+        for k in ("origin", "destination"):
+            save(cap(k, (800, 450)), f"warp-trip-{k}", i)
+        two = Image.new("RGB", (800, 902))
+        two.paste(cap("ahead", (800, 450)), (0, 0))
+        two.paste(cap("astern", (800, 450)), (0, 452))
+        save(two, "warp-trip-traveller", i)
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(one, range(n)))
+    still = {"warp-trip": 0.46, "warp-trip-origin": 0.22, "warp-trip-destination": 0.46, "warp-trip-traveller": 0.105}
+    for name in sets:
+        Image.open(folder / f"_{name}" / f"{int(still[name] * n):04d}.png").save(out / f"{name}.jpg", quality=88)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", "24", "-i", str(folder / f"_{name}" / "%04d.png"), "-c:v", "libx264", "-crf", "23",
+                        "-preset", "slow", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / f"{name}.mp4")], check=True)
+
+
+def trip(out, tmp):
+    trip_frames(tmp / "trip", 70 if QUICK else 346)
+    trip_clips(tmp / "trip", out)
+
+
 JOBS = {
     "white-hole": white_hole,
     "outburst": outburst,
@@ -224,6 +381,7 @@ JOBS = {
     "flyby": flyby,
     "flyby-natario": lambda o, t: flyby(o, t, "natario", "warp-flyby-natario"),
     "two-flows": flyby_stills,
+    "trip": trip,
     "slow": slow,
 }
 

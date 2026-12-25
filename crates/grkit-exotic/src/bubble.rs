@@ -159,7 +159,7 @@ impl Flight {
 }
 
 /// The first `s > 0` with `|x + c s| = r`, for `x` outside the sphere.
-fn first(x: &[f64; 3], c: &[f64; 3], r: f64) -> Option<f64> {
+pub(crate) fn first(x: &[f64; 3], c: &[f64; 3], r: f64) -> Option<f64> {
     let (c2, xc) = (dot(c, c), dot(x, c));
     if !(xc < 0.0) {
         return None;
@@ -176,7 +176,7 @@ fn first(x: &[f64; 3], c: &[f64; 3], r: f64) -> Option<f64> {
 
 /// The gradient of the flow in the wall at `x`: returns `∇(β·p)` and `β`, by hand.
 #[inline(always)]
-fn drag(f: &Flight, x: &[f64; 3], p: &[f64; 3]) -> ([f64; 3], [f64; 3]) {
+pub(crate) fn drag(f: &Flight, x: &[f64; 3], p: &[f64; 3]) -> ([f64; 3], [f64; 3]) {
     let r2 = dot(x, x);
     let r = sqrt(r2);
     let w = f.outer - f.inner;
