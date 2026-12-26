@@ -7,7 +7,7 @@ available at each route's `original.html`. All six embeds retain their
 original interface and native URL/API. The front page retains its interactive
 introduction, tutorials and recorded media/poster fallbacks. The common
 catalogue supports search, topics, saving experiments, grouping, sorting,
-list/grid density, descriptions and animated preview options. The original
+list/grid density, descriptions and animated preview options in the compact View popup. The original
 card nodes and the native visibility/reduced-motion playback controls remain.
 
 The source in `labs/shared-ui/vendor/` is coordinated with SRKit from the V28
