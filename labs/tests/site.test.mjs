@@ -48,7 +48,7 @@ test("each lab has a page of its own that starts, plays, and says no nonsense", 
   for (const demo of demos) {
     await open(demo.name);
     assert.equal(document.querySelector("title").textContent, `${demo.title} · GRKit labs`);
-    assert.deepEqual(document.querySelectorAll("h1").map((e) => e.textContent), [demo.title]);
+    assert.deepEqual(document.querySelectorAll("h1").map((e) => e.textContent), ["orbits","merger"].includes(demo.name)?[demo.title,demo.title]:[demo.title]);
     assert.ok(document.querySelectorAll(".demo canvas").every((c) => c.context && c.width > 1), demo.name);
     const from = view.t;
     await run(12);
@@ -326,7 +326,7 @@ test("every page leads to its part of the documentation, and to what it needs", 
 
 test("the front page has a card for each lab, and still has all that it had", () => {
   const html = read("index.html");
-  for (const demo of demos) assert.ok(html.includes(`<a href="lab/${demo.name}/">`) && html.includes(`lab/${demo.name}.svg`), demo.name);
+  for (const demo of demos) assert.ok(html.includes(`<a class="card" href="lab/${demo.name}/">`) && html.includes(`lab/${demo.name}.svg`), demo.name);
   for (const anchor of ["merger", "labs"]) assert.ok(html.includes(`id="${anchor}"`), anchor);
 });
 
@@ -343,4 +343,24 @@ test("they are labs, in everything that a visitor reads", async () => {
   }
   view.destroy();
   view = null;
+});
+
+test("shared presentation reaches native routes without changing embedded labs", () => {
+  const front = read("index.html");
+  assert.match(front, /id="catalogueLayout"/);
+  assert.match(front, /id="catalogueTheme"/);
+  assert.match(front, /Play with it/);
+  const pilots = new Set(["orbits","merger"]);
+  for (const demo of demos) {
+    const normal=read(`lab/${demo.name}/index.html`);
+    const outside=read(`embed/${demo.name}/index.html`);
+    assert.doesNotMatch(outside,/shared-ui\//);
+    if(pilots.has(demo.name)){
+      assert.match(normal,/data-kit="GRKit" data-native-version="\?v=[0-9a-f]{10}"/);
+      const [,module]=/src="\.\.\/(shared-ui\/[0-9a-f]{12}\/pilot\.mjs)"/.exec(normal);
+      assert.match(read("lab/"+module),/installLabPopovers/);
+      assert.match(normal,/id="pilotLayout"/);
+      assert.match(normal,/id="pilotTheme"/);
+    }else assert.doesNotMatch(normal,/shared-ui\//);
+  }
 });

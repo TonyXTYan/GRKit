@@ -311,7 +311,7 @@
   let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches, seen = false, rounds = 0;
   const show = () => { button.textContent = wanted ? "Pause" : film.ended ? "Play again" : "Play"; };
   const follow = () => {
-    if (wanted && seen) film.play().catch((e) => { if (e.name === "NotAllowedError") { wanted = false; show(); } });
+    if (wanted && seen && !document.hidden) film.play().catch((e) => { if (e.name === "NotAllowedError") { wanted = false; show(); } });
     else film.pause();
     show();
   };
@@ -320,6 +320,7 @@
   film.addEventListener("click", turn);
   button.addEventListener("click", turn);
   new IntersectionObserver(([it]) => { seen = it.isIntersecting; follow(); }, { threshold: 0.25 }).observe(film);
+  document.addEventListener("visibilitychange", follow);
   button.hidden = hands.hidden = false;
   // "Play with it" puts the same picture there live, from the moment that the film is at: site/intro/live.js.
   hands.addEventListener("click", async () => {
@@ -352,10 +353,11 @@
   const seen = new Set();
   let moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const follow = (video) => {
-    if (moving && seen.has(video)) video.play().catch(() => {});
+    if (moving && seen.has(video) && !document.hidden) video.play().catch(() => {});
     else video.pause();
   };
   const show = () => { button.textContent = moving ? "Pause the pictures" : "Play the pictures"; };
+  document.addEventListener("visibilitychange", () => videos.forEach(follow));
   const watch = new IntersectionObserver((entries) => {
     for (const { target, isIntersecting } of entries) {
       seen[isIntersecting ? "add" : "delete"](target);

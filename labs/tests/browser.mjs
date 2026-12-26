@@ -18,7 +18,7 @@ mkdirSync(shots, { recursive: true });
 const playwright = createRequire(join(resolve(process.env.PLAYWRIGHT_AT ?? "."), "x.js"))("playwright");
 
 // the site at the address that it has, /GRKit/, with parts of files for the films, which WebKit asks for
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".woff2": "font/woff2", ".otf": "font/otf", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4" };
 const server = createServer((ask, answer) => {
   const path = decodeURIComponent(new URL(ask.url, "http://x").pathname);
   let file = path.startsWith("/GRKit/") && !path.includes("..") ? join(site, path.slice(7)) : "";

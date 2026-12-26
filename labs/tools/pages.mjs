@@ -3,7 +3,7 @@
 //     node labs/tools/pages.mjs OUT      OUT/index.html is there already, with the mark <!-- labs -->, and so are the scripts in OUT/lab/
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { demos } from "../all.js";
@@ -35,19 +35,44 @@ ${more}
 <link rel="stylesheet" href="${style}">
 </head>
 `;
-export const page = (demo) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed}\n${fonts()}` })}<body data-demo="${demo.name}">
+const pilots = { orbits: "Colour represents the ship’s clock rate relative to one far away: red means slower, not the spectrum of its emitted light.", merger: "The waveform comes from a numerical-relativity source. The sky uses an approximate evolving geometry, including approximate backward ray paths." };
+const pilot = demo => Object.hasOwn(pilots,demo.name);
+// Source-only shared presentation modules have their own immutable directory.
+// Native freshness keeps the underlying runtime and worker in the same build.
+const vendor=join(labs,"shared-ui/vendor");
+const sharedHash=createHash("sha256");
+for (const file of readdirSync(vendor,{recursive:true,withFileTypes:true}).filter(f=>f.isFile()).map(f=>join(f.parentPath,f.name)).sort()) sharedHash.update(file.slice(vendor.length)).update("\0").update(readFileSync(file));
+const sharedAt="shared-ui/"+sharedHash.digest("hex").slice(0,12);
+const sharedCSS = ["themes.css","density.css","typography.css"].map(file=>`<link rel="stylesheet" href="../${sharedAt}/${file}">`).join("\n");
+// Prepaint uses the same allowed preferences as the shared adapter instead of
+// the old two-state button's independent storage event.
+const sharedDressed = `<meta name="theme-color" content="#000000"><script>{
+ const q=new URLSearchParams(location.search),r=document.documentElement;
+ let k="native",t="system";try{k=localStorage.getItem("physics-ui-layout")||k;t=localStorage.getItem("physics-ui-theme")||t}catch{}
+ const requested=q.get("layout");if(["native","plain","workbench","editorial","blueprint"].includes(requested))k=requested;
+ if(["system","light","dark","contrast"].includes(q.get("theme")))t=q.get("theme");
+ if(k==="editorial")t="light";if(k==="blueprint")t="dark";
+ r.dataset.layout=k==="plain"?"plain":"workbench";r.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t==="light"?"light":"dark";
+ r.dataset.contrast=String(t==="contrast");r.dataset.previewFont="default";
+}</script>`;
+const sharedHeader = demo => `<header class="head"><div class="preview-debug-bar" aria-label="Debug controls" hidden></div><div class="lab-toolbar"><nav class="pilot-nav" aria-label="Lab navigation"><a id="pilotHome" href="../../#labs">GRKit</a><label>Lab <select id="pilotLab" aria-label="Lab">${demos.map(d=>`<option value="${d.name}"${d===demo?' selected':''}>${safe(d.tab??d.title)}</option>`).join("")}</select></label></nav></div></header>
+<div class="pilot-intro"><h1>${safe(demo.title)}</h1><p class="lead">${safe(demo.line)}</p><div class="figure-toolbar"><p class="figure-legend"><strong>Reading the figure:</strong> ${safe(pilots[demo.name])}</p><div class="lab-actions"><details class="pilot-options lab-view-options"><summary>View</summary><div class="lab-view-panel">
+<fieldset id="pilotLayout"><legend>Theme</legend><div class="lab-view-choices"><label><input type="radio" name="pilotLayout" value="workbench"> Modern</label><label><input type="radio" name="pilotLayout" value="plain"> Academic</label></div></fieldset>
+<fieldset id="pilotTheme"><legend>Appearance</legend><div class="lab-view-choices"><label><input type="radio" name="pilotTheme" value="system"> System</label><label><input type="radio" name="pilotTheme" value="light"> Light</label><label><input type="radio" name="pilotTheme" value="dark"> Dark</label><label><input type="radio" name="pilotTheme" value="contrast"> High contrast</label></div></fieldset>
+<button id="closeLabView" type="button">Done</button></div></details></div></div></div>`;
+export const page = (demo) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${pilot(demo)?sharedDressed:dressed}\n${pilot(demo)?"":fonts()}` }).replace("</head>",pilot(demo)?sharedCSS+"\n</head>":"</head>")}<body data-demo="${demo.name}"${pilot(demo)?' class="pilot" data-kit="GRKit" data-native-version="__NATIVE_VERSION__"':""}>
 
 <a class="skip" href="#demo">Skip to the lab</a>
-<div class="head">
+${pilot(demo)?sharedHeader(demo):`<div class="head">
 <nav class="tabs" aria-label="Labs">
 <a class="all" href="../../#labs">GRKit</a>
 ${demos.map((d) => `<a href="../${d.name}/"${d === demo ? ' aria-current="page"' : ""}>${safe(d.tab ?? d.title)}</a>`).join("\n")}
 </nav>
 ${button}
-</div>
+</div>`}
 
 <main id="demo" tabindex="-1">
-<section class="demo"></section>
+${pilot(demo)?'<p class="pilot-loading" role="status">Loading the simulator…</p>':""}<section class="demo"></section>
 ${failed(demo.title)}
 <p class="use">How it works, and what it was checked against, in the documentation: <a href="${DOCS}#${GUIDE[demo.name]}">${safe(demo.title)}</a><br>
 <a href="${DOCS}#in-your-own-page">Put this lab in your own page</a></p>
@@ -60,7 +85,7 @@ ${demo.notes.map(([title, text]) => `<div><h3>${safe(title)}</h3><p>${safe(text)
 </main>
 <noscript><p class="top">${safe(demo.title)}: ${safe(demo.line)} It is worked out in your browser, so it needs JavaScript.</p></noscript>
 
-<script type="module" src="../main.js" ${FAILED}></script>
+<script type="module" src="${pilot(demo)?"../"+sharedAt+"/pilot.mjs":"../main.js"}" ${FAILED}></script>
 </body>
 </html>
 `;
@@ -83,7 +108,7 @@ const cards = (out) => {
     const picture = recorded
       ? `<img src="${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
       : `<img src="lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
-    return `<li><a href="lab/${d.name}/"><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
+    return `<li><a class="card" href="lab/${d.name}/"><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span><small class="pilot-tag">${pilot(d)?"Shared UI pilot":"Original interface"}</small></a></li>`;
   };
   return `<ul class="labs">\n${demos.map(card).join("\n")}\n</ul>`;
 };
@@ -93,6 +118,7 @@ export function write(out) {
     mkdirSync(dirname(join(out, file)), { recursive: true });
     writeFileSync(join(out, file), text);
   };
+  cpSync(vendor,join(out,"lab",sharedAt),{recursive:true});
   put("lab/style.css", `${sheet(join(labs, "style.css"))}\n${readFileSync(join(labs, "more.css"), "utf8")}`);
   // The module is not among the files that fresh() marks, so its own mark goes into the script that fetches it, before that is marked.
   const script = readFileSync(join(out, "lab/kit/gr.js"), "utf8");
@@ -112,8 +138,16 @@ export function write(out) {
       put(`lab/${demo.name}.svg`, still(demo, { theme: DEFAULT, width: 480, height: 300 }));
     }
   }
-  put("index.html", front.replace("<!-- labs -->", () => cards(out)));
-  fresh(join(out, "lab"), demos.map(({ name }) => join(out, "embed", name, "index.html")));
+  const preferences=`<div class="shared-ui-choices"><label>Theme <select id="catalogueLayout"><option value="native">Modern</option><option value="plain">Academic</option></select></label><label>Appearance <select id="catalogueTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label></div><p class="shared-ui-scope">Black hole orbits and Two black holes merge use the shared UI pilot. Other labs retain their original interface.</p>`;
+  const catalogueCSS=["typography.css","catalogue.css"].map(f=>`<link rel="stylesheet" href="lab/${sharedAt}/${f}">`).join("\n");
+  put("index.html", front.replace("<body>","<body class=\"catalogue-page\">").replace("</head>",catalogueCSS+"\n</head>")
+    .replace("<!-- labs -->",()=>preferences+cards(out))
+    .replace("</body>",`<script type="module" src="lab/${sharedAt}/catalogue.mjs"></script>\n</body>`));
+  const nativeMark=fresh(join(out, "lab"), demos.map(({ name }) => join(out, "embed", name, "index.html")));
+  for (const demo of demos.filter(pilot)) {
+    const file=join(out,"lab",demo.name,"index.html");
+    writeFileSync(file,readFileSync(file,"utf8").replace("__NATIVE_VERSION__",nativeMark));
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

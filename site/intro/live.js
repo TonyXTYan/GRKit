@@ -134,9 +134,9 @@ export function live(box, apple, { at = 0, playing = true } = {}) {
   const ask = () => { if (!due) { due = true; requestAnimationFrame(frame); } };
   function frame(stamp) {
     due = false;
-    if (playing && seen) { if (last) film = min(time.long, film + min(0.1, (stamp - last) / 1000)); last = stamp; if (film >= time.long) playing = false; } else last = 0;
+    if (playing && seen && !document.hidden) { if (last) film = min(time.long, film + min(0.1, (stamp - last) / 1000)); last = stamp; if (film >= time.long) playing = false; } else last = 0;
     draw();
-    if (playing && seen) ask(); else last = 0;
+    if (playing && seen && !document.hidden) ask(); else last = 0;
   }
   const turn = () => { playing = !playing; if (playing && film >= time.long) film = 0; ask(); };
   const move = (x) => { starts = x; apple.start(x); ask(); };
@@ -176,7 +176,8 @@ export function live(box, apple, { at = 0, playing = true } = {}) {
   play.addEventListener("click", turn);
   again.addEventListener("click", () => { hand.yaw = hand.tilt = 0; move(FROM); });
   new ResizeObserver(ask).observe(canvas);
-  new IntersectionObserver(([it]) => { seen = it.isIntersecting; ask(); }, { threshold: 0.1 }).observe(canvas);
+  new IntersectionObserver(([it]) => { seen = it.isIntersecting; last = 0; ask(); }, { threshold: 0.1 }).observe(canvas);
+  document.addEventListener("visibilitychange", () => { last = 0; if (!document.hidden) ask(); });
   ask();
   return canvas;
 }
