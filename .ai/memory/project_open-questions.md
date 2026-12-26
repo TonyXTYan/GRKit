@@ -10,4 +10,4 @@ Date: 26 Dec 2026. Status: open; each is Tony's to decide. Recommend, don't sett
 - **Ending old rays sooner in the merger film.** Rays that hug a horizon run to an age of 300 M. The real-time paths stop them sooner; doing so in the film would be faster and would change pixels at the shadow's edge.
 - **The plan.** `PLAN.md` is still on `claude/plan-2026-12-15`, not merged and older than most of the code.
 
-Open work that these notes leave alone: pull requests 24 (an intro for the front page, shelved) and 27 (the version that follows it).
+Open work that these notes leave alone: pull requests 24 (a storybook intro for the front page, shelved; 27 took its place) and 33 (ants that walk, in the intro that is live).
