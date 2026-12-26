@@ -10,7 +10,7 @@ To add or replace a picture, commit it here under `media/`, then point `assets-o
 
 `screenshots/labs/` has pictures of the site's three labs as WebKit, the engine of Safari, drew them on Linux on 25 December 2026. They are for looking at, and the build copies only `media/`, so they are not on the site.
 
-`intro-cuts/` keeps the versions of the front page's intro that the page doesn't play, in the order they were made: a storybook one, the first in thin lines, one with two ways through, one with formulas, and the last one in its cuts of 40, 30 and 15 seconds. The page plays its cut of 20 seconds, `media/intro.mp4`. `site/intro/` on the source branches makes the last one. The build doesn't copy this folder either.
+`intro-cuts/` keeps the versions of the front page's intro that the page doesn't play, in the order they were made: a storybook one, the first in thin lines, one with two ways through, one with formulas, and a slower one in its cuts of 40, 30, 20 and 15 seconds. The page plays the one after these, with ants that walk, in its cut of 20 seconds: `media/intro.mp4`. `site/intro/` on the source branches makes that one. The build doesn't copy this folder either.
 
 `films/earth-wave.mp4` is GW170814 on its way past the Earth, made by `labs/tools/earth_film.mjs` on the source branches. Coastlines: Natural Earth, public domain. `screenshots/labs/wave*.png` are drawn by the same script's renderer, not by a browser. The build copies neither.
 
