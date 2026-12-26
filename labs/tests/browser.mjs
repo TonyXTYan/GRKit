@@ -233,6 +233,31 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       await page.close();
     };
     await visit("", "front", async (page) => {
+      // The catalogue is progressive enhancement: existing lab cards are moved,
+      // not re-created. Exercise the shared live filtering and saved state.
+      const search=page.getByRole("searchbox",{name:"Find a simulation"});
+      await search.waitFor({state:"visible"});
+      await search.fill("orbits");
+      assert.match(await page.locator(".native-count").innerText(),/1 of 6/);
+      const save=page.getByRole("button",{name:"Save experiment: Black hole orbits"});
+      await save.click();
+      await search.fill("");
+      await page.locator("#nativeSavedOnly").check();
+      assert.match(await page.locator(".native-count").innerText(),/1 of 6/);
+      await page.locator("#nativeSavedOnly").uncheck();
+      await page.getByRole("button",{name:"Remove saved experiment: Black hole orbits"}).click();
+      await page.locator("#nativeTopic").selectOption("waves");
+      assert.match(await page.locator(".native-count").innerText(),/2 of 6/);
+      await page.locator("#nativeTopic").selectOption("all");
+      const open=page.getByRole("button",{name:"View options"});
+      await open.click();
+      const menu=page.getByRole("dialog",{name:"View options"});
+      await menu.getByRole("radio",{name:"List",exact:true}).check();
+      await menu.getByRole("button",{name:"Done"}).click();
+      assert.equal(await page.locator("html").getAttribute("data-catalogue-view"),"list");
+      await open.click();
+      await menu.getByRole("button",{name:"Reset browsing"}).click();
+      await menu.getByRole("button",{name:"Done"}).click();
       const cards = page.locator("#labs ul.labs li");
       assert.equal(await cards.count(), demos.length);
       await page.locator("#labs").scrollIntoViewIfNeeded();

@@ -5,7 +5,10 @@ GRKit's existing simulator and panel: **orbits, lens, warp trip, merger, draw
 a wave and energy generator**. A link to the original full-page layout is
 available at each route's `original.html`. All six embeds retain their
 original interface and native URL/API. The front page retains its interactive
-introduction, tutorials and recorded media/poster fallbacks.
+introduction, tutorials and recorded media/poster fallbacks. The common
+catalogue supports search, topics, saving experiments, grouping, sorting,
+list/grid density, descriptions and animated preview options. The original
+card nodes and the native visibility/reduced-motion playback controls remain.
 
 The source in `labs/shared-ui/vendor/` is coordinated with SRKit from the V28
 reference checkpoint (f394cd0). The generic adapter uses the existing
@@ -63,7 +66,8 @@ their handlers, conditional state and keyboard access.
   round-trips, including conditional physics limits. Full browser tests at
   the native routes exercise readiness, each native interaction, theme and
   settings export/reopen, and original layout fallback.
-- Build and test with the [labs guide](labs.md); the local headless tests
+- Build and test with the [labs guide](labs.md), and run
+  `node --test labs/tests/catalogue-model.test.mjs` for browsing state; the local headless tests
   exercise native models. In this review environment a matching exact-dev
   frozen WASM was used as a test fixture because Rust was unavailable; it is
   not committed. Actual-browser and physical-device review remain separate

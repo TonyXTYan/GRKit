@@ -351,7 +351,7 @@
   const button = document.querySelector("#labs .motion");
   const videos = document.querySelectorAll(".labs video");
   const seen = new Set();
-  let moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let moving = document.documentElement.dataset.catalogueMotion !== undefined ? document.documentElement.dataset.catalogueMotion === "true" : !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const follow = (video) => {
     if (moving && seen.has(video) && !document.hidden) video.play().catch(() => {});
     else video.pause();
@@ -368,11 +368,9 @@
     video.addEventListener("playing", () => video.classList.add("on"), { once: true });
     watch.observe(video);
   }
-  button.addEventListener("click", () => {
-    moving = !moving;
-    videos.forEach(follow);
-    show();
-  });
+  function setMotion(value){moving=Boolean(value);videos.forEach(follow);show()}
+  button.addEventListener("click",()=>setMotion(!moving));
+  addEventListener("physics-catalogue-motion",e=>{if(e.detail!==moving)setMotion(e.detail)});
   show();
   button.hidden = !videos.length;
 }
