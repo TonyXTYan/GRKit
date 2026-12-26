@@ -35,7 +35,7 @@ ${more}
 <link rel="stylesheet" href="${style}">
 </head>
 `;
-const pilots = { orbits: "Colour represents the ship’s clock rate relative to one far away: red means slower, not the spectrum of its emitted light.", merger: "The waveform comes from a numerical-relativity source. The sky uses an approximate evolving geometry, including approximate backward ray paths." };
+const pilots = { orbits: "Colour represents the ship’s clock rate relative to one far away: red means slower, not the spectrum of its emitted light.", merger: "The waveform uses IMRPhenomD, calibrated to numerical relativity. The sky uses an approximate evolving geometry, including approximate backward ray paths. Changing observer orientation also changes the observed wave." };
 const pilot = demo => Object.hasOwn(pilots,demo.name);
 // Source-only shared presentation modules have their own immutable directory.
 // Native freshness keeps the underlying runtime and worker in the same build.
@@ -60,10 +60,12 @@ const sharedHeader = demo => `<header class="head"><div class="preview-debug-bar
 <fieldset id="pilotLayout"><legend>Theme</legend><div class="lab-view-choices"><label><input type="radio" name="pilotLayout" value="workbench"> Modern</label><label><input type="radio" name="pilotLayout" value="plain"> Academic</label></div></fieldset>
 <fieldset id="pilotTheme"><legend>Appearance</legend><div class="lab-view-choices"><label><input type="radio" name="pilotTheme" value="system"> System</label><label><input type="radio" name="pilotTheme" value="light"> Light</label><label><input type="radio" name="pilotTheme" value="dark"> Dark</label><label><input type="radio" name="pilotTheme" value="contrast"> High contrast</label></div></fieldset>
 <button id="closeLabView" type="button">Done</button></div></details></div></div></div>`;
-export const page = (demo) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${pilot(demo)?sharedDressed:dressed}\n${pilot(demo)?"":fonts()}` }).replace("</head>",pilot(demo)?sharedCSS+"\n</head>":"</head>")}<body data-demo="${demo.name}"${pilot(demo)?' class="pilot" data-kit="GRKit" data-native-version="__NATIVE_VERSION__"':""}>
+export const page = (demo, { original = false } = {}) => {
+const shared = !original && pilot(demo);
+return `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${shared?sharedDressed:dressed}\n${shared?"":fonts()}${original?'\n<meta name="robots" content="noindex">':""}` }).replace("</head>",shared?sharedCSS+"\n</head>":"</head>")}<body data-demo="${demo.name}"${shared?' class="pilot" data-kit="GRKit" data-native-version="__NATIVE_VERSION__"':""}>
 
 <a class="skip" href="#demo">Skip to the lab</a>
-${pilot(demo)?sharedHeader(demo):`<div class="head">
+${shared?sharedHeader(demo):`<div class="head">
 <nav class="tabs" aria-label="Labs">
 <a class="all" href="../../#labs">GRKit</a>
 ${demos.map((d) => `<a href="../${d.name}/"${d === demo ? ' aria-current="page"' : ""}>${safe(d.tab ?? d.title)}</a>`).join("\n")}
@@ -72,10 +74,10 @@ ${button}
 </div>`}
 
 <main id="demo" tabindex="-1">
-${pilot(demo)?'<p class="pilot-loading" role="status">Loading the simulator…</p>':""}<section class="demo"></section>
+${shared?'<p class="pilot-loading" role="status">Loading the simulator…</p>':""}<section class="demo"></section>
 ${failed(demo.title)}
 <p class="use">How it works, and what it was checked against, in the documentation: <a href="${DOCS}#${GUIDE[demo.name]}">${safe(demo.title)}</a><br>
-<a href="${DOCS}#in-your-own-page">Put this lab in your own page</a></p>
+<a href="${DOCS}#in-your-own-page">Put this lab in your own page</a>${shared?' · <a href="original.html">Original layout</a>':""}</p>
 <section class="notes">
 <h2>What is computed, and what is drawn</h2>
 <div class="columns">
@@ -85,10 +87,11 @@ ${demo.notes.map(([title, text]) => `<div><h3>${safe(title)}</h3><p>${safe(text)
 </main>
 <noscript><p class="top">${safe(demo.title)}: ${safe(demo.line)} It is worked out in your browser, so it needs JavaScript.</p></noscript>
 
-<script type="module" src="${pilot(demo)?"../"+sharedAt+"/pilot.mjs":"../main.js"}" ${FAILED}></script>
+<script type="module" src="${shared?"../"+sharedAt+"/pilot.mjs":"../main.js"}" ${FAILED}></script>
 </body>
 </html>
 `;
+};
 /** A lab by itself, for a frame on another page: docs/labs.md. It asks nothing of any other site, and search engines pass over it. */
 export const embed = (demo) => `${head({ title: `${demo.title} · GRKit`, description: demo.line, style: "../../lab/style.css", more: `<meta name="robots" content="noindex">\n${asked}` })}<body class="embed" data-demo="${demo.name}">
 ${failed(demo.title)}
@@ -132,6 +135,7 @@ export function write(out) {
   for (const demo of demos) {
     const own = (at) => [`${demo.name}.js`].map((file) => at + file);
     put(`lab/${demo.name}/index.html`, ahead(page(demo), join(out, "lab", demo.name), own("../")));
+    if (pilot(demo)) put(`lab/${demo.name}/original.html`, ahead(page(demo, { original: true }), join(out,"lab",demo.name), own("../")));
     put(`embed/${demo.name}/index.html`, ahead(embed(demo), join(out, "embed", demo.name), own("../../lab/")));
     if (!existsSync(join(out, `media/labs/${demo.name}.webp`))) {
       console.error(`${demo.name} has no moving thumbnail here, so the front page shows a still`);

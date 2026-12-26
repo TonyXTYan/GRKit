@@ -29,6 +29,20 @@ cpSync(join(root, "site/index.html"), join(out, "index.html"));
 write(out);
 const read = (file) => readFileSync(join(out, file), "utf8");
 
+test("shared GR pilots retain native original layout and qualify the merger sky", () => {
+  for (const name of ["orbits", "merger"]) {
+    const shared = read(`lab/${name}/index.html`), original = read(`lab/${name}/original.html`);
+    assert.match(shared, /href="original.html">Original layout/);
+    assert.match(original, /name="robots" content="noindex"/);
+    assert.match(original, /src="..\/main\.js\?v=/);
+    assert.doesNotMatch(original, /class="pilot"/);
+  }
+  const merger=read("lab/merger/index.html");
+  assert.match(merger, /IMRPhenomD, calibrated to numerical relativity/);
+  assert.match(merger, /instantaneous remnant metric is exact Kerr/);
+  assert.match(merger, /its entire path is not necessarily exact/);
+  assert.doesNotMatch(merger, /it is exact again/);
+});
 let view = null;
 const open = async (name) => {
   view?.destroy();

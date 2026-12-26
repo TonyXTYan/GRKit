@@ -1,3 +1,4 @@
+@import url("./catalogue-tiles.css");
 /* Native GR catalogue: keep the introduction, films and labels in place. */
 :root{
   --paper:#07080c;--ink:#e6e8ef;--soft:#b4bacb;--strong:#fff;--edge:#333a4d;--panel:#10121a;
@@ -26,10 +27,8 @@ body.catalogue-page{background:var(--paper);color:var(--ink);font-family:var(--p
 .shared-ui-choices select{color:var(--ink);background:var(--paper);border:1px solid var(--edge);padding:5px;min-height:32px;font:inherit}
 .shared-ui-scope{font-size:.9rem;color:var(--soft)}
 .pilot-tag{display:inline-block;color:var(--soft);font:12px var(--ui-font)}
-[data-layout=plain] .catalogue-page .labs{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1rem}
-[data-layout=plain] .catalogue-page .labs a{grid-template-columns:minmax(100px,36%) minmax(0,1fr);gap:.35rem .7rem;align-content:start;padding:.5rem;border-bottom:1px solid var(--edge)}
-[data-layout=plain] .catalogue-page .labs .picture{grid-column:1;grid-row:1/span 3;border-radius:0}
-[data-layout=plain] .catalogue-page .labs a > :is(b,span:not(.picture),small){grid-column:2;margin:0}
-[data-layout=plain] .catalogue-page .labs b{text-decoration:underline}
-@media(max-width:420px){[data-layout=plain] .catalogue-page .labs a{grid-template-columns:minmax(92px,32%) minmax(0,1fr)}}
 @media(pointer:coarse){.shared-ui-choices select{min-height:44px}}
+
+/* Film controls sit over a dark film in every page appearance. */
+.catalogue-page #intro .over button{color:#fff;background:rgba(7,8,12,.86);border:1px solid #a1aabd}
+.catalogue-page #intro .over button:focus-visible{outline:2px solid #fff;outline-offset:2px}

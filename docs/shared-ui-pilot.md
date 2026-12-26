@@ -3,7 +3,7 @@
 The two native full-page routes `lab/orbits/` and `lab/merger/` use the shared
 V28 presentation on the existing simulator; the other four labs and all six
 embeds retain the original interface for this review. The front-page catalogue
-continues to use all six native routes and its recorded media/poster fallback.
+continues to use all six native routes, compact Modern/Academic catalogue tiles and recorded media/poster fallback. The shared routes offer an Original layout link to their existing full-page interface.
 The native calculations, shaders, WASM API, source notes and numeric export
 formats are deliberately unchanged.
 

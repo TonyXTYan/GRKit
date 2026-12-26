@@ -6,6 +6,8 @@ function apply(){
  dress(layout.value,theme.value);save(layout.value,theme.value);
  const u=new URL(location.href);u.searchParams.set('layout',layout.value);u.searchParams.set('theme',theme.value);history.replaceState(null,'',u);
  const nativeTheme=document.documentElement.dataset.theme;
+ try{localStorage.setItem('qmkit-theme',nativeTheme)}catch{}
+ document.documentElement.dataset.sharedCatalogue='true';
  dispatchEvent(new CustomEvent('qmkit-theme',{detail:nativeTheme}));
  document.querySelector('meta[name=theme-color]')?.setAttribute('content',nativeTheme==='dark'?'#000000':'#ffffff');
  for(const a of document.querySelectorAll('a.card[href]')){

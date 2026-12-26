@@ -66,6 +66,7 @@ GRKit builds on SRKit the same way the demos do: the git submodule `srkit/`, pin
 
 ## Working conventions
 
+- **Shared UI pilot:** follow [the interface contract, scope and checks](docs/shared-ui-pilot.md); keep models, claims and graphics semantics native.
 - Keep edits small and to the point; no broad refactors unless asked. Keep existing behaviour and public interfaces unless the task needs them changed.
 - Add or update tests with every change of behaviour, and run the commands above before calling work done.
 - If an instruction is ambiguous and a wrong guess would be hard to undo, ask Tony first.
