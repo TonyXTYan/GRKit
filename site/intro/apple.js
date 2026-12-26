@@ -52,7 +52,8 @@ const mix = (a, b, u) => a + (b - a) * u;
 const ramp = (t, a, b) => clamp((t - a) / (b - a));
 const smooth = (u) => u * u * u * (u * (6 * u - 15) + 10);
 const ease = (t, a, b) => smooth(ramp(t, a, b));
-const n2 = (x) => (Math.round(x * 100) / 100).toString();
+const SHORT = [];                                  // the numbers of a picture as text, kept: writing them takes most of the time
+const n2 = (x) => { const k = Math.round(x * 100); return k > 0 && k < 20000 ? SHORT[k] ??= String(k / 100) : String(k / 100); };
 const add = (a, b, k = 1) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -230,8 +231,8 @@ function front(P, p, n, th) {
 /** Points on the surface as lines, in front and behind: [d, d]. */
 function lines(P, pts) {
   const d = ['', '']; let was = -1, last = null;
-  for (const [th, ph] of pts) {
-    const p = point(th, ph), i = front(P, p, normal(th, ph), th) ? 0 : 1, q = at2(P.put(p));
+  for (const [th, ph, p = point(th, ph), n = normal(th, ph)] of pts) {
+    const i = front(P, p, n, th) ? 0 : 1, q = at2(P.put(p));
     d[i] += was === i ? 'L' + q : (last ? 'M' + last + 'L' : 'M') + q; was = i; last = q;
   }
   return d;
@@ -256,10 +257,15 @@ function surface(P, swept, gloss) {
   return faces.map((f) => { f.sort((x, y) => x[0] - y[0]); return hand.faces ? `<faces n="${hand.faces.push(f) - 1}"/>` : `<g stroke-width="0.12">${f.map(([, q, c]) => `<path d="M${q.map(at2).join('L')}Z" fill="${c}" stroke="${c}"/>`).join('')}</g>`; });
 }
 /** The board's lines, in front and behind. */
+let WHOLE = null;                                  // the lines once they are all there, with their points and normals
 function grid(P, swept) {
-  const d = ['', ''], put = (pts) => lines(P, pts).forEach((x, i) => { d[i] += x; });
-  for (let j = 0; j < M / 2; j++) if (j / (M / 2) <= swept) for (const o of [0, PI]) put(Array.from({length: 41}, (_, i) => [mix(0.1, PI - 0.1, i / 40), PI / 2 + o + 2 * PI * j / M]));
-  for (let i = 1; i < N; i++) for (const o of [0, PI]) put(Array.from({length: 41}, (_, k) => [PI * i / N, PI / 2 + o + PI * swept * k / 40]));
+  const d = ['', ''], all = [], put = (pts) => all.push(pts);
+  if (swept < 1 || !WHOLE) {
+    for (let j = 0; j < M / 2; j++) if (j / (M / 2) <= swept) for (const o of [0, PI]) put(Array.from({length: 41}, (_, i) => [mix(0.1, PI - 0.1, i / 40), PI / 2 + o + 2 * PI * j / M]));
+    for (let i = 1; i < N; i++) for (const o of [0, PI]) put(Array.from({length: 41}, (_, k) => [PI * i / N, PI / 2 + o + PI * swept * k / 40]));
+    if (swept === 1) WHOLE = all.map((pts) => pts.map(([th, ph]) => [th, ph, point(th, ph), normal(th, ph)]));
+  }
+  for (const pts of swept < 1 ? all : WHOLE) lines(P, pts).forEach((x, i) => { d[i] += x; });
   return d;
 }
 /** The stem and a leaf on it, as far as they are drawn. */
@@ -436,9 +442,10 @@ function closeUp(t) {
   const grown = clamp(mix(0.3, l + 0.35, ramp(gone, 0, 0.3)), 0, all - 0.03) * ease(t, T.open + 0.2, T.open + 1.3);
   if (grown > 0.01) {
     const K = 20, rows = max(1, Math.round(grown / all * 40)), put = (l, a) => P.put(wall(l, a).p), tiles = [];
+    const rings = Array.from({length: rows + 1}, (_, i) => Array.from({length: K + 1}, (_, k) => put(grown * i / rows, 2 * PI * k / K)));
     for (let i = 0; i < rows; i++) for (let k = 0; k < K; k++) {
       const l = grown * i / rows, m = grown * (i + 1) / rows, a = 2 * PI * k / K, b = a + 2 * PI / K, {n} = tunnelAt((l + m) / 2), o = P.turn(add(n.map((x) => x * cos((a + b) / 2)), [1, 0, 0], sin((a + b) / 2)));
-      tiles.push([o[2], [put(l, a), put(l, b), put(m, b), put(m, a)], hex(TUBE[(floor(i / 2) + floor(k / 2)) % 2].map((x) => x * (0.55 + 0.5 * max(0, dot(o, LIGHT)))))]);
+      tiles.push([o[2], [rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]], hex(TUBE[(floor(i / 2) + floor(k / 2)) % 2].map((x) => x * (0.55 + 0.5 * max(0, dot(o, LIGHT)))))]);
     }
     const half = (keep) => tiles.filter((f) => (f[0] > 0) === keep).sort((a, b) => a[1][0][2] - b[1][0][2]).map(([, q, c]) => `<path d="M${q.map(at2).join('L')}Z" fill="${c}"/>`).join('');
     const hoops = Array.from({length: 21}, (_, i) => (all - 0.03) * i / 20).filter((l) => l <= grown + 1e-9).map((l) => line(Array.from({length: 25}, (_, k) => put(l, 2 * PI * k / 24)), '#c9f2ff', 0.28 * k0)).join('');
