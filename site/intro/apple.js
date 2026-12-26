@@ -52,7 +52,8 @@ const mix = (a, b, u) => a + (b - a) * u;
 const ramp = (t, a, b) => clamp((t - a) / (b - a));
 const smooth = (u) => u * u * u * (u * (6 * u - 15) + 10);
 const ease = (t, a, b) => smooth(ramp(t, a, b));
-const n2 = (x) => (Math.round(x * 100) / 100).toString();
+const SHORT = [];                                  // the numbers of a picture as text, kept: writing them takes most of the time
+const n2 = (x) => { const k = Math.round(x * 100); return k > 0 && k < 20000 ? SHORT[k] ??= String(k / 100) : String(k / 100); };
 const add = (a, b, k = 1) => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -135,9 +136,9 @@ function on(path, s, side = 1) {
 const heading = ({th, ph, psi}) => add(along(th, ph).map((x) => x * cos(psi)), across(th, ph), sin(psi));
 
 // ---------------------------------------------------------------- the tunnel, in the plane of the meridians 0 and pi
-const AWAY = 1.3743, HOLE = 0.22, THROAT = 0.12, SIZE = 0.27;     // which way the ant outside sets off, the radius of its mouths and of its throat over the apple's, and an ant's length
+const AWAY = 1.3743, HOLE = 0.24, THROAT = 0.14, SIZE = 0.34;     // which way the ant outside sets off, the radius of its mouths and of its throat over the apple's, and an ant's length
 // All that follows from where the ants start, which start() below works out.
-let PATH, LONG, MEET, NEAR, FAR, TUNNEL, FLARE, LAST, ROUND, THROUGH, EACH;
+let PATH, LONG, MEET, NEAR, FAR, TUNNEL, FLARE, LAST, ROUND, THROUGH, EACH, WALKS;
 function dig() {
   const [r, z] = profile(NEAR), [q, y] = profile(FAR), a = normal(NEAR, 0), b = normal(FAR, PI), h = 0.7, k = [[-r, z], [-r - h * a[1], z - h * a[2]], [q - h * b[1], y - h * b[2]], [q, y]], m = 240, s = [0];   // square to the surface at both ends
   const p = Array.from({length: m + 1}, (_, j) => { const u = j / m; return [0, 1].map((i) => (1 - u) ** 3 * k[0][i] + 3 * (1 - u) ** 2 * u * k[1][i] + 3 * (1 - u) * u * u * k[2][i] + u ** 3 * k[3][i]); });
@@ -160,34 +161,53 @@ function goRound() {
   FAR = mix(a[0], y[0], u);
   return u < 0.5 ? path.slice(0, -1) : path;
 }
-/** The way through, for the other ant: from where it stands down into the tunnel, along its middle, out of it, and back along the first one's way.
-    Points at every ds, with the ground's normal n where there is ground (g = 1) and none in the tunnel (g = 0). */
+/** The place on the apple nearest to p. */
+function onto(p) {
+  const r = hypot(p[0], p[1]), ph = atan2(p[0], -p[1]); let th = atan2(r, p[2] / TALL);
+  for (let i = 0; i < 4; i++) { const a = profile(th), d = slope(th); th = clamp(th - ((a[0] - r) * d[0] + (a[1] - p[2]) * d[1]) / (d[0] ** 2 + d[1] ** 2), 1e-3, PI - 1e-3); }
+  return [th, ph];
+}
+/** How far p is above the apple. */
+const above = (p) => { const [th, ph] = onto(p); return dot(add(p, point(th, ph), -1), normal(th, ph)); };
+/** A place on the tunnel's wall: at the length l, at the angle a about its middle; and the way up from there, towards the middle. The wall ends where it
+    comes out of the apple, which is a little after the plane of its mouth. */
+function wall(l, a) {
+  const {at, n} = tunnelAt(l), out = add(n.map((x) => x * cos(a)), [1, 0, 0], sin(a)), p = add(at, out, bore(l));
+  return {p: (l < 0.06 || l > TUNNEL.length - 0.06) && above(p) > 0 ? point(...onto(p)) : p, n: out.map((x) => -x)};
+}
+/** The way through, for the other ant: straight on to the rim, down the tunnel's wall, over the far rim, and back along the first one's way.
+    On the wall it takes a geodesic of Ellis's surface dl^2 + r(l)^2 da^2: r^2 da/ds keeps its value h, which is chosen so that the ant comes out facing the
+    other one. Points at every ds, with the way up n whether that is on the apple (g = 1) or in the
+    tunnel (g = 0), and the length l along the tunnel. */
 function goThrough() {
-  const pts = [], a = on(PATH, LAST, -1), R0 = (ROUND.length - 1) * DS, dip = 0.14, bend = (p, f, q, g, i, lift) => { // from p along f to q along g
-    const d = 0.55 * hypot(...add(q, p, -1));
-    for (let k = 0; k < 20; k++) { const u = k / 20, c = [p, add(p, f, d), add(q, g, -d), q]; pts.push({p: [0, 1, 2].map((x) => (1 - u) ** 3 * c[0][x] + 3 * (1 - u) ** 2 * u * c[1][x] + 3 * (1 - u) * u * u * c[2][x] + u ** 3 * c[3][x]), g: i ? u : 1 - u, n: lift}); }
-  };
-  const down = tunnelAt(dip), up = tunnelAt(TUNNEL.length - dip), x = HOLE + 0.02, o = on(ROUND, R0 - x), q = point(o.th, o.ph);
-  bend(point(a.th, a.ph), unit(add(point(NEAR, 0), point(a.th, a.ph), -1)), down.at, down.f, 0, normal(a.th, a.ph));
-  for (let l = dip; l < TUNNEL.length - dip; l += DS) pts.push({p: tunnelAt(l).at, g: 0, n: normal(FAR, PI)});
-  bend(up.at, up.f, q, heading(o).map((v) => -v), 1, normal(o.th, o.ph));
-  for (let l = R0 - x; l > R0 - 0.9; l -= DS) { const b = on(ROUND, l), n = normal(b.th, b.ph); pts.push({p: point(b.th, b.ph), g: 1, n}); }
+  const pts = [], R0 = (ROUND.length - 1) * DS, all = TUNNEL.length, m = 240, dl = all / m;
+  const angle = (g, l) => { const {at, n} = tunnelAt(l), v = add(point(g.th, g.ph), at, -1); return atan2(v[0], dot(v, n)); };      // where on a rim it crosses
+  const ground = (path, l, side) => { const g = on(path, l, side); pts.push({p: point(g.th, g.ph), n: normal(g.th, g.ph), g: 1, l: side < 0 ? 0 : all}); return g; };
+  for (let l = LAST; l < LONG - HOLE; l += DS) ground(PATH, l, -1);
+  const a = angle(ground(PATH, LONG - HOLE, -1), 0), b = angle(on(ROUND, R0 - HOLE), all), turn = b - a - 2 * PI * Math.round((b - a) / 2 / PI);
+  const swing = (h, add) => { let q = 0; for (let i = 0; i < m; i++) { const w = bore((i + 0.5) * dl); q += dl * h / w / sqrt(w * w - h * h); if (add) add((i + 1) * dl, q); } return q; };
+  let lo = 0, hi = THROAT * (1 - 1e-9);
+  for (let i = 0; i < 50; i++) { const h = (lo + hi) / 2; if (swing(h) < abs(turn)) lo = h; else hi = h; }
+  swing(lo, (l, q) => { const w = wall(l, a + (turn < 0 ? -q : q)); if (above(w.p) < -1e-9) pts.push({...w, g: 0, l}); });
+  const rim = pts.length - 1;
+  for (let l = R0 - HOLE; l > R0 - 1.4; l -= DS) ground(ROUND, l, 1);
   const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + hypot(...add(pts[i].p, pts[i - 1].p, -1)));
-  return {pts, s, length: s[pts.findIndex((v, i) => i > 25 && v.g === 1)] - x};    // to the middle of the far mouth, as the way round is
+  return {pts, s, dip: LONG - HOLE - LAST, rise: s[rim], h: lo, turn, length: s[rim + 1] - HOLE};    // to the rims; and to the middle of the far mouth, as the way round is
 }
 function through(l) {
   const {pts, s} = THROUGH; let i = 1; while (i < pts.length - 1 && s[i] < l) i++;
   const u = clamp((l - s[i - 1]) / (s[i] - s[i - 1])), a = pts[i - 1], b = pts[i];
-  return {p: add(a.p, add(b.p, a.p, -1), u), g: mix(a.g, b.g, u), n: b.n, f: unit(add(b.p, a.p, -1))};
+  return {p: add(a.p, add(b.p, a.p, -1), u), g: b.g, l: mix(a.l, b.l, u), n: unit(add(a.n, add(b.n, a.n, -1), u)), f: unit(add(b.p, a.p, -1))};
 }
 /** The whole story for one pair of starting points (walk()): the film's, unless someone who plays with it moves them (live.js). */
 function start(from) {
   PATH = walk(from); LONG = (PATH.length - 1) * DS; NEAR = MEET = PATH[PATH.length - 1][0];
-  LAST = LONG - 0.24;                             // where the ants stop on their way to each other: at the rim of the hole to come
+  LAST = LONG - HOLE - 0.06;                         // where the ants stop on their way to each other: at the rim of the hole to come
   ROUND = goRound(); TUNNEL = dig(); FLARE = 2 * sqrt(HOLE ** 2 - THROAT ** 2) / TUNNEL.length;
   THROUGH = goThrough();
   EACH = (THROUGH.length + (ROUND.length - 1) * DS - SIZE) / 2;      // how far each has gone when they stand head to head: together, the two ways less an ant
-  return {PATH, MEET, NEAR, FAR, TUNNEL, ROUND, THROUGH, EACH, LAST};
+  WALKS = walks(); for (const w of WALKS) w.gait = gait(w.stops);
+  return {PATH, MEET, NEAR, FAR, TUNNEL, ROUND, THROUGH, EACH, LAST, WALKS};
 }
 
 // ---------------------------------------------------------------- from the apple to the picture: x right, y down, in mm, and z towards us
@@ -211,8 +231,8 @@ function front(P, p, n, th) {
 /** Points on the surface as lines, in front and behind: [d, d]. */
 function lines(P, pts) {
   const d = ['', '']; let was = -1, last = null;
-  for (const [th, ph] of pts) {
-    const p = point(th, ph), i = front(P, p, normal(th, ph), th) ? 0 : 1, q = at2(P.put(p));
+  for (const [th, ph, p = point(th, ph), n = normal(th, ph)] of pts) {
+    const i = front(P, p, n, th) ? 0 : 1, q = at2(P.put(p));
     d[i] += was === i ? 'L' + q : (last ? 'M' + last + 'L' : 'M') + q; was = i; last = q;
   }
   return d;
@@ -237,10 +257,15 @@ function surface(P, swept, gloss) {
   return faces.map((f) => { f.sort((x, y) => x[0] - y[0]); return hand.faces ? `<faces n="${hand.faces.push(f) - 1}"/>` : `<g stroke-width="0.12">${f.map(([, q, c]) => `<path d="M${q.map(at2).join('L')}Z" fill="${c}" stroke="${c}"/>`).join('')}</g>`; });
 }
 /** The board's lines, in front and behind. */
+let WHOLE = null;                                  // the lines once they are all there, with their points and normals
 function grid(P, swept) {
-  const d = ['', ''], put = (pts) => lines(P, pts).forEach((x, i) => { d[i] += x; });
-  for (let j = 0; j < M / 2; j++) if (j / (M / 2) <= swept) for (const o of [0, PI]) put(Array.from({length: 41}, (_, i) => [mix(0.1, PI - 0.1, i / 40), PI / 2 + o + 2 * PI * j / M]));
-  for (let i = 1; i < N; i++) for (const o of [0, PI]) put(Array.from({length: 41}, (_, k) => [PI * i / N, PI / 2 + o + PI * swept * k / 40]));
+  const d = ['', ''], all = [], put = (pts) => all.push(pts);
+  if (swept < 1 || !WHOLE) {
+    for (let j = 0; j < M / 2; j++) if (j / (M / 2) <= swept) for (const o of [0, PI]) put(Array.from({length: 41}, (_, i) => [mix(0.1, PI - 0.1, i / 40), PI / 2 + o + 2 * PI * j / M]));
+    for (let i = 1; i < N; i++) for (const o of [0, PI]) put(Array.from({length: 41}, (_, k) => [PI * i / N, PI / 2 + o + PI * swept * k / 40]));
+    if (swept === 1) WHOLE = all.map((pts) => pts.map(([th, ph]) => [th, ph, point(th, ph), normal(th, ph)]));
+  }
+  for (const pts of swept < 1 ? all : WHOLE) lines(P, pts).forEach((x, i) => { d[i] += x; });
   return d;
 }
 /** The stem and a leaf on it, as far as they are drawn. */
@@ -249,17 +274,88 @@ function stem(P, u = 1, w = 1.1) {
   const leaf = Array.from({length: 33}, (_, i) => { const v = i / 32, k = v < 0.5 ? 2 * v : 2 - 2 * v, side = v < 0.5 ? 1 : -1; return P.put([0.05 + 0.5 * k, side * 0.02, base + 0.4 + 0.3 * k + side * 0.13 * sin(PI * k)]); });
   return line(part(s, u * 2), '#a9794f', w) + (u >= 1 ? shape(leaf, LEAF, 'opacity="0.3"') : '') + line(part(leaf, u * 1.4 - 0.4), LEAF, w * 0.7);
 }
-/** An ant, flat on the ground that f and side span: three beads, six legs that walk, two feelers. */
-function ant(put, p, f, side, size, color, stride) {
-  const X = (a, b) => put(add(add(p, f, a * size), side, b * size)), oval = (a, ra, rb) => Array.from({length: 18}, (_, i) => X(a + ra * cos(2 * PI * i / 18), rb * sin(2 * PI * i / 18)));
-  const w = 0.42, legs = [];
-  for (const b of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const s = 0.12 * sin(2 * PI * stride / size / 0.7 + ((i + (b > 0)) % 2) * PI), a = 0.08 - 0.1 * i;
-    legs.push([X(a, 0), X(a + 0.22 - 0.2 * i + 0.4 * s, 0.26 * b), X(a + 0.34 - 0.32 * i + s, 0.46 * b)]);
+// ---------------------------------------------------------------- the ants
+/** The ground under p, on the apple, but not over a mouth: a foot stops at the rim. */
+function footing(p) {
+  for (const [th, ph] of [[NEAR, 0], [FAR, PI]]) { const c = point(th, ph), v = add(p, c, -1), l = hypot(...v); if (l < HOLE + 0.012) p = add(c, v, (HOLE + 0.012) / (l || 1)); }
+  return point(...onto(p));
+}
+const PIVOT = 0.15;                               // turning on the spot counts as walking so far
+/** What each ant does from its start to its end, by the way q that it has walked: where it is (p), the way up (n) and ahead (f), as `at`, and the place of a foot that
+    stands a ahead of it and b to its right, as `foot`. `stops`: where it stands still. [the one through, the one round] */
+function walks() {
+  const frame = (g) => { const n = normal(g.th, g.ph); return {p: point(g.th, g.ph), n, f: heading(g)}; };
+  const beside = ({p, n, f}, a, b) => footing(add(add(p, f, a), cross(f, n), b));
+  const way = (q) => q < LAST ? frame(on(PATH, q, -1)) : through(q - LAST);
+  const soft = (q) => {                           // over an edge a body tips little by little: it takes the mean of the way just before it and just behind it
+    const near = Array.from({length: 13}, (_, i) => way(q + 0.07 * (i / 6 - 1))), mean = (k) => near.reduce((a, b) => add(a, b[k], 1 / 13), [0, 0, 0]), f = unit(add(near[12].p, near[0].p, -1)), n = mean('n');
+    return {p: mean('p'), n: unit(add(n, f, -dot(n, f))), f};
+  };
+  const one = {
+    stops: [0, LAST, LAST + EACH],
+    at: (q) => q < LAST - 0.1 ? way(q) : soft(q),
+    foot: (q, a, b) => {
+      if (q <= LAST) return beside(one.at(q), a, b);
+      const c = through(max(0, q - LAST + a)), side = cross(c.f, c.n);
+      if (c.g) return footing(add(c.p, side, b));
+      const l = c.l, {at, n} = tunnelAt(l), v = add(c.p, at, -1), x = atan2(v[0], dot(v, n)), to = add(n.map((k) => -k * sin(x)), [1, 0, 0], cos(x));
+      return wall(l, x + b * dot(side, to) / bore(l)).p;                              // on the wall, b along its curve
+    },
+  };
+  const other = {
+    stops: [0, LAST, LAST + PIVOT, LAST + PIVOT + EACH],
+    at: (q) => { if (q > LAST + PIVOT) return frame(on(ROUND, q - LAST - PIVOT)); const g = on(PATH, min(q, LAST)); return frame({...g, psi: mix(g.psi, ROUND[0][2], clamp((q - LAST) / PIVOT))}); },
+    foot: (q, a, b) => beside(other.at(q), a, b),
+  };
+  return [one, other];
+}
+const STRIDE = 0.95 * SIZE, DUTY = 0.62;           // how far an ant goes while each leg steps once; and the share of that time for which a foot stands
+/** Counts steps along a walk, in cycles of its legs, so that all six feet stand whenever the ant does: `cycle` of the way walked, and back, `way`. */
+function gait(stops) {
+  const c = [(DUTY - 0.5) / 2]; for (let i = 1; i < stops.length; i++) c.push(c[i - 1] + max(1, Math.round(2 * (stops[i] - stops[i - 1]) / STRIDE)) / 2);
+  const go = (x, y) => (v) => { let i = 1; while (i < x.length - 1 && v > x[i]) i++; return mix(y[i - 1], y[i], clamp((v - x[i - 1]) / (x[i] - x[i - 1]))); };
+  return {cycle: go(stops, c), way: go(c, stops)};
+}
+// Where the parts of a body are, in lengths of the ant: ahead, up, and their three half axes, ahead, aside and up.
+const BODY = [[-0.47, 0.2, 0.3, 0.2, 0.18], [-0.14, 0.17, 0.08, 0.06, 0.07], [0.05, 0.19, 0.19, 0.105, 0.11], [0.34, 0.2, 0.165, 0.15, 0.12]];
+const LEGS = [[0.13, 0.46, 0.36], [0.04, 0, 0.54], [-0.05, -0.46, 0.42]];      // the hip's place, and how far ahead and aside its foot stands
+const COATS = [['#7a3f0a', '#b8720f', '#e5a51e', '#ffd83d', '#ffee9c'], ['#123c5c', '#1f6d92', '#3a9dbd', '#58c4dd', '#b9efff']], LIT = [-0.05, 0.35, 0.66, 0.9];    // from the shade to the light; and how squarely the light falls where each begins
+const RINGS = LIT.map((c) => { const u = unit(cross(LIGHT, [0, 0, 1])), v = cross(LIGHT, u), k = sqrt(1 - c * c); return Array.from({length: 22}, (_, i) => { const a = 2 * PI * i / 22, w = add(add(LIGHT.map((x) => c * x), u, k * cos(a)), v, k * sin(a)); if (w[2] >= 0) return w; const l = hypot(w[0], w[1]) || 1; return [w[0] / l, w[1] / l, 0]; }); });
+const LIMB = Array.from({length: 22}, (_, i) => [cos(2 * PI * i / 22), sin(2 * PI * i / 22), 0]);
+/** The six feet after the way q of a walk: the three even legs step together, and the three odd ones. A foot stands where the ant's body will be over it
+    halfway through its stand, and then swings to its next place. `up`: whether it swings. */
+function feet(walk, q, size) {
+  const {cycle, way} = walk.gait, now = cycle(q);
+  return LEGS.flatMap(([hip, ahead, aside], k) => [-1, 1].map((b) => {
+    const turn = ((k + (b > 0)) % 2) / 2, m = floor(now + turn), u = now + turn - m, stand = (m) => walk.foot(way(m - turn + DUTY / 2), ahead * size, b * aside * size), at = stand(m);
+    if (u <= DUTY) return {hip, b, at, up: false};
+    const v = smooth((u - DUTY) / (1 - DUTY));
+    return {hip, b, at: add(add(at, add(stand(m + 1), at, -1), v), walk.at(q).n, 0.17 * size * sin(PI * v)), up: true};
+  }));
+}
+/** An ant in the round, after the way q of its walk: four rounded parts, lit as the apple is, six legs with a knee each, whose feet stay where they stand
+    while the body goes over them, and two feelers. `size`: its length. `t` only stirs the feelers. */
+function ant(P, walk, q, size, i, t) {
+  const {p, n, f} = walk.at(q), side = cross(f, n), bob = 0.012 * cos(4 * PI * walk.gait.cycle(q)), w = size / SIZE;
+  const X = (a, b, h) => add(add(add(p, f, a * size), side, b * size), n, h * size), Q = (x) => P.put(x), [shade, , , bright, light] = COATS[i], parts = [];
+  for (const {hip, b, at: foot} of feet(walk, q, size)) {
+    const h = X(hip, 0.075 * b, 0.17 + bob), d = add(foot, h, -1), l = min(hypot(...d), 0.84 * size), e = unit(d), up = add(add(n, side, 0.35 * b), e, -dot(add(n, side, 0.35 * b), e)), A = 0.36 * size, B = 0.49 * size;
+    const x = (l * l + A * A - B * B) / 2 / l, knee = add(add(h, e, x), unit(up), sqrt(max(0, A * A - x * x)));      // two bones, bent upwards
+    parts.push([Q(knee)[2] * 0.6 + Q(foot)[2] * 0.4, [[h, knee, 0.62], [knee, foot, 0.42]].map(([a, b, k]) => [[Q(a), Q(b)], k])]);
   }
-  for (const b of [-1, 1]) legs.push([X(0.45, 0.05 * b), X(0.62, 0.18 * b), X(0.82, 0.2 * b)]);
-  const beads = [oval(-0.42, 0.3, 0.19), oval(0, 0.15, 0.11), oval(0.33, 0.19, 0.16)];
-  return legs.map((l) => line(l, GROUND, w + 0.9)).join('') + beads.map((b) => shape(b, GROUND, `stroke="${GROUND}" stroke-width="1.1"`)).join('') + legs.map((l) => line(l, color, w)).join('') + beads.map((b) => shape(b, color)).join('');
+  for (const b of [-1, 1]) { const s = 0.05 * sin(5 * t + 2 * b), a = X(0.44, 0.06 * b, 0.27), e = X(0.6, (0.17 + s) * b, 0.4 + s); parts.push([Q(e)[2], [[[Q(a), Q(e)], 0.4], [[Q(e), Q(X(0.86, (0.2 + 1.6 * s) * b, 0.27 - 1.2 * s))], 0.34]]]); }
+  // each rounded part: its outline, and the lines on it where the light falls equally, from the normal that they have there
+  const F = P.turn(f), S = P.turn(side), U = P.turn(n), k = P.size * size;
+  for (const [a, h, x, y, z] of BODY) {
+    const c = Q(X(a, 0, h + bob)), M = [F.map((v) => v * x), S.map((v) => v * y), U.map((v) => v * z)], on = (w) => { const g = M.map((m) => dot(m, w)), l = hypot(...g); return [c[0] + k * (M[0][0] * g[0] + M[1][0] * g[1] + M[2][0] * g[2]) / l, c[1] - k * (M[0][1] * g[0] + M[1][1] * g[1] + M[2][1] * g[2]) / l]; };
+    const eyes = a > 0.3 ? [-1, 1].map((b) => X(a + 0.08, 0.115 * b, h + bob + 0.045)).filter((e, m) => dot(add(e, X(a, 0, h + bob), -1), P.eye) > 0.02 * size).map((e) => disc(Q(e), 0.036 * k, GROUND)).join('') : '';
+    parts.push([c[2] + 0.04 * size, null, LIMB.map(on), RINGS.map((r) => r.map(on)), eyes]);
+  }
+  parts.sort((a, b) => a[0] - b[0]);
+  const shadow = shape(LIMB.map(([x, y]) => Q(X(-0.08 + 0.55 * x, 0.24 * y, 0.01))), GROUND, 'opacity="0.35"');
+  return shadow + parts.map(([, bones, rim, rings, eyes]) => bones
+    ? line([bones[0][0][0], ...bones.map((b) => b[0][1])], GROUND, 1.05 * w * k / 11) + bones.map(([b, v]) => line(b, bright, v * w * k / 11)).join('')
+    : shape(rim, shade, `stroke="${GROUND}" stroke-width="${n2(0.4 * k / 11)}"`) + rings.map((r, m) => shape(r, COATS[i][m + 1])).join('') + eyes).join('');
 }
 
 // ---------------------------------------------------------------- the head and the falling apple
@@ -315,7 +411,7 @@ function closeUp(t) {
   const near = [], far = [], holes = [];          // what lies on the surface, in front and behind, and where it is open
   const isNear = (th, ph) => front(P, point(th, ph), normal(th, ph), th), faces = (th, ph) => dot(normal(th, ph), P.eye) > 0;
   const drawn = (pts, color, w, more = '', dim = 0.35) => lines(P, pts).forEach((d, i) => { if (d) (i ? far : near).push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="${n2(w)}" stroke-linecap="round" stroke-linejoin="round" opacity="${i ? dim : 1}" ${more}/>`); });
-  const walker = (g, i, size, stride) => { const n = normal(g.th, g.ph), f = heading(g), seen = isNear(g.th, g.ph); (seen ? near : far).push(group(seen ? 1 : 0.5, ant(P.put, add(point(g.th, g.ph), n, 0.02), f, cross(f, n), size, HUES[i], stride))); };
+  const walker = (i, q) => { const {p} = WALKS[i].at(q), seen = isNear(...onto(p)); (seen ? near : far).push(group(seen ? 1 : 0.5, ant(P, WALKS[i], q, size, i, t))); };
   const trail = (path, a, b, side, i) => { if (b - a < 0.02) return; const pts = Array.from({length: 90}, (_, k) => { const g = on(path, mix(a, b, k / 89), side); return [g.th, g.ph]; }); drawn(pts, HUES[i], 2.6 * k0, 'stroke-opacity="0.16"', 0.3); drawn(pts, HUES[i], 0.95 * k0); };
   // side by side and parallel, they walk to the rim of the hole to come
   const w = ramp(t, T.walk, T.meet), L = LAST * mix(w, smooth(w), 0.5), u = ramp(t, T.go, T.again), gone = EACH * mix(u, smooth(u), 0.4);
@@ -325,13 +421,13 @@ function closeUp(t) {
   }
   if (t > T.arrows + 0.1 && t < T.meet) { const g = on(PATH, L, 1), k = ease(t, T.arrows + 0.2, T.arrows + 1); drawn(Array.from({length: 25}, (_, i) => [g.th, g.ph * k * (i / 12 - 1)]), INK, 0.55, 'stroke-dasharray="1.3 1.1"'); }   // the gap between them
   const size = SIZE * ease(t, T.arrows - 0.05, T.arrows + 0.3);
-  if (t > T.arrows - 0.05 && t <= T.go) walker(on(PATH, L, -1), 0, size, L);
+  if (t > T.arrows - 0.05 && t <= T.go) walker(0, L);
   near.push(flash(P.put(point(MEET, 0)), ramp(t, T.meet - 0.03, T.meet + 0.5), 7, INK));
   // the other goes round the outside
   if (t > T.go) trail(ROUND, 0, gone, 1, 1);
-  if (t > T.arrows - 0.05) { const g = t > T.go ? on(ROUND, gone) : on(PATH, L), turn = ease(t, T.go - 0.8, T.go); walker(t > T.go ? g : {...g, psi: mix(g.psi, ROUND[0][2], turn)}, 1, size, L + 0.15 * turn + gone); }
+  if (t > T.arrows - 0.05) walker(1, L + PIVOT * ease(t, T.go - 0.8, T.go) + gone);
   // the circle that they cut, the disc that lifts off, the hole; and the far mouth, just before the first ant is there
-  const ring = (th, ph, r, lift = 0) => Array.from({length: 49}, (_, k) => { const a = 2 * PI * k / 48; return P.put(add(add(add(point(th, ph), along(th, ph), r * cos(a)), across(th, ph), r * sin(a)), normal(th, ph), lift)); });
+  const ring = (th, ph, r, lift = 0) => Array.from({length: 49}, (_, k) => { const a = 2 * PI * k / 48; return P.put(add(point(...onto(add(add(point(th, ph), along(th, ph), r * cos(a)), across(th, ph), r * sin(a)))), normal(th, ph), lift)); });
   let rims = '', inside = '';
   const hole = (th, ph, cut, open) => {
     if (cut <= 0) return;
@@ -340,26 +436,26 @@ function closeUp(t) {
     if (ph === 0 && open > 0 && open < 1) near.push(group(1 - open, shape(ring(th, ph, HOLE * (1 - 0.2 * open), 0.55 * open), RED, `stroke="${INK}" stroke-width="0.6"`)));
   };
   hole(NEAR, 0, cut, open);
-  const all = TUNNEL.length, l = gone - THROUGH.length + all;             // the first ant's place along the tunnel
+  const all = TUNNEL.length, l = gone < THROUGH.dip ? gone - THROUGH.dip : through(gone).l;     // the first ant's place along the tunnel
   hole(FAR, PI, ramp(l, all - 0.75, all - 0.4), ramp(l, all - 0.4, all - 0.12));
   // the tunnel, as far as it has grown ahead of the first ant
   const grown = clamp(mix(0.3, l + 0.35, ramp(gone, 0, 0.3)), 0, all - 0.03) * ease(t, T.open + 0.2, T.open + 1.3);
   if (grown > 0.01) {
-    const K = 20, rows = max(1, Math.round(grown / all * 40)), put = (l, a) => { const {at, n} = tunnelAt(l), r = bore(l); return P.put(add(add(at, n, r * cos(a)), [1, 0, 0], r * sin(a))); }, tiles = [];
+    const K = 20, rows = max(1, Math.round(grown / all * 40)), put = (l, a) => P.put(wall(l, a).p), tiles = [];
+    const rings = Array.from({length: rows + 1}, (_, i) => Array.from({length: K + 1}, (_, k) => put(grown * i / rows, 2 * PI * k / K)));
     for (let i = 0; i < rows; i++) for (let k = 0; k < K; k++) {
       const l = grown * i / rows, m = grown * (i + 1) / rows, a = 2 * PI * k / K, b = a + 2 * PI / K, {n} = tunnelAt((l + m) / 2), o = P.turn(add(n.map((x) => x * cos((a + b) / 2)), [1, 0, 0], sin((a + b) / 2)));
-      tiles.push([o[2], [put(l, a), put(l, b), put(m, b), put(m, a)], hex(TUBE[(floor(i / 2) + floor(k / 2)) % 2].map((x) => x * (0.55 + 0.5 * max(0, dot(o, LIGHT)))))]);
+      tiles.push([o[2], [rings[i][k], rings[i][k + 1], rings[i + 1][k + 1], rings[i + 1][k]], hex(TUBE[(floor(i / 2) + floor(k / 2)) % 2].map((x) => x * (0.55 + 0.5 * max(0, dot(o, LIGHT)))))]);
     }
     const half = (keep) => tiles.filter((f) => (f[0] > 0) === keep).sort((a, b) => a[1][0][2] - b[1][0][2]).map(([, q, c]) => `<path d="M${q.map(at2).join('L')}Z" fill="${c}"/>`).join('');
     const hoops = Array.from({length: 21}, (_, i) => (all - 0.03) * i / 20).filter((l) => l <= grown + 1e-9).map((l) => line(Array.from({length: 25}, (_, k) => put(l, 2 * PI * k / 24)), '#c9f2ff', 0.28 * k0)).join('');
     let run = '';
     if (t > T.go) {
-      // the first ant and its trail: on the ground at both ends, in the tunnel between
-      const pts = Array.from({length: 100}, (_, k) => through(gone * k / 99)), into = pts.filter((q) => q.g < 0.5), out = pts.filter((q, k) => q.g >= 0.5 && k > 40), {p, g, n, f} = through(gone);
-      run += line(into.map((q) => P.put(q.p)), GOLD, 0.7 * k0, 'opacity="0.9"');
-      const seen = dot(n, P.eye) > 0 && g > 0.35, up = unit(add(P.eye.map((x) => x * (1 - g)), n, g)), a = ant(P.put, add(p, n, 0.02 * g), f, unit(cross(f, up)), size, GOLD, L + gone);
-      for (const q of [pts.filter((q, k) => q.g >= 0.5 && k <= 40), out]) if (q.length > 1) (dot(q[0].n, P.eye) > 0 ? near : far).push(line(q.map((v) => P.put(v.p)), GOLD, 0.95 * k0));
-      if (seen) near.push(a); else run += a;
+      // the first ant and its trail: on the ground at both ends, on the tunnel's wall between
+      const pts = Array.from({length: 120}, (_, k) => through(gone * k / 119)), first = pts.findIndex((q) => !q.g), last = pts.findLastIndex((q) => !q.g);
+      if (first >= 0) run += line(pts.slice(max(0, first - 1), last + 2).map((q) => P.put(q.p)), GOLD, 0.7 * k0, 'opacity="0.9"');
+      for (const q of [pts.slice(0, first < 0 ? 120 : first + 1), first < 0 ? [] : pts.slice(last)]) if (q.length > 1) (dot(q[q.length >> 1].n, P.eye) > 0 ? near : far).push(line(q.map((v) => P.put(v.p)), GOLD, 0.95 * k0));
+      if (gone < THROUGH.dip + 0.05 || gone > THROUGH.rise - 0.05) walker(0, LAST + gone); else run += ant(P, WALKS[0], LAST + gone, size, 0, t);
     }
     inside = group(0.8, half(false)) + group(0.7, hoops) + run + group(0.28, half(true));
   }
@@ -510,7 +606,7 @@ const intro = {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 90" width="${box.width}mm" height="${box.height}mm"><rect width="160" height="90" fill="${GROUND}"/>${picture(+p.t || 0)}</svg>`;
   },
 };
-const all = {intro, T, BEATS, G, UP, LAND, HANG, applePlace, profile, slope, step, point, DS, on, through, SIZE, THROAT, HOLE, bore, FROM, MAY, stand, start, hand, view, front, normal, ...first};
+const all = {intro, T, BEATS, G, UP, LAND, HANG, applePlace, profile, slope, step, point, DS, on, through, SIZE, THROAT, HOLE, bore, wall, feet, onto, FROM, MAY, stand, start, hand, view, front, normal, ...first};
 if (typeof TeXCast !== 'undefined') TeXCast.component('apple', intro);
 else if (typeof module !== 'undefined') module.exports = all;
 else globalThis.GRKitApple = all;
