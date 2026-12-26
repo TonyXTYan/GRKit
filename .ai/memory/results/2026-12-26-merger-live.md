@@ -1,7 +1,7 @@
 # The merger lab, live: WebGPU, an eye that goes anywhere, and holes that change while they fall
 
 - **Date:** 26 Dec 2026
-- **Status:** built, tested, in review; not merged
+- **Status:** built, tested, merged into `claude/dev` (PR 32, 26 Dec 2026)
 
 **Asked:** a merger that runs live in the browser so that its parameters can be tweaked, and "we should just state those limits clearly in the web page" (Tony, 26 Dec 2026).
 

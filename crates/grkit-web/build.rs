@@ -1,5 +1,5 @@
 //! Packs the (2, 2) modes of the two SXS runs that `grkit-methods` ships for the merger lab: time, amplitude and phase as `f32`, a tenth
-//! of the size of the tables. The tables stay where they are, with their licence (CC BY 4.0) and credit.
+//! of the size of the tables. The tables stay where they are, with their licence (CC BY 4.0) and credit. And the coastlines for the wave lab, as `i16`.
 
 use std::path::Path;
 use std::{env, fs};
@@ -35,4 +35,19 @@ fn main() {
             .collect();
         fs::write(Path::new(&to).join(format!("sxs_{run}.bin")), bytes).expect("written");
     }
+    // each ring: how many points, then longitude and latitude in hundredths of a degree
+    println!("cargo:rerun-if-changed=data/land.txt");
+    let mut land: Vec<u8> = vec![];
+    for line in fs::read_to_string("data/land.txt")
+        .expect("the coastlines")
+        .lines()
+    {
+        let cells: Vec<i16> = line
+            .split(' ')
+            .map(|c| c.parse().expect("whole numbers"))
+            .collect();
+        land.extend(((cells.len() / 2) as i16).to_le_bytes());
+        land.extend(cells.iter().flat_map(|v| v.to_le_bytes()));
+    }
+    fs::write(Path::new(&to).join("land.bin"), land).expect("written");
 }

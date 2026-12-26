@@ -620,7 +620,183 @@ test("generator: help can be changed in the middle of a throw, and the best goes
   assert.ok(run.t > 1.4, "and the game goes on");
 });
 
+// --- a drawn gravitational wave. Two masses m at the ends of a turning rod of half length R, seen from above, at speed v: h₊ and h× swing with 8 (Gm/c²D)(v/c)², twice a turn, and
+//     (128/5) (c⁵/G) (Gm/c²)² (v/c)⁴ (ω/c)² leaves in waves. What the detectors make of it is put together here from their surveys and from Ajith's fit to the noise of LIGO.
+const C = 299792458;
+const [GM, GMC] = [1.32712440018e20, 1.32712440018e20 / C ** 2]; // a Sun's, m
+const LY = 9.4607304725808e15;
+const SITE = { // latitude, longitude, height; the arms from north through east (LIGO-T980044, VIR-NOT-CAS-1400-61)
+  Hanford: [46.4551467, -119.4076571, 142.554, 324.0006, 234.0006], Livingston: [30.5628943, -90.7742404, -6.574, 252.2835, 162.2835], Virgo: [43.6314145, 10.5044966, 51.884, 19.4326, 289.4326],
+};
+const inner = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+/** A place on the ellipsoid of WGS 84, and where north and east are there. */
+function ground([lat, lon, height, ...arms]) {
+  const [p, l] = [lat * DEGREE, lon * DEGREE];
+  const n = 6378137 / Math.sqrt(1 - 0.00669437999014 * Math.sin(p) ** 2);
+  const at = [(n + height) * Math.cos(p) * Math.cos(l), (n + height) * Math.cos(p) * Math.sin(l), (n * (1 - 0.00669437999014) + height) * Math.sin(p)];
+  const north = [-Math.sin(p) * Math.cos(l), -Math.sin(p) * Math.sin(l), Math.cos(p)];
+  const east = [-Math.sin(l), Math.cos(l), 0];
+  return { at, arms: arms.map((a) => north.map((v, i) => Math.cos(a * DEGREE) * v + Math.sin(a * DEGREE) * east[i])) };
+}
+const above = (lon, lat) => [Math.cos(lat * DEGREE) * Math.cos(lon * DEGREE), Math.cos(lat * DEGREE) * Math.sin(lon * DEGREE), Math.sin(lat * DEGREE)];
+/** The part of a wave from above that a detector hears, √(F₊² + F×²), for two directions across the line of sight. */
+function hears({ arms: [u, v] }, n) {
+  const flat = Math.hypot(n[0], n[1]);
+  const a = [-n[1] / flat, n[0] / flat, 0];
+  const b = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]];
+  const [ua, ub, va, vb] = [inner(u, a), inner(u, b), inner(v, a), inner(v, b)];
+  return Math.hypot((ua * ua - ub * ub - va * va + vb * vb) / 2, ua * ub - va * vb);
+}
+/** Noise of LIGO as designed, 1/Hz (Ajith 2011, arXiv:1107.1267, eq. 4.7). */
+const ligo = (f, x = f / 245.4) => 1e-48 * (0.0152 * x ** -4 + 0.2935 * x ** (9 / 4) + 2.7951 * x ** (3 / 2) - 6.508 * x ** (3 / 4) + 17.7622);
+/** What a text gives as 1.2 × 10⁻²¹. */
+const small = (text) => { const [, a, e] = /([\d.]+) × 10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/.exec(text); return +a * 10 ** Number([...e].map((d) => (d === "⁻" ? "-" : "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(d))).join("")); };
+/** A drawing by hand: seven rounds, opening over the first quarter and closing over the last. */
+const rounds = (turns = 7) => Array.from({ length: 1201 }, (_, i) => {
+  const s = i / 1200;
+  const r = 0.8 * Math.sin(Math.PI * Math.min(2 * s, 2 - 2 * s, 0.5)) ** 2;
+  return [s, r * Math.cos(2 * Math.PI * turns * s), r * Math.sin(2 * Math.PI * turns * s)];
+});
+/** How long it is as loud as in the middle, by the square of the wave: that goes as r⁴, r as sin² while the circle opens and closes, and the average of sin⁸ is 35/128. */
+const LOUD = 0.5 + (0.5 * 35) / 128;
+const shrunk = Math.exp(-((2 * Math.PI * 7 * 0.003) ** 2) / 2);
+const drawnRound = (params) => {
+  const run = start("message", { smooth: 0.003, noise: "off", detectors: "H+L+V", ...params });
+  run.act("draw", rounds());
+  return run;
+};
+
+test("message: a circle gives the waves, the size and the lost energy of two masses on a rod", () => {
+  for (const [lasts, fastest, suns, distance] of [[0.1, 0.1, 1.4, 2.5e7], [0.5, 0.05, 30, 1e8], [600, 0.2, 10, 1e6]]) {
+    const run = drawnRound({ lasts, fastest, suns, distance });
+    const { wave } = run.frame;
+    const omega = (2 * Math.PI * 7) / lasts;
+    const h = 8 * ((suns * GMC) / (distance * LY)) * fastest ** 2;
+    // the fastest moment may be where the circle opens, so its size is asked for and the rest follows from it. Smoothing by a bell curve makes a circle smaller by exp(−(ωσ)²/2)
+    const v = (shrunk * 0.8 * wave.size * omega) / C;
+    assert.ok(v > 0.95 * fastest && v < 1.001 * fastest, `${v} of ${fastest}`);
+    const list = gr.strainOf(-0.1 * lasts, 0.1 * lasts, 400);
+    for (let i = 0; i < 400; i++) near(Math.hypot(list[2 * i], list[2 * i + 1]) / (h * (v / fastest) ** 2), 1, 2e-3, "strain");
+    const power = (128 / 5) * (suns * GMC) ** 2 * v ** 4 * (omega / C) ** 2; // of c⁵/G
+    near((wave.energy * GMC) / (power * LOUD * lasts * C), 1, 0.05, "energy");
+    near(small(told(run).figure[0]) / wave.peak, 1, 0.05);
+  }
+});
+
+test("message: gaps and loudness are those of the surveys and of LIGO's noise", () => {
+  for (const [longitude, latitude] of [[-73, -40], [20, 50], [150, 0], [-100, 80]]) {
+    const run = drawnRound({ lasts: 0.07, longitude, latitude, distance: 1.2e7 });
+    const { wave, heard } = run.frame;
+    const n = above(longitude, latitude);
+    const place = Object.fromEntries(Object.entries(SITE).map(([k, v]) => [k, ground(v)]));
+    const early = Object.values(place).map(({ at }) => inner(at, n) / C);
+    early.forEach((v, k) => near(wave.detectors[k].early, v, 2e-9, "seconds before the middle of the Earth"));
+    const f = (2 * 7) / 0.07; // two waves a turn: 200 Hz
+    const v = (shrunk * 0.8 * wave.size * Math.PI * f) / C;
+    const h = 8 * ((1.4 * GMC) / (1.2e7 * LY)) * v * v;
+    for (const [name, k] of [["Hanford", 0], ["Livingston", 1]]) {
+      // ρ² = 4∫|h̃|²/S df = 2∫h²dt/S, and h² is half of its square on average
+      const ratio = Math.sqrt((hears(place[name], n) ** 2 * h * h * 0.07 * LOUD) / ligo(f));
+      near(heard[k].ratio / ratio, 1, 0.04, `${name} from ${longitude}, ${latitude}`);
+      if (ratio > 0.4) near(numbers(row(run, name))[0] / heard[k].ratio, 1, 0.06, name);
+    }
+    run.seek(1);
+    run.seek(1);
+    const loud = Object.keys(SITE).filter((_, k) => heard[k].ratio >= 4);
+    const first = Math.min(...early.map((e) => -e));
+    for (const name of loud) {
+      const gap = -early[Object.keys(SITE).indexOf(name)] - first;
+      if (gap > 1e-7) near(numbers(row(run, name).split("noise,")[1])[0], 1000 * gap, 0.051, `${name}, ms later`);
+      else assert.match(row(run, name), /first on the ground/);
+    }
+    // each circle on the sky holds the source, and so does one of the crossings
+    const { rings, crossings } = run.frame.found;
+    if (rings.length < 3) continue;
+    for (const r of rings) near(inner(r.axis, n), r.cos, 1e-6);
+    near(Math.max(...crossings.map((c) => inner(c, n))), 1, 1e-9);
+  }
+});
+
+test("message: one line is for LIGO or for LISA, as it goes fast or slowly", () => {
+  const presets = find("message").presets;
+  const [fast, slow] = ["For LIGO", "The same line, for LISA"].map((k) => start("message", presets[k], 1));
+  assert.match(row(fast, "Livingston"), /^heard/);
+  assert.equal(row(fast, "LISA"), "nothing");
+  assert.match(row(slow, "LISA"), /^heard/);
+  for (const k of ["Hanford", "Livingston", "Virgo"]) assert.equal(row(slow, k), "nothing");
+  // the same top speed: h goes with 1/distance only, and lengths with time
+  near((slow.frame.wave.peak * 3e6) / (fast.frame.wave.peak * 2.5e7), 1, 1e-6);
+  near(slow.frame.wave.size / fast.frame.wave.size / (4000 / 0.15), 1, 1e-6);
+});
+
+test("message: only a wave longer than the Earth is said to squeeze all of it at once", () => {
+  const { presets } = find("message");
+  const says = (params) => told(start("message", params, 0.5)).story;
+  for (const name of ["For LIGO", "SOS", "GW170814"]) assert.match(says(presets[name]), /at the speed of light/, name);
+  assert.match(says(presets["The same line, for LISA"]), /at once/);
+  // seven rounds make fourteen waves: 25 000 km long, which is twice the Earth, at 14 / 1.19 s
+  const run = drawnRound({ lasts: 1.1 });
+  run.seek(0.5);
+  assert.match(told(run).story, /at the speed of light/);
+  near(run.frame.pitch, 14 / 1.1, 0.6);
+  run.set({ lasts: 1.3 });
+  run.seek(0.5);
+  assert.match(told(run).story, /at once/);
+});
+
+test("message: GW170814 is heard, and found, as it was", () => {
+  const heardAll = (preset) => {
+    const run = start("message", find("message").presets[preset], 1);
+    run.seek(1); // where it came from is worked out once nothing moves
+    return run;
+  };
+  const run = heardAll("GW170814");
+  // PRL 119, 141101: 9.7, 14.8 and 4.8 times the noise (this day's noise moves that by one or so), 8 and 14 ms after Livingston
+  for (const [name, ratio, later] of [["Hanford", 9.7, 8], ["Livingston", 14.8, 0], ["Virgo", 4.8, 14]]) {
+    const [r, ms = 0] = numbers(row(run, name));
+    near(r, ratio, 0.25, name);
+    near(ms, later, 0.5, name);
+  }
+  const n = above(-72.97, -44.95);
+  const found = (it) => numbers(row(it, "Where"))[0];
+  assert.ok(found(run) > 10 && found(run) < 60, row(run, "Where"));
+  const nearest = Math.max(...run.frame.found.pieces.map((p) => inner(p.n, n)));
+  assert.ok(Math.acos(nearest) / DEGREE < 12, "the patch is near the published place");
+  const two = heardAll("Only LIGO");
+  assert.ok(found(two) > 5 * found(run), `${found(two)} and ${found(run)}`);
+  assert.equal(two.frame.found.crossings, null);
+  near(small(row(run, "Free masses")) / (0.5 * run.frame.wave.peak * 6371008.8), 1, 0.15);
+});
+
+test("message: free masses move by half the strain added up on the way from the middle of the Earth", () => {
+  const { wave } = start("message", { source: "round", lasts: 0.07 }).frame;
+  const larger = 0.1 / wave.peak;
+  const step = 1e-5;
+  const list = gr.strainOf(-0.08, 0.08, 16001);
+  const h = (t, k) => { const u = (t + 0.08) / step; const i = Math.floor(u); return list[2 * i + k] + (u - i) * (list[2 * i + 2 + k] - list[2 * i + k]); };
+  const R = 6371008.8 / C;
+  for (const u of [above(10, 5), above(-60, 30), above(130, -50), wave.x, wave.y, wave.n]) {
+    const [a, b, c] = [wave.x, wave.y, wave.n].map((e) => inner(e, u));
+    // a place at s u gets at t what the middle gets at t + s u·n/c
+    for (const t of [-0.01, 0, 0.013]) {
+      let sum = 0;
+      for (let i = 0; i < 400; i++) { const s = (i + 0.5) / 400; const at = t + R * s * c; sum += (h(at, 0) * (a * a - b * b) + 2 * h(at, 1) * a * b) / 400; }
+      near(gr.stretched(t, "ripples", larger, u)[0], 1 + 0.5 * larger * sum, 2e-4);
+      near(gr.stretched(t, "usual", larger, u)[0], 1 + 0.5 * larger * (h(t, 0) * (a * a - b * b) + 2 * h(t, 1) * a * b), 2e-4);
+    }
+  }
+});
+
+test("message: a long list still arrives when the memory has to grow for it", () => {
+  const { wave } = start("message").frame;
+  const n = 400000; // some 10 MB, more than was ever asked for
+  const list = Array.from({ length: n }, () => wave.x).flat();
+  const got = gr.stretched(0, "ripples", 0.1 / wave.peak, list);
+  assert.equal(got.length, n);
+  assert.equal(got.at(-1), gr.stretched(0, "ripples", 0.1 / wave.peak, wave.x)[0]);
+});
+
 test("every lab has notes, a line and a still of its own", () => {
-  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "generator"]);
+  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "message", "generator"]);
   for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);
 });
