@@ -17,7 +17,15 @@ The look, lines that draw themselves and one figure turning into the next, follo
 
 - **The fall** has one constant acceleration, so the outlines that the apple leaves at equal times are 1 : 3 : 5 : 7 apart, and the arrow g beside it stays the same. The bounces keep the same acceleration, and each leaves with 0.4 of the speed that it came with.
 - **The ants' paths are geodesics of the drawn apple**, a surface of revolution, integrated from its shape. The two set off side by side and parallel, each straight ahead, and the curvature alone closes the gap between them (the dashed line). `check.mjs` holds the paths to Clairaut's relation, and checks separately that they bend only along the surface's normal.
-- **One through, one round.** The ant outside follows a geodesic too, from where the two stood to the far mouth: 2.97 radii. The one in the tunnel goes 2.04. Both walk at one speed, so the first is out before the other is there and goes to meet it, and the place where they meet follows from the two lengths. The tunnel is also shorter than the shortest way round between its mouths, found by setting off in every direction, and as wide along its length as Ellis's wormhole, r² = b² + k²l².
+- **One through, one round.** The ant outside follows a geodesic too, from where the two stood to the rim of the far mouth: 2.70 radii. The one in the tunnel is at that rim after 2.12. Both walk at one speed, so the first is out before the other is there and goes to meet it, and the place where they meet follows from the two lengths. The first one walks on the tunnel's wall, along a geodesic of Ellis's surface, dℓ² + r² da²: r² da/ds keeps its value, which is chosen so that the ant comes out facing the other. That takes it a third of a turn round the tunnel. The tunnel is also shorter than the shortest way round between its mouths, found by setting off in every direction, and as wide along its length as Ellis's wormhole, r² = b² + k²l².
+
+## The ants
+
+Each ant is a body in three dimensions, drawn by `ant()`: four rounded parts, six legs with a knee each, and two feelers. The light falls on it from where it falls on the apple. The edges between its shades are exact: they are the lines on an ellipsoid along which the light falls equally squarely.
+
+It stands on the apple, or on the tunnel's wall, with its back along the normal and its body along its path. `gait()` counts its steps by the way that it has walked and not by the time, so the legs keep pace with the ground at any speed of the film. Three legs stand while the other three swing, as real ants walk. A foot is put down where the body will be over it halfway through its stand, on the real surface below that place, and it stays there until it is lifted: no foot slides. It keeps off the holes. Whenever an ant stands still, all six feet are down. `check.mjs` follows every foot along both ways and checks this.
+
+The ants are larger than ants on an apple would be, 0.34 of its radius, so that one can see them walk. Their size plays no part in the paths, apart from where they stop, head to head.
 
 ## To play with
 
@@ -32,7 +40,7 @@ How far the rings go is set so that the tunnel stays clear of the stem and the a
 - **ẍᵘ + Γᵘₐᵦ ẋᵃ ẋᵝ = 0**, the geodesic equation. The Γ here are those of the apple's surface, and a dot is a derivative by the length walked. It is the equation that `rate()` integrates.
 - **ds² = −c² dt² + dℓ² + r(ℓ)² dΩ²**, the metric of Morris and Thorne for a wormhole that pulls on nobody who stands still in it, in GRKit's signature (− + + +). With r(ℓ)² = b² + k²ℓ² it is Ellis's for k = 1.
 
-The tunnel is a picture of a slice of that metric, at one time and through the middle: dℓ² + r(ℓ)² dφ². It isn't an exact copy. ℓ is measured along the middle of the tunnel and not along its wall, which makes the wall up to 1.3 % longer, and the tunnel bends, so that a line along its inner or outer side is shorter or longer than one along the middle: by less than 10 % over most of it, and by up to 24 % near the first mouth. A hole through an apple is also a short cut through the space around the surface, which a wormhole doesn't need.
+The tunnel is a picture of a slice of that metric, at one time and through the middle: dℓ² + r(ℓ)² dφ². It isn't an exact copy. ℓ is measured along the middle of the tunnel and not along its wall, which makes the wall up to 1.4 % longer, and the tunnel bends, so that a line along its inner or outer side is shorter or longer than one along the middle: by less than 10 % over more than half of it, and by up to 27 % near the first mouth. A hole through an apple is also a short cut through the space around the surface, which a wormhole doesn't need.
 
 ## Building it
 
