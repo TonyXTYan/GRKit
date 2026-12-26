@@ -2,7 +2,7 @@
 
 Tony, 17 Dec 2026 (answering "Should I build closed-form Kerr orbits in certified balls next?"): "Build it".
 
-Branch `claude/kerr-closed-form-2026-12-17` off `claude/dev` (251c49c). Code in `crates/grkit-prec`:
+Branch `claude/kerr-closed-form-2026-12-17` off `claude/dev` (2ea6b65). Code in `crates/grkit-prec`:
 `real.rs` (the `Real` trait: `f64` and ball `sin`, `cos`, `exp`, `atan`, `π`, hulls), `ell.rs` (Carlson
 `R_F`, `R_J`, `R_D`, `R_C`, Jacobi `sn`, incomplete `E` and `Π`), `kerr_cf.rs` (the orbit), `examples/kerr_cf.rs`.
 
