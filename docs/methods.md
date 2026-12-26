@@ -369,6 +369,8 @@ Neither ∂_t g nor the holes' accelerations come in. For two terms g⁻¹ is cl
 - `flow` against the geodesic equation with all derivatives of the metric by dual numbers: 1.5e-15.
 - Whole rays against the general adaptive integrator, ten scenes: half of them to 5e-5 rad, 95% to 6e-4, the worst 0.13 rad beside a shadow's edge, and none ends elsewhere.
 - From 30 M after the peak on, the components are Kerr's to 1e-10.
+- The last hole's disc seen from straight above, from 20, 40, 70, 100 and 120 M: b = 4.761 to 4.764 M against 4.7636 M by the photon orbit without angular momentum. A ray counts as captured 1.08 √(r₊² + a²) from a hole, or twice that once it has been under way for 60 M more than the
+  eye's distance, or anywhere after 260 M more. The two times used to be counted from the eye alone, 80 and 300 M, which made the disc 0.3% too large from 40 M and would have made it 0.7% too large from 100 M.
 - The separation against the horizons of the two runs: within 0.44 M (0180) and 0.55 M (0305), from 800 M before the peak on. Simulation coordinates are a choice too, so this is a likeness and not an error.
 
 **Not a solution** from about 10 M apart to 30 M after the peak: at 10 M the residual is already 13% of the curvature (section 5). What the picture shows there is an illustration.

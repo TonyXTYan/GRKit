@@ -415,6 +415,113 @@ if (!only || only === "chromium") {
   }
   await browser.close();
 }
+// The merger's sky by WebGPU, on Chromium's own software renderer: it is really that which draws, it draws the same sky as WebGL 2, and other holes and
+// another place of the eye take hold while it plays.
+if (!only || only === "chromium") {
+  const browser = await playwright.chromium.launch({ args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader"] });
+  console.log("with WebGPU");
+  for (const [screen, options] of Object.entries(SCREENS)) {
+    const context = await browser.newContext({ ...options, colorScheme: "dark" });
+    const page = await context.newPage();
+    page.on("pageerror", (e) => trouble.push(e.message));
+    page.on("console", (m) => m.type() === "error" && trouble.push(m.text()));
+    /** Which of the two draws, as the lab's own module has it. */
+    const by = () => page.evaluate(async () => {
+      const { name } = performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js"));
+      const { gpu } = await import(name);
+      const card = gpu.why() ? null : gpu.last;
+      return card ? { card: true, rays: card.rays, share: card.share } : { card: false, why: gpu.why() };
+    });
+    /** The pixels of the sky, without its words and what lies on it. */
+    const sky = () => page.evaluate(() => {
+      const it = document.querySelector("canvas");
+      const small = it.getBoundingClientRect().width < 560;
+      const [w, h] = [Math.floor(it.width * (small ? 0.6 : 0.55)), Math.floor(it.height * 0.4)];
+      return [...it.getContext("2d").getImageData(Math.floor(it.width * 0.03), Math.floor(it.height * 0.12), w, h).data];
+    });
+    try {
+      const pictures = [];
+      for (const detail of ["auto", "webgl"]) {
+        await page.goto(`${base}embed/merger/?time=465&play=off&detail=${detail}&near=50&wide=34`, { waitUntil: "load" });
+        for (let i = 0; detail === "auto" && i < 60 && !(await by()).rays && !(await by()).why; i++) await page.waitForTimeout(500);
+        await page.waitForTimeout(1000);
+        if (detail === "auto") assert.ok((await by()).card, `WebGPU draws: ${(await by()).why}`);
+        const took = await rests(page, 3000);
+        if (detail === "auto") {
+          const it = await by();
+          assert.ok(it.rays > 1e5, `every pixel had its own ray: ${it.rays}`);
+          console.log(`    merger, ${screen}: a still sky took ${took.toFixed(1)} s, ${it.rays} rays`);
+          await page.screenshot({ path: join(shots, `merger-webgpu-${screen}.png`) });
+        }
+        else assert.deepEqual(await by(), { card: false, why: null }, "and WebGL 2 the other");
+        await page.locator("canvas").first().screenshot({ path: join(shots, `merger-${detail}-${screen}.png`) });
+        pictures.push(await sky());
+      }
+      const [one, other] = pictures;
+      assert.equal(one.length, other.length);
+      let [far, sum, any, lit] = [0, 0, 0, 0];
+      for (let i = 0; i < one.length; i += 4) {
+        const d = Math.max(...[0, 1, 2].map((k) => Math.abs(one[i + k] - other[i + k])));
+        sum += d;
+        if (d > 24) far++;
+        if (d) any++;
+        if (one[i] + one[i + 1] + one[i + 2] > 30) lit++;
+      }
+      const n = one.length / 4;
+      console.log(`    merger, ${screen}: WebGPU against WebGL 2: ${(sum / n).toFixed(2)} of 255 on average, ${((100 * far) / n).toFixed(2)}% of the pixels off by more than 24, ${((100 * any) / n).toFixed(1)}% off at all; ${((100 * lit) / n).toFixed(0)}% of them are lit`);
+      assert.ok(sum / n < 2 && far / n < 0.02 && lit / n > 0.1, "both draw the same sky");
+      await page.goto(`${base}lab/merger/`, { waitUntil: "load" });
+      await page.waitForTimeout(6000);
+      const before = await row(page, "Now");
+      await page.getByRole("button", { name: "GW190814" }).click();
+      await page.waitForTimeout(700);
+      const now = await row(page, "Now");
+      const ms = (text) => parseFloat(text.match(/([\d.]+) m?s before/)?.[1] ?? "0");
+      console.log(`    merger, ${screen}: ${before}; other holes, and it goes on: ${now}; ${JSON.stringify(await by())}`);
+      assert.match(await words(page), /25\.\d Suns, spin/);
+      assert.ok(ms(now) > 0, now);
+      await page.screenshot({ path: join(shots, `merger-webgpu-playing-${screen}.png`) });
+      assert.ok((await by()).card, "it still draws");
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ merger with WebGPU, ${screen}: ${e.message}`);
+      await page.screenshot({ path: join(shots, `merger-webgpu-wrong-${screen}.png`) }).catch(() => {});
+    }
+    await context.close();
+  }
+  // and where there is WebGPU but no WebGL 2, it is WebGPU that draws and not the processor
+  {
+    const page = await browser.newPage({ ...SCREENS.desktop, colorScheme: "dark" });
+    page.on("pageerror", (e) => trouble.push(e.message));
+    await page.addInitScript(() => {
+      for (const it of [HTMLCanvasElement, OffscreenCanvas]) {
+        const { getContext } = it.prototype;
+        it.prototype.getContext = function (kind, ...rest) {
+          return kind.startsWith("webgl") ? null : getContext.call(this, kind, ...rest);
+        };
+      }
+    });
+    try {
+      await page.goto(`${base}embed/merger/?time=465&play=off`, { waitUntil: "load" });
+      const rays = () => page.evaluate(async () => {
+        const { gpu } = await import(performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js")).name);
+        return gpu.why() ?? gpu.last?.rays ?? 0;
+      });
+      for (let i = 0; i < 60 && !(await rays()); i++) await page.waitForTimeout(500);
+      await rests(page, 3000);
+      const now = await rays();
+      assert.equal(await page.evaluate(() => document.createElement("canvas").getContext("webgl2")), null);
+      assert.ok(now > 1e5, `WebGPU draws every pixel: ${now}`);
+      console.log(`    merger, without WebGL 2: ${now} rays by WebGPU`);
+      await page.screenshot({ path: join(shots, "merger-webgpu-alone.png") });
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ merger with WebGPU and without WebGL 2: ${e.message}`);
+    }
+    await page.close();
+  }
+  await browser.close();
+}
 server.close();
 if (trouble.length) {
   console.error(`${trouble.length} things are wrong`);

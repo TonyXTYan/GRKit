@@ -7,14 +7,16 @@ import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { ring } from "./kit/sound.js";
 import { hasCard } from "./parts/card.js";
-import { FINE, windowOn } from "./parts/merger-view.js";
+import { gpu, hasGpu, leave } from "./parts/merger-gpu.js";
+import { STEPS, windowOn } from "./parts/merger-view.js";
 
 await gr.load();
 
 const DEGREE = Math.PI / 180;
 const UNEVEN = 10; // the greatest mass ratio that the sliders give
-const EYE = 40; // GM/c² from the middle, as in merger.rs
+const EYE = [20, 120]; // GM/c² from the middle, from where to where the eye may hover, as in merger.rs
 const WAVE = 0.136; // rate of the wave's phase at a test body's last stable orbit, 2/6^1.5: from here on it is called the merger
+const STILL = 29.9; // and when the two holes are one that stands still, a little earlier than in coalescence.rs
 const RINGS = 10; // and from so long after the peak the ringdown, GM/c³
 const APART = 10; // GM/c² between the holes, below which the picture is an illustration
 const RAISED = 4; // times, for ears
@@ -25,6 +27,12 @@ const LEVELS = { coarse: 2, usual: USUAL, fine: 5, finest: 7 };
 const LONGEST = 2500; // milliseconds that a finer picture may take once nothing moves
 
 const asked = (p) => ({ ratio: Math.max(p.heavy / p.light, 1), chi: [p.spin, p.other], rounds: Math.round(p.rounds) });
+/** The eye at the moment `t` of the signal. One that goes round with the holes is another hovering eye at each moment. */
+const eyeOf = (p, t) => {
+  const [one, other] = p.ride === "round" ? gr.holes(Math.min(t, STILL)) : [];
+  const along = one ? Math.atan2(other.y - one.y, other.x - one.x) : 0;
+  return { t, tilt: p.tilt * DEGREE, turn: p.turn * DEGREE + along, far: p.near, half: Math.tan((p.wide * DEGREE) / 2) };
+};
 /** The binary, and what a unit of it comes to near it and on the Earth, where all times are longer by the redshift. */
 function scales(p) {
   const it = gr.merger(asked(p));
@@ -47,10 +55,13 @@ class Fall {
   t = 0;
   heavy = true;
   constructor(p) {
-    this.p = p;
-    this.binary = asked(p);
     this.level = this.last = 1;
+    this.#take(p);
+  }
+  #take(p) {
+    this.p = p;
     this.again = 0;
+    this.binary = asked(p);
     const it = gr.merger(this.binary);
     this.start = it.start;
     this.end = it.end - it.start;
@@ -64,11 +75,11 @@ class Fall {
     const at = this.start + this.t;
     return usual / (1 + (gr.signal(at, at, 1).omega[0] / 0.12) ** 1.2);
   }
-  set(p, changed) {
-    if (changed.some((k) => ["heavy", "light"].includes(k)) && asked(p).ratio !== this.binary.ratio) return false;
-    if (changed.some((k) => ["spin", "other", "rounds"].includes(k))) return false;
-    this.p = p;
-    this.again = 0;
+  /** Other holes in the middle of it: the moment stays as far from the peak as it was, and the light and the wave are those of the new ones. */
+  set(p) {
+    const moment = this.start + this.t;
+    this.#take(p);
+    this.t = Math.min(Math.max(moment - this.start, 0), this.end);
     return true;
   }
   advance(by) {
@@ -86,16 +97,18 @@ class Fall {
     const [tilt, turn] = [p.tilt * DEGREE, p.turn * DEGREE];
     const now = Object.fromEntries(Object.entries(gr.signal(t, t, 1, tilt, turn)).filter(([, v]) => v.length).map(([k, [v]]) => [k, v]));
     const frame = { t, start: this.start, now, holes: gr.holes(t), sky: null, finer: false };
-    const own = p.detail === "auto";
+    const own = p.detail === "auto" || p.detail === "webgl";
     if (own && hasCard() && !again) return { ...frame, finer: true };
     const top = SIZES.length - 1;
     const finer = (from) => Math.min(Math.max(from + 1, USUAL), top);
-    const level = (this.last = own ? (again ? finer(this.last) : this.level) : LEVELS[p.detail]);
+    // where WebGPU draws without WebGL 2 beside it, these are only for the moment before it does, or for when it fails
+    const soon = p.detail === "auto" && !again && hasGpu();
+    const level = (this.last = own ? (again ? finer(this.last) : soon ? 0 : this.level) : LEVELS[p.detail]);
     const [w, h] = SIZES[level];
     const from = performance.now();
-    frame.sky = { w, h, pixels: gr.mergerLook(t, tilt, turn, w, h, FINE) };
+    frame.sky = { w, h, pixels: gr.mergerLook(eyeOf(p, t), w, h, STEPS[p.steps]) };
     const took = performance.now() - from;
-    if (own && !again) this.level = Math.min(Math.max(level + (took > 130 ? -1 : took < 35 ? 1 : 0), 0), USUAL - 1);
+    if (own && !again && !soon) this.level = Math.min(Math.max(level + (took > 130 ? -1 : took < 35 ? 1 : 0), 0), USUAL - 1);
     const next = SIZES[finer(level)];
     frame.finer = own && level < top && (took * next[0] * next[1]) / (w * h) < LONGEST;
     return frame;
@@ -135,13 +148,15 @@ function story(frame, p) {
   return `One quiet, spinning hole of ${suns(total * mass)}. The rest of the mass has gone out as gravitational waves.`;
 }
 
-/** The same picture, which can ask to be drawn once more though nothing has changed: `state.again()`. */
+/** The same picture, which can ask to be drawn once more though nothing has changed: `state.again()`. It gives back what it has on the graphics card. */
 function asking(picture) {
   return {
     ...picture,
     live(element, again) {
       const made = picture.live(element);
-      return { ...made, draw: (state) => made.draw({ ...state, again }) };
+      let keep = {};
+      const draw = (state) => made.draw({ ...state, again, keep: (keep = state.keep) });
+      return { ...made, draw, destroy: () => (clearTimeout(keep.wait), leave(keep), made.destroy()) };
     },
   };
 }
@@ -163,14 +178,20 @@ export default define({
     spin: spin("Spin of the heavier", 0),
     other: spin("Spin of the lighter", 0),
     distance: range("Distance from the Earth", [40, 8000, 1], 440, { log: true, text: (v) => `${round(3.2615638 * v)} million light-years` }),
+    near: range("How far away you are", [...EYE, 1], 40, { log: true, text: (v, p) => (p ? `${round(v * scales(p).km)} km` : `${Math.round(v)} GM/c²`) }),
+    wide: range("Width of your view", [8, 100, 1], 38, { text: (v) => `${Math.round(v)}°` }),
     tilt: range("Seen from", [0, 180, 1], 72, { text: (v) => (v < 3 ? "straight above the orbit" : v > 177 ? "straight below the orbit" : Math.abs(v - 90) < 3 ? "the side, along the orbit" : `${Math.round(v < 90 ? v : 180 - v)}° from straight ${v < 90 ? "above" : "below"}`) }),
     play: choice("It plays", [["eased", "Slower as they speed up"], ["even", "Evenly"], ["real", "As fast as it was"]], "eased"),
+    ride: choice("Your eye", [["hover", "Hovers"], ["round", "Goes round with the holes"]], "hover"),
     turn: range("Seen from, round the orbit", [-180, 180, 1], 20, { advanced: true, text: (v) => `${Math.round(v)}°` }),
     rounds: range("Begins", [4, 20, 1], 8, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "The holes had been going round for millions of years. The model of the signal reaches back further than this too." }),
     pitch: choice("Sound", [["raised", "Two octaves up"], ["true", "At its own pitch"]], "raised", { advanced: true, look: true, note: "The wave's own pitch is often too low for a small loudspeaker." }),
     check: choice("Beside it, a supercomputer's run", [["on", "Shown"], ["off", "Hidden"]], "on", { look: true, when: (p) => twin(p) !== null }),
-    detail: choice("Who draws the sky", [["auto", "Graphics card"], ["coarse", "GRKit, coarse"], ["usual", "GRKit, usual"], ["fine", "GRKit, fine"], ["finest", "GRKit, finest"]], "auto", {
-      advanced: true, note: "Every pixel is a ray of light followed back past both holes while they move. The graphics card does that in single precision, for each pixel of the screen. GRKit does it in double precision and with fewer pixels, and also where there is no card to use.",
+    steps: choice("Steps of each ray", [["long", "Long"], ["usual", "Usual"], ["short", "Short"]], "usual", {
+      advanced: true, note: "30%, 20% or 10% of the way to the nearer hole. They put 99% of the pixels within 0.0011, 0.0003 and 0.0001 radians of where much finer steps do.",
+    }),
+    detail: choice("Who draws the sky", [["auto", "Graphics card"], ["webgl", "Graphics card, by WebGL 2"], ["coarse", "GRKit, coarse"], ["usual", "GRKit, usual"], ["fine", "GRKit, fine"], ["finest", "GRKit, finest"]], "auto", {
+      advanced: true, note: "Rays of light are followed back past both holes while they move. The graphics card does that in single precision, by WebGPU where the browser has it and by WebGL 2 otherwise. GRKit does it in double precision and with fewer pixels, and also where there is no card to use.",
     }),
   },
   presets: {
@@ -204,7 +225,8 @@ export default define({
   },
   words: [
     STORY,
-    "Drag along the wave to go to any moment. Drag the sky to look from elsewhere: the wave that is sent your way changes too.",
+    "What is live and what is not: the bending of the light and the wave are worked out while you watch, for the holes that you set. The space round two holes is only approximate. Nobody has a formula for it, so their two fields are added up, which is worst near the merger. This is not numerical relativity: it does not solve Einstein's equations.",
+    "Drag along the wave to go to any moment. Drag the sky to look from elsewhere: the wave that is sent your way changes too. You can change the holes at any moment, also while they fall.",
     "It opens with GW150914, the first merger ever detected, in September 2015. At its peak it gave off more power than the light of all the stars in the observable universe. It changed the length of a detector 4 km long by less than a hundredth of a proton.",
   ],
   tell(frame, p) {
@@ -234,10 +256,10 @@ export default define({
   },
   notes: [
     ["The wave", "It is worked out by a model called IMRPhenomD. Its early part is Einstein's theory expanded in the speed of the holes, post-Newtonian theory, with a few more terms fitted to simulations. From about the last round to the end no expansion holds, and there it is a formula fitted to simulations of the full equations on supercomputers. The pitch and fading of the ringdown follow from the last hole's mass and spin. Those two are fits to simulations as well."],
-    ["The picture of the sky", "Each ray of light is followed back past both holes, which move while it does. But nobody has a formula for the spacetime of two holes, so the fields of the two are added up. At ten times GM/c² apart that misses Einstein's equations by about an eighth of the curvature. Closer than that the picture is an illustration. From 30 GM/c³ after the peak it is exact again, with one spinning hole. The words in the picture say which it is."],
-    ["What it was checked against", "The wave agrees with the detectors' own software to 0.07 radians in phase over the whole signal. Laid over thirteen simulations of the SXS collaboration it is 99.6% alike or better. For GW150914 it gives the last hole's mass and spin, the energy and the greatest power within the published errors. The graphics card's rays agree with GRKit's in double precision to 0.0003 radians for 99% of the pixels."],
+    ["The picture of the sky", "Rays of light are followed back past both holes, which move while they do. While the picture moves, a browser with WebGPU follows a net of them first, and then one for each pixel wherever neighbours do not go smoothly over into each other, which is round the holes. Once it stands still every pixel has its own. But nobody has a formula for the spacetime of two holes, so the fields of the two are added up. At ten times GM/c² apart that misses Einstein's equations by about an eighth of the curvature. Closer than that the picture is an illustration. From 30 GM/c³ after the peak it is exact again, with one spinning hole. The words in the picture say which it is."],
+    ["What it was checked against", "The wave agrees with the detectors' own software to 0.07 radians in phase over the whole signal. Laid over thirteen simulations of the SXS collaboration it is 99.6% alike or better. For GW150914 it gives the last hole's mass and spin, the energy and the greatest power within the published errors. The graphics card's rays agree with GRKit's in double precision to 0.0003 radians for 99% of the pixels, from every distance and for every pair of holes that was tried. The last hole's disc is as large as the formula for its orbiting light has it, to 0.1%, from 20 to 120 GM/c² away."],
     ["What is left out", "The orbit is round, and both spins stand upright on it, with or against it. Only the strongest part of the wave is here, the one with twice the rate of the orbit. For equal masses that is about 98% of the energy, but at ten to one only three quarters, so the power shown there is too low. The model is meant for spins up to 85% of the most and mass ratios up to 18. The sliders stop at 85% and at 10."],
-    ["What is invented", "The sky and its colours, which are drawn without a shift in frequency. Its thin lines stand 15 degrees apart, to show how light is bent. The eye hovers at 40 GM/c² from the middle. At each moment you see the light that passed the holes when they sent out the part of the wave that is marked below. The horizons drawn from above are as large as those of single holes at rest."],
+    ["What is invented", "The sky and its colours, which are drawn without a shift in frequency. Its thin lines stand 15 degrees apart, to show how light is bent. The eye hovers, also where you have it go round with the holes: it is then another hovering eye at each moment, because none could fly that fast so far out. At each moment you see the light that passed the holes when they sent out the part of the wave that is marked below. The horizons drawn from above are as large as those of single holes at rest."],
     ["The supercomputer's runs", "Where masses and spins are near those of a run that comes with GRKit, its wave is laid over the model's as a dotted line. They are SXS:BBH:0180 and SXS:BBH:0305 of the Simulating eXtreme Spacetimes collaboration's catalogue, used under CC BY 4.0 and thinned out: doi.org/10.5281/zenodo.13159590 and doi.org/10.5281/zenodo.13182440. The second was made to match GW150914."],
   ],
 });
@@ -255,8 +277,48 @@ function layout({ w, h, room }) {
   const side = small ? Math.min(0.32 * w, 0.42 * tall) : Math.min(tall, 0.33 * w);
   const sky = { x: gap, y: gap, w: w - 2 * gap - (small ? 0 : side + gap), h: tall };
   const plan = small ? { x: w - gap - side - 5, y: gap + 23, w: side, h: side } : { x: w - gap - side, y: gap, w: side, h: tall };
-  return { small, box, sky, plan };
+  // what is live and what is not goes under the orbit where there is room, and on the sky where there is none
+  let note = null;
+  if (!small && side >= 200) {
+    const need = LINE * wrapped(LIMITS, side - 4, LIMITS_FONT).length + 6;
+    if (tall - need >= 0.55 * side) [note, plan.h] = [{ x: plan.x + 2, y: gap + tall - need + LINE, w: side - 4 }, tall - need];
+  }
+  return { small, box, sky, plan, note };
 }
+/** What the reader has to know of the picture without opening anything: first at length, then where there is little room. The words beside the lab say it too. */
+const LIMITS = [
+  "Worked out live, for the holes that you set: the bending of the light, and the wave.",
+  "Approximate: space round two holes. Nobody has a formula for it, so their two fields are just added up. That is worst near the merger.",
+  "This is not numerical relativity: it does not solve Einstein's equations.",
+];
+const LIMITS_SHORT = ["Live: the light and the wave. Approximate: space round two holes, whose fields are just added up, worst near the merger. Not numerical relativity."];
+const LINE = 17;
+const LIMITS_FONT = `12.5px ${SANS}`;
+const SHORT_FONT = `11px ${SANS}`;
+/** Lines no wider than `wide`, by paragraphs with an empty one between them. */
+function wrapped(paragraphs, wide, font) {
+  const key = `${wide} ${font} ${paragraphs.length}`;
+  const had = wrapped.had.get(key);
+  if (had) return had;
+  const c = (wrapped.on ??= typeof OffscreenCanvas === "undefined" ? document.createElement("canvas").getContext("2d") : new OffscreenCanvas(1, 1).getContext("2d"));
+  c.font = font;
+  const lines = [];
+  for (const text of paragraphs) {
+    if (lines.length) lines.push("");
+    let line = "";
+    for (const word of text.split(" ")) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && c.measureText(next).width > wide) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    lines.push(line);
+  }
+  wrapped.had.set(key, lines);
+  return lines;
+}
+wrapped.had = new Map();
 const inside = ({ x, y, w, h }, at) => at.x >= x && at.x <= x + w && at.y >= y && at.y <= y + h;
 function down(at, state, view) {
   const { box, sky } = layout(state);
@@ -313,19 +375,27 @@ function simulated(p, k) {
 const NIGHT = { ink: "#f1eff6", soft: "#b9b6c6", line: "rgb(255 255 255 / 0.28)", blue: "#67c5ed", amber: "#ed9c65" };
 function draw(c, state) {
   const { frame, params, theme, h, w, keep } = state;
-  const { small, box, sky, plan } = layout(state);
+  const { small, box, sky, plan, note } = layout(state);
   const binary = asked(params);
   gr.merger(binary);
   // the sky, from the graphics card, or in GRKit's own pixels
-  const card = params.detail === "auto" ? windowOn(state, sky, { binary, t: frame.t, tilt: params.tilt * DEGREE, turn: params.turn * DEGREE }) : null;
+  const eye = eyeOf(params, frame.t);
+  const fine = STEPS[params.steps];
+  const by = ["auto", "webgl"].includes(params.detail);
+  const scene = { binary, fine, ...eye };
+  const best = params.detail === "auto" && !state.still ? gpu(keep, state.again) : null;
+  const own = best ? windowOn(state, sky, scene, best) : null; // null until the first has come
+  const card = by ? own ?? windowOn(state, sky, scene) : null;
   c.fillStyle = "#000000";
   c.fillRect(sky.x, sky.y, sky.w, sky.h);
-  if (card) {
+  if (own) {
+    c.drawImage(own, sky.x, sky.y, sky.w, sky.h);
+  } else if (card) {
     const [kx, ky] = [card.width / w, card.height / h];
     c.drawImage(card, sky.x * kx, sky.y * ky, sky.w * kx, sky.h * ky, sky.x, sky.y, sky.w, sky.h);
   } else if (card === null) {
     if (!state.still) frame.more = frame.finer; // the view asks for them once more when nothing has moved for a moment (kit/mount.js)
-    const it = frame.sky ?? { w: 24, h: 16, pixels: gr.mergerLook(frame.t, params.tilt * DEGREE, params.turn * DEGREE, 24, 16, FINE) };
+    const it = frame.sky ?? { w: 24, h: 16, pixels: gr.mergerLook(eye, 24, 16, fine) };
     const size = Math.max(sky.w / it.w, sky.h / it.h);
     const [pw, ph] = [it.w * size, it.h * size];
     c.save();
@@ -335,12 +405,19 @@ function draw(c, state) {
     pixels(c, { width: it.w, height: it.h, at: [sky.x + (sky.w - pw) / 2, sky.y + (sky.h - ph) / 2, pw, ph], keep: (keep.sky ??= {}), fill: (data) => data.set(it.pixels) });
     c.restore();
   }
-  words(c, sky, frame, params, small);
-  above(c, plan, frame, params, small ? { ...NIGHT, card: "rgb(0 0 0 / 0.6)" } : { ink: theme.ink, soft: theme.soft, line: theme.line, blue: theme.apart[0], amber: theme.apart[1], card: null }, small);
+  words(c, sky, frame, params, small, !note, card && { name: own ? "WebGPU" : "WebGL 2", rays: own ? best.rays : (card.width * card.height * sky.w * sky.h) / (w * h) });
+  if (note) {
+    c.font = LIMITS_FONT;
+    c.fillStyle = theme.soft;
+    c.textAlign = "left";
+    c.textBaseline = "alphabetic";
+    wrapped(LIMITS, note.w, LIMITS_FONT).forEach((line, k) => c.fillText(line, note.x, note.y + k * LINE));
+  }
+  above(c, plan, frame, params, eye.turn, small ? { ...NIGHT, card: "rgb(0 0 0 / 0.6)" } : { ink: theme.ink, soft: theme.soft, line: theme.line, blue: theme.apart[0], amber: theme.apart[1], card: null }, small);
   strain(c, box, frame, params, theme, small);
 }
 /** What the window on the sky says of itself. */
-function words(c, { x, y, w, h }, frame, params, small) {
+function words(c, { x, y, w, h }, frame, params, small, short, card) {
   const it = scales(params);
   const text = small ? 12 : 14;
   const strip = (top, tall) => {
@@ -348,19 +425,34 @@ function words(c, { x, y, w, h }, frame, params, small) {
     c.fillRect(x, top, w, tall);
   };
   strip(y, text + (small ? 6 : 9));
-  strip(y + h - (small ? 17 : 20), small ? 17 : 20);
+  const limits = short ? wrapped(LIMITS_SHORT, w - 12, SHORT_FONT) : [];
+  const foot = (small ? 17 : 20) + (limits.length ? 14 * limits.length + 2 : 0);
+  strip(y + h - foot, foot);
   c.fillStyle = NIGHT.ink;
   c.textAlign = "left";
   c.textBaseline = "top";
   c.font = `600 ${text}px ${SANS}`;
-  const from = `${round(EYE * it.km)} km away`;
+  const from = `${round(params.near * it.km)} km away`;
   c.fillText(small || w < 480 ? `Seen from ${from}` : `What you would see from ${from}`, x + 6, y + (small ? 3 : 4));
   c.textBaseline = "alphabetic";
+  c.font = SHORT_FONT;
+  c.fillStyle = NIGHT.soft;
+  limits.forEach((line, k) => c.fillText(line, x + 6, y + h - 6 - 14 * (limits.length - 1 - k)));
+  c.fillStyle = NIGHT.ink;
   c.font = `${small ? 11 : 13}px ${SANS}`;
-  c.fillText(trust(frame), x + 6, y + h - (small ? 5 : 6));
+  const line = y + h - foot + (small ? 12 : 14);
+  c.fillText(trust(frame), x + 6, line);
+  if (!small && card?.rays) {
+    const said = `${round(card.rays)} rays, live, by ${card.name}`;
+    if (c.measureText(trust(frame)).width + c.measureText(said).width + 40 < w) {
+      c.textAlign = "right";
+      c.fillStyle = NIGHT.soft;
+      c.fillText(said, x + w - 6, line);
+    }
+  }
 }
 /** The orbit from straight above, horizons to scale, and from where it is being looked at. */
-function above(c, { x, y, w, h }, frame, params, look, small) {
+function above(c, { x, y, w, h }, frame, params, turn, look, small) {
   const { t, start, holes, now } = frame;
   c.save();
   c.beginPath();
@@ -390,7 +482,7 @@ function above(c, { x, y, w, h }, frame, params, look, small) {
   // the way to the eye
   const s = Math.sin(params.tilt * DEGREE);
   if (s > 0.1) {
-    const a = params.turn * DEGREE;
+    const a = turn;
     const [ex, ey] = [Math.cos(a), Math.sin(a)];
     const far = 0.96 * reach;
     const tip = at([far * ex, far * ey]);
