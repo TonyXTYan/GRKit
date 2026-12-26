@@ -1,7 +1,7 @@
 # The merger lab, IMRPhenomD and a faster way to follow light past two holes
 
 - **Date:** 26 Dec 2026
-- **Status:** built, tested, in review; not merged
+- **Status:** built, tested, merged into `claude/dev` (PR 28, 26 Dec 2026); its picture goes on in [a live version](2026-12-26-merger-live.md)
 
 **Asked:** "How about the binary black hole mergers as a lab demo?" (Tony, 25 Dec 2026).
 

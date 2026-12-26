@@ -1,9 +1,9 @@
 # The labs on the site
 
-[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has five labs that run in the reader's own browser. This page says what each computes, how that was
+[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has six labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
-The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (310 KB, 138 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
+The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (430 KB, 200 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
 relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
@@ -150,8 +150,18 @@ and the redshift from the distance (flat universe, Planck 2018).
 
 **Which side it is seen from matters.** The observer gets h₊ − ih× = Σ h₂ₘ ₋₂Y₂ₘ(ι, φ), so h₊ goes as (1 + cos²ι)/2 and h× as cos ι. From the side the wave is half as strong as from above and swings one way only. The lab draws the wave on the same scale from every side. The strain is what a detector gets that lies best for h₊.
 
-**Method.** The signal is worked out once for each choice of masses and spins, in about 40 ms. For the sky each pixel is a ray followed back in time past both holes, which move meanwhile, by steps of fourth order. The graphics card does that for each pixel of the screen in
-single precision (`labs/parts/merger-view.js`), with fewer pixels while it moves where the card is slow, as for the trip. Where there is no WebGL 2 GRKit follows the same rays in double precision in a worker, coarsely while it plays and finer by steps once it stands still. The light that arrives at a moment passed the holes
+**What is live, and what is not.** The lab says this beside its picture, where nobody has to open anything to see it. The bending of the light and the wave are worked out while one watches, for whatever masses, spins and place of the eye are set. The holes can be changed in the middle of
+their fall: the moment stays as far from the peak as it was. The space round two holes is approximate, their two fields added up, and that is worst near the merger. It is not numerical relativity: nothing here solves Einstein's equations.
+
+**Method.** The signal is worked out once for each choice of masses and spins, in about 40 ms. For the sky rays are followed back in time past both holes, which move meanwhile, by steps of fourth order, each a share of the way to the nearer hole: 20%, or 10% or 30% if one chooses. The graphics card does that in
+single precision, with fewer pixels while it moves where the card is slow, as for the trip.
+
+- **By WebGPU** (`labs/parts/merger-gpu.js`) where the browser has it. While the picture moves a net of rays 4 pixels apart is followed first. Where four neighbours in a row or column of the net miss a parabola by less than 0.001 rad, and none of the sixteen round a cell ended in a hole, the pixels of the cell are read off
+  by a cubic. Every other pixel, that is those round the holes, gets a ray of its own. That comes to a quarter or a third of a ray a pixel. Once nothing moves every pixel gets its own. The pixels come back to the page as numbers,
+  one picture later, because a canvas of WebGPU's own shows nothing in a browser without a graphics card, and then nobody could test it.
+- **By WebGL 2** otherwise (`labs/parts/merger-view.js`), a ray for each pixel. A browser that has WebGPU and fails at it goes on with this one.
+
+Where there is no WebGL 2 GRKit follows the same rays in double precision in a worker, coarsely while it plays and finer by steps once it stands still. The light that arrives at a moment passed the holes
 when they sent out the part of the wave that is marked then: it is reckoned from r = 3 GM/c², where light can go round.
 
 | Claim | Check |
@@ -166,6 +176,7 @@ when they sent out the part of the wave that is marked then: it is reckoned from
 | GW150914 (35.6 and 30.6 Suns at 440 Mpc) | the published last mass and spin, energy and greatest power, within their errors (`crates/grkit-web/tests/merger.rs`): 3.70e56 erg/s here, 3.6 (+0.4 −0.4) there |
 | GW151226, GW170729, GW190814 | the published last mass, within its error |
 | rays | the general integrator through the same metric (`tests/coalescence.rs`) |
+| the last hole's disc, seen from straight above at 20 to 120 GM/c² | the photon orbit without angular momentum, 0.06% (`tests/coalescence.rs`) |
 | redshift | astropy, and small steps written apart |
 
 **Against simulations.** Mismatch of the (2, 2) modes over the last eight rounds and 50 GM/c³ of ringdown, all frequencies counting the same (`tools/sxs/compare_phenom.py`, on the lab's own module):
@@ -188,20 +199,84 @@ when they sent out the part of the wave that is marked then: it is reckoned from
 
 The first two are the shipped runs, compared over a longer stretch by `tests/phenom.rs`. Some of these runs went into the making of the model, so for them this tests the code and not the model.
 
-**The shader's error.** `labs/tools/check_merger_shader.mjs` runs the lab's shader without a browser and compares 20 skies (four binaries, up to ten to one and spins of 0.85, at five times) with GRKit's rays in double precision and steps three times finer. In the worst of them:
+**The shaders' errors.** `labs/tools/check_merger_shader.mjs` runs the shader for WebGL 2 without a browser and compares 20 skies (four binaries, up to ten to one and spins of 0.85, at five times) with GRKit's rays in double precision and steps three times finer. In the worst of them:
 
 | | |
 |---|---|
-| pixels that are black in one and sky in the other | 0.02% |
+| pixels that are black in one and sky in the other | none of 6,144 |
 | direction, for half of the pixels | 3.2e-5 rad |
 | direction, for 99% of pixels | 2.6e-4 rad |
-| colour, for 99% of pixels | 5.5 of 255 |
+| colour, for 99% of pixels | 5.6 of 255 |
 
-As with the lens this is Mesa's software renderer, and that a real card does as well is inferred.
+`labs/tools/check_merger_gpu.mjs` does the same for WebGPU, on Dawn, which is what Chromium uses for it. It takes five other binaries (1:1 without spin, 1.16:1 with +0.3 and −0.4, 2:1 with +0.85 both, 5:1 with −0.6 and +0.7, 10:1 with +0.85 and −0.85), each at five times, from 20 to 120 GM/c² away and with views from 17° to 77° wide. Worst of the 25:
+
+| steps | half of the pixels | 99% of pixels, a ray for each | 99% of pixels, with the net | on another end |
+|---|---|---|---|---|
+| 30% of the way to the nearer hole | 9.2e-5 rad | 1.1e-3 rad | 1.1e-3 rad | none |
+| 20%, the usual | 3.3e-5 | 3.0e-4 | 3.0e-4 | none |
+| 10% | 1.6e-5 | 7.6e-5 | 7.0e-5 | none |
+
+The 30% and 10% were tried at two of the five times. In colour 99% of the pixels are within 6 of 255. `labs/tests/browser.mjs` has Chromium draw one still sky by WebGPU and by WebGL 2 on its software renderer and compares the two. The rest of 1%, close to a disc's edge where neighbouring rays part, is not bounded by this. Both are Mesa's software renderer, and that a real card does as well is inferred. How many pictures a second a real card makes has not been measured.
 
 **Limits.** The orbit is a circle and the spins stand upright on it, so nothing wobbles. The sliders stop at spins of 85% and at ten to one: the model is meant for up to 18, but its one pair of modes says less and less there. Because of that the power is too low by about a quarter at ten to one, while the mass that is sent out in all comes
 from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, GMω/c³ = 2/6^(3/2), to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
 is drawn from the peak on. The sky and its colours are invented, and shown without a shift in frequency.
+
+## Draw a gravitational wave
+
+The player draws a line. A hypothetical source follows it, its waves cross the Earth, and the lab shows what LIGO, Virgo, KAGRA and LISA would record, and how well the ground's detectors together can tell where it came from. A real
+merger, GW170814, can take the drawing's place. The physics is `grkit-waves`, put together for the lab in `crates/grkit-web/src/waves.rs`. `labs/parts/earth-view.js` draws the Earth and the sky. `labs/tools/earth_film.mjs` makes a [film of GW170814](https://github.com/TonyXTYan/GRKit/blob/assets-only/films/earth-wave.mp4) with the same
+pictures.
+
+**The source is hypothetical, and the lab says so.** No known mechanism could move two masses like that. One mass alone cannot be moved about at all: what pushes it recoils, and the wave goes by the whole of what moves. So there are two equal masses, the second a mirror image
+of the first, and the middle stays where it is. Whatever holds them would have to carry the force m v²/R over a length R. No matter can bear a stress above its own energy density, so it weighs at least about (v/c)² of the masses, 1% at a tenth of the speed of light. That is an estimate,
+and the lab leaves the weight out.
+
+**From the line to the wave.** With q(t) the smoothed line and m each mass, the quadrupole formula gives for someone straight above it
+
+    h₊ = (2Gm/c⁴D) d²(x² − y²)/dt²,   h× = (2Gm/c⁴D) d²(2xy)/dt².
+
+For a circle at speed v that is 8Gm v²/(c⁴D), twice a round. It is the leading order, good to about v/c. A line of straight pieces has corners, so it is averaged with a bell curve, for which place, speed, acceleration and jerk are all closed forms.
+The top speed is held fixed while the length of the drawing in time changes: then its size grows with the time, h stays the same, and one line can be heard by LIGO or by LISA.
+
+**What the Earth does.** In the coordinates of the usual textbook wave free masses stay where they are. What can be measured is the distance between them. From the middle of the Earth to a place x = r u it changes by
+
+    δr = ½ uᵢuⱼ ∫₀ʳ hᵢⱼ(t, s u) ds.
+
+If the wave is much longer than the Earth, that is ½ r uᵢuⱼhᵢⱼ: the whole planet turns into an ellipsoid at once, as it is usually shown. A wave of 200 Hz is 1500 km long, and the Earth is 12 742 km wide. Then stretch and squeeze follow
+each other along the way and cancel, and only a belt across the wave still moves by the full amount. For GW170814 two waves lie over the Earth 50 ms before the peak, and three to six stronger than a tenth of the peak when it passes.
+
+Rock is nearly made of free masses for that. A plane wave without divergence pushes on an elastic body only where its stiffness changes (Dyson 1969), so the ground lags behind free masses by a skin of about h v/ω, with v the speed of shear waves. At 100 Hz that is
+two millionths of h r/2. For waves of minutes or hours it is not so, the Earth resists as a whole, and the picture is one of free masses only. The lab says so.
+
+**What a detector reads.** The two arms' light is followed out and back through the wave, for arms of any length. LISA stands 20° behind the Earth, 2.5 million km to a side, its plane tilted by 60°. Noise is drawn at random from the published curves of the finished designs. A recording is shown
+divided by its noise at each frequency, in the band where the signal is.
+
+**Where it came from.** Two detectors that hear the wave a time τ apart leave a circle of directions, at the angle arccos(cτ/d) from the line between them. Three leave two directions, mirror images in the plane of the three. The bands are two standard deviations wide, with σ = 1/(2πρσ_f)
+for each detector (Fairhurst 2009). The bright patch is a sum over arrival time, direction, distance, tilt, phase and polarisation, as in BAYESTAR (Singer and Price 2016), with every direction and every place in space alike beforehand, out to where nothing could be heard. A match fainter than five times the noise, all detectors together, has no part in it, and where the best is below six the lab says that it cannot tell. It takes the shape of the signal as known exactly. LISA is left out, because it tells directions by its motion round the Sun.
+
+| Claim | Check |
+|---|---|
+| where the detectors stand and how their arms lie | LALSuite, the detectors' own software: 5 cm and 1e-6 (`crates/grkit-waves/tests/instruments.rs`, `oracle/waves_reference.csv`) |
+| antenna patterns, delays, sidereal time | LALSuite, 48 directions and times: 2e-6, 1e-9 s and 1e-4 rad |
+| long arms | the transfer function in closed form (Cornish and Larson 2001) |
+| noise curves | LALSimulation; LISA's against its published formula |
+| distances, light along an arm | SymPy from the metric (`WAV-1`, `WAV-3` in `oracle/cas/`), and lengths added up in the metric itself (`tests/masses.rs`) |
+| rock lags by v/ω | SymPy (`WAV-2`), and shear waves under a free surface by finite differences, 4% (`tests/masses.rs`) |
+| the drawn source and its energy | SymPy (`WAV-4`), and sums for a circle written apart (`labs/tests/numbers.test.mjs`): strain 0.2%, energy 5% |
+| loudness | LIGO's noise formula and the surveys, by hand: 4% (there) |
+| two directions from three detectors | SymPy (`WAV-5`) |
+| the patches hold what they say | 800 made-up sources in noise: of the areas for 90%, 87% held the source, and of those for 50%, 48% (`tests/locate.rs`) |
+| GW170814 | the delays 8 and 14 ms from the published place, within 0.5 ms. The noise is scaled so that the signal-to-noise ratios are the published ones |
+| the picture | its edge against the numbers behind it, 2% of the radius (`crates/grkit-web/tests/waves.rs`) |
+
+**GW170814 is found better here than it was.** The patch for 90% is about 25 square degrees with three detectors, and some 330 with the two of LIGO. The search on the day's data gave 1160 with two and 100 with three in its first minutes, and 60 with three in the end. This lab knows the masses, spins and calibration beforehand, and the real search did not. It also has the finished
+detectors' noise curves, raised as a whole, and not those of that day.
+
+**What is drawn larger than it is.** The ground of GW170814 moved by 4 × 10⁻¹⁵ m at most, and is drawn some 10²⁰ times larger. The arms' stretch is drawn larger still, and the arms themselves are drawn hundreds of kilometres long. The panel gives the factor. The colours in space
+show h₊ and are no light.
+
+**Limits.** Waves to first order only. The Earth is a sphere for the ground and the ellipsoid WGS 84 for the detectors. The orbit's tilt of GW170814 is assumed, 150°. Nothing was tried with a real seismograph in mind: this is no forecast of what one would show. Coastlines: Natural Earth, public domain, thinned by `tools/coastlines.py`.
 
 ## Black hole energy generator
 
@@ -256,14 +331,15 @@ Each lab has a page without the site's header, made for a frame:
   style="width: 100%; aspect-ratio: 16 / 10; border: 0" loading="lazy" allow="fullscreen"></iframe>
 ```
 
-`orbits` can be `lens`, `trip`, `merger` or `generator`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
+`orbits` can be `lens`, `trip`, `merger`, `message` or `generator`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
 
 | lab | settings |
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees), `hole` ten, sgr or m87 |
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
 | `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
-| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `detail` as for the trip. Its `time` is in milliseconds on the Earth from the beginning |
+| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `near` 20 to 120 (how far the eye is, GM/c²), `wide` 8 to 100 (how wide its view is, degrees), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `ride` hover or round, `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `steps` long, usual or short, `detail` as for the trip, or `webgl` for the graphics card without WebGPU. Its `time` is in milliseconds on the Earth from the beginning |
+| `message` | `source` spiral, round, shake, sos or GW170814, `lasts` 0.05 to 100000 (seconds), `fastest` 0.01 to 0.3 (of light), `suns` 0.1 to 1000000, `distance` 1000 to 1e10 (light-years), `detectors` any of H, L, V, K and I (LISA) joined by `+`, `noise` on or off, `sample` 1 to 99 (which noise), `ground` ripples, usual or still, `longitude` and `latitude` (of the source), `smooth` 0.003 to 0.05, `yaw` and `pitch` (of the view). Its `time` goes from 0 to 1 |
 | `generator` | `help` full, light or none, `pace` calm, usual or quick |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
 
@@ -279,12 +355,13 @@ labs/tools/build_site.sh /tmp/grkit-site && python3 -m http.server -d /tmp/grkit
 Then open `http://localhost:8000`. The checks:
 
 ```sh
-cargo test --release -p grkit-web -p grkit-exotic -p grkit-methods
+cargo test --release -p grkit-web -p grkit-exotic -p grkit-methods -p grkit-waves
 labs/tools/build_wasm.sh && node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
 node labs/tools/from_qmkit.mjs --sums        # QMKit's files are as they were taken
 node labs/tools/check_shader.mjs             # the lens's table above; needs moderngl and numpy
 node labs/tools/check_trip_shader.mjs        # the trip's
-node labs/tools/check_merger_shader.mjs      # the merger's
+node labs/tools/check_merger_shader.mjs      # the merger's, for WebGL 2
+WEBGPU_AT=DIR node labs/tools/check_merger_gpu.mjs     # and for WebGPU; needs the npm package webgpu in DIR and a driver for Vulkan
 node labs/tests/browser.mjs SITE SHOTS       # real browsers; needs Playwright, which CI installs
 ```
 

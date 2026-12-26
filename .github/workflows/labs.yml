@@ -10,6 +10,7 @@ on:
       - 'Cargo.*'
       - 'srkit'
       - 'site/index.html'
+      - 'site/intro/*.js'
       - 'docs/labs.md'
       - assets-only.lock
       - tools/site_assets.py
@@ -22,6 +23,7 @@ on:
       - 'Cargo.*'
       - 'srkit'
       - 'site/index.html'
+      - 'site/intro/*.js'
       - 'docs/labs.md'
       - assets-only.lock
       - tools/site_assets.py
@@ -56,7 +58,7 @@ jobs:
         run: node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
       - name: The shaders, in single precision, against GRKit in double
         run: |
-          sudo apt-get install -y -q libegl1 libgles2 libgl1-mesa-dri > /dev/null
+          sudo apt-get install -y -q libegl1 libgles2 libgl1-mesa-dri libvulkan1 mesa-vulkan-drivers > /dev/null
           python3 -m venv "$RUNNER_TEMP/gl" && . "$RUNNER_TEMP/gl/bin/activate"
           pip install -q moderngl==5.13.0 numpy
           node labs/tools/check_shader.mjs & lens=$!
@@ -64,6 +66,8 @@ jobs:
           node labs/tools/check_trip_shader.mjs
           wait "$lens"
           wait "$merger"
+          mkdir "$RUNNER_TEMP/gpu" && (cd "$RUNNER_TEMP/gpu" && npm install --silent --no-audit --no-fund webgpu@0.6.2)
+          WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_merger_gpu.mjs
       - name: Get the browsers
         run: |
           mkdir "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"

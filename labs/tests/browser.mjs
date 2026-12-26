@@ -10,6 +10,8 @@ import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
 import { demos } from "../all.js";
 
+const { abs } = Math;
+
 const [site, shots, only] = process.argv.slice(2);
 if (!shots) throw new Error("usage: node labs/tests/browser.mjs SITE SHOTS [chromium|webkit]");
 mkdirSync(shots, { recursive: true });
@@ -138,6 +140,34 @@ const HANDS = {
     });
     assert.ok(dark > 0.02 && dark < 0.6 && light > 0.002, `black ${dark}, bright ${light}`);
   },
+  /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */
+  message: async (page, title) => {
+    const canvas = page.locator(".demo .stage canvas").first();
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await canvas.boundingBox();
+    const at = (i) => [box.x + box.width * (0.2 + 0.1 * Math.sin(i / 4)), box.y + box.height * (0.25 + 0.08 * Math.sin(i / 2))];
+    await page.mouse.move(...at(0));
+    await page.mouse.down();
+    for (let i = 1; i <= 50; i++) {
+      await page.mouse.move(...at(i));
+      await page.waitForTimeout(16);
+    }
+    await page.screenshot({ path: join(shots, `${title}-drawing.png`) });
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+    assert.ok(await page.locator('.demo input[data-param="source"][value="own"]').first().isChecked(), "the line that was drawn is the source");
+    await page.waitForTimeout(5500);
+    await page.screenshot({ path: join(shots, `${title}-passing.png`) });
+    await page.waitForFunction(() => /Where it came from\s+(within|cannot)/.test(document.querySelector(".demo").innerText), null, { timeout: 20000 });
+    const own = await row(page, "Livingston");
+    await page.screenshot({ path: join(shots, `${title}-found.png`) });
+    await drag(page, [0.7, 0.2], [0.85, 0.25]);
+    assert.equal(await row(page, "Livingston"), own, "the Earth turned, and the same wave");
+    await page.getByRole("button", { name: "GW170814" }).click();
+    await page.waitForTimeout(800);
+    assert.match(await row(page, "Virgo"), /a hint, 4\.\d times the noise, 1[34]\.\d ms later/);
+    console.log(`    message: the drawing at Livingston: ${own}`);
+  },
   /** Plays a few throws as a careful person would: aims a little closer than the brink, and splits half a second after it begins to pay. */
   generator: async (page, title) => {
     const canvas = page.locator(".demo .stage canvas").first();
@@ -258,6 +288,107 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
   }
   await browser.close();
 }
+// The intro of the front page (site/intro/), in WebKit and in Chrome itself, since Playwright's Chromium can't play MP4: it starts by itself, moves nothing
+// on the page as it does, plays twice, rests and plays again when asked. Someone who asked for less motion gets its first picture, until they press Play.
+for (const [name, options] of [["webkit", {}], ["chromium", { channel: "chrome" }]]) {
+  if (only && only !== name) continue;
+  const browser = await playwright[name].launch(options);
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    const page = await browser.newPage({ ...SCREENS.phone, reducedMotion });
+    page.on("pageerror", (e) => trouble.push(e.message));
+    const film = () => page.evaluate(() => { const f = document.querySelector("#intro video"); return { at: f.currentTime, long: f.duration, stopped: f.paused, below: document.querySelector("#labs").offsetTop }; });
+    const button = page.locator("#intro .over button").first(), says = (text) => page.waitForFunction((t) => document.querySelector("#intro button").textContent === t, text, { timeout: 20000 });
+    try {
+      await page.goto(base, { waitUntil: "commit" });
+      await button.waitFor();
+      const first = await film();
+      await page.waitForTimeout(2500);
+      const now = await film();
+      assert.equal(now.below, first.below, "nothing jumps when it comes");
+      if (reducedMotion === "reduce") {
+        assert.ok(now.stopped && now.at === 0, `less motion, and yet ${JSON.stringify(now)}`);
+        await button.click();
+        await page.waitForTimeout(1500);
+      }
+      const on = await film();
+      assert.ok(!on.stopped && on.at > 0.5, `it plays: ${JSON.stringify(on)}`);
+      await page.locator("#intro").screenshot({ path: join(shots, `intro-${reducedMotion}-${name}.png`) });
+      await button.click();
+      assert.ok((await film()).stopped, "Pause stops it");
+      await button.click();
+      for (let round = 0; round < 2; round++) await page.evaluate(() => new Promise((done) => { const f = document.querySelector("#intro video"); f.addEventListener("ended", done, { once: true }); f.currentTime = f.duration - 0.4; }));
+      await says("Play again");
+      await button.click();
+      await page.waitForTimeout(1200);
+      const again = await film();
+      assert.ok(!again.stopped && again.at > 0.3 && again.at < 3, `and again from its start: ${JSON.stringify(again)}`);
+      console.log(`  ✓ the intro, ${name}, ${reducedMotion}: ${on.long.toFixed(1)} s, at ${on.at.toFixed(1)} s when looked at`);
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ the intro, ${name}, ${reducedMotion}: ${e.message}`);
+    }
+    await page.close();
+  }
+  await browser.close();
+}
+// The same intro to play with (site/intro/live.js), in the engines of Safari and of Chrome: a press puts it where the film was, the apple turns by hand, a ring moves
+// where both ants start, and every moment of it can be drawn.
+for (const name of ["webkit", "chromium"]) {
+  if (only && only !== name) continue;
+  const browser = await playwright[name].launch();
+  for (const screen of ["desktop", "phone"]) {
+    const page = await browser.newPage({ ...SCREENS[screen], reducedMotion: "reduce" });
+    page.on("pageerror", (e) => trouble.push(e.message));
+    try {
+      await page.goto(base, { waitUntil: "domcontentloaded" });
+      await page.locator("#intro button", { hasText: "Play with it" }).click();
+      const canvas = page.locator("#intro canvas"), slider = page.locator("#intro input"), row = page.locator("#intro .row button");
+      await canvas.waitFor();
+      assert.ok(!(await page.locator("#intro video").isVisible()), "the film makes room");
+      const picture = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(document.querySelector("#intro canvas").toDataURL())))));
+      const to = async (film) => { await slider.evaluate((it, v) => { it.value = v; it.dispatchEvent(new Event("input")); }, film); return picture(); };
+      const box = await canvas.boundingBox(), long = +(await slider.getAttribute("max"));
+      assert.ok(abs(long - 20.1) < 0.2 && abs(box.width / box.height - 16 / 9) < 0.02, `${long} s, ${JSON.stringify(box)}`);
+      const by = async (from, move) => {
+        const at = ([x, y]) => [box.x + (x / 160) * box.width, box.y + (y / 90) * box.height];
+        await page.mouse.move(...at(from)); await page.mouse.down();
+        for (let i = 1; i <= 6; i++) await page.mouse.move(...at(from.map((v, k) => v + (move[k] * i) / 6)));
+        await page.mouse.up();
+        return picture();
+      };
+      const film = await page.evaluate(async () => { const { clock } = await import("./intro/live.js"); return clock(GRKitApple.BEATS.map((b) => [b[0], b[2]])).film(18.4); });
+      const met = await to(film);
+      await canvas.screenshot({ path: join(shots, `live-met-${screen}-${name}.png`) });
+      const turned = await by([80, 75], [14, -4]);
+      const yaw = await page.evaluate(() => GRKitApple.hand.yaw);
+      assert.ok(turned !== met && abs(yaw - 14 / 30) < 0.05, `it turns with the hand: ${yaw}`);
+      await row.last().click();
+      assert.deepEqual(await page.evaluate(() => [GRKitApple.hand.yaw, GRKitApple.hand.tilt]), [0, 0], "Put it back does");
+      const ring = await page.evaluate(() => { const a = GRKitApple, [th, ph] = a.stand(); return a.view(18.4).put(a.point(th, ph)).slice(0, 2); });
+      const moved = await by(ring, [7, -3]);
+      assert.ok(moved !== met && (await page.evaluate(() => GRKitApple.hand.yaw)) === 0, "a ring moves the ants and not the apple");
+      await canvas.screenshot({ path: join(shots, `live-moved-${screen}-${name}.png`) });
+      const all = new Set(); for (let t = 0; t <= long; t += 0.5) all.add(await to(t));
+      assert.ok(all.size > 30, `every moment has its own picture: ${all.size}`);
+      const ends = await page.evaluate(async (long) => { const { clock } = await import("./intro/live.js"), { story } = clock(GRKitApple.BEATS.map((b) => [b[0], b[2]])); return [story(0), story(long), story(long + 1), GRKitApple.T.end]; }, long);
+      assert.deepEqual(ends, [0, ends[3], ends[3], ends[3]], "the slider's ends are the story's");
+      await to(film + 6);
+      await canvas.screenshot({ path: join(shots, `live-later-${screen}-${name}.png`) });
+      await row.first().click();
+      const frames = await page.evaluate(() => new Promise((done) => { let n = 0; const from = performance.now(), next = () => (n++, performance.now() - from < 2000 ? requestAnimationFrame(next) : done(n / 2)); requestAnimationFrame(next); }));
+      const gone = +(await slider.inputValue()) - film - 6;
+      assert.ok(gone > 1.2 && gone < 3.5, `it plays on at its pace: ${gone} s in 2`);
+      await page.screenshot({ path: join(shots, `live-page-${screen}-${name}.png`) });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no wider than its screen");
+      console.log(`  ✓ the intro to play with, ${name}, ${screen}: ${frames.toFixed(0)} frames a second on this machine`);
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ the intro to play with, ${name}, ${screen}: ${e.message}`);
+    }
+    await page.close();
+  }
+  await browser.close();
+}
 // Where there is no WebGL at all GRKit draws every window itself, coarsely while it plays and finer by steps once it is paused.
 if (!only || only === "chromium") {
   const browser = await playwright.chromium.launch({ args: ["--disable-3d-apis"] });
@@ -279,6 +410,113 @@ if (!only || only === "chromium") {
     } catch (e) {
       trouble.push(e.message);
       console.log(`  ✗ ${lab} without WebGL: ${e.message}`);
+    }
+    await page.close();
+  }
+  await browser.close();
+}
+// The merger's sky by WebGPU, on Chromium's own software renderer: it is really that which draws, it draws the same sky as WebGL 2, and other holes and
+// another place of the eye take hold while it plays.
+if (!only || only === "chromium") {
+  const browser = await playwright.chromium.launch({ args: ["--enable-unsafe-webgpu", "--use-webgpu-adapter=swiftshader"] });
+  console.log("with WebGPU");
+  for (const [screen, options] of Object.entries(SCREENS)) {
+    const context = await browser.newContext({ ...options, colorScheme: "dark" });
+    const page = await context.newPage();
+    page.on("pageerror", (e) => trouble.push(e.message));
+    page.on("console", (m) => m.type() === "error" && trouble.push(m.text()));
+    /** Which of the two draws, as the lab's own module has it. */
+    const by = () => page.evaluate(async () => {
+      const { name } = performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js"));
+      const { gpu } = await import(name);
+      const card = gpu.why() ? null : gpu.last;
+      return card ? { card: true, rays: card.rays, share: card.share } : { card: false, why: gpu.why() };
+    });
+    /** The pixels of the sky, without its words and what lies on it. */
+    const sky = () => page.evaluate(() => {
+      const it = document.querySelector("canvas");
+      const small = it.getBoundingClientRect().width < 560;
+      const [w, h] = [Math.floor(it.width * (small ? 0.6 : 0.55)), Math.floor(it.height * 0.4)];
+      return [...it.getContext("2d").getImageData(Math.floor(it.width * 0.03), Math.floor(it.height * 0.12), w, h).data];
+    });
+    try {
+      const pictures = [];
+      for (const detail of ["auto", "webgl"]) {
+        await page.goto(`${base}embed/merger/?time=465&play=off&detail=${detail}&near=50&wide=34`, { waitUntil: "load" });
+        for (let i = 0; detail === "auto" && i < 60 && !(await by()).rays && !(await by()).why; i++) await page.waitForTimeout(500);
+        await page.waitForTimeout(1000);
+        if (detail === "auto") assert.ok((await by()).card, `WebGPU draws: ${(await by()).why}`);
+        const took = await rests(page, 3000);
+        if (detail === "auto") {
+          const it = await by();
+          assert.ok(it.rays > 1e5, `every pixel had its own ray: ${it.rays}`);
+          console.log(`    merger, ${screen}: a still sky took ${took.toFixed(1)} s, ${it.rays} rays`);
+          await page.screenshot({ path: join(shots, `merger-webgpu-${screen}.png`) });
+        }
+        else assert.deepEqual(await by(), { card: false, why: null }, "and WebGL 2 the other");
+        await page.locator("canvas").first().screenshot({ path: join(shots, `merger-${detail}-${screen}.png`) });
+        pictures.push(await sky());
+      }
+      const [one, other] = pictures;
+      assert.equal(one.length, other.length);
+      let [far, sum, any, lit] = [0, 0, 0, 0];
+      for (let i = 0; i < one.length; i += 4) {
+        const d = Math.max(...[0, 1, 2].map((k) => Math.abs(one[i + k] - other[i + k])));
+        sum += d;
+        if (d > 24) far++;
+        if (d) any++;
+        if (one[i] + one[i + 1] + one[i + 2] > 30) lit++;
+      }
+      const n = one.length / 4;
+      console.log(`    merger, ${screen}: WebGPU against WebGL 2: ${(sum / n).toFixed(2)} of 255 on average, ${((100 * far) / n).toFixed(2)}% of the pixels off by more than 24, ${((100 * any) / n).toFixed(1)}% off at all; ${((100 * lit) / n).toFixed(0)}% of them are lit`);
+      assert.ok(sum / n < 2 && far / n < 0.02 && lit / n > 0.1, "both draw the same sky");
+      await page.goto(`${base}lab/merger/`, { waitUntil: "load" });
+      await page.waitForTimeout(6000);
+      const before = await row(page, "Now");
+      await page.getByRole("button", { name: "GW190814" }).click();
+      await page.waitForTimeout(700);
+      const now = await row(page, "Now");
+      const ms = (text) => parseFloat(text.match(/([\d.]+) m?s before/)?.[1] ?? "0");
+      console.log(`    merger, ${screen}: ${before}; other holes, and it goes on: ${now}; ${JSON.stringify(await by())}`);
+      assert.match(await words(page), /25\.\d Suns, spin/);
+      assert.ok(ms(now) > 0, now);
+      await page.screenshot({ path: join(shots, `merger-webgpu-playing-${screen}.png`) });
+      assert.ok((await by()).card, "it still draws");
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ merger with WebGPU, ${screen}: ${e.message}`);
+      await page.screenshot({ path: join(shots, `merger-webgpu-wrong-${screen}.png`) }).catch(() => {});
+    }
+    await context.close();
+  }
+  // and where there is WebGPU but no WebGL 2, it is WebGPU that draws and not the processor
+  {
+    const page = await browser.newPage({ ...SCREENS.desktop, colorScheme: "dark" });
+    page.on("pageerror", (e) => trouble.push(e.message));
+    await page.addInitScript(() => {
+      for (const it of [HTMLCanvasElement, OffscreenCanvas]) {
+        const { getContext } = it.prototype;
+        it.prototype.getContext = function (kind, ...rest) {
+          return kind.startsWith("webgl") ? null : getContext.call(this, kind, ...rest);
+        };
+      }
+    });
+    try {
+      await page.goto(`${base}embed/merger/?time=465&play=off`, { waitUntil: "load" });
+      const rays = () => page.evaluate(async () => {
+        const { gpu } = await import(performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js")).name);
+        return gpu.why() ?? gpu.last?.rays ?? 0;
+      });
+      for (let i = 0; i < 60 && !(await rays()); i++) await page.waitForTimeout(500);
+      await rests(page, 3000);
+      const now = await rays();
+      assert.equal(await page.evaluate(() => document.createElement("canvas").getContext("webgl2")), null);
+      assert.ok(now > 1e5, `WebGPU draws every pixel: ${now}`);
+      console.log(`    merger, without WebGL 2: ${now} rays by WebGPU`);
+      await page.screenshot({ path: join(shots, "merger-webgpu-alone.png") });
+    } catch (e) {
+      trouble.push(e.message);
+      console.log(`  ✗ merger with WebGPU and without WebGL 2: ${e.message}`);
     }
     await page.close();
   }
