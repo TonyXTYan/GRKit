@@ -7,6 +7,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { demos } from "../all.js";
+import { registry, validateRegistry } from "../shared-ui/registry.mjs";
+validateRegistry(demos);
 import { DEFAULT } from "../kit/style.js";
 import { still } from "../kit/still.js";
 import { ahead } from "./ahead.mjs";
@@ -35,8 +37,8 @@ ${more}
 <link rel="stylesheet" href="${style}">
 </head>
 `;
-const pilots = { orbits: "Colour represents the ship’s clock rate relative to one far away: red means slower, not the spectrum of its emitted light.", merger: "The waveform uses IMRPhenomD, calibrated to numerical relativity. The sky uses an approximate evolving geometry, including approximate backward ray paths. Changing observer orientation also changes the observed wave." };
-const pilot = demo => Object.hasOwn(pilots,demo.name);
+const pilot = demo => Object.hasOwn(registry,demo.name);
+const metadata=demo=>{const r=registry[demo.name];return `data-rendering-roles="${safe(JSON.stringify(r.rendering))}" data-solver-keys="${safe(JSON.stringify(r.solver))}" data-settings-note="${safe(r.settingsNote??"")}"`};
 // Source-only shared presentation modules have their own immutable directory.
 // Native freshness keeps the underlying runtime and worker in the same build.
 const vendor=join(labs,"shared-ui/vendor");
@@ -56,13 +58,13 @@ const sharedDressed = `<meta name="theme-color" content="#000000"><script>{
  r.dataset.contrast=String(t==="contrast");r.dataset.previewFont="default";
 }</script>`;
 const sharedHeader = demo => `<header class="head"><div class="preview-debug-bar" aria-label="Debug controls" hidden></div><div class="lab-toolbar"><nav class="pilot-nav" aria-label="Lab navigation"><a id="pilotHome" href="../../#labs">GRKit</a><label>Lab <select id="pilotLab" aria-label="Lab">${demos.map(d=>`<option value="${d.name}"${d===demo?' selected':''}>${safe(d.tab??d.title)}</option>`).join("")}</select></label></nav></div></header>
-<div class="pilot-intro"><h1>${safe(demo.title)}</h1><p class="lead">${safe(demo.line)}</p><div class="figure-toolbar"><p class="figure-legend"><strong>Reading the figure:</strong> ${safe(pilots[demo.name])}</p><div class="lab-actions"><details class="pilot-options lab-view-options"><summary>View</summary><div class="lab-view-panel">
+<div class="pilot-intro"><h1>${safe(demo.title)}</h1><p class="lead">${safe(demo.line)}</p><div class="figure-toolbar"><p class="figure-legend"><strong>Reading the figure:</strong> ${safe(registry[demo.name].legend)}</p><div class="lab-actions"><details class="pilot-options lab-view-options"><summary>View</summary><div class="lab-view-panel">
 <fieldset id="pilotLayout"><legend>Theme</legend><div class="lab-view-choices"><label><input type="radio" name="pilotLayout" value="workbench"> Modern</label><label><input type="radio" name="pilotLayout" value="plain"> Academic</label></div></fieldset>
 <fieldset id="pilotTheme"><legend>Appearance</legend><div class="lab-view-choices"><label><input type="radio" name="pilotTheme" value="system"> System</label><label><input type="radio" name="pilotTheme" value="light"> Light</label><label><input type="radio" name="pilotTheme" value="dark"> Dark</label><label><input type="radio" name="pilotTheme" value="contrast"> High contrast</label></div></fieldset>
 <button id="closeLabView" type="button">Done</button></div></details></div></div></div>`;
 export const page = (demo, { original = false } = {}) => {
 const shared = !original && pilot(demo);
-return `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${shared?sharedDressed:dressed}\n${shared?"":fonts()}${original?'\n<meta name="robots" content="noindex">':""}` }).replace("</head>",shared?sharedCSS+"\n</head>":"</head>")}<body data-demo="${demo.name}"${shared?' class="pilot" data-kit="GRKit" data-native-version="__NATIVE_VERSION__"':""}>
+return `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${shared?sharedDressed:dressed}\n${shared?"":fonts()}${original?'\n<meta name="robots" content="noindex">':""}` }).replace("</head>",shared?sharedCSS+"\n</head>":"</head>")}<body data-demo="${demo.name}"${shared?' class="pilot" data-kit="GRKit" data-native-version="__NATIVE_VERSION__" ' + metadata(demo):""}>
 
 <a class="skip" href="#demo">Skip to the lab</a>
 ${shared?sharedHeader(demo):`<div class="head">
@@ -111,7 +113,7 @@ const cards = (out) => {
     const picture = recorded
       ? `<img src="${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
       : `<img src="lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
-    return `<li><a class="card" href="lab/${d.name}/"><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span><small class="pilot-tag">${pilot(d)?"Shared UI pilot":"Original interface"}</small></a></li>`;
+    return `<li><a class="card" href="lab/${d.name}/"><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
   };
   return `<ul class="labs">\n${demos.map(card).join("\n")}\n</ul>`;
 };
@@ -142,7 +144,7 @@ export function write(out) {
       put(`lab/${demo.name}.svg`, still(demo, { theme: DEFAULT, width: 480, height: 300 }));
     }
   }
-  const preferences=`<div class="shared-ui-choices"><label>Theme <select id="catalogueLayout"><option value="native">Modern</option><option value="plain">Academic</option></select></label><label>Appearance <select id="catalogueTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label></div><p class="shared-ui-scope">Black hole orbits and Two black holes merge use the shared UI pilot. Other labs retain their original interface.</p>`;
+  const preferences=`<div class="shared-ui-choices"><label>Theme <select id="catalogueLayout"><option value="native">Modern</option><option value="plain">Academic</option></select></label><label>Appearance <select id="catalogueTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label></div><p class="shared-ui-scope">All six labs use the shared interface. The original page is available from each lab.</p>`;
   const catalogueCSS=["typography.css","catalogue.css"].map(f=>`<link rel="stylesheet" href="lab/${sharedAt}/${f}">`).join("\n");
   put("index.html", front.replace("<body>","<body class=\"catalogue-page\">").replace("</head>",catalogueCSS+"\n</head>")
     .replace("<!-- labs -->",()=>preferences+cards(out))

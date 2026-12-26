@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
 import { demos } from "../all.js";
+import { registry } from "../shared-ui/registry.mjs";
 
 const { abs } = Math;
 
@@ -261,6 +262,45 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         console.log(`    ${lab}: ${frames.toFixed(0)} frames a second on this machine${card}`);
         await HANDS[lab](page, `${lab}-${screen}-${name}`);
         assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|did not load/);
+        // Production shared adapter, not just the underlying native canvas.
+        await page.waitForFunction(()=>document.documentElement.dataset.pilotReady==="true");
+        const roles=Object.keys(registry[lab].rendering);
+        assert.deepEqual((await page.locator("html").getAttribute("data-rendering-options")||"").split(",").filter(Boolean).sort(),roles.sort());
+        const view=page.locator(".lab-view-options > summary");
+        await view.click();
+        const panel=page.locator(".lab-view-panel");
+        await panel.waitFor({state:"visible"});
+        // Physical controls must not be duplicated inside View.
+        for(const role of registry[lab].model){
+          assert.equal(await panel.locator(`[data-param="${role}"]`).count(),0,`model stayed separate: ${lab}.${role}`);
+        }
+        for(const role of roles){
+          assert.ok(await panel.locator(`[data-param="${role}"]`).count()>0,`native control moved: ${lab}.${role}`);
+          assert.equal(await page.locator(`.demo .controls [data-param="${role}"]`).count(),0);
+        }
+        const fields=async()=>page.evaluate(()=>[...document.querySelectorAll(".demo .controls [data-param],.lab-view-panel [data-rendering-param] [data-param]")].map(i=>[i.dataset.param,i.value,i.type==="radio"||i.type==="checkbox"?i.checked:null]));
+        const before=await fields();
+        await page.locator('#pilotLayout label').filter({hasText:'Academic'}).click();
+        await page.locator('#pilotTheme label').filter({hasText:'Light'}).click();
+        assert.equal(await page.locator("html").getAttribute("data-theme"),"light");
+        assert.deepEqual(await fields(),before,"theme/layout changes no native settings");
+        await panel.locator("#closeLabView").click();
+        await page.locator(".lab-export-options > summary").click();
+        await page.getByRole("button",{name:"Copy settings link"}).click();
+        const output=page.getByLabel("Generated settings URL");
+        await output.waitFor({state:"visible"});
+        const restored=await output.inputValue();
+        assert.match(restored,/state=1/);
+        assert.match(restored,/theme=light/);
+        await page.goto(restored,{waitUntil:"load"});
+        await page.waitForFunction(()=>document.documentElement.dataset.pilotReady==="true");
+        assert.equal(await page.locator("html").getAttribute("data-settings-restored"),"true");
+        await page.screenshot({path:join(shots,`${lab}-shared-${screen}-${name}.png`)});
+        // Fallback stays native, with the exact same checked-in model.
+        await page.getByRole("link",{name:"Original layout"}).click();
+        await page.locator(".demo .stage canvas").first().waitFor();
+        assert.equal(await page.locator("body").getAttribute("class"),null);
+
       });
       if (screen === "phone") {
         await visit(`embed/${lab}/?caption=on&theme=light`, `embed-${lab}`, async (page) => {

@@ -11,6 +11,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clock, frames, heard, observers, parse, run, settle } from "./page.mjs";
 import { demos, find } from "../all.js";
+import { registry, validateRegistry } from "../shared-ui/registry.mjs";
+import { settle as nativeSettle, defaults } from "../kit/define.js";
+import { settingsDelta, settingsURL, readSettings, parseSettingsText } from "../shared-ui/vendor/share-settings.mjs";
 import { Run } from "../kit/run.js";
 import { serve } from "../kit/worker.js";
 import { still } from "../kit/still.js";
@@ -30,7 +33,7 @@ write(out);
 const read = (file) => readFileSync(join(out, file), "utf8");
 
 test("shared GR pilots retain native original layout and qualify the merger sky", () => {
-  for (const name of ["orbits", "merger"]) {
+  for (const {name} of demos) {
     const shared = read(`lab/${name}/index.html`), original = read(`lab/${name}/original.html`);
     assert.match(shared, /href="original.html">Original layout/);
     assert.match(original, /name="robots" content="noindex"/);
@@ -62,7 +65,7 @@ test("each lab has a page of its own that starts, plays, and says no nonsense", 
   for (const demo of demos) {
     await open(demo.name);
     assert.equal(document.querySelector("title").textContent, `${demo.title} · GRKit labs`);
-    assert.deepEqual(document.querySelectorAll("h1").map((e) => e.textContent), ["orbits","merger"].includes(demo.name)?[demo.title,demo.title]:[demo.title]);
+    assert.deepEqual(document.querySelectorAll("h1").map((e) => e.textContent), [demo.title,demo.title]);
     assert.ok(document.querySelectorAll(".demo canvas").every((c) => c.context && c.width > 1), demo.name);
     const from = view.t;
     await run(12);
@@ -364,7 +367,7 @@ test("shared presentation reaches native routes without changing embedded labs",
   assert.match(front, /id="catalogueLayout"/);
   assert.match(front, /id="catalogueTheme"/);
   assert.match(front, /Play with it/);
-  const pilots = new Set(["orbits","merger"]);
+  const pilots = new Set(Object.keys(registry));
   for (const demo of demos) {
     const normal=read(`lab/${demo.name}/index.html`);
     const outside=read(`embed/${demo.name}/index.html`);
@@ -375,6 +378,48 @@ test("shared presentation reaches native routes without changing embedded labs",
       assert.match(read("lab/"+module),/installLabPopovers/);
       assert.match(normal,/id="pilotLayout"/);
       assert.match(normal,/id="pilotTheme"/);
+      assert.match(normal,/data-rendering-roles="[^"]+"/);
+      assert.match(normal,/data-solver-keys="[^"]+"/);
     }else assert.doesNotMatch(normal,/shared-ui\//);
   }
+});
+
+test("every native parameter has one reviewed presentation role", () => {
+  assert.equal(validateRegistry(demos),true);
+  const got = name => Object.keys(registry[name].rendering);
+  assert.deepEqual(got("lens"),["sky","marks"]);
+  assert.ok(registry.lens.model.includes("light"));
+  assert.ok(registry.merger.model.includes("turn")&&registry.merger.model.includes("tilt")&&registry.merger.model.includes("near"));
+  assert.deepEqual(got("message"),["ground","yaw","pitch"]);
+  assert.ok(registry.message.model.includes("longitude")&&registry.message.model.includes("latitude"));
+  assert.ok(registry.trip.model.includes("show")&&registry.trip.model.includes("flow")&&registry.trip.solver.includes("detail"));
+  assert.deepEqual(registry.generator.model,["help","pace"]);
+});
+
+test("shared settings round-trip every preset and conditional edge without changing native limits", () => {
+  const edge = {
+    orbits:{clock:"far",spin:.95,place:45,newton:"off"},
+    lens:{drift:"off",x:7,y:2.5,light:"straight",sky:"grid",marks:"off"},
+    trip:{v:4,length:10,show:"aboard",flow:"natario",detail:"fine"},
+    merger:{tilt:67,turn:-14,near:54,wide:30,check:"off",detail:"usual"},
+    message:{source:"GW170814",detectors:"H+L",noise:"off",yaw:30,pitch:-20},
+    generator:{help:"none",pace:"calm"}
+  };
+  for(const demo of demos){
+    const fixtures=[{},...Object.values(demo.presets),edge[demo.name]];
+    for(const changed of fixtures){
+      const expected=nativeSettle(demo,changed,defaults(demo));
+      const delta=settingsDelta(demo,expected,nativeSettle);
+      const link=settingsURL("https://example.test/GRKit/lab/"+demo.name+"/?layout=plain&theme=light&panel=left&debug=1",delta);
+      assert.deepEqual(readSettings(link,demo,nativeSettle),expected,demo.name);
+      const text=Object.entries(expected).map(([k,v])=>k+"="+v).join(", ");
+      assert.deepEqual(parseSettingsText(text,demo,nativeSettle).params,expected,demo.name);
+      assert.ok(!link.includes("debug=1"));
+    }
+  }
+  const trip=nativeSettle(find("trip"),edge.trip);
+  assert.ok(trip.length>=11,"native metric-constrained distance");
+  assert.equal(nativeSettle(find("message"),edge.message).detectors,"H+L");
+  assert.match(registry.message.settingsNote,/Custom hand-drawn source/);
+  assert.match(registry.generator.settingsNote,/Game progress/);
 });
