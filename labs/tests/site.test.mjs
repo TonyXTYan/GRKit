@@ -144,6 +144,44 @@ test("merger: the wave takes it to any moment, the sky turns by hand, and the wa
   assert.match(words(), /One quiet, spinning hole/);
 });
 
+test("message: a line drawn by hand becomes the source, and its waves set off", async () => {
+  await open("message");
+  view.pause();
+  await run(3);
+  const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, pointerType: "touch", button: 0, buttons: 1 });
+  const { clientWidth: width, clientHeight: height } = canvas();
+  const [x, y] = [0.08 * width, 0.12 * height];
+  const first = view.readings.peak;
+  canvas().fire("pointerdown", at(x, y));
+  for (let i = 1; i <= 40; i++) {
+    canvas().fire("pointermove", at(x + 0.05 * width * Math.sin(i / 3), y + 0.05 * height * Math.sin(i / 5)));
+    await new Promise((go) => setTimeout(go, 6)); // how fast a hand goes is told by a real clock
+    await run(1);
+  }
+  assert.ok(canvas().context.words.includes("Let go to send it"));
+  canvas().fire("pointerup", at(x, y));
+  await run(4);
+  assert.equal(view.params.source, "own");
+  assert.ok(view.playing && view.t < 0.2 && view.readings.peak !== first, `${view.t}`);
+  await view.seek(1);
+  await run(6);
+  assert.match(words(), /Mostly heard at/);
+  // a dab is no line, and changes nothing
+  const { peak } = view.readings;
+  canvas().fire("pointerdown", at(x, y));
+  canvas().fire("pointerup", at(x, y));
+  await run(3);
+  assert.equal(view.readings.peak, peak);
+  // the Earth turns by hand, and the cross on the sky moves the source
+  const { yaw, longitude } = view.params;
+  canvas().fire("pointerdown", at(0.72 * width, 0.12 * height));
+  canvas().fire("pointermove", at(0.72 * width + 40, 0.12 * height));
+  canvas().fire("pointerup", at(0.72 * width + 40, 0.12 * height));
+  await run(3);
+  assert.equal(view.params.yaw, yaw - 14);
+  assert.equal(view.params.longitude, longitude);
+});
+
 test("merger: another pair starts anew, another distance or side does not", () => {
   const run = new Run(find("merger"), {}, { seed: 1 });
   run.seek(300);

@@ -1,9 +1,9 @@
 # The labs on the site
 
-[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has five labs that run in the reader's own browser. This page says what each computes, how that was
+[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has six labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
-The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (310 KB, 138 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
+The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (430 KB, 200 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
 relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
@@ -203,6 +203,62 @@ As with the lens this is Mesa's software renderer, and that a real card does as 
 from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, GMω/c³ = 2/6^(3/2), to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
 is drawn from the peak on. The sky and its colours are invented, and shown without a shift in frequency.
 
+## Draw a gravitational wave
+
+The player draws a line. A hypothetical source follows it, its waves cross the Earth, and the lab shows what LIGO, Virgo, KAGRA and LISA would record, and how well the ground's detectors together can tell where it came from. A real
+merger, GW170814, can take the drawing's place. The physics is `grkit-waves`, put together for the lab in `crates/grkit-web/src/waves.rs`. `labs/parts/earth-view.js` draws the Earth and the sky. `labs/tools/earth_film.mjs` makes a [film of GW170814](https://github.com/TonyXTYan/GRKit/blob/assets-only/films/earth-wave.mp4) with the same
+pictures.
+
+**The source is hypothetical, and the lab says so.** No known mechanism could move two masses like that. One mass alone cannot be moved about at all: what pushes it recoils, and the wave goes by the whole of what moves. So there are two equal masses, the second a mirror image
+of the first, and the middle stays where it is. Whatever holds them would have to carry the force m v²/R over a length R. No matter can bear a stress above its own energy density, so it weighs at least about (v/c)² of the masses, 1% at a tenth of the speed of light. That is an estimate,
+and the lab leaves the weight out.
+
+**From the line to the wave.** With q(t) the smoothed line and m each mass, the quadrupole formula gives for someone straight above it
+
+    h₊ = (2Gm/c⁴D) d²(x² − y²)/dt²,   h× = (2Gm/c⁴D) d²(2xy)/dt².
+
+For a circle at speed v that is 8Gm v²/(c⁴D), twice a round. It is the leading order, good to about v/c. A line of straight pieces has corners, so it is averaged with a bell curve, for which place, speed, acceleration and jerk are all closed forms.
+The top speed is held fixed while the length of the drawing in time changes: then its size grows with the time, h stays the same, and one line can be heard by LIGO or by LISA.
+
+**What the Earth does.** In the coordinates of the usual textbook wave free masses stay where they are. What can be measured is the distance between them. From the middle of the Earth to a place x = r u it changes by
+
+    δr = ½ uᵢuⱼ ∫₀ʳ hᵢⱼ(t, s u) ds.
+
+If the wave is much longer than the Earth, that is ½ r uᵢuⱼhᵢⱼ: the whole planet turns into an ellipsoid at once, as it is usually shown. A wave of 200 Hz is 1500 km long, and the Earth is 12 742 km wide. Then stretch and squeeze follow
+each other along the way and cancel, and only a belt across the wave still moves by the full amount. For GW170814 two waves lie over the Earth 50 ms before the peak, and three to six stronger than a tenth of the peak when it passes.
+
+Rock is nearly made of free masses for that. A plane wave without divergence pushes on an elastic body only where its stiffness changes (Dyson 1969), so the ground lags behind free masses by a skin of about h v/ω, with v the speed of shear waves. At 100 Hz that is
+two millionths of h r/2. For waves of minutes or hours it is not so, the Earth resists as a whole, and the picture is one of free masses only. The lab says so.
+
+**What a detector reads.** The two arms' light is followed out and back through the wave, for arms of any length. LISA stands 20° behind the Earth, 2.5 million km to a side, its plane tilted by 60°. Noise is drawn at random from the published curves of the finished designs. A recording is shown
+divided by its noise at each frequency, in the band where the signal is.
+
+**Where it came from.** Two detectors that hear the wave a time τ apart leave a circle of directions, at the angle arccos(cτ/d) from the line between them. Three leave two directions, mirror images in the plane of the three. The bands are two standard deviations wide, with σ = 1/(2πρσ_f)
+for each detector (Fairhurst 2009). The bright patch is a sum over arrival time, direction, distance, tilt, phase and polarisation, as in BAYESTAR (Singer and Price 2016), with every direction and every place in space alike beforehand, out to where nothing could be heard. A match fainter than five times the noise, all detectors together, has no part in it, and where the best is below six the lab says that it cannot tell. It takes the shape of the signal as known exactly. LISA is left out, because it tells directions by its motion round the Sun.
+
+| Claim | Check |
+|---|---|
+| where the detectors stand and how their arms lie | LALSuite, the detectors' own software: 5 cm and 1e-6 (`crates/grkit-waves/tests/instruments.rs`, `oracle/waves_reference.csv`) |
+| antenna patterns, delays, sidereal time | LALSuite, 48 directions and times: 2e-6, 1e-9 s and 1e-4 rad |
+| long arms | the transfer function in closed form (Cornish and Larson 2001) |
+| noise curves | LALSimulation; LISA's against its published formula |
+| distances, light along an arm | SymPy from the metric (`WAV-1`, `WAV-3` in `oracle/cas/`), and lengths added up in the metric itself (`tests/masses.rs`) |
+| rock lags by v/ω | SymPy (`WAV-2`), and shear waves under a free surface by finite differences, 4% (`tests/masses.rs`) |
+| the drawn source and its energy | SymPy (`WAV-4`), and sums for a circle written apart (`labs/tests/numbers.test.mjs`): strain 0.2%, energy 5% |
+| loudness | LIGO's noise formula and the surveys, by hand: 4% (there) |
+| two directions from three detectors | SymPy (`WAV-5`) |
+| the patches hold what they say | 800 made-up sources in noise: of the areas for 90%, 87% held the source, and of those for 50%, 48% (`tests/locate.rs`) |
+| GW170814 | the delays 8 and 14 ms from the published place, within 0.5 ms. The noise is scaled so that the signal-to-noise ratios are the published ones |
+| the picture | its edge against the numbers behind it, 2% of the radius (`crates/grkit-web/tests/waves.rs`) |
+
+**GW170814 is found better here than it was.** The patch for 90% is about 25 square degrees with three detectors, and some 330 with the two of LIGO. The search on the day's data gave 1160 with two and 100 with three in its first minutes, and 60 with three in the end. This lab knows the masses, spins and calibration beforehand, and the real search did not. It also has the finished
+detectors' noise curves, raised as a whole, and not those of that day.
+
+**What is drawn larger than it is.** The ground of GW170814 moved by 4 × 10⁻¹⁵ m at most, and is drawn some 10²⁰ times larger. The arms' stretch is drawn larger still, and the arms themselves are drawn hundreds of kilometres long. The panel gives the factor. The colours in space
+show h₊ and are no light.
+
+**Limits.** Waves to first order only. The Earth is a sphere for the ground and the ellipsoid WGS 84 for the detectors. The orbit's tilt of GW170814 is assumed, 150°. Nothing was tried with a real seismograph in mind: this is no forecast of what one would show. Coastlines: Natural Earth, public domain, thinned by `tools/coastlines.py`.
+
 ## Black hole energy generator
 
 A game. A power station stands on a ring round a spinning hole. The player throws capsules in and splits them on the way down. `crates/grkit-web/src/generator.rs` has the physics, `labs/parts/station.js` the
@@ -256,7 +312,7 @@ Each lab has a page without the site's header, made for a frame:
   style="width: 100%; aspect-ratio: 16 / 10; border: 0" loading="lazy" allow="fullscreen"></iframe>
 ```
 
-`orbits` can be `lens`, `trip`, `merger` or `generator`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
+`orbits` can be `lens`, `trip`, `merger`, `message` or `generator`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
 
 | lab | settings |
 |---|---|
@@ -264,6 +320,7 @@ Each lab has a page without the site's header, made for a frame:
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
 | `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
 | `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `detail` as for the trip. Its `time` is in milliseconds on the Earth from the beginning |
+| `message` | `source` spiral, round, shake, sos or GW170814, `lasts` 0.05 to 100000 (seconds), `fastest` 0.01 to 0.3 (of light), `suns` 0.1 to 1000000, `distance` 1000 to 1e10 (light-years), `detectors` any of H, L, V, K and I (LISA) joined by `+`, `noise` on or off, `sample` 1 to 99 (which noise), `ground` ripples, usual or still, `longitude` and `latitude` (of the source), `smooth` 0.003 to 0.05, `yaw` and `pitch` (of the view). Its `time` goes from 0 to 1 |
 | `generator` | `help` full, light or none, `pace` calm, usual or quick |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
 
@@ -279,7 +336,7 @@ labs/tools/build_site.sh /tmp/grkit-site && python3 -m http.server -d /tmp/grkit
 Then open `http://localhost:8000`. The checks:
 
 ```sh
-cargo test --release -p grkit-web -p grkit-exotic -p grkit-methods
+cargo test --release -p grkit-web -p grkit-exotic -p grkit-methods -p grkit-waves
 labs/tools/build_wasm.sh && node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
 node labs/tools/from_qmkit.mjs --sums        # QMKit's files are as they were taken
 node labs/tools/check_shader.mjs             # the lens's table above; needs moderngl and numpy

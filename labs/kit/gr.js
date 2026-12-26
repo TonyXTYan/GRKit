@@ -201,3 +201,73 @@ export function after({ mass, spin }, share, { energy, momentum }) {
 }
 /** How fast space is dragged round at each of `n` radii, in radians for each GM/c³. */
 export const dragged = (a, from, to, n) => out(x.gr_dragged(a, from, to, n));
+
+// --- a wave past the Earth: crates/grkit-web/src/waves.rs. Metres and seconds, directions Earth-fixed; the time 0 is the middle of the signal at the middle of the Earth ------------
+export const EARS = ["Hanford", "Livingston", "Virgo", "KAGRA", "LISA"];
+function take(list) {
+  const at = x.gr_in(list.length); // first, because the memory may have to grow for it, and then its old buffer is gone
+  new Float64Array(x.memory.buffer, at, list.length).set(list);
+}
+let passing = "";
+let passes = null;
+function wave(key, ask, more = () => ({})) {
+  if (key === passing) return passes;
+  const n = out(ask());
+  passing = key;
+  if (!n.length) return (passes = null);
+  const three = (k) => [n[k], n[k + 1], n[k + 2]];
+  const detectors = EARS.map((name, i) => {
+    const k = 12 + 11 * i;
+    return { name, at: three(k), arms: [three(k + 3), three(k + 6)], length: n[k + 9], early: n[k + 10] };
+  });
+  return (passes = { key, from: n[0], to: n[1], peak: n[2], n: three(3), x: three(6), y: three(9), detectors, ...more(n.subarray(12 + 11 * EARS.length)) });
+}
+/** The wave of two black holes that merge, over `longitude` and `latitude`. Angles in radians, masses in Suns, `mpc` millions of parsecs. The calls below are about the wave asked for last: the same wave costs nothing again. */
+export const mergerWave = ({ heavy, light, spin = 0, mpc, tilt, turn = 0, longitude, latitude, psi = 0, before }) =>
+  wave(`m ${[heavy, light, spin, mpc, tilt, turn, longitude, latitude, psi, before]}`, () => x.gr_wave_merger(heavy, light, spin, mpc, tilt, turn, longitude, latitude, psi, before));
+/** The wave of two masses on a drawn path, `points` a flat list of time, right, up, and on its mirror image. Gives also `size`, metres to a unit of the drawing, `energy`, and the smoothed `path`: x, y and speed, `rows` times. */
+export const drawnWave = ({ points, name, smooth, lasts, fastest, suns, parsecs, longitude, latitude, psi = 0 }, rows = 361) =>
+  wave(`d ${[name, smooth, lasts, fastest, suns, parsecs, longitude, latitude, psi]}`, () => {
+    take(points);
+    return x.gr_wave_drawn(smooth, lasts, fastest, suns, parsecs, longitude, latitude, psi, rows);
+  }, (n) => ({ size: n[0], energy: n[1], path: n.slice(2) }));
+/** h₊ and h× at the middle of the Earth, in turn, at `n` times. */
+export const strainOf = (from, to, n) => out(x.gr_wave_strain(from, to, n));
+/** What becomes of short ways between free masses, `pairs` a flat list of places in Earth's radii and ways. */
+export function moved(t, larger, pairs) {
+  take(pairs);
+  return out(x.gr_wave_moves(t, larger));
+}
+export const GROUND = ["still", "ripples", "usual"];
+/** By what factor places in the directions `list` are drawn farther from the middle of the Earth. */
+export function stretched(t, ground, larger, list) {
+  take(list);
+  return out(x.gr_wave_stretch(t, GROUND.indexOf(ground), larger));
+}
+/** The Earth in the wave, as pixels: an eye over the longitude `yaw` and the latitude `pitch`, `size` pixels to the radius, the middle at `at`. */
+export function globe({ t, yaw, pitch, size, at, ground, larger, tint = 1, space = 1, light = false, rim = 0, w, h }) {
+  x.gr_wave_globe(t, yaw, pitch, size, ...at, GROUND.indexOf(ground), larger, tint, space, Number(light), rim, w, h);
+  return new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * w * h);
+}
+/** What a detector records: when it begins, the `step`, how far the signal stands out (`ratio`), how well and when it is told (`sigma`, `when`), the band, and lists of the strain, the signal and all, these two in units of the noise. */
+export function hear(k, { worse = 1, seed = 0 } = {}) {
+  const all = out(x.gr_wave_hear(k, worse, seed));
+  const [from, step, ratio, sigma, when, low, high, n] = all;
+  const column = (j) => Float64Array.from({ length: n }, (_, i) => all[8 + 3 * i + j]);
+  return { from, step, ratio, sigma, when, low, high, n, strain: column(0), signal: column(1), all: column(2) };
+}
+/** Where the recordings of the detectors `which` (numbers) put the source: call `hear` for each first. */
+export function whence(which, finest = 64) {
+  const n = out(x.gr_wave_where(which.reduce((m, k) => m | (1 << k), 0), finest));
+  const three = (k) => [n[k], n[k + 1], n[k + 2]];
+  const rings = Array.from({ length: n[0] }, (_, i) => ({ axis: three(1 + 5 * i), cos: n[4 + 5 * i], sigma: n[5 + 5 * i] }));
+  let k = 1 + 5 * n[0];
+  const crossings = n[k] ? [three(k + 1), three(k + 4)] : null;
+  k += 7;
+  const pieces = Array.from({ length: n[k + 2] }, (_, i) => ({ n: three(k + 3 + 5 * i), width: n[k + 6 + 5 * i], before: n[k + 7 + 5 * i] }));
+  return { rings, crossings, half: n[k], most: n[k + 1], pieces };
+}
+/** How strong the wave is at each frequency, against `noiseOf(…) × √f`: pairs of both. */
+export const spectrumOf = (n = 240) => out(x.gr_wave_spectrum(n));
+/** A detector's noise, √S in 1/√Hz, at `n` frequencies evenly in the logarithm. */
+export const noiseOf = (k, from, to, n) => out(x.gr_wave_noise(k, from, to, n));
