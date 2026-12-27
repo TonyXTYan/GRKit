@@ -76,12 +76,12 @@ for $0<m<1$ and every `u`, the sine of the angle at which $F(\phi\mid m)=u$ is $
 **Kerr's light** (`Kerr.lean`, `KerrRays.lean`, `Radius.lean`, `Roots.lean`). The Hamiltonian separates and Carter's constant is conserved. The launch from a
 ZAMO, the quartic and Ferrari's roots; Mino time to infinity is $2R_F(U^2,V^2,W^2)$ for four real roots, two, or none
 (`mino_four`, `mino_two`, `mino_none`); the polar motion is `cn` or `dn` (`polar_cn`, `polar_dn`); the radius at a disc crossing is a
-rational function of `sn²` or `cn` that obeys $\left(\frac{dr}{d\tau}\right)^2=R(r)$ (`four`, `two`, `none`). `t` and `φ` along bound orbits
+rational function of $\operatorname{sn}^2$ or `cn` that obeys $\left(\frac{dr}{d\tau}\right)^2=R(r)$ (`four`, `two`, `none`). `t` and `φ` along bound orbits
 (`partial_fractions`, `brackets`). `KerrStep.lean`: the equations of motion and the Runge–Kutta table of the precision tests.
 
 **Metrics** (`Tensor.lean`, `Statics.lean`, `Gaps.lean`, `Tables.lean`). For any metric: the 4 × 4 inverse, Christoffel symbols, $g^{\mu\nu}p_\mu p_\nu$ conserved by
 `geodesic_rhs`, dual numbers. Reissner–Nordström, Kottler, isotropic coordinates, the Ellis wormhole. `bl_to_ks_metric`: the change of
-chart carries the Kerr–Newman metric to its Kerr–Schild form. Splines (`C²`), Page and Thorne's disc flux from the orbits' `E` and `L`,
+chart carries the Kerr–Newman metric to its Kerr–Schild form. Splines ($C^2$), Page and Thorne's disc flux from the orbits' `E` and `L`,
 256-bit positions, escalation.
 
 **SRKit's gravity patch for light, measured against the exact rays** (`Statics.lean`, `Lensing.lean`; `grkit-match`). Its closed forms, that the swept
@@ -107,7 +107,7 @@ flows' energy density is nowhere positive (`energy_density`, `never_positive`); 
 ## Assumed, or not covered
 
 - **Hypotheses.** That processor and compiler follow IEEE 754 round-to-nearest (`Arith`). For `exp`, `sin` and `cos` of a ball: that the
-  multiple of `ln 2` or `π/2` picked in `f64` leaves at most 1. For the square root of a ball: that the integer root's starting guess
+  multiple of `ln 2` or $\pi/2$ picked in `f64` leaves at most 1. For the square root of a ball: that the integer root's starting guess
   is not too small. For the direct branch of `image`: that its bracket starts below the grazing ray's impact parameter, as the code
   has it.
 - **Tested only.** That Chandrupatla's search ends within its 200 steps (at most 152 on 580 000 functions, random and made to be hard);
@@ -122,14 +122,14 @@ flows' energy density is nowhere positive (`energy_density`, `never_positive`); 
 
 Two faults in the code, both mended since:
 
-- `KerrNewman::isco_kerr` ignored the sign of the spin. For `a < 0`, a hole that spins in `−φ`, `photon_orbit_kerr(true)`,
+- `KerrNewman::isco_kerr` ignored the sign of the spin. For $a<0$, a hole that spins in `−φ`, `photon_orbit_kerr(true)`,
   `circular_energy_kerr(r, true)` and `circular::isco(…, true, …)` all mean orbits in `+φ`, but `isco_kerr(true)` meant orbits with
-  the spin: at `a = −0.5` it gave 4.233 for 7.555. Now `isco_signed` holds for either sign.
-- `Schwarzschild::sweep_between` lost its digits for `b ≤ b_c` when the leg was short in `1/r`: near the hole by a few parts in `10⁴`
+  the spin: at $a=-0.5$ it gave 4.233 for 7.555. Now `isco_signed` holds for either sign.
+- `Schwarzschild::sweep_between` lost its digits for $b\le b_c$ when the leg was short in $1/r$: near the hole by a few parts in $10^4$
   at $r_2=r_1(1+10^{-12})$, far out by more than the azimuth itself. The end points were subtracted after they had been rounded; now
   their distance comes from the radii.
 
-One limit left as it is: `time_between`, and `grkit-match`'s `sweep_between` for `b ≤ 2m`, still lose digits on such legs.
+One limit left as it is: `time_between`, and `grkit-match`'s `sweep_between` for $b\le2m$, still lose digits on such legs.
 
 ## Checking
 

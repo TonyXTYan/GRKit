@@ -40,8 +40,8 @@ What is registered now:
 
 ## 2. Born bend, `4M/|b|`
 
-**Derivation of the predicted error.** The exact equatorial Kerr bend has the weak-field series, in `x = M/|b|`,
-$\hat a=a/M$, `s = +1` prograde,
+**Derivation of the predicted error.** The exact equatorial Kerr bend has the weak-field series, in $x=M/|b|$,
+$\hat a=a/M$, $s=+1$ prograde,
 
 $$
 \alpha=4x+(15\pi/4-4s\hat a)x^2+(128/3-10\pi s\hat a+4\hat a^2)x^3+O(x^4),
@@ -125,7 +125,7 @@ $$
 **Why it is not a solution.** For one Kerr–Schild term the Ricci tensor is linear in f, which is why one hole is
 exact. With two, each lᵢ is null for η but not for the other hole's metric, and the products of the two fields in
 the inverse metric and in the curvature are dropped. Near hole i the dropped terms are of order
-`(m_j/d) × (hole i's own curvature)`, so the dimensionless residual should fall as M/d.
+$(m_j/d)$ times hole $i$'s own curvature, so the dimensionless residual should fall as M/d.
 
 **Orbits are prescribed**, not evolved: inertial, or Kepler's circle for the pair (Ω = √(M/d³), centre of mass at the
 origin, no post-Newtonian terms, no inspiral). For an accelerated worldline the boost uses the instantaneous
@@ -148,7 +148,7 @@ relative to the local curvature. Equal masses (0.5 M each, a = 0.25 each):
 | 320 | 0.0051 | 0.0011 | 0.0010 |
 
 ε falls as M/d (halving with each doubling from d ≈ 80 M): about 1.6 M/d at the midpoint and 0.34 M/d near a hole.
-The domain predicts `2 M/d` (`RESIDUAL_C = 2`, a bound fitted to these points, not derived). At 10 M the field
+The domain predicts $2M/d$ (`RESIDUAL_C = 2`, a bound fitted to these points, not derived). At 10 M the field
 equations are wrong by about 13% of the local curvature, which is why 10 M is the edge of the domain and the
 picture inside it is illustrative.
 
