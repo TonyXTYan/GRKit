@@ -41,16 +41,16 @@ What is registered now:
 ## 2. Born bend, `4M/|b|`
 
 **Derivation of the predicted error.** The exact equatorial Kerr bend has the weak-field series, in `x = M/|b|`,
-`â = a/M`, `s = +1` prograde,
+$\hat a=a/M$, `s = +1` prograde,
 
-```text
-α = 4x + (15π/4 − 4sâ) x² + (128/3 − 10πsâ + 4â²) x³ + O(x⁴),
-```
+$$
+\alpha=4x+(15\pi/4-4s\hat a)x^2+(128/3-10\pi s\hat a+4\hat a^2)x^3+O(x^4),
+$$
 
 checked against integrated Kerr rays at b = 1000 M to 1e-9 (`grkit-metric`, `kerr_weak_field_series`). Born keeps
-the first term, so its relative error is `4x/α − 1 ≈ −(15π/16 − sâ) x`: about −2.95 M/b for Schwarzschild. The
-predicted error uses the full third-order α. The domain is `|predicted|·(1 + x) ≤ tol`; the factor covers the
-fourth-order term (measured `|measured − predicted| ≈ 0.1 x |predicted|` at the edge).
+the first term, so its relative error is $4x/\alpha-1\approx-(15\pi/16-s\hat a)x$: about −2.95 M/b for Schwarzschild. The
+predicted error uses the full third-order α. The domain is $|\mathrm{predicted}|\cdot(1+x)\le\mathrm{tol}$; the factor covers the
+fourth-order term (measured $|\mathrm{measured}-\mathrm{predicted}|\approx0.1x|\mathrm{predicted}|$ at the edge).
 
 "b > M" is not a usable domain: at b = 20 M Born is already about 15% low, and below b_c = 3√3 M the exact ray is captured.
 
@@ -69,21 +69,21 @@ prediction; 0.9 b_min is outside.
 
 ## 3. SRKit's gravity patch (not general relativity)
 
-The patch's bend from `grkit-match` has the series `4x + 2πx² + (32/3)x³`, so against exact Schwarzschild its
-relative error is `≈ −(7π/16) x ≈ −1.37 M/b` (it misses `(7π/4) x²` of the bend). Domain at tol 1%: b ≥ 141 M.
+The patch's bend from `grkit-match` has the series $4x+2\pi x^2+(32/3)x^3$, so against exact Schwarzschild its
+relative error is $\approx-(7\pi/16)x\approx-1.37 M/b$ (it misses $(7\pi/4)x^2$ of the bend). Domain at tol 1%: b ≥ 141 M.
 Measured: −9.94e-3 at b = 141 M (predicted −9.93e-3); tested as Born. It has no spin, so it stands in for
 Schwarzschild only.
 
 ## 4. Thin-lens Einstein ring, `√(4M/ρ_o)`
 
 **Derivation.** For a source at infinity behind the hole, the ring is where the bend equals the viewing angle,
-`θ = α(b)`, with `b ≈ ρ_o θ` for a distant observer. With `α = (4M/b)(1 + (15π/16) M/b)`:
+$\theta=\alpha(b)$, with $b\approx\rho_o\theta$ for a distant observer. With $\alpha=(4M/b)(1+(15\pi/16)M/b)$:
 
-```text
-θ² = (4M/ρ_o)(1 + (15π/16) M/(ρ_o θ))  ⇒  θ = θ₀ (1 + (15π/64) √(M/ρ_o)),   θ₀ = √(4M/ρ_o),
-```
+$$
+\theta^2=\frac{4M}{\rho_o}\left(1+\frac{15\pi}{16}\frac{M}{\rho_o\theta}\right)\quad\Rightarrow\quad\theta=\theta_0\left(1+\frac{15\pi}{64}\sqrt{\frac M{\rho_o}}\right),\qquad\theta_0=\sqrt{\frac{4M}{\rho_o}},
+$$
 
-using `M/(ρ_o θ₀) = ½√(M/ρ_o)`. So the thin-lens ring is low by `(15π/64)√(M/ρ_o) ≈ 0.736 √(M/ρ_o)`, a half-order
+using $\frac{M}{\rho_o\theta_0}=\frac12\sqrt{M/\rho_o}$. So the thin-lens ring is low by $(15\pi/64)\sqrt{M/\rho_o}\approx0.736\sqrt{M/\rho_o}$, a half-order
 error, so its domain is far out: ρ_o ≥ ((15π/64)/tol)² M ≈ 5422 M at 1%.
 
 **Measured** against the exact ring (`grkit-match::einstein_ring`):
@@ -94,7 +94,7 @@ error, so its domain is far out: ρ_o ≥ ((15π/64)/tol)² M ≈ 5422 M at 1%.
 | 1e4 | −7.245e-3 | −7.363e-3 | 1.18 |
 | 1e7 | −2.327e-4 | −2.328e-4 | 1.19 |
 
-The next term is `+1.19 M/ρ_o` (fitted, not derived; it collects the observer's finite distance, the bend beyond
+The next term is $+1.19M/\rho_o$ (fitted, not derived; it collects the observer's finite distance, the bend beyond
 the observer and the isotropic-versus-areal radius). It has the opposite sign, so the leading prediction bounds the
 error and the domain needs no margin. Tested at 1, 2, 10, 100 × ρ_min.
 
@@ -104,23 +104,23 @@ error and the domain needs no margin. Tested at 1, 2, 10, 100 × ρ_min.
 
 One Kerr hole at rest, Cartesian Kerr–Schild coordinates:
 
-```text
-g = η + f l⊗l,   f = 2M r³/(r⁴ + a² z²),   l_μ = (1, (rx + ay)/(r² + a²), (ry − ax)/(r² + a²), z/r),
-```
+$$
+\begin{gathered}g=\eta+f l\otimes l,\qquad f=\frac{2Mr^3}{r^4+a^2z^2},\\l_\mu=\left(1,\frac{rx+ay}{r^2+a^2},\frac{ry-ax}{r^2+a^2},\frac zr\right),\end{gathered}
+$$
 
 with `l` null for both η and g. For a hole moving with constant velocity v, write the event's separation from the hole
-at equal coordinate time, `Δ = x − z(t)`; its rest-frame position is `X' = Δ + γ²/(γ+1)(v·Δ) v` (rest-frame time does
+at equal coordinate time, $\Delta=x-z(t)$; its rest-frame position is $X'=\Delta+\frac{\gamma^2}{\gamma+1}(v\cdot\Delta)v$ (rest-frame time does
 not enter, the metric being stationary), and the covector boosts as
 
-```text
-l_0 = γ (l'_0 − v·l'),   l_j = l'_j + γ²/(γ+1)(v·l') v_j − γ v_j l'_0,
-```
+$$
+l_0=\gamma(l'_0-v\cdot l'),\qquad l_j=l'_j+\frac{\gamma^2}{\gamma+1}(v\cdot l')v_j-\gamma v_j l'_0,
+$$
 
 with f evaluated at X'. This is exact Kerr for constant v. Two or more holes:
 
-```text
-g = η + Σᵢ fᵢ lᵢ⊗lᵢ.
-```
+$$
+g=\eta+\sum_i f_i l_i\otimes l_i.
+$$
 
 **Why it is not a solution.** For one Kerr–Schild term the Ricci tensor is linear in f, which is why one hole is
 exact. With two, each lᵢ is null for η but not for the other hole's metric, and the products of the two fields in
@@ -135,7 +135,7 @@ Matzner, Huq & Shoemaker, Phys. Rev. D 59, 024015 (1999).
 
 ### Measures of error, and what they show
 
-**Vacuum residual.** `ε = √|R_μν R^μν| / √|R_αβγδ R^αβγδ|`, zero for any vacuum solution and coordinate-invariant,
+**Vacuum residual.** $\varepsilon=\frac{\sqrt{|R_{\mu\nu}R^{\mu\nu}|}}{\sqrt{|R_{\alpha\beta\gamma\delta}R^{\alpha\beta\gamma\delta}|}}$, zero for any vacuum solution and coordinate-invariant,
 relative to the local curvature. Equal masses (0.5 M each, a = 0.25 each):
 
 | d/M | static pair, midpoint | static pair, 5 M from hole 1 | Kepler pair, 5 M from hole 1 |
@@ -182,7 +182,7 @@ are not separated (inferred).
 
 **Two pitfalls found while measuring**, recorded so they are not rediscovered:
 
-- *Launch.* A ray launched with covariant momentum `p_y = p_z = 0` in the binary is tilted by about 2m₂/d in
+- *Launch.* A ray launched with covariant momentum $p_y=p_z=0$ in the binary is tilted by about 2m₂/d in
   coordinate velocity; over the path length X that moves it off hole 1 by 2m₂X/d and adds a bend growing linearly
   with X. `rays::scatter` therefore launches by coordinate velocity along +x.
 - *A ray from infinity is displaced by O(m₂) at hole 1, whatever d.* A ray passing a mass m₂ at distance d is pulled
@@ -219,7 +219,7 @@ its DOI and the CC-BY 4.0 licence). Two runs, from the catalogue's Zenodo record
 
 Shipped (730 KB in all, `crates/grkit-methods/data/sxs/`): the strain modes r h_ℓm/M (extrapolation order N = 2) as
 amplitude and phase from the end of junk radiation to 120 M after the peak, at about 0.2 rad of (2,2) phase per
-sample; m > 0 only, since for non-precessing runs `h_{ℓ,−m} = (−1)^ℓ h̄_ℓm`; for the equal-mass run the odd-m modes
+sample; m > 0 only, since for non-precessing runs $h_{\ell,-m}=(-1)^\ell\bar h_{\ell m}$; for the equal-mass run the odd-m modes
 vanish by symmetry and are left out. Also the horizon centres, masses and spins (simulation coordinates and time,
 gauge-dependent, not aligned with the waveform's retarded time), and the remnant. The raw HDF5 stays out of the
 repository; `tools/sxs/sxs_import.py` rebuilds everything.
@@ -360,7 +360,9 @@ the peak both terms turn into the last hole's. Two terms at one place with one s
 
 **Light in half the variables.** Along a null ray p_t follows from the rest, so only x(t) and pᵢ(t) are left, with t the coordinate time:
 
-    dxⁱ/dt = uⁱ/uᵗ,   dpᵢ/dt = ∂ᵢS/uᵗ,   S = ½ Σ f_k (l_k·u)² at fixed u = g⁻¹p.
+$$
+\frac{dx^i}{dt}=\frac{u^i}{u^t},\qquad \frac{dp_i}{dt}=\frac{\partial_i S}{u^t},\qquad S=\frac12\sum_k f_k(l_k\cdot u)^2\quad\text{at fixed }u=g^{-1}p.
+$$
 
 Neither ∂_t g nor the holes' accelerations come in. For two terms g⁻¹ is closed (Woodbury), so `flow` needs no derivative of the ten components.
 

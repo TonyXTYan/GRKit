@@ -38,12 +38,14 @@ the site, and are held against closed forms and quadratures. The other five are 
 
 ## What is proved
 
-**One light ray per swept angle** (`RaySweep.lean`; `grkit-arrival::image`, `grkit-schwarzschild::image`). With `y = r_p/r`, `ε = 2m/r_p`,
+**One light ray per swept angle** (`RaySweep.lean`; `grkit-arrival::image`, `grkit-schwarzschild::image`). With $y=r_p/r$, $\varepsilon=2m/r_p$,
 
-    φ = ∫_{r_p/r}^{1} dy / √(1 − y² − ε(1 − y³)).
+$$
+\phi=\int_{r_p/r}^{1}\frac{dy}{\sqrt{1-y^2-\varepsilon(1-y^3)}}.
+$$
 
 Lowering the periapsis `r_p` widens the range and raises the integrand, so the sweep rises (`sweepTurning_strictAnti`). On the
-branch that does not turn, `dφ/dr` rises with `b` (`sweepDirect_strictMono`). The branches meet at the grazing ray, so a sweep fixes
+branch that does not turn, $d\phi/dr$ rises with `b` (`sweepDirect_strictMono`). The branches meet at the grazing ray, so a sweep fixes
 the ray (`ray_unique`). This is the assumption that `grkit-arrival` states as not proved. That a ray *exists* is what the code's
 own bracket shows.
 
@@ -58,39 +60,39 @@ value) and the tick decision over whole numbers (`arrival_sound`). `three_m`: th
 every sum, difference, product, quotient and square root holds the exact result (`mem_add` … `mem_sqrt`), and `le_i64` answers
 only when the answer is certain. The same for `exp`, `ln`, `sin`, `cos`, `atan`, `π`, hulls and widening, wherever the series'
 stopping tests fall. The stored digits of `ln 2` are right to the last of the 130 used (`ln2_digits`). `Subnormal.lean`: conversions
-below `2⁻¹⁰²²` round once, and the range test of the fixed-point conversion refuses exactly what does not fit.
+below $2^{-1022}$ round once, and the range test of the fixed-point conversion refuses exactly what does not fit.
 
 **Elliptic integrals** (`Carlson.lean`, `CarlsonSeries.lean`, `Elliptic.lean`, `Mean.lean`, `Legs.lean`, `Captured.lean`), defined as the integrals they are, since Mathlib has none.
-Duplication is a change of variable (`rf_duplication`, `rj_duplication`); the closing polynomial is within `ε⁶/4` and `3ε⁶`, below
-`2⁻⁵³` at the kit's stopping rules; Legendre's `F, K, E, Π` by `t = sin²φ/sin²θ − 1`; the light sweep in Schwarzschild follows
+Duplication is a change of variable (`rf_duplication`, `rj_duplication`); the closing polynomial is within $\varepsilon^6/4$ and $3\varepsilon^6$, below
+$2^{-53}$ at the kit's stopping rules; Legendre's `F, K, E, Π` by $t=\sin^2\phi/\sin^2\theta-1$; the light sweep in Schwarzschild follows
 (`sweep_cubic`), and so does the azimuth of one leg between two radii, with nothing subtracted (`Legs.sweep_leg`, DLMF 19.29.4).
 For a captured ray the leg is integrated in a variable that flattens the photon sphere's peak (`Captured.captured_leg`, `asinh_gap`).
-`certified`: `K` and `E` from the arithmetic–geometric mean lie in the balls the code returns, wherever its loop stops, for `0 ≤ m < 1`.
+`certified`: `K` and `E` from the arithmetic–geometric mean lie in the balls the code returns, wherever its loop stops, for $0\le m<1$.
 
 **Jacobi's functions and the theta series** (`Jacobi.lean`, `Theta.lean`). Landen's descent; the differential equations fix `sn`, `cn`, `dn`. `sn_theta`:
-for `0 < m < 1` and every `u`, the sine of the angle at which `F(φ | m) = u` is `(θ₃/θ₂) θ₁(v)/θ₄(v)`, `v = πu/2K`, `q = exp(−πK′/K)`.
+for $0<m<1$ and every `u`, the sine of the angle at which $F(\phi\mid m)=u$ is $\frac{\theta_3}{\theta_2}\frac{\theta_1(v)}{\theta_4(v)}$, $v=\pi u/(2K)$, $q=\exp(-\pi K'/K)$.
 `U_cut`, `T_cut` are the two tails the kit adds to its radius.
 
 **Kerr's light** (`Kerr.lean`, `KerrRays.lean`, `Radius.lean`, `Roots.lean`). The Hamiltonian separates and Carter's constant is conserved. The launch from a
-ZAMO, the quartic and Ferrari's roots; Mino time to infinity is `2R_F(U², V², W²)` for four real roots, two, or none
+ZAMO, the quartic and Ferrari's roots; Mino time to infinity is $2R_F(U^2,V^2,W^2)$ for four real roots, two, or none
 (`mino_four`, `mino_two`, `mino_none`); the polar motion is `cn` or `dn` (`polar_cn`, `polar_dn`); the radius at a disc crossing is a
-rational function of `sn²` or `cn` that obeys `(dr/dτ)² = R(r)` (`four`, `two`, `none`). `t` and `φ` along bound orbits
+rational function of `sn²` or `cn` that obeys $\left(\frac{dr}{d\tau}\right)^2=R(r)$ (`four`, `two`, `none`). `t` and `φ` along bound orbits
 (`partial_fractions`, `brackets`). `KerrStep.lean`: the equations of motion and the Runge–Kutta table of the precision tests.
 
-**Metrics** (`Tensor.lean`, `Statics.lean`, `Gaps.lean`, `Tables.lean`). For any metric: the 4 × 4 inverse, Christoffel symbols, `g^{μν}p_μp_ν` conserved by
+**Metrics** (`Tensor.lean`, `Statics.lean`, `Gaps.lean`, `Tables.lean`). For any metric: the 4 × 4 inverse, Christoffel symbols, $g^{\mu\nu}p_\mu p_\nu$ conserved by
 `geodesic_rhs`, dual numbers. Reissner–Nordström, Kottler, isotropic coordinates, the Ellis wormhole. `bl_to_ks_metric`: the change of
 chart carries the Kerr–Newman metric to its Kerr–Schild form. Splines (`C²`), Page and Thorne's disc flux from the orbits' `E` and `L`,
 256-bit positions, escalation.
 
 **SRKit's gravity patch for light, measured against the exact rays** (`Statics.lean`, `Lensing.lean`; `grkit-match`). Its closed forms, that the swept
-angle is monotone in the impact parameter on both branches, and its bend, `4x + 2πx² + (32/3)x³ + O(x⁴)` with `x = m/b`.
+angle is monotone in the impact parameter on both branches, and its bend, $4x+2\pi x^2+(32/3)x^3+O(x^4)$ with $x=m/b$.
 
 **Searches and tables** (`Images.lean`, `Integrators.lean`). Chandrupatla's search always holds a root in its bracket (`keeps`, `run_spec`), and the
 variables that keep light times near the photon sphere free of cancellation. All 17 order conditions for the propagated
 Dormand–Prince solution, the 8 up to order 4 for the embedded one, and that it fails at order 5.
 
 **DOP853** (`HighOrder.lean`; `grkit-metric/ode.rs`). `order8`: on the decimals in the source every one of the 200 order conditions up to order 8 holds to
-`5 × 10⁻¹⁶`; `error5`, `error3`: the two error rows vanish up to order 5 and order 3. In whole numbers, by Lean's kernel, over every rooted tree.
+$5\times10^{-16}$; `error5`, `error3`: the two error rows vanish up to order 5 and order 3. In whole numbers, by Lean's kernel, over every rooted tree.
 
 **White holes and throats** (`Kruskal.lean`, `RadialFall.lean`, `Throats.lean`; `grkit-bridges`). `pullback`: `−F dU dV` is Schwarzschild's metric. `regions`: no causal
 curve joins the two exteriors, and none enters the white hole. The body that leaves one hole and falls into the other falls freely all the
@@ -124,7 +126,7 @@ Two faults in the code, both mended since:
   `circular_energy_kerr(r, true)` and `circular::isco(…, true, …)` all mean orbits in `+φ`, but `isco_kerr(true)` meant orbits with
   the spin: at `a = −0.5` it gave 4.233 for 7.555. Now `isco_signed` holds for either sign.
 - `Schwarzschild::sweep_between` lost its digits for `b ≤ b_c` when the leg was short in `1/r`: near the hole by a few parts in `10⁴`
-  at `r₂ = r₁ (1 + 10⁻¹²)`, far out by more than the azimuth itself. The end points were subtracted after they had been rounded; now
+  at $r_2=r_1(1+10^{-12})$, far out by more than the azimuth itself. The end points were subtracted after they had been rounded; now
   their distance comes from the radii.
 
 One limit left as it is: `time_between`, and `grkit-match`'s `sweep_between` for `b ≤ 2m`, still lose digits on such legs.
