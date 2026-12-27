@@ -178,6 +178,8 @@ export function live(box, apple, { at = 0, playing = true } = {}) {
   new ResizeObserver(ask).observe(canvas);
   new IntersectionObserver(([it]) => { seen = it.isIntersecting; last = 0; ask(); }, { threshold: 0.1 }).observe(canvas);
   document.addEventListener("visibilitychange", () => { last = 0; if (!document.hidden) ask(); });
+  let motion=document.documentElement.dataset.motion;
+  document.addEventListener("physics-kit-reading-change",e=>{const next=e.detail.resolvedMotion;if(next===motion)return;motion=next;if(next==="reduce"){playing=false;if(held)held.playing=false;ask();}});
   ask();
   return canvas;
 }

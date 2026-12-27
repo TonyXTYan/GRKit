@@ -35,7 +35,7 @@ const read = (file) => readFileSync(join(out, file), "utf8");
 test("shared GR pilots retain native original layout and qualify the merger sky", () => {
   for (const {name} of demos) {
     const shared = read(`lab/${name}/index.html`), original = read(`lab/${name}/original.html`);
-    assert.match(shared, /href="original.html">Original layout/);
+    assert.match(shared, /href="original\.html" data-kit-destination="lab">Original layout/);
     assert.match(original, /name="robots" content="noindex"/);
     assert.match(original, /src="..\/main\.js\?v=/);
     assert.doesNotMatch(original, /class="pilot"/);
@@ -341,10 +341,15 @@ test("every page leads to its part of the documentation, and to what it needs", 
   assert.match(read("lab/kit/gr.js"), /const VERSION = "\?v=[0-9a-f]{10}";/);
 });
 
-test("the front page has a card for each lab, and still has all that it had", () => {
-  const html = read("index.html");
-  for (const demo of demos) assert.ok(html.includes(`<a class="card" href="lab/${demo.name}/">`) && html.includes(`lab/${demo.name}.svg`), demo.name);
-  for (const anchor of ["merger", "labs"]) assert.ok(html.includes(`id="${anchor}"`), anchor);
+test("home curates three labs and showcase retains all six and legacy anchors",()=> {
+  const html=read("index.html"),showcase=read("showcase/index.html");
+  for(const demo of demos)assert.ok(showcase.includes(`href="../lab/${demo.name}/">`)&&showcase.includes(`../lab/${demo.name}.svg`),demo.name);
+  for(const name of ["orbits","lens","merger"])assert.ok(html.includes(`href="lab/${name}/">`),name);
+  assert.equal((html.match(/class="card"/g)||[]).length,3);
+  for(const anchor of ["merger","labs","intro","exotic","trip","flyby","films"])assert.ok(html.includes(`id="${anchor}"`),anchor);
+  assert.ok(html.includes('href="showcase/"'));
+  assert.match(showcase,/aria-current="page">Showcase/);
+  assert.match(html,/aria-current="page">Home/);
 });
 
 test("they are labs, in everything that a visitor reads", async () => {
@@ -364,8 +369,10 @@ test("they are labs, in everything that a visitor reads", async () => {
 
 test("shared presentation reaches native routes without changing embedded labs", () => {
   const front = read("index.html");
-  assert.match(front, /id="catalogueLayout"/);
-  assert.match(front, /id="catalogueTheme"/);
+  assert.match(front, /data-kit-view/);
+  const catalogue=read("showcase/index.html");
+  assert.match(catalogue, /id="catalogueLayout"/);
+  assert.match(catalogue, /id="catalogueTheme"/);
   assert.match(front, /Play with it/);
   const pilots = new Set(Object.keys(registry));
   for (const demo of demos) {

@@ -16,6 +16,7 @@ import { fresh } from "./fresh.mjs";
 import { asked, button, dressed, fonts, sheet } from "./look.mjs";
 
 const labs = fileURLToPath(new URL("..", import.meta.url));
+const site = join(labs,"../site");
 const DOCS = "https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/labs.md";
 /** The part of docs/labs.md about each lab: its heading as GitHub makes an address of it. tests/pages.test.mjs checks that it is there. */
 export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", trip: "a-warp-trip", merger: "two-black-holes-merge", message: "draw-a-gravitational-wave", generator: "black-hole-energy-generator" };
@@ -45,7 +46,7 @@ const vendor=join(labs,"shared-ui/vendor");
 const sharedHash=createHash("sha256");
 for (const file of readdirSync(vendor,{recursive:true,withFileTypes:true}).filter(f=>f.isFile()).map(f=>join(f.parentPath,f.name)).sort()) sharedHash.update(file.slice(vendor.length)).update("\0").update(readFileSync(file));
 const sharedAt="shared-ui/"+sharedHash.digest("hex").slice(0,12);
-const sharedCSS = ["themes.css","density.css","typography.css"].map(file=>`<link rel="stylesheet" href="../${sharedAt}/${file}">`).join("\n");
+const sharedCSS = ["themes.css","density.css","typography.css","site-nav.css"].map(file=>`<link rel="stylesheet" href="../${sharedAt}/${file}">`).join("\n");
 // Prepaint uses the same allowed preferences as the shared adapter instead of
 // the old two-state button's independent storage event.
 const sharedDressed = `<meta name="theme-color" content="#000000"><script>{
@@ -57,7 +58,7 @@ const sharedDressed = `<meta name="theme-color" content="#000000"><script>{
  r.dataset.layout=k==="plain"?"plain":"workbench";r.dataset.theme=t==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):t==="light"?"light":"dark";
  r.dataset.contrast=String(t==="contrast");r.dataset.previewFont="default";
 }</script>`;
-const sharedHeader = demo => `<header class="head"><div class="preview-debug-bar" aria-label="Debug controls" hidden></div><div class="lab-toolbar"><nav class="pilot-nav" aria-label="Lab navigation"><a id="pilotHome" href="../../#labs">GRKit</a><label>Lab <select id="pilotLab" aria-label="Lab">${demos.map(d=>`<option value="${d.name}"${d===demo?' selected':''}>${safe(d.tab??d.title)}</option>`).join("")}</select></label></nav></div></header>
+const sharedHeader = (demo,sharedDocs) => `<header class="head"><div class="preview-debug-bar" aria-label="Debug controls" hidden></div><div class="lab-toolbar"><nav class="pilot-nav kit-site-nav" aria-label="Lab navigation"><a href="../../" class="kit-nav-name" data-kit-destination="home">GRKit</a><a href="../../" data-kit-destination="home">Home</a><a id="pilotHome" href="../../showcase/#catalogue" data-kit-destination="showcase">Showcase</a><a href="${sharedDocs?"../../docs/":DOCS}" data-kit-destination="docs">Documentation</a><a href="https://github.com/TonyXTYan/GRKit">GitHub</a><label>Lab <select id="pilotLab" aria-label="Lab">${demos.map(d=>`<option value="${d.name}"${d===demo?' selected':''}>${safe(d.tab??d.title)}</option>`).join("")}</select></label></nav></div></header>
 <div class="pilot-intro"><h1>${safe(demo.title)}</h1><p class="lead">${safe(demo.line)}</p><div class="figure-toolbar"><p class="figure-legend"><strong>Reading the figure:</strong> ${safe(registry[demo.name].legend)}</p><div class="lab-actions"><details class="pilot-options lab-view-options"><summary>View</summary><div class="lab-view-panel">
 <fieldset id="pilotLayout"><legend>Theme</legend><div class="lab-view-choices"><label><input type="radio" name="pilotLayout" value="workbench"> Modern</label><label><input type="radio" name="pilotLayout" value="plain"> Academic</label></div></fieldset>
 <fieldset id="pilotTheme"><legend>Appearance</legend><div class="lab-view-choices"><label><input type="radio" name="pilotTheme" value="system"> System</label><label><input type="radio" name="pilotTheme" value="light"> Light</label><label><input type="radio" name="pilotTheme" value="dark"> Dark</label><label><input type="radio" name="pilotTheme" value="contrast"> High contrast</label></div></fieldset>
@@ -65,12 +66,12 @@ const sharedHeader = demo => `<header class="head"><div class="preview-debug-bar
 export const page = (demo, { original = false, sharedDocs = false } = {}) => {
 const guide = sharedDocs ? "../../docs/labs.html" : DOCS;
 const shared = !original && pilot(demo);
-return `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${shared?sharedDressed:dressed}\n${shared?"":fonts()}${original?'\n<meta name="robots" content="noindex">':""}` }).replace("</head>",shared?sharedCSS+"\n</head>":"</head>")}<body data-demo="${demo.name}"${shared?' class="pilot" data-kit="GRKit" data-native-version="__NATIVE_VERSION__" ' + metadata(demo):""}>
+return `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${shared?sharedDressed:dressed}\n${shared?"":fonts()}${original?'\n<meta name="robots" content="noindex">':""}` }).replace("</head>",shared?sharedCSS+"\n</head>":"</head>")}<body data-demo="${demo.name}"${shared?' class="pilot" data-kit-page="lab" data-kit="GRKit" data-native-version="__NATIVE_VERSION__" ' + metadata(demo):""}>
 
 <a class="skip" href="#demo">Skip to the lab</a>
-${shared?sharedHeader(demo):`<div class="head">
+${shared?sharedHeader(demo,sharedDocs):`<div class="head">
 <nav class="tabs" aria-label="Labs">
-<a class="all" href="../../#labs">GRKit</a>
+<a class="all" href="../../showcase/">GRKit labs</a>
 ${demos.map((d) => `<a href="../${d.name}/"${d === demo ? ' aria-current="page"' : ""}>${safe(d.tab ?? d.title)}</a>`).join("\n")}
 </nav>
 ${button}
@@ -79,8 +80,8 @@ ${button}
 <main id="demo" tabindex="-1">
 ${shared?'<p class="pilot-loading" role="status">Loading the simulator…</p>':""}<section class="demo"></section>
 ${failed(demo.title)}
-<p class="use">How it works, and what it was checked against, in the documentation: <a href="${guide}#${GUIDE[demo.name]}">${safe(demo.title)}</a><br>
-<a href="${guide}#in-your-own-page">Put this lab in your own page</a>${shared?' · <a href="original.html">Original layout</a>':""}</p>
+<p class="use">How it works, and what it was checked against, in the documentation: <a data-kit-destination="docs" href="${guide}#${GUIDE[demo.name]}">${safe(demo.title)}</a><br>
+<a data-kit-destination="docs" href="${guide}#in-your-own-page">Put this lab in your own page</a>${shared?' · <a href="original.html" data-kit-destination="lab">Original layout</a>':""}</p>
 <section class="notes">
 <h2>What is computed, and what is drawn</h2>
 <div class="columns">
@@ -91,6 +92,7 @@ ${demo.notes.map(([title, text]) => `<div><h3>${safe(title)}</h3><p>${safe(text)
 <noscript><p class="top">${safe(demo.title)}: ${safe(demo.line)} It is worked out in your browser, so it needs JavaScript.</p></noscript>
 
 <script type="module" src="${shared?"../"+sharedAt+"/pilot.mjs":"../main.js"}" ${FAILED}></script>
+${shared?`<script type="module" src="../${sharedAt}/site-nav.mjs"></script>`:""}
 </body>
 </html>
 `;
@@ -107,16 +109,16 @@ ${failed(demo.title)}
 `;
 
 /** The labs' part of the front page. A thumbnail is a recording from labs/tools/thumbs.mjs on the branch assets-only, and until there is one a still. */
-const cards = (out) => {
+const cards = (out, list=demos, prefix="") => {
   const card = (d) => {
     const at = `media/labs/${d.name}`;
     const recorded = ["webp", "mp4"].every((end) => existsSync(join(out, `${at}.${end}`)));
     const picture = recorded
-      ? `<img src="${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
-      : `<img src="lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
-    return `<li><a class="card" href="lab/${d.name}/"><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
+      ? `<img src="${prefix}${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${prefix}${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
+      : `<img src="${prefix}lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
+    return `<li><a class="card" data-kit-destination="lab" href="${prefix}lab/${d.name}/"><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
   };
-  return `<ul class="labs">\n${demos.map(card).join("\n")}\n</ul>`;
+  return `<ul class="labs">\n${list.map(card).join("\n")}\n</ul>`;
 };
 
 export function write(out, {sharedDocs=false} = {}) {
@@ -125,6 +127,7 @@ export function write(out, {sharedDocs=false} = {}) {
     writeFileSync(join(out, file), text);
   };
   cpSync(vendor,join(out,"lab",sharedAt),{recursive:true});
+  for(const file of ["front.css","previews.js"])cpSync(join(site,file),join(out,file));
   put("lab/style.css", `${sheet(join(labs, "style.css"))}\n${readFileSync(join(labs, "more.css"), "utf8")}`);
   // The module is not among the files that fresh() marks, so its own mark goes into the script that fetches it, before that is marked.
   const script = readFileSync(join(out, "lab/kit/gr.js"), "utf8");
@@ -134,11 +137,14 @@ export function write(out, {sharedDocs=false} = {}) {
   put("lab/kit/gr.js", marked);
 
   let front = readFileSync(join(out, "index.html"), "utf8");
-  if(sharedDocs) front=front.replace("<!-- shared docs -->",'<p><a href="docs/">Documentation</a> · <a href="#labs">Interactive labs</a></p>')
-    .replace("<!-- shared docs footer -->",' <a href="docs/">Documentation and evidence</a>')
+  if(sharedDocs) front=front.replace("<!-- shared docs -->",'<a href="docs/" data-kit-destination="docs">Documentation</a>')
+    .replace("<!-- shared docs footer -->",' <a href="docs/" data-kit-destination="docs">Documentation and evidence</a>')
+    .replace("<!-- evidence link -->",'<a href="docs/" data-kit-destination="docs">Read methods and evidence →</a>')
     .replace("https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/exotic-views.md","docs/exotic-views.html")
     .replace("https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/lensing-vs-patch.md","docs/lensing-vs-patch.html");
-  if (front.split("<!-- labs -->").length !== 2) throw new Error("the front page has no one place for the labs");
+  if(sharedDocs)front=front.replaceAll('href="docs/exotic-views.html"','href="docs/exotic-views.html" data-kit-destination="docs"').replaceAll('href="docs/lensing-vs-patch.html"','href="docs/lensing-vs-patch.html" data-kit-destination="docs"');
+  if (!sharedDocs) front=front.replace("<!-- shared docs -->",'<a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/docs">Documentation</a>').replace("<!-- evidence link -->",'<a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/docs">Read methods and evidence →</a>');
+  if (front.split("<!-- featured labs -->").length !== 2) throw new Error("the home page has no featured-labs marker");
   for (const demo of demos) {
     const own = (at) => [`${demo.name}.js`].map((file) => at + file);
     put(`lab/${demo.name}/index.html`, ahead(page(demo, {sharedDocs}), join(out, "lab", demo.name), own("../")));
@@ -149,11 +155,20 @@ export function write(out, {sharedDocs=false} = {}) {
       put(`lab/${demo.name}.svg`, still(demo, { theme: DEFAULT, width: 480, height: 300 }));
     }
   }
-  const preferences=`<div class="shared-ui-choices"><label>Theme <select id="catalogueLayout"><option value="native">Modern</option><option value="plain">Academic</option></select></label><label>Appearance <select id="catalogueTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label></div><p class="shared-ui-scope">All six labs use the shared interface. The original page is available from each lab.</p>`;
-  const catalogueCSS=["typography.css","catalogue.css"].map(f=>`<link rel="stylesheet" href="lab/${sharedAt}/${f}">`).join("\n");
-  put("index.html", front.replace("<body>","<body class=\"catalogue-page\">").replace("</head>",catalogueCSS+"\n</head>")
-    .replace("<!-- labs -->",()=>preferences+cards(out))
-    .replace("</body>",`<script type="module" src="lab/${sharedAt}/catalogue.mjs"></script>\n</body>`));
+  const preferences=`<div class="shared-ui-choices"><label>Theme <select id="catalogueLayout"><option value="native">Modern</option><option value="plain">Academic</option></select></label><label>Appearance <select id="catalogueTheme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option><option value="contrast">High contrast</option></select></label></div>`;
+  const docsURL=prefix=>sharedDocs?prefix+"docs/":"https://github.com/TonyXTYan/GRKit/tree/claude/dev/docs";
+  const homeView=`<details class="kit-view" data-kit-view><summary>View</summary><div class="kit-view-body">`+
+    Object.entries({layout:[["native","Modern"],["plain","Academic"]],theme:[["system","System"],["light","Light"],["dark","Dark"],["contrast","High contrast"]],size:[["90","90%"],["100","100%"],["120","120%"],["140","140%"],["160","160%"]],motion:[["system","System"],["reduce","Reduce"],["full","Full"]]}).map(([key,choices])=>`<fieldset><legend>${{layout:"Theme",theme:"Appearance",size:"Text size",motion:"Motion"}[key]}</legend>${choices.map(([value,label])=>`<label><input type="radio" name="${key}" value="${value}"> ${label}</label>`).join("")}</fieldset>`).join("")+
+    `<button data-kit-view-done type="button">Done</button></div></details>`;
+  const nav=(prefix,current)=>`<header class="site-header"><a class="site-skip" href="#content">Skip to content</a><nav class="kit-site-nav" aria-label="Kit navigation"><a href="${prefix||"./"}" data-kit-destination="home" class="kit-nav-name">GRKit</a><a href="${prefix||"./"}" data-kit-destination="home"${current==="home"?' aria-current="page"':""}>Home</a><a href="${prefix}showcase/" data-kit-destination="showcase"${current==="showcase"?' aria-current="page"':""}>Showcase</a><a href="${docsURL(prefix)}" data-kit-destination="docs">Documentation</a><a href="https://github.com/TonyXTYan/GRKit">GitHub</a>${current==="home"?homeView:""}</nav></header>`;
+  const compileFront=(html,prefix,current)=>html.replace("<body>",`<body class="catalogue-page ${current}-page${current==="home"?" kit-home":""}" data-kit-page="${current}">`)
+    .replace("<!-- site nav -->",()=>nav(prefix,current))
+    .replace("</head>",()=>[sharedDressed.replace('?"plain":"workbench"','?"plain":"native"'),...["typography.css","catalogue.css","site-nav.css"].map(f=>`<link rel="stylesheet" href="${prefix}lab/${sharedAt}/${f}">`)].join("\n")+"\n</head>")
+    .replace("</body>",`<script type="module" src="${prefix}lab/${sharedAt}/${current==="showcase"?"catalogue.mjs":"home.mjs"}"></script>\n<script type="module" src="${prefix}lab/${sharedAt}/site-nav.mjs"></script>\n</body>`);
+  const featured=["orbits","lens","merger"].map(name=>demos.find(d=>d.name===name));
+  put("index.html",compileFront(front.replace("<!-- featured labs -->",()=>cards(out,featured)),"","home"));
+  const showcase=readFileSync(join(site,"showcase.html"),"utf8");
+  put("showcase/index.html",compileFront(showcase.replace("<!-- labs -->",()=>preferences+cards(out,demos,"../")).replace("<!-- showcase docs -->",`<a href="${docsURL("../")}" data-kit-destination="docs">Documentation</a>`),"../","showcase"));
   const nativeMark=fresh(join(out, "lab"), demos.map(({ name }) => join(out, "embed", name, "index.html")));
   for (const demo of demos.filter(pilot)) {
     const file=join(out,"lab",demo.name,"index.html");

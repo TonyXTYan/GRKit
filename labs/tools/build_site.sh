@@ -34,7 +34,7 @@ out="$work/site"
 mkdir -p "$out/lab/kit" "$out/lab/parts"
 
 # the front page with its pictures and films
-cp "$root/site/index.html" "$out/"
+cp "$root/site/"{index.html,front.css,previews.js} "$out/"
 mkdir "$out/intro" && cp "$root"/site/intro/{apple,live}.js "$out/intro/"     # the intro that one can play with
 if [[ -z "$assets" ]]; then
   assets="$work/assets"
@@ -59,6 +59,7 @@ fi
 python3 -I "$root/tools/site_assets.py" check "$out"
 if [[ "$shared_docs" == true ]]; then
   python3 -I "$root/tools/build_docs_shared.py" "$out/docs"
+  python3 -I "$root/tools/site-doc-nav.py" "$out" GRKit "$root/labs/shared-ui/vendor/site-nav.mjs"
   python3 -I "$root/tools/build_docs_shared.py" --check-native "$out"
 fi
 cp -R "$out"/. "$to"/

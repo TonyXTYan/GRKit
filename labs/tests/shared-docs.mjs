@@ -15,8 +15,10 @@ assert.equal(manifest.preview_native_links,false);
 assert.equal(manifest.prefix,"/GRKit/");
 const provenance=JSON.parse(read("docs/compiler-provenance.json"));
 assert.deepEqual(provenance,{schema_version:1,compiler_repository:"TonyXTYan/TonyXTYan.github.io",compiler_revision:"35975385c1c12a4c01c2fc4638b1da0c60c6327b",source_revision:head,kit:"GRKit"});
-assert.match(read("index.html"),/href="docs\/">Documentation/);
-assert.match(read("index.html"),/href="docs\/">Documentation and evidence/);
+assert.match(read("index.html"),/href="docs\/"[^>]*>Documentation/);
+assert.match(read("showcase/index.html"),/href="..\/docs\/"[^>]*>Documentation/);
+assert.match(read("docs/index.html"),/data-kit-destination="showcase" href="..\/showcase\/"/);
+assert.match(read("index.html"),/href="docs\/"[^>]*>Documentation and evidence/);
 const guide=read("docs/labs.html");
 for(const [name,anchor] of Object.entries(GUIDE)){
  for(const a of [anchor,"in-your-own-page"]){

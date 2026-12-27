@@ -232,7 +232,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       trouble.push(...wrong);
       await page.close();
     };
-    await visit("", "front", async (page) => {
+    await visit("showcase/", "showcase", async (page) => {
       // The catalogue is progressive enhancement: existing lab cards are moved,
       // not re-created. Exercise the shared live filtering and saved state.
       const search=page.getByRole("searchbox",{name:"Find a simulation"});
