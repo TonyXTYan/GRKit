@@ -341,16 +341,22 @@ test("every page leads to its part of the documentation, and to what it needs", 
   assert.match(read("lab/kit/gr.js"), /const VERSION = "\?v=[0-9a-f]{10}";/);
 });
 
-test("home curates three labs and showcase retains all six and legacy anchors",()=> {
+test("home pairs four native labs with their actual backend APIs; showcase and legacy routes remain",()=> {
   const html=read("index.html"),showcase=read("showcase/index.html"),library=read("library/index.html");
   for(const demo of demos)assert.ok(showcase.includes(`href="../lab/${demo.name}/">`)&&showcase.includes(`../lab/${demo.name}.svg`),demo.name);
-  for(const name of ["orbits","lens","merger"])assert.ok(html.includes(`href="lab/${name}/" title="`),name);
-  assert.equal((html.match(/class="card"/g)||[]).length,3);
-  for(const anchor of ["merger","labs","intro","exotic","trip","flyby","films"])assert.ok(html.includes(`id="${anchor}"`),anchor);
+  for(const name of ["orbits","lens","merger","message"])assert.ok(html.includes(`href="lab/${name}/">`),name);
+  assert.equal((html.match(/class="paired-item"/g)||[]).length,4);
+  assert.equal((html.match(/class="pair-media"/g)||[]).length,4);
+  assert.equal((html.match(/class="pair-lab-link"/g)||[]).length,4);
+  assert.equal((html.match(/ · source/g)||[]).length,4);
+  assert.equal((html.match(/class="pair-links"/g)||[]).length,4);
+  for(const api of ["orbits","lens","merger","waves"])assert.ok(html.includes(`blob/c2b424b3469214c58aa4344c8bd9e4d1e73629db/crates/grkit-web/src/${api}.rs`));
+  for(const anchor of ["merger","labs","intro","exotic","trip","flyby","films","backends","library"])assert.ok(html.includes(`id="${anchor}"`),anchor);
   assert.ok(html.includes('href="showcase/"'));
-  assert.match(html,/Featured backends/);
-  assert.equal((html.match(/class="compact-row"/g)||[]).length,2);
-  assert.equal((html.match(/<li><a href="https:\/\/github.com\/TonyXTYan\/GRKit\/tree\/claude\/dev\/crates\//g)||[]).length,3);
+  assert.match(html,/Featured showcases &amp; backends/);
+  assert.doesNotMatch(html,/Featured backends|class="compact-grid compact-backends"/);
+  assert.match(html,/hypothetical source/);
+  assert.match(html,/model-based merger/);
   assert.doesNotMatch(html,/<canvas id="merger-chart"|camera-path\.mp4|warp-trip\.mp4/);
   for(const anchor of ["merger","flyby","trip","films","exotic","reference-title"])assert.ok(library.includes(`id="${anchor}"`),anchor);
   assert.match(library,/src="..\/media\/camera-path\.mp4"/);

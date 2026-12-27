@@ -126,3 +126,8 @@
 .library-page :is(h2,figure,[id]){scroll-margin-top:15px}
 .library-page #merger{margin-top:20px}
 @media(max-width:620px){.library-page main{padding:12px 12px 24px}}
+
+/* Native recorded previews retain their poster until playback has started. */
+.kit-home-v46 .pair-media .picture{background:#07080c}
+.kit-home-v46 .paired-grid video{opacity:0}
+.kit-home-v46 .paired-grid video.on{opacity:1}

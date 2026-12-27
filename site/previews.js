@@ -2,7 +2,7 @@
 // asked their system for less motion gets the stills. The button is for everyone else, or to change that.
 {
   const button = document.querySelector("#labs .motion");
-  const videos = document.querySelectorAll(".labs video");
+  const videos = document.querySelectorAll(".labs video,.paired-grid video");
   const seen = new Set();
   let moving = document.documentElement.dataset.catalogueMotion !== undefined ? document.documentElement.dataset.catalogueMotion === "true" : !matchMedia("(prefers-reduced-motion: reduce)").matches;
   const follow = (video) => {

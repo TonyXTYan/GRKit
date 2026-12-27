@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="front.css">
 <link rel="stylesheet" href="compact-home.css">
+<link rel="stylesheet" href="paired-home.css">
 </head>
 <body>
 <!-- site nav -->
@@ -24,23 +25,15 @@
     </figure>
   </header>
 
-  <section id="labs" class="compact-row" aria-labelledby="labs-title">
-    <div class="compact-row-heading"><h2 id="labs-title">Featured showcases</h2><div class="home-motion"><button class="motion" type="button" hidden>Pause the pictures</button> <a href="showcase/" data-kit-destination="showcase">All six simulations →</a></div></div>
+  <section id="labs" class="compact-row paired-showcases" aria-labelledby="labs-title">
+    <div class="compact-row-heading"><h2 id="labs-title">Featured showcases &amp; backends</h2><div class="home-motion"><button class="motion" type="button" hidden>Pause the pictures</button> <a href="showcase/" data-kit-destination="showcase">All six simulations →</a></div></div>
     <!-- featured labs -->
   </section>
 
-  <section id="backends" class="compact-row" aria-labelledby="backends-title">
-    <div class="compact-row-heading"><h2 id="backends-title">Featured backends</h2><a href="library/" data-kit-destination="library">All backends &amp; films →</a></div>
-    <ul class="compact-grid compact-backends">
-      <li><a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/crates/grkit-schwarzschild"><b>Light-ray solver</b><span class="compact-detail">Exact Schwarzschild rays, deflection and travel time.</span></a></li>
-      <li><a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/crates/grkit-metric"><b>Spacetime geometry</b><span class="compact-detail">Metrics, curvature and geodesics.</span></a></li>
-      <li><a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/crates/grkit-render"><b>Kerr renderer</b><span class="compact-detail">Moving cameras, light rays and redshift.</span></a></li>
-    </ul>
-  </section>
   <footer class="compact-footer home-footer">
     <!-- Legacy film anchors for non-script readers; all lead to the detail page. -->
-    <div class="legacy-anchors" aria-hidden="true"><span id="reference-title"></span><span id="films"></span><span id="flyby"></span><span id="flyby-description"></span><span id="flyby-title"></span><span id="merger"></span><span id="merger-chart"></span><span id="merger-clock"></span><span id="merger-tag"></span><span id="merger-title"></span><span id="merger-video"></span><span id="exotic"></span><span id="trip"></span><span id="trip-title"></span><span id="trip-what"></span><span id="disc"></span><span id="comparisons"></span><span id="capabilities"></span></div>
-    <a href="library/" data-kit-destination="library">Library, films and evidence →</a> · <a href="https://github.com/TonyXTYan/GRKit">MIT-licensed Rust source</a>
+    <div class="legacy-anchors" aria-hidden="true"><span id="reference-title"></span><span id="films"></span><span id="flyby"></span><span id="flyby-description"></span><span id="flyby-title"></span><span id="merger"></span><span id="merger-chart"></span><span id="merger-clock"></span><span id="merger-tag"></span><span id="merger-title"></span><span id="merger-video"></span><span id="exotic"></span><span id="trip"></span><span id="trip-title"></span><span id="trip-what"></span><span id="disc"></span><span id="comparisons"></span><span id="capabilities"></span><span id="backends"></span><span id="library"></span></div>
+    <a href="library/" data-kit-destination="library">All backends, films and evidence →</a> · <a href="https://github.com/TonyXTYan/GRKit">MIT-licensed Rust source</a>
   </footer>
 </main>
 

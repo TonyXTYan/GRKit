@@ -23,6 +23,7 @@ assert.match(read("library/index.html"),/href="..\/docs\/exotic-views\.html" dat
 assert.match(read("library/index.html"),/href="..\/docs\/lensing-vs-patch\.html" data-kit-destination="docs"/);
 assert.match(read("index.html"),/href="library\/" data-kit-destination="library"/);
 const guide=read("docs/labs.html");
+for(const name of ["orbits","lens","merger","message"])assert.ok(read("index.html").includes(`href="docs/labs.html#${GUIDE[name]}" data-kit-destination="docs"`),name);
 for(const [name,anchor] of Object.entries(GUIDE)){
  for(const a of [anchor,"in-your-own-page"]){
   assert.ok(guide.includes(`id="${a}"`),`compiled guide retains #${a}`);

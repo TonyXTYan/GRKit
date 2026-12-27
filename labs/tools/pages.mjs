@@ -108,17 +108,35 @@ ${failed(demo.title)}
 </html>
 `;
 
-/** The labs' part of the front page. A thumbnail is a recording from labs/tools/thumbs.mjs on the branch assets-only, and until there is one a still. */
-const cards = (out, list=demos, prefix="", compact=false) => {
-  const card = (d) => {
-    const at = `media/labs/${d.name}`;
-    const recorded = ["webp", "mp4"].every((end) => existsSync(join(out, `${at}.${end}`)));
-    const picture = recorded
-      ? `<img src="${prefix}${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${prefix}${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
-      : `<img src="${prefix}lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
-    return `<li><a class="card" data-kit-destination="lab" href="${prefix}lab/${d.name}/"${compact?` title="${safe(d.line)}"`:""}><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
-  };
-  return `<ul class="labs${compact?" compact-grid":""}">\n${list.map(card).join("\n")}\n</ul>`;
+/** Existing native thumbnails, with a still fallback for builds without recordings. */
+const previewPicture=(out,d,prefix="")=>{
+  const at=`media/labs/${d.name}`;
+  const recorded=["webp","mp4"].every(end=>existsSync(join(out,`${at}.${end}`)));
+  return recorded
+    ? `<img src="${prefix}${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${prefix}${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
+    : `<img src="${prefix}lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
+};
+const cards=(out,list=demos,prefix="")=>{
+  const card=d=>`<li><a class="card" data-kit-destination="lab" href="${prefix}lab/${d.name}/"><span class="picture">${previewPicture(out,d,prefix)}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
+  return `<ul class="labs">\n${list.map(card).join("\n")}\n</ul>`;
+};
+/** A curated, source-backed description of the native scientific path behind
+ * each featured lab. Scope is intentional: no general merger solution or
+ * literal source mechanism is claimed. Sources pinned to the reviewed V45. */
+const FEATURE_SOURCE="https://github.com/TonyXTYan/GRKit/blob/c2b424b3469214c58aa4344c8bd9e4d1e73629db/crates/grkit-web/src/";
+const FEATURED=Object.freeze([
+  {name:"orbits",capability:"Follow Kerr geodesics with numerical integration, checked against elliptic closed-form orbit quantities.",file:"orbits.rs",link:"grkit-metric + prec · source"},
+  {name:"lens",capability:"An exact Schwarzschild ray solver feeds a lookup table to render light bent around a non-spinning black hole.",file:"lens.rs",link:"grkit-schwarzschild · source"},
+  {name:"merger",capability:"A model-based merger joins approximate inspiral, fitted waveform and Kerr remnant; compare against SXS data.",file:"merger.rs",link:"grkit-methods · source"},
+  {name:"message",capability:"Draw a hypothetical source and compare its weak-wave detector recordings and direction estimates.",file:"waves.rs",link:"grkit-waves · source"},
+]);
+const featuredPairs=(out,sharedDocs)=>{
+  const guide=sharedDocs?"docs/labs.html":"https://github.com/TonyXTYan/GRKit/blob/c2b424b3469214c58aa4344c8bd9e4d1e73629db/docs/labs.md";
+  return `<ul class="paired-grid">\n${FEATURED.map(f=>{
+    const d=demos.find(d=>d.name===f.name);
+    if(!d)throw new Error("Featured lab not found: "+f.name);
+    return `<li class="paired-item"><div class="pair-media"><span class="picture">${previewPicture(out,d)}</span></div><div class="pair-copy"><h3><a class="pair-lab-link" data-kit-destination="lab" href="lab/${d.name}/">${safe(d.title)}</a></h3><p>${safe(f.capability)}</p><div class="pair-links"><a href="${FEATURE_SOURCE}${f.file}">${safe(f.link)}</a><a href="${guide}#${GUIDE[d.name]}" data-kit-destination="docs">Model &amp; evidence</a></div></div></li>`;
+  }).join("\n")}\n</ul>`;
 };
 
 export function write(out, {sharedDocs=false} = {}) {
@@ -127,7 +145,7 @@ export function write(out, {sharedDocs=false} = {}) {
     writeFileSync(join(out, file), text);
   };
   cpSync(vendor,join(out,"lab",sharedAt),{recursive:true});
-  for(const file of ["front.css","previews.js","compact-home.css"])cpSync(join(site,file),join(out,file));
+  for(const file of ["front.css","previews.js","compact-home.css","paired-home.css"])cpSync(join(site,file),join(out,file));
   put("lab/style.css", `${sheet(join(labs, "style.css"))}\n${readFileSync(join(labs, "more.css"), "utf8")}`);
   // The module is not among the files that fresh() marks, so its own mark goes into the script that fetches it, before that is marked.
   const script = readFileSync(join(out, "lab/kit/gr.js"), "utf8");
@@ -163,13 +181,13 @@ export function write(out, {sharedDocs=false} = {}) {
     Object.entries({layout:[["native","Modern"],["plain","Academic"]],theme:[["system","System"],["light","Light"],["dark","Dark"],["contrast","High contrast"]],size:[["90","90%"],["100","100%"],["120","120%"],["140","140%"],["160","160%"]],motion:[["system","System"],["reduce","Reduce"],["full","Full"]]}).map(([key,choices])=>`<fieldset><legend>${{layout:"Theme",theme:"Appearance",size:"Text size",motion:"Motion"}[key]}</legend>${choices.map(([value,label])=>`<label><input type="radio" name="${key}" value="${value}"> ${label}</label>`).join("")}</fieldset>`).join("")+
     `<button data-kit-view-done type="button">Done</button></div></details>`;
   const nav=(prefix,current)=>`<header class="site-header"><a class="site-skip" href="#content">Skip to content</a><nav class="kit-site-nav" aria-label="Kit navigation"><a href="${prefix||"./"}" data-kit-destination="home" class="kit-nav-name">GRKit</a><a href="${prefix||"./"}" data-kit-destination="home"${current==="home"?' aria-current="page"':""}>Home</a><a href="${prefix}showcase/" data-kit-destination="showcase"${current==="showcase"?' aria-current="page"':""}>Showcase</a><a href="${docsURL(prefix)}" data-kit-destination="docs">Documentation</a><a href="https://github.com/TonyXTYan/GRKit">GitHub</a>${current!=="showcase"?homeView:""}</nav></header>`;
-  const compileFront=(html,prefix,current)=>html.replace("<body>",`<body class="catalogue-page ${current}-page${current==="showcase"?"":current==="home"?" kit-home kit-home-v45":" kit-home"}" data-kit-page="${current}">`)
+  const compileFront=(html,prefix,current)=>html.replace("<body>",`<body class="catalogue-page ${current}-page${current==="showcase"?"":current==="home"?" kit-home kit-home-v45 kit-home-v46":" kit-home"}" data-kit-page="${current}">`)
     .replace("<!-- site nav -->",()=>nav(prefix,current))
     .replace('<link rel="stylesheet" href="compact-home.css">',"")
-    .replace("</head>",()=>[sharedDressed.replace('?"plain":"workbench"','?"plain":"native"'),...["typography.css","catalogue.css","site-nav.css"].map(f=>`<link rel="stylesheet" href="${prefix}lab/${sharedAt}/${f}">`)].join("\n")+(current==="home"?'\n<link rel="stylesheet" href="compact-home.css">':"")+"\n</head>")
+    .replace('<link rel="stylesheet" href="paired-home.css">',"")
+    .replace("</head>",()=>[sharedDressed.replace('?"plain":"workbench"','?"plain":"native"'),...["typography.css","catalogue.css","site-nav.css"].map(f=>`<link rel="stylesheet" href="${prefix}lab/${sharedAt}/${f}">`)].join("\n")+(current==="home"?'\n<link rel="stylesheet" href="compact-home.css">\n<link rel="stylesheet" href="paired-home.css">':"")+"\n</head>")
     .replace("</body>",`${current==="library"?"":`<script type="module" src="${prefix}lab/${sharedAt}/${current==="showcase"?"catalogue.mjs":"home.mjs"}"></script>\n`}<script type="module" src="${prefix}lab/${sharedAt}/site-nav.mjs"></script>\n</body>`);
-  const featured=["orbits","lens","merger"].map(name=>demos.find(d=>d.name===name));
-  put("index.html",compileFront(front.replace("<!-- featured labs -->",()=>cards(out,featured,"",true)),"","home"));
+  put("index.html",compileFront(front.replace("<!-- featured labs -->",()=>featuredPairs(out,sharedDocs)),"","home"));
   const library=decorateDocs(readFileSync(join(site,"library.html"),"utf8"),"../");
   put("library/index.html",compileFront(library,"../","library"));
   const showcase=readFileSync(join(site,"showcase.html"),"utf8");
