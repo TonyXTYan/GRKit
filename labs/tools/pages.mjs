@@ -62,7 +62,8 @@ const sharedHeader = demo => `<header class="head"><div class="preview-debug-bar
 <fieldset id="pilotLayout"><legend>Theme</legend><div class="lab-view-choices"><label><input type="radio" name="pilotLayout" value="workbench"> Modern</label><label><input type="radio" name="pilotLayout" value="plain"> Academic</label></div></fieldset>
 <fieldset id="pilotTheme"><legend>Appearance</legend><div class="lab-view-choices"><label><input type="radio" name="pilotTheme" value="system"> System</label><label><input type="radio" name="pilotTheme" value="light"> Light</label><label><input type="radio" name="pilotTheme" value="dark"> Dark</label><label><input type="radio" name="pilotTheme" value="contrast"> High contrast</label></div></fieldset>
 <button id="closeLabView" type="button">Done</button></div></details></div></div></div>`;
-export const page = (demo, { original = false } = {}) => {
+export const page = (demo, { original = false, sharedDocs = false } = {}) => {
+const guide = sharedDocs ? "../../docs/labs.html" : DOCS;
 const shared = !original && pilot(demo);
 return `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${shared?sharedDressed:dressed}\n${shared?"":fonts()}${original?'\n<meta name="robots" content="noindex">':""}` }).replace("</head>",shared?sharedCSS+"\n</head>":"</head>")}<body data-demo="${demo.name}"${shared?' class="pilot" data-kit="GRKit" data-native-version="__NATIVE_VERSION__" ' + metadata(demo):""}>
 
@@ -78,8 +79,8 @@ ${button}
 <main id="demo" tabindex="-1">
 ${shared?'<p class="pilot-loading" role="status">Loading the simulator…</p>':""}<section class="demo"></section>
 ${failed(demo.title)}
-<p class="use">How it works, and what it was checked against, in the documentation: <a href="${DOCS}#${GUIDE[demo.name]}">${safe(demo.title)}</a><br>
-<a href="${DOCS}#in-your-own-page">Put this lab in your own page</a>${shared?' · <a href="original.html">Original layout</a>':""}</p>
+<p class="use">How it works, and what it was checked against, in the documentation: <a href="${guide}#${GUIDE[demo.name]}">${safe(demo.title)}</a><br>
+<a href="${guide}#in-your-own-page">Put this lab in your own page</a>${shared?' · <a href="original.html">Original layout</a>':""}</p>
 <section class="notes">
 <h2>What is computed, and what is drawn</h2>
 <div class="columns">
@@ -118,7 +119,7 @@ const cards = (out) => {
   return `<ul class="labs">\n${demos.map(card).join("\n")}\n</ul>`;
 };
 
-export function write(out) {
+export function write(out, {sharedDocs=false} = {}) {
   const put = (file, text) => {
     mkdirSync(dirname(join(out, file)), { recursive: true });
     writeFileSync(join(out, file), text);
@@ -132,12 +133,16 @@ export function write(out) {
   if (marked === script) throw new Error("kit/gr.js has no place for the module's mark");
   put("lab/kit/gr.js", marked);
 
-  const front = readFileSync(join(out, "index.html"), "utf8");
+  let front = readFileSync(join(out, "index.html"), "utf8");
+  if(sharedDocs) front=front.replace("<!-- shared docs -->",'<p><a href="docs/">Documentation</a> · <a href="#labs">Interactive labs</a></p>')
+    .replace("<!-- shared docs footer -->",' <a href="docs/">Documentation and evidence</a>')
+    .replace("https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/exotic-views.md","docs/exotic-views.html")
+    .replace("https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/lensing-vs-patch.md","docs/lensing-vs-patch.html");
   if (front.split("<!-- labs -->").length !== 2) throw new Error("the front page has no one place for the labs");
   for (const demo of demos) {
     const own = (at) => [`${demo.name}.js`].map((file) => at + file);
-    put(`lab/${demo.name}/index.html`, ahead(page(demo), join(out, "lab", demo.name), own("../")));
-    if (pilot(demo)) put(`lab/${demo.name}/original.html`, ahead(page(demo, { original: true }), join(out,"lab",demo.name), own("../")));
+    put(`lab/${demo.name}/index.html`, ahead(page(demo, {sharedDocs}), join(out, "lab", demo.name), own("../")));
+    if (pilot(demo)) put(`lab/${demo.name}/original.html`, ahead(page(demo, { original: true, sharedDocs }), join(out,"lab",demo.name), own("../")));
     put(`embed/${demo.name}/index.html`, ahead(embed(demo), join(out, "embed", demo.name), own("../../lab/")));
     if (!existsSync(join(out, `media/labs/${demo.name}.webp`))) {
       console.error(`${demo.name} has no moving thumbnail here, so the front page shows a still`);
@@ -158,5 +163,5 @@ export function write(out) {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!process.argv[2]) throw new Error("usage: node labs/tools/pages.mjs OUT");
-  write(process.argv[2]);
+  write(process.argv[2], {sharedDocs:process.argv.includes("--shared-docs")});
 }

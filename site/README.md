@@ -15,7 +15,7 @@ To add or replace a picture:
 
 Only add commits to `assets-only`; never force-push or rewrite it, because older pins must stay reachable.
 
-To see the whole site: `labs/tools/build_site.sh /tmp/grkit-site && python3 -m http.server -d /tmp/grkit-site`. For the front page alone, without the labs, put a copy of the pictures in place (git ignores it) and open `site/index.html`:
+The optional native Markdown projection is described in the [documentation build guide](../docs/native-documentation.md). To see the whole site: `labs/tools/build_site.sh /tmp/grkit-site && python3 -m http.server -d /tmp/grkit-site`. For the front page alone, without the labs, put a copy of the pictures in place (git ignores it) and open `site/index.html`:
 
     git fetch origin assets-only
     git archive "$(cat assets-only.lock)" media | tar -x -C site

@@ -25,7 +25,9 @@ the second exterior would be. So the models come in two kinds, and each carries 
 **Why there is more than the outside.** Radial light in Schwarzschild has t ∓ r* = const, r* = r + 2M ln|r/2M − 1|. Near r = 2M static time
 runs away only as a logarithm, so exponentials of it are regular:
 
-    V = e^{(t+r*)/4M},  U = −e^{−(t−r*)/4M},   ds² = −F dU dV + r² dΩ²,   F = (32M³/r) e^{−r/2M},   −UV = (r/2M − 1) e^{r/2M}.
+$$
+\begin{gathered} V=e^{(t+r_*)/4M},\qquad U=-e^{-(t-r_*)/4M},\\ ds^2=-F\,dU\,dV+r^2d\Omega^2,\qquad F=\frac{32M^3}{r}e^{-r/2M},\\ -UV=\left(\frac{r}{2M}-1\right)e^{r/2M}.\end{gathered}
+$$
 
 Nothing goes wrong at U = 0 or V = 0, so let both take either sign. That gives four regions:
 
@@ -51,8 +53,9 @@ A clock at its middle lives 2πM in all, half of it after T = 0. The throat pinc
 **White-hole outflow.** A radial body with energy E has ṙ² = E² − 1 + 2M/r. For E² = 1 − 2M/R that is a cycloid, and the
 coordinates close up into one formula which holds in IV, I and II alike (derived here, checked in `BRI-2`):
 
-    r = ½R(1 + cos η),   τ = √(R³/8M) (η + sin η),   α = √(R/2M − 1),
-    V, −U = (α cos ½η ± sin ½η) exp{ r/4M ± ½α [η + (R/4M)(η + sin η)] }.
+$$
+\begin{gathered}r=\frac12 R(1+\cos\eta),\qquad \tau=\sqrt{R^3/8M}(\eta+\sin\eta),\qquad \alpha=\sqrt{R/2M-1},\\ V,-U=\left(\alpha\cos\frac\eta2\pm\sin\frac\eta2\right)\exp\left\{\frac r{4M}\pm\frac\alpha2\left[\eta+\frac R{4M}(\eta+\sin\eta)\right]\right\}.\end{gathered}
+$$
 
 It leaves the white hole where tan ½η = −α and enters the black hole where tan ½η = +α. For R = 10M:
 
@@ -82,7 +85,9 @@ u = t − ∫dr/A and covers IV and I. `TimeReversed(KerrSchild)` is a rotating 
 
 A = 1 − 2M/r + Q²/r² has two zeros, r± = M ± √(M² − Q²), and grows without bound as r → 0. A neutral body with energy E feels ṙ² = E² − A, so it stops at
 
-    r_min = Q²/(M + √(M² + (E² − 1)Q²)) < r₋,
+$$
+r_{\min}=\frac{Q^2}{M+\sqrt{M^2+(E^2-1)Q^2}}<r_-,
+$$
 
 and comes out again: through r₋ and r₊ of a *white* hole, into another exterior (Graves & Brill 1960). ṙ² depends on r alone, so out takes as long as in.
 At E = 1, τ(r) = (Mr + Q²)√(2Mr − Q²)/3M² from the turn. A bound body repeats this every 2πM/(1 − E²)^{3/2}, whatever the charge:
@@ -101,7 +106,9 @@ it out to 10 M in the reversed one.
 **Why this is not a way through.** A radial body measures frequency dv/dτ = (E + ṙ)/A for ingoing light of unit energy, and (E − ṙ)/A for outgoing. Their
 product is 1/A, so at every horizon at least one diverges: the light that runs along the horizon. With A ≈ 2κ(r − r_h) and |ṙ| → |E|,
 
-    shift → 1/(|κ| Δτ)   and, against the advanced time v at which the light set out,   ∝ e^{|κ₋| v}.
+$$
+\text{shift}\longrightarrow\frac1{|\kappa|\Delta\tau}\qquad\text{and, against the advanced time }v\text{ at which the light set out,}\qquad\propto e^{|\kappa_-|v}.
+$$
 
 For Q = 0.8 M, E = −1, κ₋ = −3.75/M:
 
@@ -138,14 +145,18 @@ in ρ + p. The second horizon has surface gravity −κ, so section 3's blueshif
 
 Morris & Thorne (1988): ds² = −e^{2Φ} dt² + dl² + R(l)² dΩ², l the proper distance through. Their shape function is b = R(1 − R′²). From the curvature,
 
-    8πρ = (1 − R′²)/R² − 2R″/R,    8πp_l = (R′² − 1)/R² + 2Φ′R′/R,    8π(ρ + p_l) = −2(R″ − Φ′R′)/R.
+$$
+\begin{gathered}8\pi\rho=\frac{1-(R')^2}{R^2}-\frac{2R''}{R},\qquad 8\pi p_l=\frac{(R')^2-1}{R^2}+\frac{2\Phi' R'}{R},\\8\pi(\rho+p_l)=-\frac{2(R''-\Phi' R')}{R}.\end{gathered}
+$$
 
 **At the throat** R′ = 0 and R″ > 0 (it flares out), so ρ + p_l = −R″/4πR < 0, whatever Φ is. Light converges into a throat and diverges out of it, and only
 negative energy density along the ray does that.
 
 **Along the whole ray too.** With unit Killing energy k and affine λ (dλ = e^Φ dl), one integration by parts gives
 
-    ∫ 8πT_kk dλ = −2 ∫ e^{−Φ} (R′/R)² dl < 0,
+$$
+\int8\pi T_{kk}\,d\lambda=-2\int e^{-\Phi}\left(\frac{R'}{R}\right)^2dl<0,
+$$
 
 since the end terms vanish where R → ∞. No choice of Φ or R gets round it. This is the static spherical case of topological censorship (Friedman, Schleich & Witt 1993):
 passages need matter that breaks the averaged null energy condition.
