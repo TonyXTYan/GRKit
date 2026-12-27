@@ -342,12 +342,22 @@ test("every page leads to its part of the documentation, and to what it needs", 
 });
 
 test("home curates three labs and showcase retains all six and legacy anchors",()=> {
-  const html=read("index.html"),showcase=read("showcase/index.html");
+  const html=read("index.html"),showcase=read("showcase/index.html"),library=read("library/index.html");
   for(const demo of demos)assert.ok(showcase.includes(`href="../lab/${demo.name}/">`)&&showcase.includes(`../lab/${demo.name}.svg`),demo.name);
-  for(const name of ["orbits","lens","merger"])assert.ok(html.includes(`href="lab/${name}/">`),name);
+  for(const name of ["orbits","lens","merger"])assert.ok(html.includes(`href="lab/${name}/" title="`),name);
   assert.equal((html.match(/class="card"/g)||[]).length,3);
   for(const anchor of ["merger","labs","intro","exotic","trip","flyby","films"])assert.ok(html.includes(`id="${anchor}"`),anchor);
   assert.ok(html.includes('href="showcase/"'));
+  assert.match(html,/Featured backends/);
+  assert.equal((html.match(/class="compact-row"/g)||[]).length,2);
+  assert.equal((html.match(/<li><a href="https:\/\/github.com\/TonyXTYan\/GRKit\/tree\/claude\/dev\/crates\//g)||[]).length,3);
+  assert.doesNotMatch(html,/<canvas id="merger-chart"|camera-path\.mp4|warp-trip\.mp4/);
+  for(const anchor of ["merger","flyby","trip","films","exotic","reference-title"])assert.ok(library.includes(`id="${anchor}"`),anchor);
+  assert.match(library,/src="..\/media\/camera-path\.mp4"/);
+  assert.match(library,/fetch\('..\/media\/merger\.json'\)/);
+  assert.match(library,/GRKit has no model of the merger itself/);
+  assert.doesNotMatch(library,/src="[^"]+\/home\.mjs"/);
+  assert.match(html,/href="library\/" data-kit-destination="library"/);
   assert.match(showcase,/aria-current="page">Showcase/);
   assert.match(html,/aria-current="page">Home/);
 });

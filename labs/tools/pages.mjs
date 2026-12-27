@@ -109,16 +109,16 @@ ${failed(demo.title)}
 `;
 
 /** The labs' part of the front page. A thumbnail is a recording from labs/tools/thumbs.mjs on the branch assets-only, and until there is one a still. */
-const cards = (out, list=demos, prefix="") => {
+const cards = (out, list=demos, prefix="", compact=false) => {
   const card = (d) => {
     const at = `media/labs/${d.name}`;
     const recorded = ["webp", "mp4"].every((end) => existsSync(join(out, `${at}.${end}`)));
     const picture = recorded
       ? `<img src="${prefix}${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${prefix}${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
       : `<img src="${prefix}lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
-    return `<li><a class="card" data-kit-destination="lab" href="${prefix}lab/${d.name}/"><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
+    return `<li><a class="card" data-kit-destination="lab" href="${prefix}lab/${d.name}/"${compact?` title="${safe(d.line)}"`:""}><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
   };
-  return `<ul class="labs">\n${list.map(card).join("\n")}\n</ul>`;
+  return `<ul class="labs${compact?" compact-grid":""}">\n${list.map(card).join("\n")}\n</ul>`;
 };
 
 export function write(out, {sharedDocs=false} = {}) {
@@ -127,7 +127,7 @@ export function write(out, {sharedDocs=false} = {}) {
     writeFileSync(join(out, file), text);
   };
   cpSync(vendor,join(out,"lab",sharedAt),{recursive:true});
-  for(const file of ["front.css","previews.js"])cpSync(join(site,file),join(out,file));
+  for(const file of ["front.css","previews.js","compact-home.css"])cpSync(join(site,file),join(out,file));
   put("lab/style.css", `${sheet(join(labs, "style.css"))}\n${readFileSync(join(labs, "more.css"), "utf8")}`);
   // The module is not among the files that fresh() marks, so its own mark goes into the script that fetches it, before that is marked.
   const script = readFileSync(join(out, "lab/kit/gr.js"), "utf8");
@@ -137,13 +137,15 @@ export function write(out, {sharedDocs=false} = {}) {
   put("lab/kit/gr.js", marked);
 
   let front = readFileSync(join(out, "index.html"), "utf8");
-  if(sharedDocs) front=front.replace("<!-- shared docs -->",'<a href="docs/" data-kit-destination="docs">Documentation</a>')
-    .replace("<!-- shared docs footer -->",' <a href="docs/" data-kit-destination="docs">Documentation and evidence</a>')
-    .replace("<!-- evidence link -->",'<a href="docs/" data-kit-destination="docs">Read methods and evidence →</a>')
-    .replace("https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/exotic-views.md","docs/exotic-views.html")
-    .replace("https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/lensing-vs-patch.md","docs/lensing-vs-patch.html");
-  if(sharedDocs)front=front.replaceAll('href="docs/exotic-views.html"','href="docs/exotic-views.html" data-kit-destination="docs"').replaceAll('href="docs/lensing-vs-patch.html"','href="docs/lensing-vs-patch.html" data-kit-destination="docs"');
-  if (!sharedDocs) front=front.replace("<!-- shared docs -->",'<a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/docs">Documentation</a>').replace("<!-- evidence link -->",'<a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/docs">Read methods and evidence →</a>');
+  const decorateDocs=(html,prefix="")=>{
+    const target=sharedDocs?prefix+"docs/":"https://github.com/TonyXTYan/GRKit/tree/claude/dev/docs";
+    html=html.replace("<!-- shared docs -->",`<a href="${target}" data-kit-destination="docs">Documentation</a>`)
+      .replace("<!-- shared docs footer -->",` <a href="${target}" data-kit-destination="docs">Documentation and evidence</a>`)
+      .replace("<!-- evidence link -->",`<a href="${target}" data-kit-destination="docs">Read methods and evidence →</a>`);
+    if(sharedDocs)for(const name of ["exotic-views","lensing-vs-patch"])html=html.replaceAll(`href="https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/${name}.md"`,`href="${prefix}docs/${name}.html" data-kit-destination="docs"`);
+    return html;
+  };
+  front=decorateDocs(front);
   if (front.split("<!-- featured labs -->").length !== 2) throw new Error("the home page has no featured-labs marker");
   for (const demo of demos) {
     const own = (at) => [`${demo.name}.js`].map((file) => at + file);
@@ -160,13 +162,16 @@ export function write(out, {sharedDocs=false} = {}) {
   const homeView=`<details class="kit-view" data-kit-view><summary>View</summary><div class="kit-view-body">`+
     Object.entries({layout:[["native","Modern"],["plain","Academic"]],theme:[["system","System"],["light","Light"],["dark","Dark"],["contrast","High contrast"]],size:[["90","90%"],["100","100%"],["120","120%"],["140","140%"],["160","160%"]],motion:[["system","System"],["reduce","Reduce"],["full","Full"]]}).map(([key,choices])=>`<fieldset><legend>${{layout:"Theme",theme:"Appearance",size:"Text size",motion:"Motion"}[key]}</legend>${choices.map(([value,label])=>`<label><input type="radio" name="${key}" value="${value}"> ${label}</label>`).join("")}</fieldset>`).join("")+
     `<button data-kit-view-done type="button">Done</button></div></details>`;
-  const nav=(prefix,current)=>`<header class="site-header"><a class="site-skip" href="#content">Skip to content</a><nav class="kit-site-nav" aria-label="Kit navigation"><a href="${prefix||"./"}" data-kit-destination="home" class="kit-nav-name">GRKit</a><a href="${prefix||"./"}" data-kit-destination="home"${current==="home"?' aria-current="page"':""}>Home</a><a href="${prefix}showcase/" data-kit-destination="showcase"${current==="showcase"?' aria-current="page"':""}>Showcase</a><a href="${docsURL(prefix)}" data-kit-destination="docs">Documentation</a><a href="https://github.com/TonyXTYan/GRKit">GitHub</a>${current==="home"?homeView:""}</nav></header>`;
-  const compileFront=(html,prefix,current)=>html.replace("<body>",`<body class="catalogue-page ${current}-page${current==="home"?" kit-home":""}" data-kit-page="${current}">`)
+  const nav=(prefix,current)=>`<header class="site-header"><a class="site-skip" href="#content">Skip to content</a><nav class="kit-site-nav" aria-label="Kit navigation"><a href="${prefix||"./"}" data-kit-destination="home" class="kit-nav-name">GRKit</a><a href="${prefix||"./"}" data-kit-destination="home"${current==="home"?' aria-current="page"':""}>Home</a><a href="${prefix}showcase/" data-kit-destination="showcase"${current==="showcase"?' aria-current="page"':""}>Showcase</a><a href="${docsURL(prefix)}" data-kit-destination="docs">Documentation</a><a href="https://github.com/TonyXTYan/GRKit">GitHub</a>${current!=="showcase"?homeView:""}</nav></header>`;
+  const compileFront=(html,prefix,current)=>html.replace("<body>",`<body class="catalogue-page ${current}-page${current==="showcase"?"":current==="home"?" kit-home kit-home-v45":" kit-home"}" data-kit-page="${current}">`)
     .replace("<!-- site nav -->",()=>nav(prefix,current))
-    .replace("</head>",()=>[sharedDressed.replace('?"plain":"workbench"','?"plain":"native"'),...["typography.css","catalogue.css","site-nav.css"].map(f=>`<link rel="stylesheet" href="${prefix}lab/${sharedAt}/${f}">`)].join("\n")+"\n</head>")
-    .replace("</body>",`<script type="module" src="${prefix}lab/${sharedAt}/${current==="showcase"?"catalogue.mjs":"home.mjs"}"></script>\n<script type="module" src="${prefix}lab/${sharedAt}/site-nav.mjs"></script>\n</body>`);
+    .replace('<link rel="stylesheet" href="compact-home.css">',"")
+    .replace("</head>",()=>[sharedDressed.replace('?"plain":"workbench"','?"plain":"native"'),...["typography.css","catalogue.css","site-nav.css"].map(f=>`<link rel="stylesheet" href="${prefix}lab/${sharedAt}/${f}">`)].join("\n")+(current==="home"?'\n<link rel="stylesheet" href="compact-home.css">':"")+"\n</head>")
+    .replace("</body>",`${current==="library"?"":`<script type="module" src="${prefix}lab/${sharedAt}/${current==="showcase"?"catalogue.mjs":"home.mjs"}"></script>\n`}<script type="module" src="${prefix}lab/${sharedAt}/site-nav.mjs"></script>\n</body>`);
   const featured=["orbits","lens","merger"].map(name=>demos.find(d=>d.name===name));
-  put("index.html",compileFront(front.replace("<!-- featured labs -->",()=>cards(out,featured)),"","home"));
+  put("index.html",compileFront(front.replace("<!-- featured labs -->",()=>cards(out,featured,"",true)),"","home"));
+  const library=decorateDocs(readFileSync(join(site,"library.html"),"utf8"),"../");
+  put("library/index.html",compileFront(library,"../","library"));
   const showcase=readFileSync(join(site,"showcase.html"),"utf8");
   put("showcase/index.html",compileFront(showcase.replace("<!-- labs -->",()=>preferences+cards(out,demos,"../")).replace("<!-- showcase docs -->",`<a href="${docsURL("../")}" data-kit-destination="docs">Documentation</a>`),"../","showcase"));
   const nativeMark=fresh(join(out, "lab"), demos.map(({ name }) => join(out, "embed", name, "index.html")));

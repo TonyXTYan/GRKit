@@ -18,7 +18,10 @@ assert.deepEqual(provenance,{schema_version:1,compiler_repository:"TonyXTYan/Ton
 assert.match(read("index.html"),/href="docs\/"[^>]*>Documentation/);
 assert.match(read("showcase/index.html"),/href="..\/docs\/"[^>]*>Documentation/);
 assert.match(read("docs/index.html"),/data-kit-destination="showcase" href="..\/showcase\/"/);
-assert.match(read("index.html"),/href="docs\/"[^>]*>Documentation and evidence/);
+assert.match(read("library/index.html"),/href="..\/docs\/"[^>]*>Documentation and evidence/);
+assert.match(read("library/index.html"),/href="..\/docs\/exotic-views\.html" data-kit-destination="docs"/);
+assert.match(read("library/index.html"),/href="..\/docs\/lensing-vs-patch\.html" data-kit-destination="docs"/);
+assert.match(read("index.html"),/href="library\/" data-kit-destination="library"/);
 const guide=read("docs/labs.html");
 for(const [name,anchor] of Object.entries(GUIDE)){
  for(const a of [anchor,"in-your-own-page"]){
