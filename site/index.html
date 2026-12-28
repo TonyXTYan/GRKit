@@ -5,261 +5,58 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GRKit: general relativity for black holes and their light</title>
 <meta name="description" content="GRKit is the general-relativity sibling of SRKit: exact light rays, orbits and redshift around Schwarzschild and Kerr black holes, written in Rust and checked against closed forms.">
-<meta name="theme-color" content="#000000">
-<style>
-  :root { color-scheme: dark; }
-  body { margin: 0; background: #07080c; color: #e6e8ef; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 1200px; margin: 0 auto; padding: 28px 16px 56px; }
-  h1 { font-size: 1.8rem; margin: 0 0 6px; }
-  h2 { font-size: 1.2rem; margin: 44px 0 10px; color: #c9cfe0; }
-  p { color: #b4bacb; max-width: 75ch; }
-  a { color: #8fb8ff; }
-  code { font-size: 0.92em; color: #d6dbea; }
-  dl.models { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; color: #b4bacb; max-width: 85ch; }
-  dl.models dt { color: #e6e8ef; font-weight: 600; }
-  dl.models dd { margin: 0; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 22px; }
-  figure { margin: 0; background: #10121a; border: 1px solid #1f2330; border-radius: 10px; overflow: hidden; }
-  img, video { display: block; width: 100%; height: auto; background: #000; }
-  figcaption { padding: 10px 14px 14px; font-size: 0.93rem; color: #c3c8d6; }
-  figcaption b { color: #fff; }
-  #flyby { margin-top: 24px; }
-  #trip figcaption { display: grid; gap: 8px; padding: 14px 18px 16px; }
-  #trip h3 { margin: 0; color: #fff; font-size: 1.1rem; }
-  #trip p { margin: 0; max-width: none; }
-  #trip ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
-  #trip small { color: #a1aabd; }
-  #trip + .grid { margin-top: 22px; }
-  #flyby figcaption { display: flex; flex-wrap: wrap; gap: 8px 24px; padding: 14px 18px 16px; }
-  #flyby h2 { margin: 0; color: #fff; font-size: 1.1rem; }
-  #flyby nav { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px 18px; }
-  #flyby p { margin: 0; max-width: none; flex-basis: 100%; }
-  #flyby small { color: #a1aabd; }
-  @media (max-width: 620px) {
-    #flyby nav { margin-left: 0; }
-    #flyby figcaption { padding: 12px; }
-  }
-  #merger .stage { position: relative; }
-  #merger .tag { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; background: rgba(0,0,0,0.6); border: 1px solid currentColor; pointer-events: none; }
-  #merger .clock { position: absolute; right: 10px; top: 10px; padding: 4px 8px; border-radius: 6px; font: 0.8rem ui-monospace, monospace; background: rgba(0,0,0,0.55); color: #d6dbea; pointer-events: none; }
-  #merger canvas { display: block; width: 100%; height: 150px; background: #0b0d14; cursor: pointer; }
-  #merger figcaption { display: grid; gap: 8px; padding: 14px 18px 16px; }
-  #merger figcaption p { margin: 0; max-width: none; }
-  #merger h2 { margin: 0; color: #fff; font-size: 1.1rem; }
-  #merger ul.key { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 4px; color: #c3c8d6; font-size: 0.93rem; }
-  #merger ul.key b { display: inline-block; min-width: 9.5em; }
-  .r0 { color: #f0b85a; } .r1 { color: #ff6b6b; } .r2 { color: #6fd38f; } .rd { color: #8fb8ff; }
-  #merger small { color: #a1aabd; }
-  ul.links { color: #b4bacb; }
-  footer { margin-top: 48px; color: #7d8496; font-size: 0.85rem; }
-</style>
-</head>
-<body>
-<main>
-  <h1>GRKit</h1>
-  <p>GRKit is the general-relativity sibling of <a href="https://github.com/TonyXTYan/SRKit">SRKit</a>. It models orbits, light and what a moving observer sees near a black hole. The <a href="https://github.com/TonyXTYan/GRKit">Rust library</a> computes Schwarzschild and Kerr light rays using closed forms based on elliptic integrals.</p>
-
-  <figure id="flyby">
-    <video controls playsinline muted loop preload="none" width="1376" height="576"
-           poster="media/camera-path.jpg" src="media/camera-path.mp4"
-           aria-labelledby="flyby-title" aria-describedby="flyby-description">
-      <a href="media/camera-path.mp4">Watch the Kerr flyby (MP4)</a>
-    </video>
-    <figcaption>
-      <h2 id="flyby-title">Free fall through a magnetised disc</h2>
-      <nav aria-label="Flyby resources">
-        <a href="media/camera-path.mp4">Open film (12 s, MP4)</a>
-        <a href="https://github.com/TonyXTYan/GRKit/tree/claude/dev/crates/grkit-render/examples/camera_path">Reproduce the flyby</a>
-      </nav>
-      <p id="flyby-description">Follow the gold dot on the right as the camera falls past a spinning black hole. Six seconds in, it crosses the disc at its closest approach, 12 GM/c², then climbs out below the disc. Playback slows near the crossing.</p>
-      <p>The camera follows a Kerr geodesic through plasma simulated with Athena++. The film uses GRKit’s moving camera and a numerical light tracer checked against GRKit’s closed-form rays. The colours are illustrative.</p>
-      <small>Milky Way panorama by Axel Mellinger, University of Potsdam, via <a href="https://github.com/Stellarium/stellarium/blob/c13f4e136ecb612c7ba4ecf06a7f57fa1c6d50bf/CREDITS.md#L321">Stellarium</a>.</small>
-    </figcaption>
-  </figure>
-
-  <figure id="merger">
-    <div class="stage">
-      <video id="merger-video" controls playsinline muted loop preload="metadata" width="448" height="252"
-             poster="media/merger.jpg" src="media/merger.mp4" aria-labelledby="merger-title">
-        <a href="media/merger.mp4">Watch the merger (MP4)</a>
-      </video>
-      <span class="tag r0" id="merger-tag">Approximate</span>
-      <span class="clock" id="merger-clock"></span>
-    </div>
-    <canvas id="merger-chart" width="1200" height="150" aria-label="The (2,2) gravitational-wave strain of the run, with the shown time marked"></canvas>
-    <figcaption>
-      <h2 id="merger-title">Two black holes merging, labelled by how each part is known</h2>
-      <p>A camera 40 GM/c² from the centre of mass of the numerical-relativity run SXS:BBH:0305 (mass ratio 1.22, spins 0.33 and −0.44, a GW150914 look-alike), 20° above the orbital plane. Every pixel is a light ray traced back through a time-dependent metric, so the shadows show where the holes were when the light left them, about 40 GM/c² before the clock time. The label follows that retarded time, and the chart below shows the run's strain, with the cursor at the same moment.</p>
-      <ul class="key">
-        <li><b class="r0">Approximate</b> Two boosted Kerr–Schild holes superposed, on a 3.5PN TaylorT4 orbit matched to the run, until the orbit's separation falls to 10 GM/c². (The d on the clock is the separation as drawn. After the handover the holes move onto the run's horizon tracks, about 0.4 GM/c² further apart in the run's own coordinates, so d rises briefly.) The superposition is not a vacuum solution; its error grows as GM/(c²d).</li>
-        <li><b class="r1">Approximate band</b> From 10 GM/c² to just after the common horizon forms, the same superposition on the run's horizon tracks, then a 30 GM/c² blend into the remnant. GRKit has no model of the merger itself, so this band is for illustration only.</li>
-        <li><b class="r2">Exact</b> After the band: one Kerr hole with the remnant's mass (0.952) and spin (0.692) from the run, on the common horizon's track.</li>
-        <li><b class="rd">Data</b> The strain and the horizon tracks, read from the SXS catalogue. The run's ringdown matches GRKit's own quasi-normal mode solver to 7 × 10⁻⁴.</li>
-      </ul>
-      <small>Simulation data: SXS Collaboration, SXS:BBH:0305, <a href="https://doi.org/10.5281/zenodo.13182440">Zenodo</a>, CC BY 4.0. Waveform and horizon times are aligned at the peak of the strain, which is approximate. Colours and sky are illustrative.</small>
-    </figcaption>
-  </figure>
-
-  <h2 id="exotic">A white hole and a warp bubble</h2>
-  <p>Two spacetimes that nobody has seen. The white hole is an exact solution of Einstein’s equations, idealised: no collapsing star makes one. The warp bubble is the other way round: its metric is prescribed (Alcubierre 1994), and the matter it would need has negative energy. No such matter is known, so it is a toy for studying light and not a way to travel. What GRKit computes is how light would travel through them, by several methods whose differences are measured.</p>
-
-  <figure id="trip">
-    <video controls playsinline muted loop preload="none" width="1280" height="980"
-           poster="media/warp-trip.jpg" src="media/warp-trip.mp4" aria-labelledby="trip-title" aria-describedby="trip-what">
-      <a href="media/warp-trip.mp4">Watch one trip from four windows (MP4)</a>
-    </video>
-    <figcaption>
-      <h3 id="trip-title">One trip at twice the speed of light, seen by everyone</h3>
-      <p id="trip-what">A ship crosses 16 light-seconds in 10 seconds, starting and ending at rest. All four windows show the same moment, and the chart below them joins each end to the ship as it sees it. The balls turn once in 12 seconds, so you can read their clocks from afar.</p>
-      <ul>
-        <li><b>From the origin</b> the ship seems to leave at two thirds of the speed of light, its clock running at a third of the usual rate. The 10 second trip takes about 26 seconds to watch.</li>
-        <li><b>From the destination</b> the ship is suddenly there, and for 3 seconds it is also still seen waiting at the origin. The dark ball running back is where the bubble overtook the light.</li>
-        <li><b>The traveller, looking ahead,</b> sees the destination’s clock run up to three times as fast, and its light turn blue.</li>
-        <li><b>The traveller, looking astern,</b> sees the origin fade and its clock stop. After stopping, they at first see the origin as it was before they left.</li>
-      </ul>
-      <small>The clocks at both ends and aboard agree throughout: inside the bubble space is flat and the ship falls freely. Nobody aboard could steer or stop it, since no signal of theirs reaches the front of the bubble.</small>
-    </figcaption>
-  </figure>
-
-  <div class="grid">
-    <figure>
-      <video controls muted playsinline loop preload="none" width="800" height="450" poster="media/warp-trip-origin.jpg" src="media/warp-trip-origin.mp4"></video>
-      <figcaption><b>The trip from the origin.</b> Light sent backwards from the bubble always gets out, lowered to a third of its frequency during the cruise.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" width="800" height="450" poster="media/warp-trip-destination.jpg" src="media/warp-trip-destination.mp4"></video>
-      <figcaption><b>The trip from the destination.</b> Light sent ahead is held in the bubble’s front wall until it slows down. This eye stands to the side of the path. Straight ahead, almost the whole trip would arrive within 0.02 seconds, raised in frequency more than 10<sup>13</sup> times.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" width="800" height="902" poster="media/warp-trip-traveller.jpg" src="media/warp-trip-traveller.mp4"></video>
-      <figcaption><b>The trip from aboard,</b> ahead (top) and astern. The frequency of light from straight ahead rises by 1 + v. Above the speed of light, nothing from straight behind catches up.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" width="1280" height="720" poster="media/warp-flyby.jpg" src="media/warp-flyby.mp4"></video>
-      <figcaption><b>A bubble passing at twice the speed of light,</b> 4 bubble radii away. There is nothing to see until it has gone by. In flat space such a source would show a second image running backwards. The ship shows none, because its light starts inside the bubble.</figcaption>
-    </figure>
-    <figure>
-      <img loading="lazy" width="1600" height="986" src="media/white-hole.jpg" alt="Four views of a white hole: black, with bright dust at its horizon, with a point of light in the middle, and with another universe's sky inside">
-      <figcaption><b>A white hole looks like what you assume comes out of it.</b> Outside its disc it cannot be told from a black hole. Inside the disc one sees the past horizon, and no equation says what shines there. These are four assumptions.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" width="1280" height="720" poster="media/white-hole-outburst.jpg" src="media/white-hole-outburst.mp4"></video>
-      <figcaption><b>A ball of dust bursts out of a white hole,</b> rises to 10 GM/c² and collapses into a black hole. It is the textbook collapse joined to its own time reverse, seen from 30 GM/c². The first light is blue, the last fades to red.</figcaption>
-    </figure>
-  </div>
-  <p>The derivations, the comparisons between methods and what is only inferred are in <a href="https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/exotic-views.md">docs/exotic-views.md</a>. Skies, colours and temperatures are invented; the frequency shifts are computed.</p>
-
-  <h2>A spinning black hole and its disc</h2>
-  <p>Kerr hole with spin a = 0.9, radii in units of GM/c². A thin disc orbits in the equatorial plane from the innermost stable circular orbit (2.32) out to 20, with the Novikov–Thorne temperature profile peaking at 10 000 K. Each pixel shows the blackbody seen at g·T, where g is the ratio of observed to emitted frequency along that ray (by Liouville's theorem the observer sees a blackbody at g·T). The camera is the local zero-angular-momentum observer unless it says it moves.</p>
-  <div class="grid">
-    <figure>
-      <img loading="lazy" src="media/kerr-disc.jpg" alt="A tilted accretion disc round a spinning black hole, its far side lensed over the top of the shadow">
-      <figcaption><b>Seen from 60, 80° from the spin axis.</b> The far side of the disc is lensed up over the shadow and its underside shows below. The approaching side (left) is brighter; across the disc g runs from 0.18 to 1.48.</figcaption>
-    </figure>
-    <figure>
-      <img loading="lazy" src="media/kerr-disc-g.jpg" alt="False-colour map of the frequency ratio g over the same view">
-      <figcaption><b>The same view as a map of g.</b> Red is a blueshift (g &gt; 1), blue a redshift (g &lt; 1), on a logarithmic scale. The sky far from the hole sits at 1.017, the camera's own gravitational blueshift at r = 60.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" poster="media/kerr-tilt.jpg" src="media/kerr-tilt.mp4"></video>
-      <figcaption><b>Tilting the view</b> from 5° to 89° from the spin axis and back, same hole, disc and distance.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" poster="media/kerr-speed.jpg" src="media/kerr-speed.mp4"></video>
-      <figcaption><b>Speeding up close in.</b> A camera at r = 12 in the equatorial plane, looking at the hole, with its speed along the orbit rising from 0 to 0.9c and back. Aberration and Doppler shift come from SRKit's special-relativity kinematics, applied in the camera's local frame.</figcaption>
-    </figure>
-    <figure>
-      <img loading="lazy" src="media/kerr-moving.jpg" alt="The black hole's shadow and Einstein ring seen by a fast-moving camera">
-      <figcaption><b>At 0.5c, 90° field of view.</b> Aberration moves and stretches the shadow and the lensed sky; the photon ring hugs the shadow's edge.</figcaption>
-    </figure>
-    <figure>
-      <img loading="lazy" src="media/kerr-moving-g.jpg" alt="False-colour map of g for the moving camera">
-      <figcaption><b>Its map of g.</b> Across the sky g runs from 0.69 to 1.44; with the camera at rest it is 1.09 to 1.11.</figcaption>
-    </figure>
-  </div>
-
-  <h2>Exact rays against approximations</h2>
-  <p>GRKit also checks the cheaper light models used by the <a href="https://tonyxtyan.github.io/demo_SRKit_first_person/">SRKit first-person demo</a>. These clips are from its heavy star C (GM/c² = 3 m, surface radius 8 m), each frame labelled with its model:</p>
-  <dl class="models">
-    <dt>GR</dt><dd>Exact Schwarzschild rays from GRKit, the reference.</dd>
-    <dt>Patch</dt><dd>SRKit's gravity patch to special relativity (refractive index 1 + 2GM/(c²r) in flat spacetime), solved exactly. An approximation: it is not general relativity, and it has no gravitational redshift.</dd>
-    <dt>Born</dt><dd>A first-order approximation to the patch, cheap enough for every pixel; the demo's default.</dd>
-  </dl>
-  <div class="grid">
-    <figure>
-      <video controls muted playsinline loop preload="none" poster="media/lens-methods-flyby.jpg" src="media/lens-methods-flyby.mp4"></video>
-      <figcaption><b>Fly-by at 0.3c.</b> With the eye 20 m from the centre, Born puts the sky a median 13.2° from where GR does, and the patch 11.1°.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" poster="media/ship-orbit-lasers.jpg" src="media/ship-orbit-lasers.mp4"></video>
-      <figcaption><b>Lasers from a ship in free-fall orbit</b> at 30 m, 0.333c local speed. Aimed 14 m off centre, the patch's beam turns 64.1° and passes the star, while GR's turns 39.5° and falls in.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" poster="media/laser-fan.jpg" src="media/laser-fan.mp4"></video>
-      <figcaption><b>A fan of lasers past the star.</b> Beams that pass bend 7 to 17% more in GR; one turns 16.2° in the patch and 20.1° in GR, landing 0.76 m apart.</figcaption>
-    </figure>
-    <figure>
-      <video controls muted playsinline loop preload="none" poster="media/white-lasers.jpg" src="media/white-lasers.mp4"></video>
-      <figcaption><b>21 white lasers from beside the pilot's seat:</b> 9 hit the star, 12 pass. In GR their colour shifts by 0.99974; the patch has no redshift at all.</figcaption>
-    </figure>
-  </div>
-  <p>The numbers behind these clips are in <a href="https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/lensing-vs-patch.md">docs/lensing-vs-patch.md</a>. Some clips were rendered before the demo began boosting its view by local speed; their frames say which boost they use.</p>
-
-  <h2>What is in the kit</h2>
-  <ul class="links">
-    <li>Exact Schwarzschild light rays: deflection, capture, travel time and images.</li>
-    <li>Metrics, curvature and geodesics for Kerr, Kerr–Newman, Reissner–Nordström and more.</li>
-    <li>A Kerr camera by closed forms in Mino time, at any spin, inclination and camera speed, with per-pixel redshift and disc brightness.</li>
-    <li>White holes, wormholes and warp bubbles, each labelled by whether it is an exact solution or a prescribed metric.</li>
-    <li>Number types from fast floats to certified intervals, and a prototype for exact arrival decisions on SRKit's integer clocks.</li>
-  </ul>
-
-  <footer>Rebuild the thin-disc gallery with <code>sh site/render.sh</code>, and the white hole and warp bubble with <code>tools/exotic/media.py</code>. GRKit code is available under the MIT licence.</footer>
-</main>
+<link rel="stylesheet" href="front.css">
+<!-- shared styles -->
+<link rel="stylesheet" href="compact-home.css">
+<link rel="stylesheet" href="reading.css">
+<link rel="stylesheet" href="live-intro.css">
+<link rel="stylesheet" href="showcase-info.css">
+<link rel="stylesheet" href="unified-kit.css">
+<link rel="stylesheet" href="unified-home-actions.css">
+<link rel="stylesheet" href="unified-footer.css">
 <script>
-(() => {
-  const v = document.getElementById('merger-video'), cv = document.getElementById('merger-chart');
-  const tag = document.getElementById('merger-tag'), clock = document.getElementById('merger-clock');
-  const names = ['Approximate: PN orbit, superposed holes', 'Approximate band: merger not modelled', 'Exact: Kerr remnant'];
-  const cls = ['r0', 'r1', 'r2'], col = ['#f0b85a', '#ff6b6b', '#6fd38f'];
-  const FPS = 20;
-  let d = null;
-  fetch('media/merger.json').then(r => r.json()).then(j => { d = j; draw(0); }).catch(() => {});
-  function frameAt(t) { return Math.max(0, Math.min(d.frames.length - 1, Math.floor(t * FPS + 1e-6))); }
-  function draw(k) {
-    if (!d) return;
-    const f = d.frames[k];
-    tag.textContent = names[f.regime]; tag.className = 'tag ' + cls[f.regime];
-    clock.textContent = 't = ' + f.t.toFixed(0) + ' M' + (f.separation > 0 ? '  d = ' + f.separation.toFixed(1) + ' M' : '');
-    const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
-    const s = d.strain, t0 = s[0][0], t1 = s[s.length - 1][0];
-    const x = t => (t - t0) / (t1 - t0) * W;
-    ctx.clearRect(0, 0, W, H);
-    // Regime bands in waveform time: regime boundaries t_h and t_c + blend are simulation times.
-    const b1 = d.t_h - d.wave_to_sim, b2 = d.t_c + d.blend - d.wave_to_sim;
-    [[t0, b1, 0], [b1, b2, 1], [b2, t1, 2]].forEach(([a, b, r]) => {
-      ctx.fillStyle = col[r] + '22'; ctx.fillRect(x(a), 0, x(b) - x(a), H);
-    });
-    let amax = 0; s.forEach(p => amax = Math.max(amax, p[2]));
-    const y = h => H / 2 - h / amax * (H / 2 - 10);
-    ctx.strokeStyle = '#8fb8ff'; ctx.lineWidth = 1.5; ctx.beginPath();
-    s.forEach((p, i) => i ? ctx.lineTo(x(p[0]), y(p[1])) : ctx.moveTo(x(p[0]), y(p[1]))); ctx.stroke();
-    ctx.fillStyle = '#a1aabd'; ctx.font = '22px system-ui, sans-serif';
-    ctx.fillText('SXS data: Re h₂₂', 10, 26);
-    const xc = x(f.t_wave);
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(xc, 0); ctx.lineTo(xc, H); ctx.stroke();
-  }
-  let last = -1;
-  function tick() { if (d) { const k = frameAt(v.currentTime); if (k !== last) { last = k; draw(k); } } requestAnimationFrame(tick); }
-  requestAnimationFrame(tick);
-  cv.addEventListener('click', e => {
-    if (!d) return;
-    const r = cv.getBoundingClientRect(), s = d.strain, t0 = s[0][0], t1 = s[s.length - 1][0];
-    const tw = t0 + (e.clientX - r.left) / r.width * (t1 - t0);
-    let k = 0; d.frames.forEach((f, i) => { if (Math.abs(f.t_wave - tw) < Math.abs(d.frames[k].t_wave - tw)) k = i; });
-    v.currentTime = (k + 0.5) / FPS;
-  });
-})();
+{const u=new URL(location.href),q=u.searchParams;
+ if(['system','reduce','full'].includes(q.get('motion'))){if(!q.has('readingMotion'))q.set('readingMotion',q.get('motion'));q.delete('motion')}
+ let saved={};try{const v=JSON.parse(localStorage.getItem('physics-ui-browse-GRKit')||'{}');saved=v&&typeof v==='object'?v:{}}catch{}
+ if(!q.has('view')&&!['grid','list'].includes(saved.view))q.set('view','grid');
+ if(!q.has('density')&&!['compact','normal','spacious'].includes(saved.density))q.set('density','compact');
+ if(u.href!==location.href)history.replaceState(history.state,'',u);
+}
 </script>
+</head>
+<body class="catalogue-page kit-home kit-home-v45 kit-unified" data-kit-page="showcase" data-kit-unified="GRKit">
+<header class="site-header"><a class="site-skip" href="#content">Skip to content</a><nav class="kit-site-nav" aria-label="Kit navigation"><a href="#content" class="kit-nav-name">GRKit</a><a href="#catalogue">Simulations</a><a href="#library">Library</a><!-- shared docs --><a href="https://github.com/TonyXTYan/GRKit">GitHub</a></nav></header>
+<main id="content" class="compact-home-content">
+  <header class="compact-intro">
+    <div><h1>GRKit</h1><p>A Rust library and six interactive simulations of black holes, light and curved spacetime.</p></div>
+    <figure id="intro" class="compact-intro-art" data-live-intro="finite" aria-label="The apple and the ants">
+      <div class="intro-stage">
+        <img class="intro-poster" src="media/intro.jpg" width="1280" height="720" alt="The apple and the ants">
+        <iframe data-src="intro/index.html" tabindex="-1" aria-hidden="true" title="The apple and the ants — live TeXCast scene"></iframe>
+        <div class="intro-actions">
+          <button type="button" data-intro-toggle hidden>Play</button>
+          <button type="button" data-intro-replay hidden aria-label="Replay introduction from the beginning">Replay</button>
+          <a data-intro-explore href="intro/index.html" aria-label="Explore the current frame">Explore</a>
+        </div>
+      </div>
+      <figcaption class="intro-caption">An apple, two geodesics and a wormhole. The native drawing can be explored at any instant. <span class="intro-status" data-intro-status>Live TeXCast</span> · <a href="media/intro.mp4">MP4</a></figcaption>
+    </figure>
+  </header>
+  <section id="labs" aria-labelledby="labs-title" class="unified-catalogue">
+    <h2 id="labs-title">Simulations</h2>
+    <p>Explore the full catalogue. Code excerpts retain their pinned source and evidence. <button class="motion" type="button" hidden>Pause the pictures</button></p>
+    <div id="catalogue"></div>
+    <!-- labs -->
+  </section>
+  <section id="library" class="unified-library" aria-labelledby="library-title">
+    <h2 id="library-title">Library and backends</h2>
+    <p>Numerical methods, scientific scope, and visualisations produced with GRKit.</p>
+    <!-- library -->
+  </section>
+</main>
+<script src="previews.js"></script>
+<!-- shared scripts -->
+<script type="module" src="live-intro.mjs"></script>
+<script type="module" src="unified-kit.mjs"></script>
 </body>
 </html>

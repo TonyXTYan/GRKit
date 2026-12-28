@@ -1,0 +1,43 @@
+/* Shared code excerpt action pattern; the symbols supplement actual
+   accessible link text. Keep neutral code backgrounds and reserve space. */
+.kit-unified .unified-code-block {
+ position:relative;min-width:0;max-width:100%;
+ border:1px solid var(--edge,GrayText);border-radius:var(--corner,4px);
+ background:color-mix(in srgb,var(--paper,Canvas) 95%,var(--ink,CanvasText));
+}
+.kit-unified .unified-code-block pre {
+ margin:0;border:0;border-radius:0;background:transparent;
+ padding:.45em 4.65rem .45em .6em;min-height:2.4rem;
+}
+.kit-unified .unified-code-links {
+ position:absolute;right:3px;top:3px;display:flex;align-items:center;
+ flex-wrap:nowrap;gap:3px;margin:0;padding:0;
+}
+.kit-unified .unified-code-links a {
+ display:inline-flex;align-items:center;justify-content:center;
+ box-sizing:border-box;min-width:30px;width:30px;height:30px;padding:0;
+ font-size:0;color:var(--ink,CanvasText);background:var(--paper,Canvas);
+ border:1px solid var(--edge,GrayText);border-radius:var(--corner,4px);
+}
+.kit-unified .unified-code-links a::before {
+ content:"";width:17px;height:17px;display:block;background:currentColor;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='3' width='16' height='18' rx='1'/%3E%3Cpath d='M8 8h8M8 12h8M8 16h5'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.kit-unified .unified-code-links a[data-code-action=source]::before {
+ mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6l-6 6 6 6m8-12l6 6-6 6M14 4l-4 16'/%3E%3C/svg%3E");
+}
+.kit-unified .unified-code-links a:is(:hover,:focus-visible){outline:2px solid currentColor;outline-offset:1px}
+:root[data-layout=plain] .kit-unified :is(.unified-code-block,.unified-code-links a){border-radius:0}
+@media(hover:hover) and (pointer:fine) and (min-width:521px) {
+ .kit-unified .unified-code-links{opacity:0;pointer-events:none}
+ .kit-unified .unified-code-block:is(:hover,:focus-within) .unified-code-links{opacity:1;pointer-events:auto}
+}
+@media(hover:none),(pointer:coarse),(max-width:520px) {
+ .kit-unified .unified-code-block pre{padding:.4em .5em;min-height:0}
+ .kit-unified .unified-code-links{position:static;justify-content:flex-end;padding:0 .25em .25em;opacity:1;pointer-events:auto}
+ .kit-unified .unified-code-links a{width:44px;min-width:44px;height:44px}
+}
+@media(forced-colors:active) {
+ .kit-unified .unified-code-links{opacity:1;pointer-events:auto}
+ .kit-unified .unified-code-links a::before{forced-color-adjust:none;background:CanvasText}
+}

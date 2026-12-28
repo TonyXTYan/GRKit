@@ -1,6 +1,6 @@
 # Measured holes, units and sign conventions
 
-GRKit computes in one system: G = c = 1, lengths in any one unit, signature (−, +, +, +). This page is about what goes in and what comes out. Every number below is printed by `cargo run --release -p grkit-metric --example measured`.
+GRKit computes in one system: $G=c=1$, lengths in any one unit, signature (−, +, +, +). This page is about what goes in and what comes out. Every number below is printed by `cargo run --release -p grkit-metric --example measured`.
 
 ## Units
 
@@ -10,13 +10,13 @@ SRKit's `systems::UnitSystem` turns SI, particle-physics or Planck units into le
 
 **Don't measure in units of a mass that has an error bar.** M would be 1 exactly, and its error lost from everything measured in it. Work in metres, and divide by M at the end if a ratio is wanted.
 
-Charge is Gaussian: Q² = G Q²_SI/(4πε₀c⁴), so that Reissner–Nordström reads 1 − 2M/r + Q²/r². In Heaviside–Lorentz units the number for the same charge is √4π times larger. `UnitSystem` asks which is meant.
+Charge is Gaussian: $Q^2=GQ_{\mathrm{SI}}^2/(4\pi\varepsilon_0 c^4)$, so that Reissner–Nordström reads $1-2M/r+Q^2/r^2$. In Heaviside–Lorentz units the number for the same charge is $\sqrt{4\pi}$ times larger. `UnitSystem` asks which is meant.
 
 ## Measured parameters
 
-`measured::MeasuredHole` holds M, a and Q as values with a one-sigma spread. Behind it is `srkit-uncertain`: inputs are x = m + Lξ with LLᵀ their covariance and ξ independent, each result keeps its slopes d along ξ, and the covariance of two results is d·d′ = JΣJ′ᵀ.
+`measured::MeasuredHole` holds M, a and Q as values with a one-sigma spread. Behind it is `srkit-uncertain`: inputs are $x=m+L\xi$ with $LL^\mathsf T$ their covariance and ξ independent, each result keeps its slopes d along ξ, and the covariance of two results is d·d′ = JΣJ′ᵀ.
 
-The spin that is measured is χ = a/M. `MeasuredHole::from_spin` forms a = χM, so the error of M is in both and cancels where only the ratio counts.
+The spin that is measured is $\chi=a/M$. `MeasuredHole::from_spin` forms $a=\chi M$, so the error of M is in both and cancels where only the ratio counts.
 
 ```rust
 let [m, chi] = Uncertain::independent([6.345e9, 0.5], [0.018e9, 0.1]);
@@ -39,16 +39,16 @@ For Sagittarius A* (M and D from GRAVITY 2022; their correlation 0.9 and the spi
 
 ## Where a σ does not work
 
-The second derivatives come along, and a result is flagged when they would add more than a tenth to the linear spread, in quadrature: q = √(½ tr H²)/|d| > 0.1.
+The second derivatives come along, and a result is flagged when they would add more than a tenth to the linear spread, in quadrature: $q=\sqrt{\frac12\operatorname{tr}H^2}/|d|>0.1$.
 
 | Case | Why | What happens |
 |---|---|---|
-| a static clock near a horizon | √(1 − 2M/r) has an edge there | flagged within 3.5σ of it; NaN within 2σ |
-| the ISCO near χ = 1 | r/M ≈ 1 + (4(1 − χ))^⅓ | flagged |
-| light near the critical ray | α ≈ −ln(b − b_c) | flagged |
+| a static clock near a horizon | $\sqrt{1-2M/r}$ has an edge there | flagged within 3.5σ of it; NaN within 2σ |
+| the ISCO near χ = 1 | $r/M\approx1+(4(1-\chi))^{1/3}$ | flagged |
+| light near the critical ray | $\alpha\approx-\ln(b-b_c)$ | flagged |
 | a turning point | no slope | q = ∞ |
 
-For these there is `MeasuredHole::monte_carlo`. At χ = 0.99 ± 0.004 the linear answer is 1.454 ± 0.076 M, flagged. Sampled, 68% lies between 1.368 and 1.525, and 0.7% of the draws have no horizon at all. A closed form may go on where the hole does not (the ISCO formula has values past χ = 1), so ask for a horizon if that matters.
+For these there is `MeasuredHole::monte_carlo`. At $\chi=0.99\pm0.004$ the linear answer is 1.454 ± 0.076 M, flagged. Sampled, 68% lies between 1.368 and 1.525, and 0.7% of the draws have no horizon at all. A closed form may go on where the hole does not (the ISCO formula has values past χ = 1), so ask for a horizon if that matters.
 
 A σ is not a bound. `Ball` and `Iv` in `grkit-prec` enclose the rounding error for given parameters, with proof. `Uncertain` says how well the parameters are known, and one draw in three lies outside 1σ. Nothing converts one into the other.
 

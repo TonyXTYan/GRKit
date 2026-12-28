@@ -1,0 +1,11 @@
+.kit-unified .unified-kit-links {
+ display:flex;flex-wrap:wrap;align-items:baseline;gap:.3rem 1.1rem;
+ padding-top:.75rem;margin-top:.9rem;border-top:1px solid var(--line,var(--edge));
+ width:100%;min-width:0;max-width:100%;box-sizing:border-box;
+ font-size:.9rem;overflow-wrap:anywhere;
+}
+.kit-unified .unified-kit-links a {
+ color:var(--kit-link,var(--link,LinkText));text-decoration:underline;
+ text-underline-offset:.15em;
+}
+@media(pointer:coarse){.kit-unified .unified-kit-links a{min-height:44px;display:inline-flex;align-items:center}}

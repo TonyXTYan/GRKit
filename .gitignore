@@ -39,3 +39,7 @@ lean/.lake/
 /site/media/
 /_site/
 /.assets-only/
+
+# GRKit compiled for the labs: labs/tools/build_wasm.sh makes it
+/labs/grkit.wasm
+/labs/thumbs/

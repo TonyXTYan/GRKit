@@ -1,0 +1,99 @@
+{
+  "orbits": [
+    {
+      "name": "Black hole energy generator",
+      "kit": "GRKit",
+      "url": "../generator/"
+    },
+    {
+      "name": "The orbit that never closes",
+      "kit": "SRKit",
+      "url": "https://tonyxtyan.github.io/SRKit/lab/orbit/"
+    },
+    {
+      "name": "The clock in orbit",
+      "kit": "SRKit",
+      "url": "https://tonyxtyan.github.io/SRKit/lab/orbiter/"
+    }
+  ],
+  "lens": [
+    {
+      "name": "Two black holes merge",
+      "kit": "GRKit",
+      "url": "../merger/"
+    },
+    {
+      "name": "A warp trip, seen by everyone",
+      "kit": "GRKit",
+      "url": "../trip/"
+    },
+    {
+      "name": "A star that bends light",
+      "kit": "SRKit",
+      "url": "https://tonyxtyan.github.io/SRKit/lab/lens/"
+    },
+    {
+      "name": "Starlight past a star",
+      "kit": "SRKit",
+      "url": "https://tonyxtyan.github.io/SRKit/lab/bend/"
+    }
+  ],
+  "trip": [
+    {
+      "name": "A black hole lens",
+      "kit": "GRKit",
+      "url": "../lens/"
+    },
+    {
+      "name": "Out of light's reach",
+      "kit": "SRKit",
+      "url": "https://tonyxtyan.github.io/SRKit/lab/horizon/"
+    },
+    {
+      "name": "Whose now is it?",
+      "kit": "SRKit",
+      "url": "https://tonyxtyan.github.io/SRKit/lab/diagram/"
+    }
+  ],
+  "merger": [
+    {
+      "name": "Draw a gravitational wave",
+      "kit": "GRKit",
+      "url": "../message/"
+    },
+    {
+      "name": "A black hole lens",
+      "kit": "GRKit",
+      "url": "../lens/"
+    },
+    {
+      "name": "Pulled to where it was",
+      "kit": "SRKit",
+      "url": "https://tonyxtyan.github.io/SRKit/lab/laplace/"
+    }
+  ],
+  "message": [
+    {
+      "name": "Two black holes merge",
+      "kit": "GRKit",
+      "url": "../merger/"
+    },
+    {
+      "name": "Pulled to where it was",
+      "kit": "SRKit",
+      "url": "https://tonyxtyan.github.io/SRKit/lab/laplace/"
+    }
+  ],
+  "generator": [
+    {
+      "name": "Black hole orbits",
+      "kit": "GRKit",
+      "url": "../orbits/"
+    },
+    {
+      "name": "Two black holes merge",
+      "kit": "GRKit",
+      "url": "../merger/"
+    }
+  ]
+}

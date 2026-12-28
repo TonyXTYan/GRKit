@@ -1,0 +1,151 @@
+/* One kit document, one catalogue, one View menu, no nested
+   scrolling. All other routes keep their own native stylesheet. */
+.kit-unified .compact-home-content {
+  max-width:1200px;
+  width:auto;
+  min-width:0;
+  padding:clamp(.75rem,2vw,1.5rem) 1rem 2rem;
+}
+.kit-unified .site-header,.kit-unified .kit-site-nav {
+  max-width:1200px;
+}
+.kit-unified #library,.kit-unified #catalogue,.kit-unified #labs,
+.kit-unified #library :is([id],figure) {
+  scroll-margin-top:1rem;
+}
+.kit-unified .unified-catalogue {
+  border-top:1px solid var(--edge);
+  padding:.65rem 0 1.25rem;
+  min-width:0;
+}
+.kit-unified #labs > h2,.kit-unified #library-title {
+  font-size:1.25rem;line-height:1.3;margin:.3em 0 .4em;
+}
+.kit-unified #labs > p {
+  margin:.25em 0 .6em;
+  font-size:.92rem;
+}
+.kit-unified .native-catalogue-results {
+  min-width:0;
+}
+/* GRKit has six runnable simulations. Its pinned rows reserve two cards
+   each; an unconstrained auto-fill grid otherwise leaves five vacant
+   desktop tracks and shrinks each preview unnecessarily. Keep the shared
+   grid-driven pin capacity, but cap this small catalogue to two tracks. */
+:root:not([data-catalogue-view=list]) .kit-unified[data-kit-unified="GRKit"] .native-catalogue-results .native-lab-grid {
+  --gr-grid-gap:1rem;
+  --gr-grid-min:15rem;
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,max(var(--gr-grid-min),calc((100% - var(--gr-grid-gap))/2))),1fr));
+  column-gap:var(--gr-grid-gap);
+}
+:root[data-catalogue-density=compact]:not([data-catalogue-view=list]) .kit-unified[data-kit-unified="GRKit"] .native-catalogue-results .native-lab-grid {
+  --gr-grid-gap:.75rem;
+}
+:root[data-catalogue-density=spacious]:not([data-catalogue-view=list]) .kit-unified[data-kit-unified="GRKit"] .native-catalogue-results .native-lab-grid {
+  --gr-grid-gap:1.5rem;--gr-grid-min:17rem;
+}
+.kit-unified .unified-code {
+  min-width:0;
+  display:none;
+}
+:root[data-catalogue-view=list] .kit-unified .unified-code,
+:root:not([data-shared-catalogue=true]) .kit-unified .unified-code {
+  display:block;
+}
+.kit-unified .unified-code pre {
+  box-sizing:border-box;
+  margin:0;
+  min-width:0;
+  max-width:100%;
+  border:1px solid var(--edge);
+  border-radius:var(--corner,4px);
+  padding:.45em .6em;
+  color:var(--ink);
+  background:color-mix(in srgb,var(--paper) 95%,var(--ink));
+  white-space:pre-wrap;overflow-wrap:anywhere;
+  font:.85em/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+.kit-unified .unified-code pre code {
+  font:inherit;color:inherit;background:none;
+}
+.kit-unified .unified-code-links {
+  display:flex;flex-wrap:wrap;gap:.25em .8em;
+  margin:.25rem 0;
+  font:.8em/1.4 system-ui,sans-serif;
+}
+@supports(grid-template-columns:subgrid) {
+ :root[data-catalogue-view=list] .kit-unified .native-card {
+  --row-picture:112px;
+  grid-template-columns:minmax(0,var(--row-picture)) minmax(0,1fr) auto;
+  grid-template-rows:min-content min-content min-content;
+  gap:4px 12px;
+ }
+ :root[data-catalogue-view=list][data-catalogue-density=compact] .kit-unified .native-card {--row-picture:96px}
+ :root[data-catalogue-view=list][data-catalogue-density=spacious] .kit-unified .native-card {--row-picture:160px}
+ :root[data-catalogue-view=list] .kit-unified .native-card-link {
+  grid-column:1/-1;grid-row:1/span 3;
+  display:grid;grid-template-columns:subgrid;grid-template-rows:subgrid;
+  gap:4px 12px;
+ }
+ :root[data-catalogue-view=list] .kit-unified .native-card-link>.picture {
+  grid-column:1;grid-row:1/span 3;align-self:start;
+ }
+ :root[data-catalogue-view=list] .kit-unified .native-card-link>:is(b,h3) {
+  grid-column:2;grid-row:1;overflow-wrap:anywhere;
+ }
+ :root[data-catalogue-view=list] .kit-unified .native-card-description {
+  grid-column:2/-1;grid-row:2;
+ }
+ :root[data-catalogue-view=list] .kit-unified .native-card-actions {
+  grid-column:3;grid-row:1;position:relative;z-index:1;align-self:start;
+ }
+ :root[data-catalogue-view=list] .kit-unified .unified-code {
+  grid-column:2/-1;grid-row:3;position:relative;z-index:1;
+ }
+ @media(max-width:420px) {
+  :root[data-catalogue-view=list] .kit-unified .native-card,
+  :root[data-catalogue-view=list][data-catalogue-density=compact] .kit-unified .native-card,
+  :root[data-catalogue-view=list][data-catalogue-density=spacious] .kit-unified .native-card {
+    --row-picture:64px;column-gap:.4rem;
+  }
+  :root[data-catalogue-view=list] .kit-unified .native-card-link{column-gap:.4rem}
+  :root[data-catalogue-view=list] .kit-unified .unified-code {grid-column:1/-1;grid-row:3}
+  :root[data-catalogue-view=list] .kit-unified .native-card-link>.picture {grid-row:1/span 2}
+ }
+}
+.kit-unified .unified-library {
+  border-top:1px solid var(--edge);
+  padding:1rem 0 1.25rem;
+  min-width:0;
+}
+.kit-unified .unified-library .home-reference {
+  margin-top:1rem;
+}
+.kit-unified .unified-library h2:not(#library-title){
+  margin:1.5rem 0 .6rem;
+  font-size:1.15rem;
+}
+.kit-unified .unified-library-films {
+  margin:1rem 0;
+  border-top:1px solid var(--edge);
+  padding:.65rem 0 0;
+  min-width:0;
+}
+.kit-unified .unified-library-films summary {
+  cursor:pointer;
+  font-weight:600;
+  padding:.35rem;
+  color:var(--ink);
+}
+.kit-unified .unified-library-films :is(img,video,canvas) {max-width:100%}
+.kit-unified .unified-library-films :is(figure,p,figcaption,nav,li,a) {overflow-wrap:anywhere}
+.kit-unified .unified-library-films dl.models{
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr);overflow-wrap:anywhere;
+}
+.kit-unified .home-footer {margin:0}
+:root[data-layout=plain] .kit-unified .unified-code pre {border-radius:0}
+@media(any-pointer:coarse) {
+ .kit-unified .unified-code-links a,.kit-unified .unified-library-films summary{
+  min-height:44px;display:inline-flex;align-items:center
+ }
+}

@@ -33,22 +33,24 @@ What is registered now:
 | `sr-patch` | approximate | closed form | non-rotating, b ≥ 141 M |
 | `thin-lens-ring` | approximate | closed form, √(4M/ρ_o) | ρ_o ≥ 5422 M |
 | `superposed-kerr-schild` | approximate | integration | separation ≥ 10 M_total |
+| `imr-phenom-d` | approximate | closed form in frequency, Fourier transform to time | mass ratio ≤ 18, \|χ\| ≤ 0.85, aligned spins, circular; (2, ±2) only |
+| `coalescence` | approximate | integration | as `imr-phenom-d`; its metric a fair approximation at d ≥ 10 M and exact from 30 M after the peak |
 | `sxs` | data | table | the run's own span; SXS:BBH:0180, SXS:BBH:0305 |
 | `kerr-camera`, `schwarzschild-isotropic-fermat` | exact | renderer tags | as the renderers |
 
 ## 2. Born bend, `4M/|b|`
 
-**Derivation of the predicted error.** The exact equatorial Kerr bend has the weak-field series, in `x = M/|b|`,
-`â = a/M`, `s = +1` prograde,
+**Derivation of the predicted error.** The exact equatorial Kerr bend has the weak-field series, in $x=M/|b|$,
+$\hat a=a/M$, $s=+1$ prograde,
 
-```text
-α = 4x + (15π/4 − 4sâ) x² + (128/3 − 10πsâ + 4â²) x³ + O(x⁴),
-```
+$$
+\alpha=4x+(15\pi/4-4s\hat a)x^2+(128/3-10\pi s\hat a+4\hat a^2)x^3+O(x^4),
+$$
 
 checked against integrated Kerr rays at b = 1000 M to 1e-9 (`grkit-metric`, `kerr_weak_field_series`). Born keeps
-the first term, so its relative error is `4x/α − 1 ≈ −(15π/16 − sâ) x`: about −2.95 M/b for Schwarzschild. The
-predicted error uses the full third-order α. The domain is `|predicted|·(1 + x) ≤ tol`; the factor covers the
-fourth-order term (measured `|measured − predicted| ≈ 0.1 x |predicted|` at the edge).
+the first term, so its relative error is $4x/\alpha-1\approx-(15\pi/16-s\hat a)x$: about −2.95 M/b for Schwarzschild. The
+predicted error uses the full third-order α. The domain is $|\mathrm{predicted}|\cdot(1+x)\le\mathrm{tol}$; the factor covers the
+fourth-order term (measured $|\mathrm{measured}-\mathrm{predicted}|\approx0.1x|\mathrm{predicted}|$ at the edge).
 
 "b > M" is not a usable domain: at b = 20 M Born is already about 15% low, and below b_c = 3√3 M the exact ray is captured.
 
@@ -67,21 +69,21 @@ prediction; 0.9 b_min is outside.
 
 ## 3. SRKit's gravity patch (not general relativity)
 
-The patch's bend from `grkit-match` has the series `4x + 2πx² + (32/3)x³`, so against exact Schwarzschild its
-relative error is `≈ −(7π/16) x ≈ −1.37 M/b` (it misses `(7π/4) x²` of the bend). Domain at tol 1%: b ≥ 141 M.
+The patch's bend from `grkit-match` has the series $4x+2\pi x^2+(32/3)x^3$, so against exact Schwarzschild its
+relative error is $\approx-(7\pi/16)x\approx-1.37 M/b$ (it misses $(7\pi/4)x^2$ of the bend). Domain at tol 1%: b ≥ 141 M.
 Measured: −9.94e-3 at b = 141 M (predicted −9.93e-3); tested as Born. It has no spin, so it stands in for
 Schwarzschild only.
 
 ## 4. Thin-lens Einstein ring, `√(4M/ρ_o)`
 
 **Derivation.** For a source at infinity behind the hole, the ring is where the bend equals the viewing angle,
-`θ = α(b)`, with `b ≈ ρ_o θ` for a distant observer. With `α = (4M/b)(1 + (15π/16) M/b)`:
+$\theta=\alpha(b)$, with $b\approx\rho_o\theta$ for a distant observer. With $\alpha=(4M/b)(1+(15\pi/16)M/b)$:
 
-```text
-θ² = (4M/ρ_o)(1 + (15π/16) M/(ρ_o θ))  ⇒  θ = θ₀ (1 + (15π/64) √(M/ρ_o)),   θ₀ = √(4M/ρ_o),
-```
+$$
+\theta^2=\frac{4M}{\rho_o}\left(1+\frac{15\pi}{16}\frac{M}{\rho_o\theta}\right)\quad\Rightarrow\quad\theta=\theta_0\left(1+\frac{15\pi}{64}\sqrt{\frac M{\rho_o}}\right),\qquad\theta_0=\sqrt{\frac{4M}{\rho_o}},
+$$
 
-using `M/(ρ_o θ₀) = ½√(M/ρ_o)`. So the thin-lens ring is low by `(15π/64)√(M/ρ_o) ≈ 0.736 √(M/ρ_o)`, a half-order
+using $\frac{M}{\rho_o\theta_0}=\frac12\sqrt{M/\rho_o}$. So the thin-lens ring is low by $(15\pi/64)\sqrt{M/\rho_o}\approx0.736\sqrt{M/\rho_o}$, a half-order
 error, so its domain is far out: ρ_o ≥ ((15π/64)/tol)² M ≈ 5422 M at 1%.
 
 **Measured** against the exact ring (`grkit-match::einstein_ring`):
@@ -92,7 +94,7 @@ error, so its domain is far out: ρ_o ≥ ((15π/64)/tol)² M ≈ 5422 M at 1%.
 | 1e4 | −7.245e-3 | −7.363e-3 | 1.18 |
 | 1e7 | −2.327e-4 | −2.328e-4 | 1.19 |
 
-The next term is `+1.19 M/ρ_o` (fitted, not derived; it collects the observer's finite distance, the bend beyond
+The next term is $+1.19M/\rho_o$ (fitted, not derived; it collects the observer's finite distance, the bend beyond
 the observer and the isotropic-versus-areal radius). It has the opposite sign, so the leading prediction bounds the
 error and the domain needs no margin. Tested at 1, 2, 10, 100 × ρ_min.
 
@@ -102,28 +104,28 @@ error and the domain needs no margin. Tested at 1, 2, 10, 100 × ρ_min.
 
 One Kerr hole at rest, Cartesian Kerr–Schild coordinates:
 
-```text
-g = η + f l⊗l,   f = 2M r³/(r⁴ + a² z²),   l_μ = (1, (rx + ay)/(r² + a²), (ry − ax)/(r² + a²), z/r),
-```
+$$
+\begin{gathered}g=\eta+f l\otimes l,\qquad f=\frac{2Mr^3}{r^4+a^2z^2},\\l_\mu=\left(1,\frac{rx+ay}{r^2+a^2},\frac{ry-ax}{r^2+a^2},\frac zr\right),\end{gathered}
+$$
 
 with `l` null for both η and g. For a hole moving with constant velocity v, write the event's separation from the hole
-at equal coordinate time, `Δ = x − z(t)`; its rest-frame position is `X' = Δ + γ²/(γ+1)(v·Δ) v` (rest-frame time does
+at equal coordinate time, $\Delta=x-z(t)$; its rest-frame position is $X'=\Delta+\frac{\gamma^2}{\gamma+1}(v\cdot\Delta)v$ (rest-frame time does
 not enter, the metric being stationary), and the covector boosts as
 
-```text
-l_0 = γ (l'_0 − v·l'),   l_j = l'_j + γ²/(γ+1)(v·l') v_j − γ v_j l'_0,
-```
+$$
+l_0=\gamma(l'_0-v\cdot l'),\qquad l_j=l'_j+\frac{\gamma^2}{\gamma+1}(v\cdot l')v_j-\gamma v_j l'_0,
+$$
 
 with f evaluated at X'. This is exact Kerr for constant v. Two or more holes:
 
-```text
-g = η + Σᵢ fᵢ lᵢ⊗lᵢ.
-```
+$$
+g=\eta+\sum_i f_i l_i\otimes l_i.
+$$
 
 **Why it is not a solution.** For one Kerr–Schild term the Ricci tensor is linear in f, which is why one hole is
 exact. With two, each lᵢ is null for η but not for the other hole's metric, and the products of the two fields in
 the inverse metric and in the curvature are dropped. Near hole i the dropped terms are of order
-`(m_j/d) × (hole i's own curvature)`, so the dimensionless residual should fall as M/d.
+$(m_j/d)$ times hole $i$'s own curvature, so the dimensionless residual should fall as M/d.
 
 **Orbits are prescribed**, not evolved: inertial, or Kepler's circle for the pair (Ω = √(M/d³), centre of mass at the
 origin, no post-Newtonian terms, no inspiral). For an accelerated worldline the boost uses the instantaneous
@@ -133,7 +135,7 @@ Matzner, Huq & Shoemaker, Phys. Rev. D 59, 024015 (1999).
 
 ### Measures of error, and what they show
 
-**Vacuum residual.** `ε = √|R_μν R^μν| / √|R_αβγδ R^αβγδ|`, zero for any vacuum solution and coordinate-invariant,
+**Vacuum residual.** $\varepsilon=\frac{\sqrt{|R_{\mu\nu}R^{\mu\nu}|}}{\sqrt{|R_{\alpha\beta\gamma\delta}R^{\alpha\beta\gamma\delta}|}}$, zero for any vacuum solution and coordinate-invariant,
 relative to the local curvature. Equal masses (0.5 M each, a = 0.25 each):
 
 | d/M | static pair, midpoint | static pair, 5 M from hole 1 | Kepler pair, 5 M from hole 1 |
@@ -146,7 +148,7 @@ relative to the local curvature. Equal masses (0.5 M each, a = 0.25 each):
 | 320 | 0.0051 | 0.0011 | 0.0010 |
 
 ε falls as M/d (halving with each doubling from d ≈ 80 M): about 1.6 M/d at the midpoint and 0.34 M/d near a hole.
-The domain predicts `2 M/d` (`RESIDUAL_C = 2`, a bound fitted to these points, not derived). At 10 M the field
+The domain predicts $2M/d$ (`RESIDUAL_C = 2`, a bound fitted to these points, not derived). At 10 M the field
 equations are wrong by about 13% of the local curvature, which is why 10 M is the edge of the domain and the
 picture inside it is illustrative.
 
@@ -180,7 +182,7 @@ are not separated (inferred).
 
 **Two pitfalls found while measuring**, recorded so they are not rediscovered:
 
-- *Launch.* A ray launched with covariant momentum `p_y = p_z = 0` in the binary is tilted by about 2m₂/d in
+- *Launch.* A ray launched with covariant momentum $p_y=p_z=0$ in the binary is tilted by about 2m₂/d in
   coordinate velocity; over the path length X that moves it off hole 1 by 2m₂X/d and adds a bend growing linearly
   with X. `rays::scatter` therefore launches by coordinate velocity along +x.
 - *A ray from infinity is displaced by O(m₂) at hole 1, whatever d.* A ray passing a mass m₂ at distance d is pulled
@@ -217,7 +219,7 @@ its DOI and the CC-BY 4.0 licence). Two runs, from the catalogue's Zenodo record
 
 Shipped (730 KB in all, `crates/grkit-methods/data/sxs/`): the strain modes r h_ℓm/M (extrapolation order N = 2) as
 amplitude and phase from the end of junk radiation to 120 M after the peak, at about 0.2 rad of (2,2) phase per
-sample; m > 0 only, since for non-precessing runs `h_{ℓ,−m} = (−1)^ℓ h̄_ℓm`; for the equal-mass run the odd-m modes
+sample; m > 0 only, since for non-precessing runs $h_{\ell,-m}=(-1)^\ell\bar h_{\ell m}$; for the equal-mass run the odd-m modes
 vanish by symmetry and are left out. Also the horizon centres, masses and spins (simulation coordinates and time,
 gauge-dependent, not aligned with the waveform's retarded time), and the remnant. The raw HDF5 stays out of the
 repository; `tools/sxs/sxs_import.py` rebuilds everything.
@@ -325,7 +327,57 @@ older than 300 M is taken as captured. The shadow's size is set by the photon or
 changes the picture only at the shadow's edge (inferred, not measured). Hole tracks are C² cubic splines so the step
 control does not stall at table knots.
 
-## 10. Next steps (not started)
+## 10. Approximate: the whole signal of a merger, IMRPhenomD (`phenom_d.rs`)
 
-- An EOB-style or phenomenological waveform for the inspiral, approximate, and higher-order spin terms in TaylorT4.
+`PhenomD::new(m₁/m₂, χ₁, χ₂)` is the model of Husa et al. 2016 (arXiv:1508.07250) and Khan et al. 2016 (arXiv:1508.07253) for the (2, ±2) modes of two holes on a
+circular orbit with aligned spins, in frequency. Each part is known in its own way:
+
+- **Up to Mf = 0.018**: post-Newtonian phase (TaylorF2 to 3.5PN) and amplitude, plus four terms of higher order in the phase and three in the amplitude, *fitted* to simulations.
+- **From there to half the ringdown frequency** in the phase, and to the peak in the amplitude: simple functions with *fitted* coefficients. No expansion holds there.
+- **Above**: a Lorentzian at the last hole's quasi-normal frequency and damping, with *fitted* widths.
+- **The last hole**: mass and spin from Husa et al.'s *fits*. Its quasi-normal mode is GRKit's own, exact for that mass and spin (section 7).
+
+The fitted coefficients are linear in η and quadratic in (χ − 1), 11 numbers each, copied from Khan et al.'s table V. `signal()` brings it to the time domain: a Fourier transform over at
+least 20 rounds, with a taper before the first of them, and from 40 M after the peak on the last hole's mode alone, because what is left of the transform there is below its own ripple. Time is 0 at the greatest \|h₂₂\|.
+
+**Tested** (`tests/phenom.rs`):
+
+- Against LALSimulation 7.0.1.1, the detectors' own software, which was run and not read (`oracle/phenom_d_reference.py`): 12 binaries, 34 frequencies each. Amplitude to 9.2e-4 of itself, phase to 0.068 rad after
+  the best line in frequency, which is a shift of time and phase. The phase is that far off because the paper prints six digits: changing the last of them at random moves it by up to 0.076 rad.
+- Against the two shipped runs, from 1400 M before the peak to 40 M after it: mismatch 1.6e-4 (0180) and 4.3e-5 (0305), phase to 0.06 and 0.02 rad, amplitude to 5%.
+- Against section 8's integration in time, which shares no code with it: 0.003 rad over 1000 M.
+
+**Against eleven more runs** (`tools/sxs/compare_phenom.py`, run by hand because it fetches 1 GB): the table is in [labs.md](labs.md). The worst mismatch is 3.2e-3. Some of these runs were used to make the model, so for those this is no independent test
+of it, only of this code.
+
+**Inferred, not tested:** that the model is as good between the runs. Left out: precessing spins, eccentric orbits, tides, and all other modes.
+
+## 11. Approximate: two holes into one (`coalescence.rs`)
+
+A picture that goes with such a signal. The orbit's angle is half the signal's phase. Its size is the post-Newtonian separation at the signal's frequency plus M, because a radius in Kerr–Schild coordinates is M more than in harmonic ones,
+and a logistic function of time takes it to nothing at the peak: that has two numbers, chosen to go through the horizons of the two shipped runs, and is no solution of anything. The metric is section 5's, η + Σ fᵢ lᵢ⊗lᵢ, and from 0 to 30 M after
+the peak both terms turn into the last hole's. Two terms at one place with one spin are one term of the summed mass, so from 30 M on the metric is Kerr's.
+
+**Light in half the variables.** Along a null ray p_t follows from the rest, so only x(t) and pᵢ(t) are left, with t the coordinate time:
+
+$$
+\frac{dx^i}{dt}=\frac{u^i}{u^t},\qquad \frac{dp_i}{dt}=\frac{\partial_i S}{u^t},\qquad S=\frac12\sum_k f_k(l_k\cdot u)^2\quad\text{at fixed }u=g^{-1}p.
+$$
+
+Neither ∂_t g nor the holes' accelerations come in. For two terms g⁻¹ is closed (Woodbury), so `flow` needs no derivative of the ten components.
+
+**Tested** (`tests/coalescence.rs`):
+
+- `flow` against the geodesic equation with all derivatives of the metric by dual numbers: 1.5e-15.
+- Whole rays against the general adaptive integrator, ten scenes: half of them to 5e-5 rad, 95% to 6e-4, the worst 0.13 rad beside a shadow's edge, and none ends elsewhere.
+- From 30 M after the peak on, the components are Kerr's to 1e-10.
+- The last hole's disc seen from straight above, from 20, 40, 70, 100 and 120 M: b = 4.761 to 4.764 M against 4.7636 M by the photon orbit without angular momentum. A ray counts as captured 1.08 √(r₊² + a²) from a hole, or twice that once it has been under way for 60 M more than the
+  eye's distance, or anywhere after 260 M more. The two times used to be counted from the eye alone, 80 and 300 M, which made the disc 0.3% too large from 40 M and would have made it 0.7% too large from 100 M.
+- The separation against the horizons of the two runs: within 0.44 M (0180) and 0.55 M (0305), from 800 M before the peak on. Simulation coordinates are a choice too, so this is a likeness and not an error.
+
+**Not a solution** from about 10 M apart to 30 M after the peak: at 10 M the residual is already 13% of the curvature (section 5). What the picture shows there is an illustration.
+
+## 12. Next steps (not started)
+
+- Higher-order spin terms in TaylorT4, and modes beyond (2, ±2) in the signal of section 10.
 - A measured error for the merger band: compare the superposed metric's vacuum residual along the rendered rays.

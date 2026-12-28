@@ -1,0 +1,34 @@
+@import url("./catalogue-tiles.css");
+/* Native GR catalogue: keep the introduction, films and labels in place. */
+:root{
+  --paper:#07080c;--ink:#e6e8ef;--soft:#b4bacb;--strong:#fff;--edge:#333a4d;--panel:#10121a;
+}
+:root[data-theme=light]{
+  color-scheme:light;--paper:#fff;--ink:#20232e;--soft:#50576a;--strong:#171923;--edge:#a4a9b6;--panel:#f1f2f5;
+}
+:root[data-contrast=true]{
+  color-scheme:dark;--paper:#000;--ink:#fff;--soft:#eee;--strong:#fff;--edge:#bbb;--panel:#111;
+}
+body.catalogue-page{background:var(--paper);color:var(--ink);font-family:var(--preview-font)}
+.catalogue-page :is(p,dl.models,ul.links,.motion,#intro .hint,#trip small,#flyby small,#merger small){color:var(--soft)}
+.catalogue-page :is(h1,h2,dl.models dt,figcaption b,ul.labs b,#trip h3,#flyby h2,#merger h2){color:var(--strong)}
+.catalogue-page :is(figure:not(#intro),.labs .picture){background:var(--panel);border-color:var(--edge)}
+.catalogue-page :is(figcaption,#merger ul.key,ul.labs a,footer){color:var(--soft)}
+.catalogue-page .motion{color:var(--ink);border-color:var(--edge)}
+:root[data-theme=light] .catalogue-page a{color:#174e91}
+:root[data-theme=light] .catalogue-page code{color:#343a4b}
+:root[data-theme=light] #intro video{mask:none;border-radius:8px}
+:root[data-theme=light] #merger .key .r0{color:#8c5800}
+:root[data-theme=light] #merger .key .r1{color:#ad2020}
+:root[data-theme=light] #merger .key .r2{color:#1a6b39}
+:root[data-theme=light] #merger .key .rd{color:#174e91}
+.shared-ui-choices{display:flex;gap:.8rem;flex-wrap:wrap;margin:.8rem 0;align-items:center}
+.shared-ui-choices label{display:flex;gap:.35rem;align-items:center;font:14px var(--ui-font)}
+.shared-ui-choices select{color:var(--ink);background:var(--paper);border:1px solid var(--edge);padding:5px;min-height:32px;font:inherit}
+.shared-ui-scope{font-size:.9rem;color:var(--soft)}
+.pilot-tag{display:inline-block;color:var(--soft);font:12px var(--ui-font)}
+@media(pointer:coarse){.shared-ui-choices select{min-height:44px}}
+
+/* Film controls sit over a dark film in every page appearance. */
+.catalogue-page #intro .over button{color:#fff;background:rgba(7,8,12,.86);border:1px solid #a1aabd}
+.catalogue-page #intro .over button:focus-visible{outline:2px solid #fff;outline-offset:2px}

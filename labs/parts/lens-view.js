@@ -1,0 +1,229 @@
+// What an eye sees round a black hole, from GRKit's table of where each ray came from (lens() in kit/gr.js). There is no physics in here but how a
+// table is read: for a pixel at the angle θ from the hole, the light came from β(θ) in the same plane through the eye and the hole. A graphics
+// card does that for each pixel in single precision, and where there is none the same is done here in double.
+// labs/tools/check_shader.mjs holds the card's answers against GRKit's closed form.
+
+import { DEEP, betaOf } from "../kit/gr.js";
+import { BAND, GALAXIES, PATCH, cross, sky } from "./sky.js";
+
+const FLOATS = `precision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\n`;
+export const VERTEX = `#version 300 es
+void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
+/** With `test` the picture is β itself, for the check. */
+export const fragment = (test = false) => `#version 300 es
+${FLOATS}
+uniform vec2 half_;      // tan of half the view, across and up
+uniform vec2 size;       // pixels
+uniform vec3 hole, side; // where the hole is, and a direction across that
+uniform float edge;      // radius of the black disc
+uniform bool straight, grid;
+uniform sampler2D table; // beta, a row for each of its values
+uniform int rows;
+uniform sampler2D band;
+uniform sampler2DArray patches;
+uniform vec3 at[${GALAXIES.length}], right[${GALAXIES.length}], up[${GALAXIES.length}];
+uniform float span[${GALAXIES.length}];
+out vec4 colour;
+const float PI = 3.14159265358979;
+
+/* theta from the hole, without what acos loses near it */
+float beta(float theta) {
+  float u = max(1. - log((theta - edge) / (PI - edge)) / ${DEEP.toFixed(1)}, 0.) * float(rows - 1);
+  int i = min(int(u), rows - 2);
+  float a = texelFetch(table, ivec2(i, 0), 0).r, b = texelFetch(table, ivec2(i + 1, 0), 0).r;
+  return a + (b - a) * (u - float(i));
+}
+vec3 lines(vec3 d) {
+  vec2 q = vec2(atan(d.x, d.z), asin(clamp(d.y, -1., 1.))) * 180. / PI;
+  vec2 cell = floor(q / 10.);
+  vec2 off = abs(fract(q / 10.) - .5);
+  float hue = fract((q.x + 180.) / 360.);
+  vec3 tint = mix(vec3(.25), vec3(1.), clamp(abs(fract(hue + vec3(0., 2., 1.) / 3.) * 6. - 3.) - 1., 0., 1.));
+  float shade = mod(cell.x + cell.y, 2.) < .5 ? .85 : .42;
+  float line = max(off.x * cos(q.y * PI / 180.) + .5 - .5 * cos(q.y * PI / 180.), off.y) > .47 ? 1. : 0.;
+  return mix(tint * shade * (.55 + .45 * d.z), vec3(.95), line * .75);
+}
+vec3 light(vec3 d) {
+  if (grid) return lines(d);
+  vec3 c = textureLod(band, vec2(atan(d.x, d.z) / (2. * PI) + .5, asin(clamp(d.y, -1., 1.)) / PI + .5), 0.).rgb;
+  for (int k = 0; k < ${GALAXIES.length}; k++) {
+    float z = dot(d, at[k]);
+    if (z < .5) continue;
+    vec2 p = vec2(dot(d, right[k]), dot(d, up[k])) / (z * span[k]);
+    if (max(abs(p.x), abs(p.y)) < 1.) c += textureLod(patches, vec3(p * .5 + .5, float(k)), 0.).rgb;
+  }
+  return c;
+}
+void main() {
+  vec2 p = (gl_FragCoord.xy / size * 2. - 1.) * half_;
+  vec3 d = normalize(vec3(p, 1.));
+  vec3 n = cross(hole, d);
+  float s = length(n), theta = atan(s, dot(hole, d));
+  if (theta <= edge) { colour = vec4(${test ? "-100., theta, 0., 1." : "0., 0., 0., 1."}); return; }
+  float b = straight ? theta : beta(theta);
+  ${test ? "colour = vec4(b, theta, 0., 1.); return;" : ""}
+  vec3 across = s > 1e-6 ? cross(n / s, hole) : side;
+  colour = vec4(light(cos(b) * hole + sin(b) * across), 1.);
+}`;
+
+export function program(gl, vertex, fragment) {
+  const it = gl.createProgram();
+  for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, text);
+    gl.compileShader(s);
+    gl.attachShader(it, s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s));
+  }
+  gl.linkProgram(it);
+  if (!gl.getProgramParameter(it, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(it));
+  return it;
+}
+/** The table as a texture, on unit 0. */
+export function tableOn(gl, texture, beta) {
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, beta.length, 1, 0, gl.RED, gl.FLOAT, Float32Array.from(beta));
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+}
+
+/** The card's part. One for all pictures on a page, because a page may have only a few of these; each picture is copied off it at once. */
+class Card {
+  static #one;
+  /** Null where there is no WebGL 2, or it has just been lost. */
+  static get() {
+    if (this.#one === undefined) {
+      this.#one = null;
+      try {
+        const canvas = document.createElement("canvas");
+        const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
+        if (gl) {
+          this.#one = new Card(canvas, gl);
+          canvas.addEventListener("webglcontextlost", (e) => (e.preventDefault(), (this.#one = null)));
+          canvas.addEventListener("webglcontextrestored", () => (this.#one = new Card(canvas, gl)));
+        }
+      } catch (e) {
+        console.error(e); // the processor does it
+      }
+    }
+    return this.#one;
+  }
+  constructor(canvas, gl) {
+    Object.assign(this, { canvas, gl });
+    const p = (this.program = program(gl, VERTEX, fragment()));
+    gl.useProgram(p);
+    this.where = (name) => gl.getUniformLocation(p, name);
+    this.table = gl.createTexture();
+    const { band, patches } = sky();
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, BAND.width, BAND.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(band.buffer));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture());
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, PATCH, PATCH, GALAXIES.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(patches.buffer));
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, wrap, gl.CLAMP_TO_EDGE);
+    ["table", "band", "patches"].forEach((name, k) => gl.uniform1i(this.where(name), k));
+    for (const [name, key] of [["at", "at"], ["right", "right"], ["up", "up"]]) gl.uniform3fv(this.where(`${name}[0]`), GALAXIES.flatMap((g) => g[key]));
+    gl.uniform1fv(this.where("span[0]"), GALAXIES.map((g) => g.half));
+  }
+  draw(width, height, { lens, hole, side, half, edge, straight, grid }) {
+    const { gl, canvas } = this;
+    if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+    gl.viewport(0, 0, width, height);
+    if (this.beta !== lens.beta) tableOn(gl, this.table, (this.beta = lens.beta));
+    gl.uniform1i(this.where("rows"), lens.beta.length);
+    gl.uniform2f(this.where("half_"), ...half);
+    gl.uniform2f(this.where("size"), width, height);
+    gl.uniform3f(this.where("hole"), ...hole);
+    gl.uniform3f(this.where("side"), ...side);
+    gl.uniform1f(this.where("edge"), edge);
+    gl.uniform1i(this.where("straight"), Number(straight));
+    gl.uniform1i(this.where("grid"), Number(grid));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    return gl.isContextLost() ? null : canvas;
+  }
+}
+
+const mod1 = (v) => v - Math.floor(v);
+/** The same picture made here, RGBA from the top row down. */
+function paint(out, width, height, { lens, hole, side, half, edge, straight, grid }) {
+  const { band, patches } = sky();
+  for (let j = 0, q = 0; j < height; j++) {
+    for (let i = 0; i < width; i++, q += 4) {
+      const [px, py] = [((2 * (i + 0.5)) / width - 1) * half[0], (1 - (2 * (j + 0.5)) / height) * half[1]];
+      const k = 1 / Math.sqrt(px * px + py * py + 1);
+      const d = [px * k, py * k, k];
+      const n = cross(hole, d);
+      const s = Math.hypot(n[0], n[1], n[2]);
+      const theta = Math.atan2(s, hole[0] * d[0] + hole[1] * d[1] + hole[2] * d[2]);
+      let c = [0, 0, 0];
+      if (theta > edge) {
+        const b = straight ? theta : betaOf(lens, theta);
+        const across = s > 1e-9 ? cross([n[0] / s, n[1] / s, n[2] / s], hole) : side;
+        const [cb, sb] = [Math.cos(b), Math.sin(b)];
+        const v = [cb * hole[0] + sb * across[0], cb * hole[1] + sb * across[1], cb * hole[2] + sb * across[2]];
+        c = grid ? lines(v) : light(v, band, patches);
+      }
+      out[q] = c[0];
+      out[q + 1] = c[1];
+      out[q + 2] = c[2];
+      out[q + 3] = 255;
+    }
+  }
+}
+function lines(d) {
+  const [x, y] = [(Math.atan2(d[0], d[2]) * 180) / Math.PI, (Math.asin(Math.min(Math.max(d[1], -1), 1)) * 180) / Math.PI];
+  const odd = (((Math.floor(x / 10) + Math.floor(y / 10)) % 2) + 2) % 2;
+  const cos = Math.cos((y * Math.PI) / 180);
+  const [u, v] = [Math.abs(mod1(x / 10) - 0.5), Math.abs(mod1(y / 10) - 0.5)];
+  const line = Math.max(u * cos + 0.5 - 0.5 * cos, v) > 0.47;
+  const shade = (odd ? 0.42 : 0.85) * (0.55 + 0.45 * d[2]);
+  return [0, 2, 1].map((k) => {
+    const tint = (0.25 + 0.75 * Math.min(Math.max(Math.abs(mod1(mod1((x + 180) / 360) + k / 3) * 6 - 3) - 1, 0), 1)) * shade;
+    return 255 * (line ? tint * 0.25 + 0.95 * 0.75 : tint);
+  });
+}
+/** A texture between its pixels, as a card has it. */
+function sample(data, from, w, h, u, v, wrap) {
+  const [x, y] = [u * w - 0.5, v * h - 0.5];
+  const [i, j] = [Math.floor(x), Math.floor(y)];
+  const [s, t] = [x - i, y - j];
+  const col = (a) => (wrap ? ((a % w) + w) % w : Math.min(Math.max(a, 0), w - 1));
+  const row = (b) => Math.min(Math.max(b, 0), h - 1);
+  const [a, b, c, e] = [[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]].map(([p, q]) => from + 4 * (row(q) * w + col(p)));
+  return [0, 1, 2].map((k) => (data[a + k] * (1 - s) + data[b + k] * s) * (1 - t) + (data[c + k] * (1 - s) + data[e + k] * s) * t);
+}
+function light(d, band, patches) {
+  const c = sample(band, 0, BAND.width, BAND.height, Math.atan2(d[0], d[2]) / (2 * Math.PI) + 0.5, Math.asin(Math.min(Math.max(d[1], -1), 1)) / Math.PI + 0.5, true);
+  GALAXIES.forEach((g, k) => {
+    const dot = (v) => d[0] * v[0] + d[1] * v[1] + d[2] * v[2];
+    const z = dot(g.at);
+    if (z < 0.9) return;
+    const [u, v] = [dot(g.right) / (z * g.half), dot(g.up) / (z * g.half)];
+    if (Math.max(Math.abs(u), Math.abs(v)) >= 1) return;
+    const p = sample(patches, 4 * PATCH * PATCH * k, PATCH, PATCH, u / 2 + 0.5, v / 2 + 0.5, false);
+    for (let m = 0; m < 3; m++) c[m] += p[m];
+  });
+  return c;
+}
+
+/** Puts the sky round the hole on a 2D context, `w` by `h` points. `pixels` is that of kit/draw.js, and `card: false` keeps it to the processor. */
+export function putSky(c, scene, { w, h, ratio, still, keep, pixels, dense = 1.5 }) {
+  const card = still || typeof document === "undefined" ? null : Card.get();
+  if (card) {
+    const k = Math.min(ratio, dense);
+    const picture = card.draw(Math.max(Math.round(w * k), 1), Math.max(Math.round(h * k), 1), scene);
+    if (picture) {
+      c.drawImage(picture, 0, 0, w, h);
+      return "card";
+    }
+  }
+  const k = Math.min(still ? 1.6 : 0.75, Math.sqrt((still ? 6e5 : 9e4) / (w * h)));
+  const [width, height] = [Math.round(w * k), Math.round(h * k)];
+  pixels(c, { width, height, at: [0, 0, w, h], keep, fill: (data) => paint(data, width, height, scene) });
+  return "processor";
+}
+export { paint };

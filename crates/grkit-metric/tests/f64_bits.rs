@@ -1,4 +1,4 @@
-//! The `f64` path, pinned to the bit. The hashes below were taken on commit 6e20781, before the metric code was
+//! The `f64` path, pinned to the bit. The hashes below were taken on commit 4479c85, before the metric code was
 //! made generic over wide number types; any change in any bit of any `f64` (or `Dual<f64>`, `Jet4`) result shows
 //! up here. Everything is IEEE arithmetic and pure-Rust `libm`, so the bits are the same on every platform.
 //!

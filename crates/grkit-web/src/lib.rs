@@ -1,0 +1,932 @@
+//! GRKit in a browser, for the labs on the site (`labs/`).
+//!
+//! [`orbits`], [`lens`], [`trip`], [`merger`], [`generator`] and [`waves`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
+//! JavaScript: a plain C ABI without generated glue, as SRKit's is. Numbers go in as `f64`, and what comes back is the return value or
+//! lies in a buffer: numbers at [`gr_out`], pixels at [`gr_pixels`]. Lists go in at [`gr_in`]. All three move when they grow, so their addresses are asked for after
+//! each call. The module imports nothing. `labs/kit/gr.js` is the other side.
+//!
+//! There is no `unsafe` block here: `#[no_mangle]` only fixes the names.
+
+// `!(x > 0)` deliberately catches NaN, and a call from JavaScript has as many arguments as it has numbers.
+#![allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
+
+pub mod generator;
+pub mod lens;
+pub mod merger;
+pub mod orbits;
+pub mod trip;
+pub mod waves;
+
+use grkit_exotic::camera::{cross, Lens};
+use grkit_exotic::paint::Palette;
+use grkit_exotic::voyage::{Eye, Seen, Voyage, What};
+use grkit_methods::coalescence::{Came, Coalescence, BLEND};
+use grkit_warp::Flow;
+use grkit_waves::earth::{axes, direction, RADIUS};
+use grkit_waves::locate::{crossings, piece};
+use grkit_waves::noise::Dice;
+use std::cell::{OnceCell, RefCell};
+
+/// Goes up when a call changes its meaning, so that a page never uses an older module.
+pub const ABI: u32 = 1;
+
+/// The last picture of a view, whose pixels are taken over where nothing changed.
+struct Kept {
+    size: (usize, usize),
+    seen: Vec<Seen>,
+    rgb: Vec<u8>,
+}
+
+thread_local! {
+    static OUT: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+    static IN: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+    static PIXELS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static PALETTE: OnceCell<Palette> = const { OnceCell::new() };
+    static MERGER: RefCell<Option<([f64; 4], Coalescence)>> = const { RefCell::new(None) };
+    static SCENE: RefCell<Option<waves::Scene>> = const { RefCell::new(None) };
+    static EARS: RefCell<Vec<Option<waves::Ear>>> = const { RefCell::new(Vec::new()) };
+    static LAND: OnceCell<Vec<u8>> = const { OnceCell::new() };
+    static KEPT: RefCell<[Option<Kept>; 4]> = const { RefCell::new([None, None, None, None]) };
+}
+
+fn give(numbers: impl IntoIterator<Item = f64>) -> usize {
+    OUT.with_borrow_mut(|o| {
+        o.clear();
+        o.extend(numbers);
+        o.len()
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn gr_abi() -> u32 {
+    ABI
+}
+#[no_mangle]
+pub extern "C" fn gr_out() -> *const f64 {
+    OUT.with_borrow(|o| o.as_ptr())
+}
+#[no_mangle]
+pub extern "C" fn gr_pixels() -> *const u8 {
+    PIXELS.with_borrow(|p| p.as_ptr())
+}
+
+/// Room for `n` numbers that a later call takes in.
+#[no_mangle]
+pub extern "C" fn gr_in(n: u32) -> *mut f64 {
+    IN.with_borrow_mut(|v| {
+        v.clear();
+        v.resize(n as usize, 0.0);
+        v.as_mut_ptr()
+    })
+}
+
+// --- orbits ---------------------------------------------------------------------------------------------------------------
+
+/// [`orbits::places`]: seven numbers.
+#[no_mangle]
+pub extern "C" fn gr_places(a: f64) -> usize {
+    give(orbits::places(a))
+}
+/// [`orbits::Throw::follow`]: how it ends, then five numbers a row. 0 numbers if there is no such throw.
+#[no_mangle]
+pub extern "C" fn gr_orbit(
+    a: f64,
+    r: f64,
+    speed: f64,
+    heading: f64,
+    rounds: u32,
+    away: f64,
+    rows: u32,
+) -> usize {
+    let throw = orbits::Throw {
+        a,
+        r,
+        speed,
+        heading,
+    };
+    match throw.follow(rounds as usize, away, rows as usize) {
+        None => give([]),
+        Some((rows, end)) => give(
+            [end as u32 as f64]
+                .into_iter()
+                .chain(rows.iter().flat_map(|w| [w.tau, w.t, w.r, w.far, w.near])),
+        ),
+    }
+}
+/// [`orbits::Throw::facts`], and the advance by `6π/p`: seven numbers, or none.
+#[no_mangle]
+pub extern "C" fn gr_facts(a: f64, r: f64, speed: f64, heading: f64) -> usize {
+    let throw = orbits::Throw {
+        a,
+        r,
+        speed,
+        heading,
+    };
+    match throw.facts() {
+        None => give([]),
+        Some(f) => {
+            let slow = orbits::slow_advance(f.near, f.far);
+            give([
+                f.energy, f.momentum, f.near, f.far, f.advance, f.period, slow,
+            ])
+        }
+    }
+}
+#[no_mangle]
+pub extern "C" fn gr_circular_speed(a: f64, r: f64, with: u32) -> f64 {
+    orbits::circular_speed(a, r, with != 0)
+}
+/// [`orbits::Throw::newton_path`]: `n` points, x and y of each.
+#[no_mangle]
+pub extern "C" fn gr_newton(a: f64, r: f64, speed: f64, heading: f64, reach: f64, n: u32) -> usize {
+    let throw = orbits::Throw {
+        a,
+        r,
+        speed,
+        heading,
+    };
+    give(throw.newton_path(reach, n as usize).concat())
+}
+/// [`orbits::barrier`] at `n` radii, evenly from `from` to `to`.
+#[no_mangle]
+pub extern "C" fn gr_barrier(a: f64, l: f64, from: f64, to: f64, n: u32) -> usize {
+    let step = (to - from) / (n.max(2) - 1) as f64;
+    give((0..n).map(|i| orbits::barrier(a, l, from + step * i as f64)))
+}
+
+/// GM/c² in kilometres and GM/c³ in seconds, for a hole of that many Suns, by SRKit's constants.
+#[no_mangle]
+pub extern "C" fn gr_unit(suns: f64) -> usize {
+    use srkit_core::units::{C, GM_SUN};
+    let seconds = suns * GM_SUN / (C * C * C);
+    give([1e-3 * C * seconds, seconds])
+}
+
+// --- the lens -------------------------------------------------------------------------------------------------------------
+
+/// The edge of the shadow, the blueshift of the sky, the ring of the textbook's thin lens, then [`lens::Eye::table`] with `n` rows.
+#[no_mangle]
+pub extern "C" fn gr_lens(r: f64, n: u32) -> usize {
+    match lens::Eye::new(r) {
+        None => give([]),
+        Some(e) => give(
+            [e.edge(), e.raised(), lens::thin_ring(r)]
+                .into_iter()
+                .chain(e.table(n.max(2) as usize)),
+        ),
+    }
+}
+/// For `n` values of `β`, evenly from 0 to π: where the first image is, its [spread](lens::Eye::spread), and both for the second.
+#[no_mangle]
+pub extern "C" fn gr_images(r: f64, n: u32) -> usize {
+    let Some(e) = lens::Eye::new(r) else {
+        return give([]);
+    };
+    let step = std::f64::consts::PI / (n.max(2) - 1) as f64;
+    give((0..n).flat_map(|i| {
+        let beta = step * i as f64;
+        let (one, two) = (e.image(beta, 0), e.image(beta, 1));
+        [one, e.spread(one), two, e.spread(two)]
+    }))
+}
+/// One image: where, its spread, and the angle that its light was bent by.
+#[no_mangle]
+pub extern "C" fn gr_image(r: f64, beta: f64, order: u32) -> usize {
+    match lens::Eye::new(r) {
+        None => give([]),
+        Some(e) => {
+            let theta = e.image(beta, order as usize);
+            give([theta, e.spread(theta), e.bend(theta)])
+        }
+    }
+}
+/// `β` for a ray seen at `theta`.
+#[no_mangle]
+pub extern "C" fn gr_beta(r: f64, theta: f64) -> f64 {
+    lens::Eye::new(r).map_or(f64::NAN, |e| e.beta(theta))
+}
+/// [`lens::Eye::path`]: two numbers a point.
+#[no_mangle]
+pub extern "C" fn gr_path(r: f64, theta: f64, far: f64, n: u32) -> usize {
+    match lens::Eye::new(r) {
+        None => give([]),
+        Some(e) => give(e.path(theta, far, n as usize).into_iter().flatten()),
+    }
+}
+
+// --- the trip -------------------------------------------------------------------------------------------------------------
+
+fn voyage(v: f64, length: f64, natario: u32) -> Option<Voyage> {
+    let flow = if natario != 0 {
+        Flow::Natario
+    } else {
+        Flow::Alcubierre
+    };
+    trip::trip(v, length, flow)
+}
+/// What a shader needs of the scene, for one view: the eye's place (not a number aboard), the camera's axes, ahead, to the right and up, tan of
+/// half of its width, the two worlds with their radii, and the bubble's inside, outside, ship, ramp and stop: 26 numbers.
+#[no_mangle]
+pub extern "C" fn gr_scene(v: f64, length: f64, view: u32) -> usize {
+    let (Some(s), Some(&who)) = (voyage(v, length, 0), trip::View::ALL.get(view as usize)) else {
+        return give([]);
+    };
+    let eye = match trip::eye(&s, who) {
+        Eye::At(p) => p,
+        Eye::Traveller => [f64::NAN; 3],
+    };
+    let cam = trip::camera(who, 16, 9, 1);
+    let Lens::Flat(fov) = cam.lens else {
+        return give([]);
+    };
+    let worlds = s
+        .worlds
+        .iter()
+        .flat_map(|w| [w.at[0], w.at[1], w.at[2], w.radius]);
+    let axes = [cam.look, cross(&cam.look, &cam.up), cam.up].concat();
+    give(
+        eye.into_iter()
+            .chain(axes)
+            .chain([libm::tan(0.5 * fov.to_radians())])
+            .chain(worlds)
+            .chain([s.inner, s.outer, s.ship, s.ramp, s.stop()]),
+    )
+}
+/// What each ray of a view ends on, to hold a shader against: what (0 dark, 1 sky, 2 ship, 3 origin, 4 destination), when its light left, the
+/// frequency ratio and the direction, six numbers for each pixel.
+#[no_mangle]
+pub extern "C" fn gr_hits(
+    v: f64,
+    length: f64,
+    natario: u32,
+    view: u32,
+    t: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
+    let (Some(s), Some(&who)) = (
+        voyage(v, length, natario),
+        trip::View::ALL.get(view as usize),
+    ) else {
+        return give([]);
+    };
+    let (cam, eye) = (
+        trip::camera(who, w as usize, h as usize, 1),
+        trip::eye(&s, who),
+    );
+    give((0..cam.rays()).filter_map(|i| cam.ray(i)).flat_map(|d| {
+        let q = s.optics_until(t, eye, &d, fine, 1.0 / trip::UNSEEN);
+        [
+            q.what as u32 as f64,
+            q.left,
+            q.g,
+            q.dir[0],
+            q.dir[1],
+            q.dir[2],
+        ]
+    }))
+}
+/// The clouds of the sky and the ink of the balls as a map, `w` by `h` for all directions, longitude −180° to 180° across and latitude −90° to 90° up:
+/// luminance, temperature over 10⁴ K, and the brightness of a ball, for `rows` rows from `row`.
+#[no_mangle]
+pub extern "C" fn gr_clouds(w: u32, h: u32, row: u32, rows: u32) -> usize {
+    use std::f64::consts::PI;
+    PALETTE.with(|p| {
+        let p = p.get_or_init(Palette::default);
+        give((row..(row + rows).min(h)).flat_map(|j| {
+            let (s, c) = libm::sincos(PI * ((j as f64 + 0.5) / h as f64 - 0.5));
+            (0..w).flat_map(move |i| {
+                let (y, x) = libm::sincos(PI * (2.0 * (i as f64 + 0.5) / w as f64 - 1.0));
+                let d = [c * x, c * y, s];
+                let [lum, t] = p.clouds(&d);
+                [lum, 1e-4 * t, p.mottle(&d)]
+            })
+        }))
+    })
+}
+/// The sky's stars, five numbers each: direction, brightness, temperature. In order of cells of 2° by 2°.
+#[no_mangle]
+pub extern "C" fn gr_stars() -> usize {
+    PALETTE.with(|p| {
+        let stars = p.get_or_init(Palette::default).stock().0.stars();
+        give(
+            stars
+                .iter()
+                .flat_map(|s| [s.0[0], s.0[1], s.0[2], s.1, s.2]),
+        )
+    })
+}
+/// Blackbodies at `n` temperatures from `from` to `to` K, evenly in the logarithm: linear sRGB over its luminance, and ln of that.
+#[no_mangle]
+pub extern "C" fn gr_blackbody(from: f64, to: f64, n: u32) -> usize {
+    PALETTE.with(|p| {
+        let bb = p.get_or_init(Palette::default).stock().1;
+        let step = libm::log(to / from) / (n.max(2) - 1) as f64;
+        give((0..n).flat_map(|i| {
+            let [r, g, b, y] = bb.rgby(from * libm::exp(step * i as f64));
+            [r / y, g / y, b / y, libm::log(y)]
+        }))
+    })
+}
+/// Where the ship is and how fast it goes at `n` times, evenly from `from` to `to`; before them the time of the stop.
+#[no_mangle]
+pub extern "C" fn gr_trip(v: f64, length: f64, from: f64, to: f64, n: u32) -> usize {
+    let Some(s) = voyage(v, length, 0) else {
+        return give([]);
+    };
+    let step = (to - from) / (n.max(2) - 1) as f64;
+    give([s.stop()].into_iter().chain((0..n).flat_map(|i| {
+        let t = from + step * i as f64;
+        [s.place(t), s.speed(t)]
+    })))
+}
+/// What a view shows at time `t`: `w × h` pixels RGBA at [`gr_pixels`], and for the ship, the origin and the destination five numbers
+/// each, as [`trip::Told`] has them. `view` counts as in [`trip::View::ALL`]. The trip's pictures are painted as the films are.
+#[no_mangle]
+pub extern "C" fn gr_look(
+    v: f64,
+    length: f64,
+    natario: u32,
+    view: u32,
+    t: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
+    let (Some(s), Some(&who)) = (
+        voyage(v, length, natario),
+        trip::View::ALL.get(view as usize),
+    ) else {
+        return give([]);
+    };
+    let size = (w as usize, h as usize);
+    let cam = trip::camera(who, size.0, size.1, 1);
+    let seen = trip::look(&s, who, t, &cam, fine);
+    KEPT.with_borrow_mut(|kept| {
+        let slot = &mut kept[view as usize];
+        let old = slot
+            .as_ref()
+            .filter(|k| k.size == size)
+            .map(|k| (&k.seen[..], &k.rgb[..]));
+        let rgb = PALETTE.with(|p| {
+            let p = p.get_or_init(Palette::default);
+            p.develop(&cam, &seen, |h| p.trip(h), old)
+        });
+        PIXELS.with_borrow_mut(|px| {
+            px.clear();
+            px.extend(rgb.chunks_exact(3).flat_map(|c| [c[0], c[1], c[2], 255]));
+        });
+        let n = give(
+            [What::Ship, What::Origin, What::Destination]
+                .iter()
+                .flat_map(|&what| {
+                    let d = trip::told(&seen, what);
+                    [d.share, d.left[0], d.left[1], d.left[2], d.g]
+                }),
+        );
+        *slot = Some(Kept { size, seen, rgb });
+        n
+    })
+}
+
+// --- the merger -----------------------------------------------------------------------------------------------------------
+
+/// Works out a binary, and keeps it for the calls below: mass ratio, 1 or more, the spins of the heavier and the lighter hole, and how many
+/// rounds before the peak it begins. Gives when it begins and ends, the remnant's mass and spin, the frequency and damping of its mode,
+/// the greatest power and when, the energy that the signal carries from the beginning on, the shares of the two masses, and the radius of the remnant's horizon: 12 numbers.
+/// None where the model of the signal does not hold.
+#[no_mangle]
+pub extern "C" fn gr_merger(ratio: f64, chi1: f64, chi2: f64, orbits: f64) -> usize {
+    MERGER.with_borrow_mut(|kept| {
+        let key = [ratio, chi1, chi2, orbits];
+        if kept.as_ref().map(|k| k.0) != Some(key) {
+            *kept =
+                Coalescence::new(ratio, chi1, chi2, orbits, merger::AFTER + 2.0).map(|c| (key, c));
+        }
+        let Some((_, c)) = kept else {
+            return give([]);
+        };
+        let (s, m) = (&c.signal, &c.model);
+        let top = (0..s.power.len()).fold(0, |b, k| if s.power[k] > s.power[b] { k } else { b });
+        let shown = ((c.start - s.from) / s.step) as usize;
+        let energy: f64 = s.power[shown..].iter().sum::<f64>() * s.step;
+        give([
+            c.start,
+            merger::AFTER,
+            m.mass,
+            m.chi,
+            m.mode[0],
+            m.mode[1],
+            s.power[top],
+            s.from + s.step * top as f64,
+            energy,
+            m.m1,
+            m.m2,
+            m.mass * (1.0 + libm::sqrt(1.0 - m.chi * m.chi)),
+        ])
+    })
+}
+fn kept<T: IntoIterator<Item = f64>>(f: impl FnOnce(&Coalescence) -> T) -> usize {
+    MERGER.with_borrow(|k| match k {
+        Some((_, c)) => give(f(c)),
+        None => give([]),
+    })
+}
+/// [`merger::now`] at `n` times, evenly from `from` to `to`, and after each the strain that an observer gets, [`merger::seen`]: eight numbers.
+#[no_mangle]
+pub extern "C" fn gr_merger_signal(from: f64, to: f64, n: u32, tilt: f64, turn: f64) -> usize {
+    let step = (to - from) / (n.max(2) - 1) as f64;
+    kept(|c| {
+        (0..n)
+            .flat_map(|i| {
+                let it = merger::now(c, from + step * i as f64);
+                let h = merger::seen(it[0], it[1], tilt, turn);
+                it.into_iter().chain(h)
+            })
+            .collect::<Vec<_>>()
+    })
+}
+/// The two holes at the time `t`: for each its place in the plane of the orbit, its mass and the radius of its horizon at rest.
+#[no_mangle]
+pub extern "C" fn gr_merger_holes(t: f64) -> usize {
+    kept(|c| {
+        let two = c.two(t);
+        (0..2).flat_map(move |k| {
+            let (m, a) = (two.m[k], two.a[k]);
+            [
+                two.at[k][0],
+                two.at[k][1],
+                m,
+                m + libm::sqrt((m * m - a * a).max(0.0)),
+            ]
+        })
+    })
+}
+/// The way of the separation as a texture: the time of its first row, the step, and then four numbers a row, place and rate.
+#[no_mangle]
+pub extern "C" fn gr_merger_way() -> usize {
+    kept(|c| {
+        [c.signal.from, c.signal.step]
+            .into_iter()
+            .chain(c.way().iter().flatten().copied())
+            .collect::<Vec<_>>()
+    })
+}
+/// What a shader needs of an eye: its time and place, its axes, its four lowered axes, then of the binary both masses, both spins
+/// over mass, both radii of capture, the same three of the remnant, and when the one turns into the other: 36 numbers. `far` is how
+/// far it hovers from the middle.
+#[no_mangle]
+pub extern "C" fn gr_merger_scene(t: f64, tilt: f64, turn: f64, far: f64) -> usize {
+    kept(|c| {
+        let (eye, m) = (merger::eye(c, t, tilt, turn, far), &c.model);
+        let (one, two) = (c.catches(BLEND[0]), c.catches(BLEND[1]));
+        [eye.t]
+            .into_iter()
+            .chain(eye.at)
+            .chain(eye.axes.concat())
+            .chain(eye.lower.concat())
+            .chain([
+                m.m1,
+                m.m2,
+                m.chi1 * m.m1,
+                m.chi2 * m.m2,
+                one[0],
+                one[1],
+                m.mass,
+                m.chi * m.mass,
+                two[0],
+                BLEND[0],
+                BLEND[1],
+            ])
+            .collect::<Vec<_>>()
+    })
+}
+/// Where each ray of a picture came from: a direction, or three zeros for a hole. `half` is tan of half of what the picture's lesser side shows.
+#[no_mangle]
+pub extern "C" fn gr_merger_rays(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
+    kept(|c| {
+        let eye = merger::eye(c, t, tilt, turn, far);
+        merger::look(c, &eye, w as usize, h as usize, half, fine)
+            .into_iter()
+            .flat_map(|it| match it {
+                Came::Sky(d) => d,
+                Came::Hole => [0.0; 3],
+            })
+            .collect::<Vec<_>>()
+    })
+}
+/// The same as a picture: `w × h` pixels RGBA at [`gr_pixels`]. Gives 1, or 0 without a binary.
+#[no_mangle]
+pub extern "C" fn gr_merger_look(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
+    MERGER.with_borrow(|k| {
+        let Some((_, c)) = k else { return 0 };
+        let eye = merger::eye(c, t, tilt, turn, far);
+        let rays = merger::look(c, &eye, w as usize, h as usize, half, fine);
+        PALETTE.with(|p| {
+            let p = p.get_or_init(Palette::default);
+            PIXELS.with_borrow_mut(|px| {
+                px.clear();
+                px.extend(rays.iter().flat_map(|it| {
+                    let [r, g, b] = match it {
+                        Came::Sky(d) => p.tone(p.sky(d, 1.0)),
+                        Came::Hole => [0; 3],
+                    };
+                    [r, g, b, 255]
+                }));
+            });
+        });
+        1
+    })
+}
+/// The run of numerical relativity with that number in [`merger::RUNS`] beside the binary: its mass ratio and spins, the mismatch, then its time and the
+/// strain for an observer, three numbers a sample.
+#[no_mangle]
+pub extern "C" fn gr_merger_run(which: u32, tilt: f64, turn: f64) -> usize {
+    kept(|c| {
+        let Some(run) = merger::RUNS.get(which as usize) else {
+            return vec![];
+        };
+        let it = merger::laid(c, run);
+        [run.ratio, run.chi[0], run.chi[1], it.miss]
+            .into_iter()
+            .chain(it.rows.iter().flat_map(|r| {
+                let h = merger::seen(r[1], r[2], tilt, turn);
+                [r[0], h[0], h[1]]
+            }))
+            .collect()
+    })
+}
+/// The redshift at a luminosity distance in millions of parsecs, and that distance in kilometres.
+#[no_mangle]
+pub extern "C" fn gr_redshift(mpc: f64) -> usize {
+    use srkit_core::units::PARSEC;
+    give([merger::redshift(mpc), mpc * 1e6 * PARSEC * 1e-3])
+}
+
+// --- the energy generator -------------------------------------------------------------------------------------------------
+
+fn capsule(a: f64, l: f64, r: f64, out: u32) -> generator::Capsule {
+    generator::Capsule {
+        a,
+        l,
+        r,
+        out: out != 0,
+    }
+}
+fn way(it: Option<(Vec<orbits::Row>, orbits::End)>) -> usize {
+    match it {
+        None => give([]),
+        Some((rows, end)) => give(
+            [end as u32 as f64]
+                .into_iter()
+                .chain(rows.iter().flat_map(|w| [w.t, w.r, w.far])),
+        ),
+    }
+}
+/// A hole for the station: the angular momentum of a capsule on the [brink](generator::brink) and where it goes round, the
+/// [most](generator::best) that can come back and from where, and the share of its mass that is [locked in](generator::irreducible).
+#[no_mangle]
+pub extern "C" fn gr_station(a: f64) -> usize {
+    let ((l, at), (back, from)) = (generator::brink(a), generator::best(a));
+    give([l, at, back, from, generator::irreducible(a)])
+}
+/// [`generator::Capsule::path`]: how it ends, then the faraway time, the radius and the faraway azimuth of each row.
+#[no_mangle]
+pub extern "C" fn gr_capsule(a: f64, l: f64, r: f64, out: u32, away: f64, rows: u32) -> usize {
+    way(capsule(a, l, r, out).path(away, rows as usize))
+}
+/// [`generator::Capsule::light`], as [`gr_capsule`].
+#[no_mangle]
+pub extern "C" fn gr_flash(
+    a: f64,
+    l: f64,
+    r: f64,
+    out: u32,
+    which: u32,
+    away: f64,
+    rows: u32,
+) -> usize {
+    way(capsule(a, l, r, out).light(which as usize, away, rows as usize))
+}
+/// [`generator::Capsule::outcome`]: what comes back, and the energy and angular momentum that the hole gets.
+#[no_mangle]
+pub extern "C" fn gr_split(a: f64, l: f64, r: f64, out: u32) -> usize {
+    give(capsule(a, l, r, out).outcome().into_iter().flatten())
+}
+/// [`generator::Hole::after`]: its mass and spin, and the [mass locked in it](generator::Hole::locked).
+#[no_mangle]
+pub extern "C" fn gr_after(mass: f64, spin: f64, share: f64, energy: f64, momentum: f64) -> usize {
+    let it = generator::Hole { mass, spin }.after(share, energy, momentum);
+    give([it.mass, it.spin, it.locked()])
+}
+/// [`generator::dragged`] at `n` radii, evenly from `from` to `to`.
+#[no_mangle]
+pub extern "C" fn gr_dragged(a: f64, from: f64, to: f64, n: u32) -> usize {
+    let step = (to - from) / (n.max(2) - 1) as f64;
+    give((0..n).map(|i| generator::dragged(a, from + step * i as f64)))
+}
+
+// --- a wave past the Earth --------------------------------------------------------------------------------------------------
+
+fn begin(scene: Option<waves::Scene>, more: impl IntoIterator<Item = f64>) -> usize {
+    EARS.with_borrow_mut(|e| {
+        e.clear();
+        e.resize_with(waves::DETECTORS, || None);
+    });
+    SCENE.with_borrow_mut(|kept| {
+        *kept = scene;
+        let Some(s) = kept else { return give([]) };
+        let f = &s.wave.frame;
+        give(
+            [s.span[0], s.span[1], s.peak]
+                .into_iter()
+                .chain(f.n)
+                .chain(f.x)
+                .chain(f.y)
+                .chain(s.detectors.iter().flat_map(|d| {
+                    d.at.into_iter()
+                        .chain(d.arms[0])
+                        .chain(d.arms[1])
+                        .chain([d.length, s.wave.early(&d.at)])
+                }))
+                .chain(more),
+        )
+    })
+}
+fn scene<T: IntoIterator<Item = f64>>(f: impl FnOnce(&waves::Scene) -> T) -> usize {
+    SCENE.with_borrow(|s| match s {
+        Some(s) => give(f(s)),
+        None => give([]),
+    })
+}
+/// [`waves::Scene::merger`], kept for the calls below; the source stands over `longitude` and `latitude`. Gives from when to when it is worth a look, the greatest
+/// strain, the wave's frame `n`, `X`, `Y`, and for each detector its place (m), both arms' directions, their length and how much earlier than at the middle of the Earth the wave
+/// comes there: 12 + 5 × 11 numbers. None where the signal's model does not hold.
+#[no_mangle]
+pub extern "C" fn gr_wave_merger(
+    heavy: f64,
+    light: f64,
+    spin: f64,
+    mpc: f64,
+    tilt: f64,
+    turn: f64,
+    longitude: f64,
+    latitude: f64,
+    psi: f64,
+    before: f64,
+) -> usize {
+    let to = direction(longitude, latitude);
+    begin(
+        waves::Scene::merger(heavy, light, spin, mpc, tilt, turn, to, psi, before),
+        [],
+    )
+}
+/// [`waves::Scene::drawn`] for the points at [`gr_in`], three numbers each. After the numbers of [`gr_wave_merger`] come: metres to a unit of the drawing, the energy sent out in waves in mc² of Suns,
+/// and the smoothed path, `rows` rows of place and speed over that of light, evenly over the whole time.
+#[no_mangle]
+pub extern "C" fn gr_wave_drawn(
+    smooth: f64,
+    lasts: f64,
+    fastest: f64,
+    suns: f64,
+    parsecs: f64,
+    longitude: f64,
+    latitude: f64,
+    psi: f64,
+    rows: u32,
+) -> usize {
+    let points: Vec<[f64; 3]> =
+        IN.with_borrow(|v| v.chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect());
+    let to = direction(longitude, latitude);
+    match waves::Scene::drawn(&points, smooth, lasts, fastest, suns, parsecs, to, psi) {
+        None => begin(None, []),
+        Some((s, twins)) => {
+            let [a, b] = s.span;
+            let n = 4000;
+            let dt = (b - a) / f64::from(n);
+            let energy: f64 = (0..n)
+                .map(|k| dt * twins.power(a + dt * (f64::from(k) + 0.5)))
+                .sum();
+            let step = (b - a) / (rows.max(2) - 1) as f64;
+            let path: Vec<f64> = (0..rows)
+                .flat_map(|k| {
+                    let [q, u, ..] = twins.motion(a + step * k as f64);
+                    let c = grkit_waves::C;
+                    [
+                        q[0] / twins.size,
+                        q[1] / twins.size,
+                        libm::hypot(u[0], u[1]) / c,
+                    ]
+                })
+                .collect();
+            begin(Some(s), [twins.size, energy].into_iter().chain(path))
+        }
+    }
+}
+/// `h₊` and `h×` at the middle of the Earth at `n` times, evenly from `from` to `to`.
+#[no_mangle]
+pub extern "C" fn gr_wave_strain(from: f64, to: f64, n: u32) -> usize {
+    let step = (to - from) / (n.max(2) - 1) as f64;
+    scene(|s| {
+        (0..n)
+            .flat_map(|k| s.wave.train.at(from + step * k as f64))
+            .collect::<Vec<_>>()
+    })
+}
+/// How free masses move at the time `t`, for pairs at [`gr_in`]: a place in Earth's radii and a short way from it. Gives the way as it is then, its change drawn `larger` times larger.
+#[no_mangle]
+pub extern "C" fn gr_wave_moves(t: f64, larger: f64) -> usize {
+    let pairs: Vec<f64> = IN.with_borrow(|v| v.clone());
+    scene(|s| {
+        pairs
+            .chunks_exact(6)
+            .flat_map(|p| {
+                let x = [p[0], p[1], p[2]].map(|v| RADIUS * v);
+                let v = [p[3], p[4], p[5]];
+                let m = s.wave.moves(t, &x, &v);
+                [0, 1, 2].map(|i| v[i] + larger * m[i])
+            })
+            .collect::<Vec<_>>()
+    })
+}
+fn ground(k: u32) -> waves::Ground {
+    [
+        waves::Ground::Still,
+        waves::Ground::Ripples,
+        waves::Ground::Usual,
+    ][k.min(2) as usize]
+}
+/// [`waves::Scene::stretch`] for the directions at [`gr_in`].
+#[no_mangle]
+pub extern "C" fn gr_wave_stretch(t: f64, how: u32, larger: f64) -> usize {
+    let all: Vec<f64> = IN.with_borrow(|v| v.clone());
+    scene(|s| {
+        all.chunks_exact(3)
+            .map(|u| s.stretch(t, &[u[0], u[1], u[2]], ground(how), larger))
+            .collect::<Vec<_>>()
+    })
+}
+/// [`waves::Scene::picture`]: pixels at [`gr_pixels`]. `yaw` and `pitch` are the longitude and latitude that the eye is over, `size` the pixels to the Earth's radius, with the middle at `(x, y)`, and `rim` the pixels over which the wave fades at the picture's edges.
+#[no_mangle]
+pub extern "C" fn gr_wave_globe(
+    t: f64,
+    yaw: f64,
+    pitch: f64,
+    size: f64,
+    x: f64,
+    y: f64,
+    how: u32,
+    larger: f64,
+    tint: f64,
+    space: f64,
+    light: u32,
+    rim: f64,
+    w: u32,
+    h: u32,
+) -> usize {
+    SCENE.with_borrow(|s| {
+        let Some(s) = s else { return 0 };
+        let view = waves::View {
+            axes: axes(pitch, yaw),
+            size,
+            at: [x, y],
+            ground: ground(how),
+            larger,
+            tint: [tint, space],
+            light: light != 0,
+            rim,
+        };
+        LAND.with(|l| {
+            let l = l.get_or_init(waves::land);
+            PIXELS.with_borrow_mut(|px| s.picture(t, &view, l, w as usize, h as usize, px));
+        });
+        1
+    })
+}
+/// What detector `k` records ([`waves::Scene::hear`]), kept for [`gr_wave_where`]. `seed` 0 is without noise. Gives when the recording begins, its step, the signal-to-noise ratio, how well its moment
+/// is told, that moment, the edges of the band that is heard, the noise's `√S` in the middle of it, how many samples there are, and then for each the strain that it reads, that in units of the noise, and all that is recorded, in the same units.
+#[no_mangle]
+pub extern "C" fn gr_wave_hear(k: u32, worse: f64, seed: u32) -> usize {
+    let k = k as usize;
+    if k >= waves::DETECTORS {
+        return give([]);
+    }
+    let Some(mut ear) = SCENE.with_borrow(|s| {
+        s.as_ref().map(|s| {
+            let dice = (seed > 0).then(|| Dice::new(8 * seed + k as u32));
+            s.hear(k, worse, dice)
+        })
+    }) else {
+        return give([]);
+    };
+    let [clean, all] = ear.over_time();
+    let edges = ear.edges();
+    let n = give(
+        [
+            ear.from,
+            ear.clean.step,
+            ear.ratio,
+            ear.sigma,
+            ear.when,
+            edges[0],
+            edges[1],
+            clean.len() as f64,
+        ]
+        .into_iter()
+        .chain((0..clean.len()).flat_map(|i| [ear.strain[i], clean[i], all[i]])),
+    );
+    EARS.with_borrow_mut(|e| e[k] = Some(ear));
+    n
+}
+/// Where the wave came from, by the recordings that were asked for since the scene was set. `which` has a bit for each detector. Gives how many circles there are, for each its axis, the cosine of its angle and
+/// one standard deviation of that; whether there are two crossings, and both; the square degrees that hold 50% and 90%; how many pieces of the sky follow, and each: direction, width in
+/// radians, and the share of the probability in all that are denser than it.
+#[no_mangle]
+pub extern "C" fn gr_wave_where(which: u32, finest: u32) -> usize {
+    SCENE.with_borrow(|s| {
+        EARS.with_borrow(|ears| {
+            let Some(s) = s else { return give([]) };
+            let used: Vec<(usize, &waves::Ear)> = ears
+                .iter()
+                .enumerate()
+                .filter(|(k, _)| *k != waves::LISA && (which >> k) & 1 == 1)
+                .filter_map(|(k, e)| e.as_ref().map(|e| (k, e)))
+                .collect();
+            let (rings, sky) = s.locate(&used, finest.next_power_of_two());
+            let mut out = vec![rings.len() as f64];
+            for r in &rings {
+                out.extend(r.axis);
+                out.extend([r.cos, r.sigma]);
+            }
+            let clear: Vec<_> = used.iter().filter(|(_, e)| e.ratio > 4.0).collect();
+            let cross = if clear.len() >= 3 {
+                crossings(
+                    [0, 1, 2].map(|i| &s.detectors[clear[i].0]),
+                    [1, 2].map(|i| clear[i].1.when - clear[0].1.when),
+                )
+            } else {
+                None
+            };
+            out.push(f64::from(u8::from(cross.is_some())));
+            out.extend(cross.unwrap_or([[f64::NAN; 3]; 2]).concat());
+            match sky {
+                None => out.extend([f64::NAN, f64::NAN, 0.0]),
+                Some(sky) => {
+                    out.extend([sky.area(0.5), sky.area(0.9)]);
+                    let mut before = 0.0;
+                    let rows: Vec<[f64; 5]> = sky
+                        .pieces
+                        .iter()
+                        .map_while(|&(side, p, share)| {
+                            let [x, y, z] = piece(side, p);
+                            let row = [x, y, z, 1.023_326_707_946 / f64::from(side), before];
+                            before += share;
+                            (row[4] < 0.99).then_some(row)
+                        })
+                        .collect();
+                    out.push(rows.len() as f64);
+                    out.extend(rows.concat());
+                }
+            }
+            give(out)
+        })
+    })
+}
+/// [`waves::Scene::spectrum`]: pairs, at most `n` of them.
+#[no_mangle]
+pub extern "C" fn gr_wave_spectrum(n: u32) -> usize {
+    scene(|s| s.spectrum(n as usize).concat())
+}
+/// A noise curve, `√S` at `n` frequencies evenly in the logarithm from `from` to `to`, Hz; detectors count as in [`waves::DETECTORS`].
+#[no_mangle]
+pub extern "C" fn gr_wave_noise(k: u32, from: f64, to: f64, n: u32) -> usize {
+    use grkit_waves::noise::Curve;
+    let c = [
+        Curve::Ligo,
+        Curve::Ligo,
+        Curve::Virgo,
+        Curve::Kagra,
+        Curve::Lisa,
+    ][k.min(4) as usize];
+    let step = libm::log(to / from) / (n.max(2) - 1) as f64;
+    give((0..n).map(|i| c.amplitude(from * libm::exp(step * i as f64))))
+}

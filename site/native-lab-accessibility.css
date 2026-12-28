@@ -1,0 +1,42 @@
+/* Native GR controls remain unchanged. At larger reading sizes a docking
+   column should not squeeze a long parameter name against its numeric
+   value. Put the name on a whole line, then keep the value with the
+   adjustable slider where space permits. */
+:root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside label.slide {
+  grid-template-columns:minmax(0,1fr) minmax(0,48%);
+  grid-template-rows:auto auto;
+  gap:.25em .6em;
+  align-items:center;
+}
+:root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>span:first-child {
+  grid-column:1/-1;grid-row:1;
+  white-space:normal;overflow-wrap:anywhere;
+}
+:root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>input[type="range"] {
+  grid-column:1;grid-row:2;min-width:0;width:100%;
+}
+:root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>:is(output,.exact) {
+  grid-column:2;grid-row:2;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:end;
+}
+:root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>.exact {
+  display:flex;justify-content:flex-end;gap:.25em;
+}
+:root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>.exact input {
+  box-sizing:border-box;min-width:0;width:5.6em;max-width:100%;flex:1 1 5.6em;
+}
+:root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>.exact>span {
+  min-width:0;overflow-wrap:anywhere;flex:0 1 auto;
+}
+:root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>small {
+  grid-column:1/-1;grid-row:3;
+}
+@media(max-width:650px) {
+  :root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>:is(output,.exact) {
+    grid-column:1/-1;grid-row:2;
+  }
+  :root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>input[type="range"] {
+    grid-column:1/-1;grid-row:3;
+  }
+  :root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>.exact input {flex:0 1 5.6em}
+  :root[data-large-text=true] body.pilot[data-kit="GRKit"] .beside .slide>small {grid-row:4}
+}
