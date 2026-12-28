@@ -108,13 +108,8 @@ impl Palette {
     /// Our sky: the kit's stars, a cloudy band, and a blue grid every 15°.
     pub fn sky(&self, d: &[f64; 3], g: f64) -> Rgb {
         let s = self.stars.colour_shaded(*d, g, Shade::Blackbody, &self.bb);
-        let axis = unit([0.35, 0.5, 0.8]);
-        let h = dot(d, &axis);
-        let n = cloud(d, 3.0);
-        let band = exp(-(h / 0.24) * (h / 0.24)) * n * n * n * 0.62 + 0.002;
-        let dark = exp(-(h / 0.09) * (h / 0.09)) * (cloud(d, 7.0) - 0.4).max(0.0) * 4.0;
-        let t = 4600.0 + 9000.0 * cloud(&[d[2], d[0], d[1]], 2.0);
-        let b = self.glow(band * (1.0 - dark.min(0.85)), t, g);
+        let [lum, t] = self.clouds(d);
+        let b = self.glow(lum, t, g);
         let mut c = [s[0] * 1.6 + b[0], s[1] * 1.6 + b[1], s[2] * 1.6 + b[2]];
         if self.grid {
             let l = self.glow(0.10 * lines(d, 15.0, 0.16), 14000.0, g);
@@ -123,6 +118,21 @@ impl Palette {
             }
         }
         c
+    }
+
+    /// The clouds of [`sky`](Palette::sky) at rest: luminance and temperature.
+    pub fn clouds(&self, d: &[f64; 3]) -> [f64; 2] {
+        let axis = unit([0.35, 0.5, 0.8]);
+        let h = dot(d, &axis);
+        let n = cloud(d, 3.0);
+        let band = exp(-(h / 0.24) * (h / 0.24)) * n * n * n * 0.62 + 0.002;
+        let dark = exp(-(h / 0.09) * (h / 0.09)) * (cloud(d, 7.0) - 0.4).max(0.0) * 4.0;
+        let t = 4600.0 + 9000.0 * cloud(&[d[2], d[0], d[1]], 2.0);
+        [band * (1.0 - dark.min(0.85)), t]
+    }
+    /// The stars and the blackbodies, for a renderer of its own.
+    pub fn stock(&self) -> (&Sky, &BlackbodyTable) {
+        (&self.stars, &self.bb)
     }
 
     /// The other universe's sky: green-gold clouds and other stars, so that nobody takes it for ours.
@@ -152,9 +162,12 @@ impl Palette {
     pub fn surface(&self, d: &[f64; 3], g: f64) -> Rgb {
         self.ball(d, self.dust, g)
     }
+    /// How bright a ball is at a place on it, before its lines are drawn.
+    pub fn mottle(&self, d: &[f64; 3]) -> f64 {
+        (0.55 + 0.9 * (cloud(d, 5.0) - 0.45)).clamp(0.1, 1.0)
+    }
     fn ball(&self, d: &[f64; 3], t: f64, g: f64) -> Rgb {
-        let m = 0.55 + 0.9 * (cloud(d, 5.0) - 0.45);
-        let mut k = m.clamp(0.1, 1.0);
+        let mut k = self.mottle(d);
         if self.grid {
             k *= 1.0 - 0.7 * lines(d, 15.0, 0.55);
             k *= 1.0 - 0.8 * lines(d, 45.0, 1.1);

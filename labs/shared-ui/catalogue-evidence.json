@@ -1,0 +1,32 @@
+{
+  "orbits": {
+    "example": "throw.follow(\n  rounds as usize, away, rows as usize)",
+    "source": "https://github.com/TonyXTYan/GRKit/blob/72eb4771d8b1689bc2a89bcca076a0595140350f/crates/grkit-web/src/lib.rs#L101-L114",
+    "language": "Rust"
+  },
+  "lens": {
+    "example": "self.hole.launch(\n  self.r, sin(theta), -cos(theta), 0.0)",
+    "source": "https://github.com/TonyXTYan/GRKit/blob/72eb4771d8b1689bc2a89bcca076a0595140350f/crates/grkit-web/src/lens.rs#L42-L47",
+    "language": "Rust"
+  },
+  "trip": {
+    "example": "s.optics_until(t, eye, &d, fine,\n  1.0 / UNSEEN)",
+    "source": "https://github.com/TonyXTYan/GRKit/blob/72eb4771d8b1689bc2a89bcca076a0595140350f/crates/grkit-web/src/trip.rs#L76-L91",
+    "language": "Rust"
+  },
+  "merger": {
+    "example": "Coalescence::new(ratio, chi1, chi2,\n  orbits, merger::AFTER + 2.0)",
+    "source": "https://github.com/TonyXTYan/GRKit/blob/72eb4771d8b1689bc2a89bcca076a0595140350f/crates/grkit-web/src/lib.rs#L395-L409",
+    "language": "Rust"
+  },
+  "message": {
+    "example": "search(&records, self.known, finest)",
+    "source": "https://github.com/TonyXTYan/GRKit/blob/72eb4771d8b1689bc2a89bcca076a0595140350f/crates/grkit-web/src/waves.rs#L295-L309",
+    "language": "Rust"
+  },
+  "generator": {
+    "example": "generator::Hole { mass, spin }\n  .after(share, energy, momentum)",
+    "source": "https://github.com/TonyXTYan/GRKit/blob/72eb4771d8b1689bc2a89bcca076a0595140350f/crates/grkit-web/src/lib.rs#L635-L640",
+    "language": "Rust"
+  }
+}

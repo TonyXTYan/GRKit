@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRKit · The apple and the ants</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#07080c;color:#f3ede2}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;width:100%}
+body{display:grid;min-height:100dvh;place-items:center}
+main{width:min(100%,1100px);padding:1rem}
+h1{font-size:clamp(1.1rem,3vw,1.8rem);font-weight:600;margin:.25rem 0 .5rem}
+figure{margin:0}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none;background:#07080c}
+canvas:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #58c4dd;outline-offset:2px}
+.row{display:flex;align-items:center;gap:.5rem;min-width:0;padding:.5rem 0}
+button{background:#171a24;color:inherit;border:1px solid #646a79;border-radius:.25rem;padding:.45rem .7rem;min-height:44px;font:inherit;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+input{min-width:0;flex:1;accent-color:#58c4dd}
+.hint{font-size:.9rem;color:#c4c7ce;margin:.1rem 0 0;line-height:1.45}
+.error{padding:1rem;color:#fc6255}
+html[data-embed] body{min-height:0;display:block;overflow:hidden}
+html[data-embed] main{width:100%;padding:0}
+html[data-embed] h1,html[data-embed] .row,html[data-embed] .hint{display:none}
+</style>
+<script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.dataset.embed="true";</script>
+<script src="apple.js"></script>
+</head>
+<body>
+<main><h1>GRKit · The apple and the ants</h1><figure id="intro" aria-label="Live TeXCast introduction"></figure></main>
+<script type="module">
+import {live} from "./live.js";
+const q = new URLSearchParams(location.search);
+const embed = q.get("embed") === "1", connected = embed && parent !== window;
+const motion = q.get("readingMotion"), os = matchMedia("(prefers-reduced-motion: reduce)");
+let reduce = motion === "reduce" || (motion !== "full" && os.matches);
+document.documentElement.dataset.motion = reduce ? "reduce" : "full";
+const hasTime = q.has("t"), raw = Number(q.get("t")), at = Number.isFinite(raw) ? Math.max(0,raw) : 0;
+let controller;
+if (connected) window.addEventListener("message", event => {
+  if (event.source !== parent || event.origin !== location.origin) return;
+  const message = event.data;
+  if (message?.type !== "physics-intro-command" || !["play","pause","replay"].includes(message.action)) return;
+  controller?.command(message.action);
+});
+try {
+  const canvas = live(document.querySelector("#intro"), globalThis.GRKitApple, {
+    at, playing: !embed && !hasTime && !reduce, interactive: !embed,
+    onState: connected ? state => parent.postMessage({type:"physics-intro-state", ...state}, location.origin) : null
+  });
+  controller = canvas.introController;
+  os.addEventListener("change", () => {
+    if (embed || motion === "full" || motion === "reduce") return;
+    reduce = os.matches; document.documentElement.dataset.motion = reduce ? "reduce" : "full";
+    if (reduce) controller.command("pause");
+  });
+} catch (error) {
+  console.error(error);
+  const p = document.createElement("p"); p.className = "error"; p.textContent = "The live introduction could not load. Reload to retry.";
+  document.querySelector("#intro").append(p);
+}
+</script>
+</body>
+</html>

@@ -31,7 +31,7 @@ use grkit_metric::metric::{geodesic_rhs_jet, Metric, M4};
 use grkit_metric::ode::{integrate_high_order, Options, Stop};
 use grkit_metric::real::Real;
 use grkit_warp::{Bubble, Comoving, Flow, Wall};
-use libm::sqrt;
+use libm::{atan2, cos, exp, fabs, log, sin, sqrt};
 
 /// Something at rest beside the path: a ball.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -407,6 +407,10 @@ impl Voyage {
     }
     /// [`optics`](Voyage::optics) with another limit than [`HELD`]. For pictures 1e9 will do: nothing is seen at `g < 1e-9`.
     pub fn optics_until(&self, t: f64, eye: Eye, d: &[f64; 3], n: f64, held: f64) -> Seen {
+        self.follow(t, eye, d, |q| self.cross(q, n, held))
+    }
+    /// Back through the wall from `q`, by the fixed rule of [`optics`](Voyage::optics). `None` if the frequency grows past `held`.
+    fn cross(&self, mut q: State, n: f64, held: f64) -> Option<State> {
         let h0 = (self.outer - self.inner) / (n * (1.0 + self.v));
         let rate = |t: f64, x: &[f64; 3], p: &[f64; 3]| {
             let v = self.speed(t);
@@ -417,28 +421,50 @@ impl Voyage {
         let go = |a: &[f64; 3], c: f64, k: &[f64; 3]| -> [f64; 3] {
             core::array::from_fn(|i| a[i] + c * k[i])
         };
-        self.follow(t, eye, d, |mut q| {
-            loop {
-                // a step ends where the bubble starts
-                let h = h0.min(q.t);
-                let k1 = rate(q.t, &q.x, &q.p);
-                let m = q.t - 0.5 * h;
-                let k2 = rate(m, &go(&q.x, 0.5 * h, &k1.0), &go(&q.p, 0.5 * h, &k1.1));
-                let k3 = rate(m, &go(&q.x, 0.5 * h, &k2.0), &go(&q.p, 0.5 * h, &k2.1));
-                let k4 = rate(q.t - h, &go(&q.x, h, &k3.0), &go(&q.p, h, &k3.1));
-                for i in 0..3 {
-                    q.x[i] += h / 6.0 * (k1.0[i] + 2.0 * (k2.0[i] + k3.0[i]) + k4.0[i]);
-                    q.p[i] += h / 6.0 * (k1.1[i] + 2.0 * (k2.1[i] + k3.1[i]) + k4.1[i]);
-                }
-                q.t -= h;
-                if !(dot(&q.p, &q.p) < held * held) {
-                    return None;
-                }
-                if self.out(&q) {
-                    return Some(q);
-                }
+        loop {
+            // a step ends where the bubble starts
+            let h = h0.min(q.t);
+            let k1 = rate(q.t, &q.x, &q.p);
+            let m = q.t - 0.5 * h;
+            let k2 = rate(m, &go(&q.x, 0.5 * h, &k1.0), &go(&q.p, 0.5 * h, &k1.1));
+            let k3 = rate(m, &go(&q.x, 0.5 * h, &k2.0), &go(&q.p, 0.5 * h, &k2.1));
+            let k4 = rate(q.t - h, &go(&q.x, h, &k3.0), &go(&q.p, h, &k3.1));
+            for i in 0..3 {
+                q.x[i] += h / 6.0 * (k1.0[i] + 2.0 * (k2.0[i] + k3.0[i]) + k4.0[i]);
+                q.p[i] += h / 6.0 * (k1.1[i] + 2.0 * (k2.1[i] + k3.1[i]) + k4.1[i]);
             }
-        })
+            q.t -= h;
+            if !(dot(&q.p, &q.p) < held * held) {
+                return None;
+            }
+            if self.out(&q) {
+                return Some(q);
+            }
+        }
+    }
+
+    /// Engine 3, for a picture from aboard: the way out through the wall from a [`Aboard`] table.
+    pub fn aboard(&self, t: f64, n: f64, held: f64, rows: usize) -> Aboard {
+        let rows = rows.max(3);
+        let rows = (0..rows)
+            .map(|i| {
+                let a = core::f64::consts::PI * i as f64 / (rows - 1) as f64;
+                let mut gone = None;
+                // the first crossing alone: what comes after it is not looked at
+                self.follow(t, Eye::Traveller, &[cos(a), sin(a), 0.0], |q| {
+                    gone = self.cross(q, n, held);
+                    None
+                });
+                gone
+            })
+            .collect();
+        Aboard {
+            trip: *self,
+            t,
+            n,
+            held,
+            rows,
+        }
     }
 
     /// Engine 2: the wall by Hamilton's equations in four dimensions, for the metric itself with its derivatives by
@@ -520,6 +546,68 @@ impl Voyage {
             }
         });
         (seen, null)
+    }
+}
+
+/// The rays from aboard at one moment, by a table. The bubble is the same all round its axis and the traveller is on it, so where
+/// a ray leaves the wall, going back, depends on one angle only: that from the way ahead. A picture then costs a few hundred
+/// crossings of the wall, and not one for each of its pixels. Between two rows that differ too much for a straight line, as they do where light has
+/// lingered at a horizon, the wall is crossed after all.
+#[derive(Clone, Debug)]
+pub struct Aboard {
+    trip: Voyage,
+    t: f64,
+    n: f64,
+    held: f64,
+    /// Where the ray of each angle, evenly from 0 to π and in the plane of x and y, leaves the wall for the first time.
+    rows: Vec<Option<State>>,
+}
+
+impl Aboard {
+    /// Like [`Voyage::optics_until`] for the traveller.
+    pub fn seen(&self, d: &[f64; 3]) -> Seen {
+        let mut first = true;
+        self.trip.follow(self.t, Eye::Traveller, d, |q| {
+            if core::mem::take(&mut first) {
+                if let Some(o) = self.between(d) {
+                    return o;
+                }
+            }
+            self.trip.cross(q, self.n, self.held)
+        })
+    }
+    /// `None` where the rows cannot tell, and `Some(None)` for a ray that is held in the wall.
+    fn between(&self, d: &[f64; 3]) -> Option<Option<State>> {
+        let side = sqrt(d[1] * d[1] + d[2] * d[2]);
+        let last = self.rows.len() - 1;
+        let u = atan2(side, d[0]) / core::f64::consts::PI * last as f64;
+        let i = (u as usize).min(last - 1);
+        let s = u - i as f64;
+        let (a, b) = match (self.rows[i], self.rows[i + 1]) {
+            (None, None) => return Some(None),
+            (a, b) => (a?, b?),
+        };
+        let size = |q: &State| sqrt(dot(&q.p, &q.p));
+        let (pa, pb) = (size(&a), size(&b));
+        let turn = 1.0 - dot(&a.p, &b.p) / (pa * pb);
+        // by a thirteenth of a radian, half an e-fold of frequency or 0.4 in time
+        if turn > 3e-3 || fabs(log(pa / pb)) > 0.5 || fabs(a.t - b.t) > 0.4 {
+            return None;
+        }
+        let mix = |a: f64, b: f64| a + (b - a) * s;
+        let n: [f64; 3] = core::array::from_fn(|k| mix(a.p[k] / pa, b.p[k] / pb));
+        let k = exp(mix(log(pa), log(pb))) / sqrt(dot(&n, &n));
+        let (x, r) = (mix(a.x[0], b.x[0]), mix(a.x[1], b.x[1]));
+        let (c, e) = if side > 0.0 {
+            (d[1] / side, d[2] / side)
+        } else {
+            (1.0, 0.0)
+        };
+        Some(Some(State {
+            t: mix(a.t, b.t),
+            x: [x, r * c, r * e],
+            p: [k * n[0], k * n[1] * c, k * n[1] * e],
+        }))
     }
 }
 

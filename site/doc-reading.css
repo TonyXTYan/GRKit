@@ -1,0 +1,19 @@
+
+/* Keep long inline MathML and punctuation tails inside the reading measure.
+   Block equations and tables retain their original independent scroll areas. */
+article math[display=inline]{max-width:100%;overflow:auto}
+article .math-tail{display:inline-block;max-width:100%;overflow-x:auto;vertical-align:middle}
+article .math-tail > math[display=inline]{max-width:none;overflow:visible}
+article :is(math[display=inline],.math-tail):focus-visible{outline-offset:-2px}
+@media print{
+ article math[display=inline],article .math-tail{overflow:visible;max-width:none}
+}
+/* Keep the narrow header compact without hiding or reordering navigation.
+   Relative link size respects text scaling; touch targets remain 44px high. */
+@media(max-width:800px){
+ html[data-layout][data-font-size] .site-header{gap:.2rem;align-items:flex-start;padding-block:.35rem;flex-direction:column}
+ html[data-layout][data-font-size] .site-header .brand,html[data-layout][data-font-size] .site-header .brand a{font-size:1rem;line-height:1.2}
+ html[data-layout][data-font-size] .site-header .header-links{width:100%;gap:.1rem .5rem;font-size:.75rem;align-items:center}
+ html[data-layout][data-font-size] .site-header .header-links a{display:inline-flex;align-items:center;min-height:44px}
+ html[data-layout][data-font-size] .site-header .view-open{margin-inline-start:auto}
+}

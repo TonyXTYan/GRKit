@@ -1,0 +1,8 @@
+/* The native film is a quiet illustration until intentionally interacted
+   with. Focus and touch users can still reach both native controls. */
+@media(hover:hover) and (pointer:fine){
+ .kit-home-v50 #intro .over{opacity:0;pointer-events:none}
+ .kit-home-v50 #intro:is(:hover,:focus-within) .over{opacity:1;pointer-events:auto}
+}
+@media(hover:none),(pointer:coarse),(max-width:520px){.kit-home-v50 #intro .over{opacity:1;pointer-events:auto}}
+@media(forced-colors:active){.kit-home-v50 #intro .over{opacity:1;pointer-events:auto}}

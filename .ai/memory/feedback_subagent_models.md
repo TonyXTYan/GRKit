@@ -9,4 +9,4 @@ What I did from then on (my reading of it, not his words): builders and fixers r
 
 He said "please consider", so it is a strong preference rather than a rule: if a job plainly needs the newest model, say so and ask.
 
-**22 Nov 2026, on resuming alpha 4.1:** "please also balance sonnet/opus subagents with varying thinking efforts." Done in `prototypes/alpha-4-1/notes/workflows/stage-b.js`: heavy work builds and fixes on Opus at high effort; light work builds on Sonnet at high effort and fixes on Sonnet at medium; reviewers run on Sonnet at high effort for heavy work and medium for light. Choose the effort per job: low for mechanical stages, high only where the work is hard to get right.
+**22 Nov 2026, on resuming alpha 4.1:** "please also balance sonnet/opus subagents with varying thinking efforts." What was done: heavy work builds and fixes on Opus at high effort; light work builds on Sonnet at high effort and fixes on Sonnet at medium; reviewers run on Sonnet at high effort for heavy work and medium for light. Choose the effort per job: low for mechanical stages, high only where the work is hard to get right.
