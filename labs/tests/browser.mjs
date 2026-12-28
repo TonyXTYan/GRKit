@@ -238,7 +238,8 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       const search=page.getByRole("searchbox",{name:"Find a simulation"});
       await search.waitFor({state:"visible"});
       await search.fill("orbits");
-      assert.match(await page.locator(".native-count").innerText(),/1 of 6/);
+      // The reviewed learning taxonomy also indexes the orbits-and-energy area.
+      assert.match(await page.locator(".native-count").innerText(),/3 of 6/);
       const save=page.getByRole("button",{name:"Save experiment: Black hole orbits"});
       await save.click();
       await search.fill("");
