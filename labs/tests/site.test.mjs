@@ -15,7 +15,7 @@ import { Run } from "../kit/run.js";
 import { read as readAddress } from "../kit/given.js";
 import { serve } from "../kit/worker.js";
 import { still } from "../kit/still.js";
-import { GUIDE, embed, page, write } from "../tools/pages.mjs";
+import { GUIDE, embed, page, reading, write } from "../tools/pages.mjs";
 import { known } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
@@ -306,6 +306,16 @@ test("two labs side by side leave nothing behind", async () => {
   assert.deepEqual([a.children.length, b.children.length, observers.length, frames.size], [0, 0, 0, 0]);
 });
 
+test("what Lean has proved about a lab is linked from its page, and nothing is promised where there is none", () => {
+  for (const demo of demos) {
+    const { lean } = reading(demo);
+    const [bar] = /<div class="head labbar">.*?<\/div>/s.exec(read(`lab/${demo.name}/index.html`));
+    assert.equal(/class="read lean"/.test(bar), lean.length > 0, demo.name);
+    assert.ok(bar.includes(`#${GUIDE[demo.name]}"`), "the bar leads to the documentation");
+    for (const { to } of lean) assert.match(to, /^https:\/\/github\.com\/TonyXTYan\/(GRKit\/blob\/claude\/dev\/lean\/GRKitChecks\/\w+\.lean#L\d+|SRKit\/blob\/main\/lean\/SRKitChecks\/\w+\.lean)$/);
+  }
+});
+
 test("every page leads to its part of the documentation, and to what it needs", () => {
   const headings = [...readFileSync(join(root, "docs/labs.md"), "utf8").matchAll(/^#+ (.*)$/gm)].map(([, text]) => text.toLowerCase().replace(/[^\w\- ]/g, "").replaceAll(" ", "-"));
   for (const { name } of demos) {
@@ -356,7 +366,7 @@ test("the shared parts of the pages are as they were taken, and know every lab",
 test("a lab's page has one way back, and its related labs at the bottom", () => {
   for (const { name } of demos) {
     const html = read(`lab/${name}/index.html`);
-    assert.match(html, /<a class="all" href="\.\.\/\.\.\/">/);
+    assert.match(html, /<a class="all" href="\.\.\/\.\.\/"[ >]/);
     assert.ok(!html.includes('class="tabs"') && html.indexOf('class="related"') > html.indexOf("</main>"), name);
   }
 });

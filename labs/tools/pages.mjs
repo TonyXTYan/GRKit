@@ -12,7 +12,8 @@ import { still } from "../kit/still.js";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, button, dressed, fonts, sheet } from "./look.mjs";
-import { bar, barScript, css as shared, dress, finder, foot, list, related } from "./pages/parts.mjs";
+import { bar, barScript, css as shared, dress, finder, foot, list, proved, readMore, related } from "./pages/parts.mjs";
+import { from, proofs } from "./proofs.mjs";
 
 const labs = fileURLToPath(new URL("..", import.meta.url));
 const DOCS = "https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/labs.md";
@@ -36,17 +37,22 @@ ${more}
 <link rel="stylesheet" href="${style}">
 </head>
 `;
+/** Where to read more about a lab: its part of the documentation, and what Lean has proved. */
+export const reading = ({ name, title }) => ({
+  docs: { to: `${DOCS}#${GUIDE[name]}`, words: title },
+  lean: from[name] ? [from[name]] : proved(new URL("../../lean/GRKitChecks/", import.meta.url), "https://github.com/TonyXTYan/GRKit/blob/claude/dev/lean/GRKitChecks/", proofs[name]),
+  links: [[`${DOCS}#in-your-own-page`, "Put this lab in your own page"]],
+});
 /** The page of one lab. `out` is the site as it stands so far: a related lab shows its recording if that is there. */
 export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed}\n${fonts()}` })}<body data-demo="${demo.name}">
 
 <a class="skip" href="#demo">Skip to the lab</a>
-${bar({ kit: "GRKit", home: "../../", look: button })}
+${bar({ kit: "GRKit", home: "../../", read: reading(demo), look: button })}
 
 <main id="demo" tabindex="-1">
 <section class="demo"></section>
 ${failed(demo.title)}
-<p class="use">How it works, and what it was checked against, in the documentation: <a href="${DOCS}#${GUIDE[demo.name]}">${safe(demo.title)}</a><br>
-<a href="${DOCS}#in-your-own-page">Put this lab in your own page</a></p>
+${readMore(reading(demo))}
 <section class="notes">
 <h2>What is computed, and what is drawn</h2>
 <div class="columns">
