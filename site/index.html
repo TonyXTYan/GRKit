@@ -25,7 +25,7 @@
   #intro .row input { flex: 1; min-width: 0; accent-color: #fc6255; }
   #intro [hidden] { display: none; }
   #intro .hint { margin: 6px 0 0; font-size: 14px; }
-  .pause { max-width: 1500px; margin: 0 auto; padding: 0 var(--gutter) 24px; }
+  .front .all { margin-top: 14px; }
   .films { max-width: 1500px; margin: 0 auto; padding: 32px var(--gutter) 56px; border-top: 1px solid var(--line); }
   .films h2 { margin: 48px 0 0; scroll-margin-top: 64px; }
   .films h2:first-child { margin-top: 0; }
@@ -63,6 +63,7 @@
       <h1>GRKit</h1>
       <p><!-- labs: abstract --></p>
       <!-- labs: checks -->
+      <button class="motion all" type="button" hidden>Pause the pictures</button>
     </div>
     <figure id="intro">
       <video muted playsinline preload="none" width="1280" height="720" poster="media/intro.jpg" src="media/intro.mp4"
@@ -75,7 +76,6 @@
 
 <main>
 <!-- labs: list -->
-<p class="pause"><button class="motion" type="button" hidden>Pause the pictures</button></p>
 
 <div class="films">
   <h2 id="films">Films</h2>
@@ -288,6 +288,8 @@
 // less motion gets that picture alone, and can play it, and so can anyone whose browser won't start it. Made in site/intro/.
 {
   const film = document.querySelector("#intro video"), [button, hands] = document.querySelectorAll("#intro button");
+  const all = document.querySelector(".motion.all"); // the button beside the name holds for the film too, so the film has none of its own while that one shows
+  const moving = () => all.textContent.startsWith("Pause");
   const less = matchMedia("(prefers-reduced-motion: reduce)");
   let wanted = !less.matches, seen = false, rounds = 0;
   const show = () => { button.textContent = wanted ? "Pause" : film.ended ? "Play again" : "Play"; };
@@ -298,11 +300,14 @@
   };
   const turn = () => { wanted = !wanted; if (wanted) rounds = film.ended ? 1 : 0; follow(); };
   film.addEventListener("ended", () => { wanted = ++rounds < 2; follow(); });
-  film.addEventListener("click", turn);
+  // A press on the film is a press on that button, unless the film alone rests: then it plays once more.
+  film.addEventListener("click", () => { if (!all.hidden && !(moving() && !wanted)) all.click(); else turn(); });
   button.addEventListener("click", turn);
   less.addEventListener("change", () => { if (less.matches) { wanted = false; follow(); } });
   new IntersectionObserver(([it]) => { seen = it.isIntersecting; follow(); }, { threshold: 0.25 }).observe(film);
-  button.hidden = hands.hidden = false;
+  all.addEventListener("click", () => setTimeout(() => { wanted = moving(); rounds = 0; follow(); }));
+  hands.hidden = false;
+  addEventListener("load", () => { button.hidden = !all.hidden; }); // by then the thumbnails' script has shown its button, or not
   // "Play with it" puts the same picture there live, from the moment that the film is at: site/intro/live.js.
   hands.addEventListener("click", async () => {
     hands.disabled = true;
@@ -329,7 +334,7 @@
 // A lab's thumbnail is fetched and plays only while it is on screen, over a still that stays where a browser will not play it. Someone who
 // asked their system for less motion gets the stills. The button is for everyone else, or to change that.
 {
-  const button = document.querySelector(".pause .motion");
+  const button = document.querySelector(".motion.all");
   const videos = document.querySelectorAll(".labs video");
   const seen = new Set();
   let moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;

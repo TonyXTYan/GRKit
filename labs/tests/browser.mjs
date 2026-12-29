@@ -289,7 +289,8 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
   await browser.close();
 }
 // The intro of the front page (site/intro/), in WebKit and in Chrome itself, since Playwright's Chromium can't play MP4: it starts by itself, moves nothing
-// on the page as it does, plays twice, rests and plays again when asked. Someone who asked for less motion gets its first picture, until they press Play.
+// on the page as it does, plays twice, rests and plays again when it is pressed. The button beside the kit's name holds for it and for the labs' pictures.
+// Someone who asked for less motion gets its first picture, until they press that button.
 for (const [name, options] of [["webkit", {}], ["chromium", { channel: "chrome" }]]) {
   if (only && only !== name) continue;
   const browser = await playwright[name].launch(options);
@@ -297,7 +298,7 @@ for (const [name, options] of [["webkit", {}], ["chromium", { channel: "chrome" 
     const page = await browser.newPage({ ...SCREENS.phone, reducedMotion });
     page.on("pageerror", (e) => trouble.push(e.message));
     const film = () => page.evaluate(() => { const f = document.querySelector("#intro video"); return { at: f.currentTime, long: f.duration, stopped: f.paused, below: document.querySelector("#labs").offsetTop }; });
-    const button = page.locator("#intro .over button").first(), says = (text) => page.waitForFunction((t) => document.querySelector("#intro button").textContent === t, text, { timeout: 20000 });
+    const button = page.locator(".motion.all"), rests = () => page.waitForFunction(() => document.querySelector("#intro video").paused, null, { timeout: 20000 });
     try {
       await page.goto(base, { waitUntil: "commit" });
       await button.waitFor();
@@ -313,12 +314,13 @@ for (const [name, options] of [["webkit", {}], ["chromium", { channel: "chrome" 
       const on = await film();
       assert.ok(!on.stopped && on.at > 0.5, `it plays: ${JSON.stringify(on)}`);
       await page.locator("#intro").screenshot({ path: join(shots, `intro-${reducedMotion}-${name}.png`) });
+      assert.equal(await page.locator("#intro .over button").first().isVisible(), false, "and has no second button of its own");
       await button.click();
-      assert.ok((await film()).stopped, "Pause stops it");
+      await rests();
       await button.click();
       for (let round = 0; round < 2; round++) await page.evaluate(() => new Promise((done) => { const f = document.querySelector("#intro video"); f.addEventListener("ended", done, { once: true }); f.currentTime = f.duration - 0.4; }));
-      await says("Play again");
-      await button.click();
+      await rests();
+      await page.locator("#intro video").click();
       await page.waitForTimeout(1200);
       const again = await film();
       assert.ok(!again.stopped && again.at > 0.3 && again.at < 3, `and again from its start: ${JSON.stringify(again)}`);
