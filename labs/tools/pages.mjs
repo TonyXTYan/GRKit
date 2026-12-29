@@ -11,8 +11,9 @@ import { DEFAULT } from "../kit/style.js";
 import { still } from "../kit/still.js";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
-import { asked, button, dressed, fonts, sheet } from "./look.mjs";
-import { abstract, bar, barScript, checks, css as shared, dress, finder, foot, list, proved, readMore, related } from "./pages/parts.mjs";
+import { asked, button, fonts, sheet } from "./look.mjs";
+import { abstract, bar, barScript, checks, css as shared, dress, dressed, dressedLab, finder, foot, list, proved, readMore, related } from "./pages/parts.mjs";
+import { changes } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
 
 const labs = fileURLToPath(new URL("..", import.meta.url));
@@ -44,7 +45,7 @@ export const reading = ({ name, title }) => ({
   links: [[`${DOCS}#in-your-own-page`, "Put this lab in your own page"]],
 });
 /** The page of one lab. `out` is the site as it stands so far: a related lab shows its recording if that is there. */
-export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed}\n${fonts()}` })}<body data-demo="${demo.name}">
+export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressedLab()}\n${fonts()}` })}<body data-demo="${demo.name}">
 
 <a class="skip" href="#demo">Skip to the lab</a>
 ${bar({ kit: "GRKit", home: "../../", read: reading(demo), look: button })}
@@ -90,15 +91,17 @@ const card = (d, out = "", up = "") => {
     : `<img src="${up}lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
   return `<a class="card" href="${up}lab/${d.name}/"><span class="picture">${picture}</span>\n<h3>${safe(d.title)}</h3><p>${safe(d.line)}</p></a>`;
 };
+/** When each lab was last changed, by the history of its own file. */
+const dates = changes({ root: join(labs, ".."), files: Object.fromEntries(demos.map(({ name }) => [name, [`labs/${name}.js`]])) });
 /** What goes in the front page, site/index.html, by the marks that it has for it: `<!-- labs: list -->` and so on. */
 const FRONT = {
-  head: () => `${dressed}\n${fonts()}\n<link rel="stylesheet" href="lab/style.css">`,
+  head: () => `${dressed()}\n${fonts()}\n<link rel="stylesheet" href="lab/style.css">`,
   abstract: () => safe(abstract("GRKit", demos.length)),
   checks: () => checks("GRKit"),
-  bar: () => finder({ kit: "GRKit", names: demos.map((d) => d.name), links: [["#films", "Films"], ["#kit", "In the kit"], [DOCS, "Documentation"]], look: button }),
+  bar: () => finder({ kit: "GRKit", names: demos.map((d) => d.name), links: [["#films", "Films"], ["#kit", "In the kit"], [DOCS, "Documentation"]], look: button, dates }),
   list: (out) => list({
     kit: "GRKit", names: demos.map((d) => d.name), card: (name) => card(demos.find((d) => d.name === name), out),
-    words: "Each lab runs in your browser, on GRKit itself.",
+    words: "Each lab runs in your browser, on GRKit itself.", dates,
   }),
   foot: () => foot({ kit: "GRKit", links: [["#films", "Films"], [DOCS, "Documentation"], CODE] }),
 };
