@@ -1,7 +1,7 @@
 // What the intro's picture claims, worked out a second way: node site/intro/check.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-const { T, G, UP, LAND, HANG, applePlace, profile, slope, step, point, DS, on, through, SIZE, THROAT, HOLE, bore, FROM, MAY, start } = createRequire(import.meta.url)("./apple.js");
+const { T, G, UP, LAND, HANG, applePlace, profile, slope, step, point, DS, on, through, SIZE, THROAT, HOLE, bore, feet, onto, FROM, MAY, start } = createRequire(import.meta.url)("./apple.js");
 const { sin, cos, PI, hypot, abs, sqrt } = Math;
 
 const at = ([th, ph]) => point(th, ph);
@@ -9,7 +9,7 @@ const less = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((s, x
 
 // The film's story, and the ones at the corners of what someone who plays with it may choose (live.js).
 for (const from of [FROM, ...MAY[0].flatMap((low) => MAY[1].map((apart) => [low, apart]))]) {
-  const { PATH, MEET, NEAR, FAR, TUNNEL, ROUND, THROUGH, EACH } = start(from);
+  const { PATH, MEET, NEAR, FAR, TUNNEL, ROUND, THROUGH, EACH, WALKS } = start(from);
 
   // 1. The ants' paths are geodesics. Clairaut's r sin(psi) stays the same along them, and, without the equations that were integrated, the curve
   //    in space bends only along the surface's normal.
@@ -61,11 +61,36 @@ for (const from of [FROM, ...MAY[0].flatMap((low) => MAY[1].map((apart) => [low,
   // 4. The tunnel is as wide as Ellis's: r(l)^2 = b^2 + (k l)^2, narrowest in its middle and as wide as the hole at both ends.
   assert.ok(abs(bore(0) - HOLE) < 1e-9 && abs(bore(TUNNEL.length) - HOLE) < 1e-9 && abs(bore(TUNNEL.length / 2) - THROAT) < 1e-9);
 
+  //    The first ant walks on its wall, along a geodesic of dl^2 + r^2 da^2. Along one, a line from rim to rim is as short as it can be with its ends held: a bump
+  //    to either side makes it longer, by as much on the one side as on the other.
+  const { h, turn } = THROUGH, m = 4000, dl = TUNNEL.length / m, bumped = (k) => {
+    let long = 0, a = 0;
+    for (let i = 0; i < m; i++) { const l = (i + 0.5) * dl, r = bore(l), da = h / r / sqrt(r * r - h * h) + k * PI / TUNNEL.length * cos(PI * l / TUNNEL.length); a += da * dl; long += hypot(1, r * da) * dl; }
+    return [long, a];
+  };
+  const [least, across] = bumped(0), [more, less1] = [bumped(0.1)[0] - least, bumped(-0.1)[0] - least];
+  assert.ok(abs(across - abs(turn)) < 1e-3 && more > 0 && less1 > 0 && abs(more - less1) < 0.02 * more, `round the tunnel by ${across} of ${turn}; bumps cost ${more} and ${less1}`);
+
+  // 5. No foot slides. While one stands, it stays where it is, on the apple or on the tunnel's wall and off the holes, however the body moves over it; three or
+  //    more stand at any time, and all six when the ant does.
+  const ground = (p) => { const [th, ph] = onto(p), up = far(p, point(th, ph)), { p: q, s, length } = TUNNEL; let in_ = 9; for (let i = 0; i < q.length; i++) in_ = Math.min(in_, abs(hypot(p[0], p[1] - q[i][0], p[2] - q[i][1]) - bore(s[i]))); return Math.min(up, in_); };
+  let steps = 0;
+  for (const walk of WALKS) {
+    const end = walk.stops.at(-1); let was = null;
+    for (let i = 0; i <= 3000; i++) {
+      const now = feet(walk, (end * i) / 3000, SIZE);
+      assert.ok(now.filter((f) => !f.up).length >= 3, "three feet stand");
+      now.forEach((f, k) => { if (f.up) { steps += was && !was[k].up; return; } if (was && !was[k].up) assert.ok(far(f.at, was[k].at) < 1e-9, `a foot slides by ${far(f.at, was[k].at)}`); else assert.ok(ground(f.at) < 0.02, `a foot stands ${ground(f.at)} off the ground at ${(end * i) / 3000} of ${walk.stops}`); });
+      was = now;
+    }
+    for (const q of walk.stops) assert.ok(feet(walk, q, SIZE).every((f) => !f.up), `all six stand at ${q}`);
+  }
+
   console.log(`From ${from[0].toFixed(2)} and ${from[1].toFixed(2)}: the ants walk ${(PATH.length * DS).toFixed(2)} radii along geodesics (Clairaut's constant to ${drift.toExponential(0)}), from ${gap[0].toFixed(2)} apart to 0, and meet ${(MEET * 180 / PI).toFixed(0)}° from the stem.`);
-  console.log(`  Through the apple: ${THROUGH.length.toFixed(2)} radii. Round it, for the other ant: ${outside.toFixed(2)}. The shortest way round between the mouths: ${round.toFixed(2)}.`);
+  console.log(`  To the rim of the far mouth, through the apple: ${THROUGH.rise.toFixed(2)} radii; round it, for the other ant: ${(outside - HOLE).toFixed(2)}. Between the mouths, the tunnel is ${TUNNEL.length.toFixed(2)} long, and the shortest way round ${round.toFixed(2)}. ${steps} steps, and no foot slides.`);
 }
 
-// 5. The apple falls, and rises off the head, with one constant acceleration, until the picture slows down.
+// 6. The apple falls, and rises off the head, with one constant acceleration, until the picture slows down.
 for (const [a, b] of [[T.drop + 0.01, T.bonk - 0.03], [T.bonk + 0.01, T.bonk + 2 * UP / G - 0.03]]) for (let t = a; t < b; t += 0.01) {
   const y = [0, 0.01, 0.02].map((d) => applePlace(t + d));
   assert.ok(abs((y[0] - 2 * y[1] + y[2]) / 1e-4 - G) < 1e-4 * G, `at ${t}`);
