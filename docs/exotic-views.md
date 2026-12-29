@@ -19,7 +19,9 @@ it would need has negative energy, and nothing says such matter exists. The skie
 
 Eye at rest at r = 15 M. Follow a ray back from it, with impact parameter b. The path is
 
-    w² + b²u²A = 1,   dφ/dσ = b,   dw/dσ = −b²(u − 3u² + 2Q²u³),   u = 1/r,  w = du/dσ,  A = 1 − 2u + Q²u²  (M = 1).
+```math
+\begin{gathered}w^2+b^2u^2A=1,\qquad \frac{d\phi}{d\sigma}=b,\qquad \frac{dw}{d\sigma}=-b^2(u-3u^2+2Q^2u^3),\\ u=\frac1r,\qquad w=\frac{du}{d\sigma},\qquad A=1-2u+Q^2u^2\quad(M=1).\end{gathered}
+```
 
 - **b > 3√3 M** turns round outside and ends on the sky. That uses the outside only, which a white hole shares with a black one. So the lensed sky is the same
   (checked against `grkit-render`'s Kerr camera at a = 0).
@@ -37,7 +39,9 @@ So the disc needs an assumption, and each panel makes one:
 
 `g` is the frequency at the eye over that at the source. For the dust, with s = √(2M/r) its speed of rise,
 
-    ω/E = (1 + s²b²/r²)/(1 + s w),
+```math
+\frac\omega E=\frac{1+s^2b^2/r^2}{1+sw},
+```
 
 which is finite on the horizon. **Why a white hole is not red.** At a black hole's horizon outgoing light is lowered without bound because the source falls away from us and
 hangs there. Here the source comes *towards* us, and the two effects leave ω = E/2: light from the middle is *raised*, by 2/√A(eye). **Why the deep one shrinks to a point.** Near r = 0 the
@@ -101,7 +105,7 @@ That such rays exist at v = 0.5 is computed, by three engines. That light can be
 ![One trip seen from the origin, the destination and the ship](exotic-views/warp-trip.jpg)
 
 The bubbles above are eternal. A trip needs a speed that starts and ends at rest, `v(t)`, with the same flow round the moving centre x_s(t). At v = 0 there is no flow, so before the start and after the stop space is
-flat and there is no bubble. Whatever v(t) is, `X = x − x_s(t)` turns the inside into `−dt² + |dX|²`: the ship is in free fall throughout and its clock agrees with those at both ends. Here v rises to 2 in 2, falls again in 2, and the distance is 16, so
+flat and there is no bubble. Whatever v(t) is, $X=x-x_s(t)$ turns the inside into $-dt^2+|dX|^2$: the ship is in free fall throughout and its clock agrees with those at both ends. Here v rises to 2 in 2, falls again in 2, and the distance is 16, so
 the trip takes 10 and light takes 16. Both eyes stand 5 beyond the ends and 2.5 to the side. The balls beside the path turn once in 12, so that their clocks can be read.
 
 **From the origin** the ship is seen to go at v/(1 + v) = 2/3, slower than light, its clock running at 1/(1 + v) = 1/3. Light sent backwards is never held up. On the axis the ship's clock reads 1 at t = 7.2, 5 at 19.2 and 10 (the stop) at 30.6:

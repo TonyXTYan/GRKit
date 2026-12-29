@@ -7,7 +7,7 @@ The physics is this library's. `crates/grkit-web` compiles the crates below to W
 relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
-Units: G = c = 1, and lengths and times in units of the hole's mass M, as GM/c² and GM/c³.
+Units: $G=c=1$, and lengths and times in units of the hole's mass M, as $GM/c^2$ and $GM/c^3$.
 
 ## Black hole orbits
 
@@ -15,22 +15,26 @@ Throw a ship round a hole and see where it goes. `crates/grkit-web/src/orbits.rs
 
 **Why orbits stop.** Without spin the ship obeys
 
-    (dr/dτ)² = E² − V(r),   V = (1 − 2/r)(1 + L²/r²).
+```math
+\left(\frac{dr}{d\tau}\right)^2=E^2-V(r),\qquad V=\left(1-\frac{2}{r}\right)\left(1+\frac{L^2}{r^2}\right).
+```
 
-The part −2L²/r³ is what Newton does not have. It is attraction that grows with the sideways motion, so for r small enough more speed no longer holds the ship up. The two flat
-places of V merge at L² = 12, r = 6: the innermost stable orbit. There the least tap inwards is enough. In the lab a throw at 0.5 c from r = 6 goes round for ever. The same throw 1% slower
+The part $-2L^2/r^3$ is what Newton does not have. It is attraction that grows with the sideways motion, so for r small enough more speed no longer holds the ship up. The two flat
+places of V merge at $`L^2=12,\ r=6`$: the innermost stable orbit. There the least tap inwards is enough. In the lab a throw at 0.5 c from r = 6 goes round for ever. The same throw 1% slower
 ends inside. The chart under the picture is √V with the ship's E across it.
 
-**Why they do not close.** With u = 1/r the turn from one closest point to the next is
+**Why they do not close.** With $u=1/r$ the turn from one closest point to the next is
 
-    Δφ = 2 ∫ du / √(2(u − u₁)(u₂ − u)(u₃ − u)),   u₁ + u₂ + u₃ = 1/2,
+```math
+\Delta\phi=2\int\frac{du}{\sqrt{2(u-u_1)(u_2-u)(u_3-u)}},\qquad u_1+u_2+u_3=\frac12,
+```
 
-and it is 2π only for u₃ → ∞. For wide orbits the excess tends to Einstein's 6π/p. The lab gives both, so the reader sees how far the first term falls short: 86.6° against the
+and it is 2π only for $u_3\to\infty$. For wide orbits the excess tends to Einstein's $6\pi/p$. The lab gives both, so the reader sees how far the first term falls short: 86.6° against the
 whole 141.1° for the rosette that it opens with. As u₂ → u₃ the turn grows without bound, which is the preset "Zoom and whirl".
 
 **Method.** The path is a geodesic of Kerr's metric in Kerr–Schild coordinates, which are regular at the horizon, by `grkit-metric`'s integrator of order 8. The closest and farthest
 points, the turn and the period come from the closed form in `grkit-prec`, which shares only the constants of motion with it. The speed and direction of the throw are those that an
-observer hovering there measures, dragged round with the hole where it spins. The faraway time and angle are t = t_K − ∫(2r/Δ)dr and φ = φ_K − ∫(a/Δ)dr.
+observer hovering there measures, dragged round with the hole where it spins. The faraway time and angle are $`t=t_K-\int(2r/\Delta)\,dr`$ and $`\phi=\phi_K-\int(a/\Delta)\,dr`$.
 
 | Claim | Check |
 |---|---|
@@ -50,19 +54,21 @@ Drag a hole over an invented sky. `crates/grkit-web/src/lens.rs`, and `labs/part
 **One function is enough.** The hole does not spin and the eye hovers at rest at r, so a ray stays in the plane of the eye, the hole and the way it looks. Seen at the angle θ from the middle
 of the hole, it left the sky at the angle
 
-    β(θ) = π − sweep(θ),   (du/dφ)² = 1/b² − u² + 2u³,   b = r sin θ / √(1 − 2/r),
+```math
+\beta(\theta)=\pi-\operatorname{sweep}(\theta),\qquad \left(\frac{du}{d\phi}\right)^2=\frac1{b^2}-u^2+2u^3,\qquad b=\frac{r\sin\theta}{\sqrt{1-2/r}},
+```
 
 from the hole's direction. `sweep` is the angle that it turns through round the hole, an elliptic integral in closed form (`grkit-schwarzschild`). β < 0 is the other side of the hole, and β < −π has
 been all the way round.
 
-- **The black disc** ends where b = √27, at sin θ = √27 √(1 − 2/r)/r. It is not the horizon. Seen from far away it is 2.6 times as wide as the horizon would be if light went straight.
-- **A galaxy behind the hole does not vanish.** β = 0 has a solution with θ > 0, and by symmetry it holds all round the hole: Einstein's ring.
-- **Off the line there are two images**, one outside the ring on the galaxy's own side and one inside it on the other side. The rest are packed against the disc's edge, each pair about e^(2π) = 535 times closer to it than
+- **The black disc** ends where $b=\sqrt{27}$, at $\sin\theta=\sqrt{27}\sqrt{1-2/r}/r$. It is not the horizon. Seen from far away it is 2.6 times as wide as the horizon would be if light went straight.
+- **A galaxy behind the hole does not vanish.** $\beta=0$ has a solution with $\theta>0$, and by symmetry it holds all round the hole: Einstein's ring.
+- **Off the line there are two images**, one outside the ring on the galaxy's own side and one inside it on the other side. The rest are packed against the disc's edge, each pair about $e^{2\pi}=535$ times closer to it than
   the pair before.
-- **Brightness.** A surface keeps its brightness, so an image is as much brighter in all as it is larger: Σ |sin θ dθ| / |sin β dβ|. Stars are points here, and the lab draws each at its first two images with
+- **Brightness.** A surface keeps its brightness, so an image is as much brighter in all as it is larger: $`\sum \frac{|\sin\theta\,d\theta|}{|\sin\beta\,d\beta|}`$. Stars are points here, and the lab draws each at its first two images with
   that brightness.
 
-**Method.** The picture reads β from a table of 1,024 values, spaced evenly in ln(θ − θ_edge) because β runs away as a logarithm there. WebGL 2 does it for each pixel in single precision. Where a browser has no WebGL 2 the
+**Method.** The picture reads β from a table of 1,024 values, spaced evenly in $\ln(\theta-\theta_{\mathrm{edge}})$ because β runs away as a logarithm there. WebGL 2 does it for each pixel in single precision. Where a browser has no WebGL 2 the
 processor draws the same picture in double precision, coarser.
 
 | Claim | Check |
@@ -84,7 +90,7 @@ processor draws the same picture in double precision, coarser.
 The worst pixels touch the edge of the disc, less than 0.0001 rad from it, where the whole sky is squeezed into a thousandth of a pixel. No picture is right there at any precision, because one pixel holds many skies. Measured on Mesa's software
 renderer. That a graphics card does as well is inferred, not tested: WebGL lets its logarithm be a little less exact.
 
-**Limits.** No spin, and an eye at rest. The sky and its colours are invented, and are drawn as without the hole: at rest at r everything would be raised in frequency by 1/√(1 − 2/r), 2.6% at 40 GM/c². Images beyond the second
+**Limits.** No spin, and an eye at rest. The sky and its colours are invented, and are drawn as without the hole: at rest at r everything would be raised in frequency by $1/\sqrt{1-2/r}$, 2.6% at 40 GM/c². Images beyond the second
 are in the picture of the galaxies and clouds, but not among the stars.
 
 ## A warp trip
@@ -141,14 +147,16 @@ Two holes from their last rounds to the one that is left: what an eye near them 
 | the sky after that | Kerr's solution, exact |
 | the dotted wave | data: SXS:BBH:0180 and SXS:BBH:0305, thinned out, CC BY 4.0 ([attribution](../crates/grkit-methods/data/sxs/ATTRIBUTION.md)) |
 
-**Why it chirps.** The orbit loses the energy that the waves carry off. With the chirp mass 𝓜 = (m₁m₂)^(3/5)/(m₁ + m₂)^(1/5), at leading order
+**Why it chirps.** The orbit loses the energy that the waves carry off. With the chirp mass $\mathcal M=(m_1m_2)^{3/5}/(m_1+m_2)^{1/5}$, at leading order
 
-    df/dt = (96/5) π^(8/3) 𝓜^(5/3) f^(11/3),   h = (4/D) 𝓜^(5/3) (πf)^(2/3),
+```math
+\frac{df}{dt}=\frac{96}{5}\pi^{8/3}\mathcal{M}^{5/3}f^{11/3},\qquad h=\frac4D\mathcal{M}^{5/3}(\pi f)^{2/3},
+```
 
 so pitch and loudness run away together. The mass sets the scale of everything: twice the mass is half the pitch and twice the time. At the distance D all times are longer by 1 + z, so the pitch gives (1 + z)M and not M. The lab takes masses as they are at the holes,
 and the redshift from the distance (flat universe, Planck 2018).
 
-**Which side it is seen from matters.** The observer gets h₊ − ih× = Σ h₂ₘ ₋₂Y₂ₘ(ι, φ), so h₊ goes as (1 + cos²ι)/2 and h× as cos ι. From the side the wave is half as strong as from above and swings one way only. The lab draws the wave on the same scale from every side. The strain is what a detector gets that lies best for h₊.
+**Which side it is seen from matters.** The observer gets $`h_+-ih_\times=\sum_m h_{2m}\,{}_{-2}Y_{2m}(\iota,\phi)`$, so h₊ goes as $(1+\cos^2\iota)/2$ and h× as cos ι. From the side the wave is half as strong as from above and swings one way only. The lab draws the wave on the same scale from every side. The strain is what a detector gets that lies best for h₊.
 
 **What is live, and what is not.** The lab says this beside its picture, where nobody has to open anything to see it. The bending of the light and the wave are worked out while one watches, for whatever masses, spins and place of the eye are set. The holes can be changed in the middle of
 their fall: the moment stays as far from the peak as it was. The space round two holes is approximate, their two fields added up, and that is worst near the merger. It is not numerical relativity: nothing here solves Einstein's equations.
@@ -219,7 +227,7 @@ The first two are the shipped runs, compared over a longer stretch by `tests/phe
 The 30% and 10% were tried at two of the five times. In colour 99% of the pixels are within 6 of 255. `labs/tests/browser.mjs` has Chromium draw one still sky by WebGPU and by WebGL 2 on its software renderer and compares the two. The rest of 1%, close to a disc's edge where neighbouring rays part, is not bounded by this. Both are Mesa's software renderer, and that a real card does as well is inferred. How many pictures a second a real card makes has not been measured.
 
 **Limits.** The orbit is a circle and the spins stand upright on it, so nothing wobbles. The sliders stop at spins of 85% and at ten to one: the model is meant for up to 18, but its one pair of modes says less and less there. Because of that the power is too low by about a quarter at ten to one, while the mass that is sent out in all comes
-from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, GMω/c³ = 2/6^(3/2), to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
+from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, $GM\omega/c^3=2/6^{3/2}$, to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
 is drawn from the peak on. The sky and its colours are invented, and shown without a shift in frequency.
 
 ## Draw a gravitational wave
@@ -234,14 +242,18 @@ and the lab leaves the weight out.
 
 **From the line to the wave.** With q(t) the smoothed line and m each mass, the quadrupole formula gives for someone straight above it
 
-    h₊ = (2Gm/c⁴D) d²(x² − y²)/dt²,   h× = (2Gm/c⁴D) d²(2xy)/dt².
+```math
+h_+=\frac{2Gm}{c^4D}\frac{d^2(x^2-y^2)}{dt^2},\qquad h_\times=\frac{2Gm}{c^4D}\frac{d^2(2xy)}{dt^2}.
+```
 
-For a circle at speed v that is 8Gm v²/(c⁴D), twice a round. It is the leading order, good to about v/c. A line of straight pieces has corners, so it is averaged with a bell curve, for which place, speed, acceleration and jerk are all closed forms.
+For a circle at speed v that is $8Gmv^2/(c^4D)$, twice a round. It is the leading order, good to about v/c. A line of straight pieces has corners, so it is averaged with a bell curve, for which place, speed, acceleration and jerk are all closed forms.
 The top speed is held fixed while the length of the drawing in time changes: then its size grows with the time, h stays the same, and one line can be heard by LIGO or by LISA.
 
 **What the Earth does.** In the coordinates of the usual textbook wave free masses stay where they are. What can be measured is the distance between them. From the middle of the Earth to a place x = r u it changes by
 
-    δr = ½ uᵢuⱼ ∫₀ʳ hᵢⱼ(t, s u) ds.
+```math
+\delta r=\frac12u_i u_j\int_0^r h_{ij}(t,su)\,ds.
+```
 
 If the wave is much longer than the Earth, that is ½ r uᵢuⱼhᵢⱼ: the whole planet turns into an ellipsoid at once, as it is usually shown. A wave of 200 Hz is 1500 km long, and the Earth is 12 742 km wide. Then stretch and squeeze follow
 each other along the way and cancel, and only a belt across the wave still moves by the full amount. For GW170814 two waves lie over the Earth 50 ms before the peak, and three to six stronger than a tenth of the peak when it passes.
@@ -252,7 +264,7 @@ two millionths of h r/2. For waves of minutes or hours it is not so, the Earth r
 **What a detector reads.** The two arms' light is followed out and back through the wave, for arms of any length. LISA stands 20° behind the Earth, 2.5 million km to a side, its plane tilted by 60°. Noise is drawn at random from the published curves of the finished designs. A recording is shown
 divided by its noise at each frequency, in the band where the signal is.
 
-**Where it came from.** Two detectors that hear the wave a time τ apart leave a circle of directions, at the angle arccos(cτ/d) from the line between them. Three leave two directions, mirror images in the plane of the three. The bands are two standard deviations wide, with σ = 1/(2πρσ_f)
+**Where it came from.** Two detectors that hear the wave a time τ apart leave a circle of directions, at the angle $\arccos(c\tau/d)$ from the line between them. Three leave two directions, mirror images in the plane of the three. The bands are two standard deviations wide, with σ = 1/(2πρσ_f)
 for each detector (Fairhurst 2009). The bright patch is a sum over arrival time, direction, distance, tilt, phase and polarisation, as in BAYESTAR (Singer and Price 2016), with every direction and every place in space alike beforehand, out to where nothing could be heard. A match fainter than five times the noise, all detectors together, has no part in it, and where the best is below six the lab says that it cannot tell. It takes the shape of the signal as known exactly. LISA is left out, because it tells directions by its motion round the Sun.
 
 | Claim | Check |
@@ -289,10 +301,12 @@ thousandth of the hole's first mass. The game ends when the hole is spent or has
 best split would bring back 103% or less. The hole then still has about 85% of the most spin, and some 12% of its mass could be had by ways that waste less.
 
 **Why it pays.** This is Penrose's process with light. The capsule has energy 1 (its mc², thrown as if from rest far away). It turns wholly into two flashes, back to back and equal in its own frame. With u its
-velocity and n a unit vector across it, they are k₁ = (u + n)/2 and k₂ = (u − n)/2. Far away a flash is worth −k·∂ₜ, if it gets there. The part of ∂ₜ across u has the length √(1 + g_tt) = √(2/r) on the equator, whatever the spin and
+velocity and n a unit vector across it, they are $k_1=(u+n)/2$ and $k_2=(u-n)/2$. Far away a flash is worth −k·∂ₜ, if it gets there. The part of ∂ₜ across u has the length $\sqrt{1+g_{tt}}=\sqrt{2/r}$ on the equator, whatever the spin and
 whichever way the capsule moves. So with n straight against it
 
-    E₁ = ½ (1 + √(2/r)),   E₂ = ½ (1 − √(2/r)).
+```math
+E_1=\frac12(1+\sqrt{2/r}),\qquad E_2=\frac12(1-\sqrt{2/r}).
+```
 
 At r = 2, the edge of the ergosphere, E₁ is all that was thrown. Further in, E₂ < 0 falls into the hole, which then has less mass. At r = 1, the horizon of a hole that spins as fast as can be, E₁ is (1 + √2)/2 = 120.7%.
 
