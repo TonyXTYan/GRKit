@@ -232,7 +232,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       await page.close();
     };
     await visit("", "front", async (page) => {
-      const cards = page.locator("#labs ul.labs li");
+      const cards = page.locator("#labs .grid li");
       assert.equal(await cards.count(), demos.length);
       await page.locator("#labs").scrollIntoViewIfNeeded();
       // the pictures load as they come near the screen, and on a phone the last card is several screens down

@@ -1,6 +1,6 @@
 // Writes the pages of the labs, one for each and one more for a frame elsewhere, and puts their cards on the front page. After tools/pages.mjs of
 // QMKit, whose layout this is. labs/tools/build_site.sh calls it once the scripts are in place.
-//     node labs/tools/pages.mjs OUT      OUT/index.html is there already, with the mark <!-- labs -->, and so are the scripts in OUT/lab/
+//     node labs/tools/pages.mjs OUT      OUT/index.html is there already, with marks such as <!-- labs: list -->, and so are the scripts in OUT/lab/
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,6 +12,7 @@ import { still } from "../kit/still.js";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, button, dressed, fonts, sheet } from "./look.mjs";
+import { bar, barScript, css as shared, dress, finder, foot, list, related } from "./pages/parts.mjs";
 
 const labs = fileURLToPath(new URL("..", import.meta.url));
 const DOCS = "https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/labs.md";
@@ -25,7 +26,7 @@ const failed = (title) => `<p class="use failed" role="alert" hidden>${safe(titl
 const FAILED = `onerror="document.querySelector('.failed').hidden = false"`;
 
 const head = ({ title, description, style, more = "" }) => `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" ${dress("GRKit")}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -35,16 +36,11 @@ ${more}
 <link rel="stylesheet" href="${style}">
 </head>
 `;
-export const page = (demo) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed}\n${fonts()}` })}<body data-demo="${demo.name}">
+/** The page of one lab. `out` is the site as it stands so far: a related lab shows its recording if that is there. */
+export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed}\n${fonts()}` })}<body data-demo="${demo.name}">
 
 <a class="skip" href="#demo">Skip to the lab</a>
-<div class="head">
-<nav class="tabs" aria-label="Labs">
-<a class="all" href="../../#labs">GRKit</a>
-${demos.map((d) => `<a href="../${d.name}/"${d === demo ? ' aria-current="page"' : ""}>${safe(d.tab ?? d.title)}</a>`).join("\n")}
-</nav>
-${button}
-</div>
+${bar({ kit: "GRKit", home: "../../", look: button })}
 
 <main id="demo" tabindex="-1">
 <section class="demo"></section>
@@ -58,8 +54,11 @@ ${demo.notes.map(([title, text]) => `<div><h3>${safe(title)}</h3><p>${safe(text)
 </div>
 </section>
 </main>
+${related({ kit: "GRKit", name: demo.name, card: (name) => card(demos.find((d) => d.name === name), out, "../../") })}
+${foot({ kit: "GRKit", links: [[DOCS, "Documentation"], CODE] })}
 <noscript><p class="top">${safe(demo.title)}: ${safe(demo.line)} It is worked out in your browser, so it needs JavaScript.</p></noscript>
 
+${barScript()}
 <script type="module" src="../main.js" ${FAILED}></script>
 </body>
 </html>
@@ -75,17 +74,25 @@ ${failed(demo.title)}
 </html>
 `;
 
-/** The labs' part of the front page. A thumbnail is a recording from labs/tools/thumbs.mjs on the branch assets-only, and until there is one a still. */
-const cards = (out) => {
-  const card = (d) => {
-    const at = `media/labs/${d.name}`;
-    const recorded = ["webp", "mp4"].every((end) => existsSync(join(out, `${at}.${end}`)));
-    const picture = recorded
-      ? `<img src="${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
-      : `<img src="lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
-    return `<li><a href="lab/${d.name}/"><span class="picture">${picture}</span><b>${safe(d.title)}</b><span>${safe(d.line)}</span></a></li>`;
-  };
-  return `<ul class="labs">\n${demos.map(card).join("\n")}\n</ul>`;
+const CODE = ["https://github.com/TonyXTYan/GRKit", "Code"];
+/** A card. Its picture is a recording from labs/tools/thumbs.mjs on the branch assets-only, and until there is one a still. `up` is the way to the front page. */
+const card = (d, out = "", up = "") => {
+  const at = `media/labs/${d.name}`;
+  const recorded = ["webp", "mp4"].every((end) => existsSync(join(out, `${at}.${end}`)));
+  const picture = recorded
+    ? `<img src="${up}${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${up}${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
+    : `<img src="${up}lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
+  return `<a class="card" href="${up}lab/${d.name}/"><span class="picture">${picture}</span>\n<h3>${safe(d.title)}</h3><p>${safe(d.line)}</p></a>`;
+};
+/** What goes in the front page, site/index.html, by the marks that it has for it: `<!-- labs: list -->` and so on. */
+const FRONT = {
+  head: () => `${dressed}\n${fonts()}\n<link rel="stylesheet" href="lab/style.css">`,
+  bar: () => finder({ kit: "GRKit", names: demos.map((d) => d.name), links: [["#films", "Films"], ["#kit", "In the kit"], [DOCS, "Documentation"]], look: button }),
+  list: (out) => list({
+    kit: "GRKit", names: demos.map((d) => d.name), card: (name) => card(demos.find((d) => d.name === name), out),
+    words: "Throw a ship round a black hole, drag one across the sky, steer a warp trip through time, hear two holes merge, and run a power station on a spinning hole. Each lab runs in your browser, on GRKit itself.",
+  }),
+  foot: () => foot({ kit: "GRKit", links: [["#films", "Films"], [DOCS, "Documentation"], CODE] }),
 };
 
 export function write(out) {
@@ -93,7 +100,7 @@ export function write(out) {
     mkdirSync(dirname(join(out, file)), { recursive: true });
     writeFileSync(join(out, file), text);
   };
-  put("lab/style.css", `${sheet(join(labs, "style.css"))}\n${readFileSync(join(labs, "more.css"), "utf8")}`);
+  put("lab/style.css", `${sheet(join(labs, "style.css"))}\n${readFileSync(join(labs, "more.css"), "utf8")}\n${shared()}`);
   // The module is not among the files that fresh() marks, so its own mark goes into the script that fetches it, before that is marked.
   const script = readFileSync(join(out, "lab/kit/gr.js"), "utf8");
   const mark = createHash("sha256").update(readFileSync(join(out, "lab/grkit.wasm"))).digest("hex").slice(0, 10);
@@ -101,19 +108,21 @@ export function write(out) {
   if (marked === script) throw new Error("kit/gr.js has no place for the module's mark");
   put("lab/kit/gr.js", marked);
 
-  const front = readFileSync(join(out, "index.html"), "utf8");
-  if (front.split("<!-- labs -->").length !== 2) throw new Error("the front page has no one place for the labs");
+  const front = readFileSync(join(out, "index.html"), "utf8").replace(/<!-- labs: (\w+) -->/g, (_, what) => {
+    if (!FRONT[what]) throw new Error(`site/index.html asks for "${what}", which labs/tools/pages.mjs does not have`);
+    return FRONT[what](out);
+  });
   for (const demo of demos) {
     const own = (at) => [`${demo.name}.js`].map((file) => at + file);
-    put(`lab/${demo.name}/index.html`, ahead(page(demo), join(out, "lab", demo.name), own("../")));
+    put(`lab/${demo.name}/index.html`, ahead(page(demo, out), join(out, "lab", demo.name), own("../")));
     put(`embed/${demo.name}/index.html`, ahead(embed(demo), join(out, "embed", demo.name), own("../../lab/")));
     if (!existsSync(join(out, `media/labs/${demo.name}.webp`))) {
       console.error(`${demo.name} has no moving thumbnail here, so the front page shows a still`);
       put(`lab/${demo.name}.svg`, still(demo, { theme: DEFAULT, width: 480, height: 300 }));
     }
   }
-  put("index.html", front.replace("<!-- labs -->", () => cards(out)));
-  fresh(join(out, "lab"), demos.map(({ name }) => join(out, "embed", name, "index.html")));
+  put("index.html", front);
+  fresh(join(out, "lab"), [join(out, "index.html"), ...demos.map(({ name }) => join(out, "embed", name, "index.html"))]);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -15,6 +15,8 @@ import { Run } from "../kit/run.js";
 import { serve } from "../kit/worker.js";
 import { still } from "../kit/still.js";
 import { GUIDE, embed, page, write } from "../tools/pages.mjs";
+import { known } from "../tools/pages/parts.mjs";
+import { changed } from "../tools/pages/take.mjs";
 
 const { place } = await import("../page.js");
 const { mount } = await import("../kit/mount.js");
@@ -326,7 +328,7 @@ test("every page leads to its part of the documentation, and to what it needs", 
 
 test("the front page has a card for each lab, and still has all that it had", () => {
   const html = read("index.html");
-  for (const demo of demos) assert.ok(html.includes(`<a href="lab/${demo.name}/">`) && html.includes(`lab/${demo.name}.svg`), demo.name);
+  for (const demo of demos) assert.ok(html.includes(`<a class="card" href="lab/${demo.name}/">`) && html.includes(`lab/${demo.name}.svg`), demo.name);
   for (const anchor of ["merger", "labs"]) assert.ok(html.includes(`id="${anchor}"`), anchor);
 });
 
@@ -334,7 +336,7 @@ test("they are labs, in everything that a visitor reads", async () => {
   const pages = ["index.html", ...demos.flatMap((d) => [`lab/${d.name}/index.html`, `embed/${d.name}/index.html`])];
   for (const file of pages) {
     const html = read(file); // of the front page its own part: further down it speaks of another project's demo
-    const part = file === "index.html" ? /<section id="labs"[\s\S]*?<\/section>/.exec(html)[0] : html;
+    const part = file === "index.html" ? /<div class="labs" id="labs"[\s\S]*?<\/section>/.exec(html)[0] : html;
     assert.ok(part.length > 500 && !/\bdemos?\b/i.test(visible(part)), file);
   }
   for (const demo of demos) {
@@ -343,4 +345,17 @@ test("they are labs, in everything that a visitor reads", async () => {
   }
   view.destroy();
   view = null;
+});
+
+test("the shared parts of the pages are as they were taken, and know every lab", () => {
+  assert.deepEqual(changed(), []);
+  assert.deepEqual(known("GRKit").toSorted(), demos.map((d) => d.name).toSorted());
+});
+
+test("a lab's page has one way back, and its related labs at the bottom", () => {
+  for (const { name } of demos) {
+    const html = read(`lab/${name}/index.html`);
+    assert.match(html, /<a class="all" href="\.\.\/\.\.\/">/);
+    assert.ok(!html.includes('class="tabs"') && html.indexOf('class="related"') > html.indexOf("</main>"), name);
+  }
 });
