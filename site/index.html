@@ -11,14 +11,14 @@
   .front { display: grid; gap: 14px 40px; align-items: center; max-width: 1500px; margin: 0 auto; padding: 24px var(--gutter) 20px; }
   .front h1 { color: var(--accent); }
   @media (min-width: 601px) { .front { gap: 14px 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 38%); } }
-  @media (min-width: 901px) { .front { gap: 14px 40px; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); } }
+  @media (min-width: 901px) { .front { gap: 14px 40px; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); } }
   figure { margin: 0; }
   #intro { position: relative; }
   #intro video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #07080c; cursor: pointer;
     mask: linear-gradient(90deg, #0000, #000 5%, #000 95%, #0000), linear-gradient(#0000, #000 2%, #000 98%, #0000); mask-composite: intersect; } /* a browser may show its dark a shade off the page's */
   [data-theme="light"] #intro video { mask: none; border-radius: var(--corner); }
-  #intro .over { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 8px; }
-  #intro .over button { color: #fff; background: rgba(7, 8, 12, 0.72); border-color: #5a6072; min-height: 34px; padding: 0 12px; font-size: 14px; }
+  #intro .over { display: flex; gap: 8px; margin-top: 8px; }
+  #intro .over button { min-height: 34px; padding: 0 12px; font-size: 14px; }
   #intro canvas { display: block; width: 100%; aspect-ratio: 16 / 9; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--corner); }
   #intro .row { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
   #intro .row input { flex: 1; min-width: 0; accent-color: #fc6255; }
