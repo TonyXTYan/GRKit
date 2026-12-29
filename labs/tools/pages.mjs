@@ -12,7 +12,7 @@ import { still } from "../kit/still.js";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, button, fonts, sheet } from "./look.mjs";
-import { abstract, bar, barScript, checks, css as shared, dress, dressed, dressedLab, finder, foot, list, proved, readMore, related } from "./pages/parts.mjs";
+import { abstract, bar, barScript, checks, css as shared, dress, dressed, finder, foot, list, proved, readMore, related } from "./pages/parts.mjs";
 import { changes } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
 
@@ -45,7 +45,7 @@ export const reading = ({ name, title }) => ({
   links: [[`${DOCS}#in-your-own-page`, "Put this lab in your own page"]],
 });
 /** The page of one lab. `out` is the site as it stands so far: a related lab shows its recording if that is there. */
-export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressedLab()}\n${fonts()}` })}<body data-demo="${demo.name}">
+export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed()}\n${fonts()}` })}<body data-demo="${demo.name}">
 
 <a class="skip" href="#demo">Skip to the lab</a>
 ${bar({ kit: "GRKit", home: "../../", read: reading(demo), look: button })}
