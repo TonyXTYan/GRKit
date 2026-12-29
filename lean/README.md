@@ -22,10 +22,10 @@ functions that have no row yet.
 
 | | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|---|
-| without `grkit-exotic` and `grkit-web` | 259 | 26 | 58 | 76% | 136 | 135 |
+| without `grkit-exotic` and `grkit-web` | 259 | 28 | 56 | 76% | 136 | 135 |
 | `grkit-exotic` | 0 | 0 | 23 | 0% | 19 | 30 |
 | `grkit-web` | 3 | 1 | 23 | 11% | 19 | 11 |
-| all | 262 | 27 | 104 | 67% | 174 | 176 |
+| all | 262 | 29 | 102 | 67% | 174 | 176 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
@@ -79,6 +79,33 @@ ZAMO, the quartic and Ferrari's roots; Mino time to infinity is $2R_F(U^2,V^2,W^
 rational function of $\operatorname{sn}^2$ or `cn` that obeys $\left(\frac{dr}{d\tau}\right)^2=R(r)$ (`four`, `two`, `none`). `t` and `φ` along bound orbits
 (`partial_fractions`, `brackets`). `KerrStep.lean`: the equations of motion and the Runge–Kutta table of the precision tests.
 
+**Radial azimuth panels** ([`KerrPanels.lean`](GRKitChecks/KerrPanels.lean),
+[`KerrIntegral.lean`](GRKitChecks/KerrIntegral.lean)). In exact arithmetic, suppose every listed singularity stays at
+distance at least $d>0$ from an inner leg of length $L>0$, with $\kappa>1$. Each proposed width is at least
+$2d/(\kappa+1)$. If $\lceil L(\kappa+1)/(2d)\rceil\le 201$, that ceiling bounds the panel count and the guard at
+`k = 200` cannot force an oversized panel. A trace uses at most two such legs and a far panel, or one leg and at
+most two far panels. Even if the guard intervenes, the bound is 403 panels or 6,448 node evaluations, 25,792 in
+fine mode. This counts every SIMD lane of the remainder integral.
+
+On $[-1,1]$ the exact moments of the stored binary64 rule differ from the integrals of monomials through degree 31
+by at most $D=31\times 10^{-18}$ (`moment_error`, rational arithmetic). Degree 18 exceeds $30\times10^{-18}$,
+and the constant moment has signed defect $-3/2^{57}$ (`stored_defects`). If the transformed integrand is within
+$\varepsilon$ of a polynomial with coefficients $c_j$, the absolute error for half-width $h$ is bounded by
+
+```math
+h\left((4+D)\varepsilon + D\sum_{j=0}^{31}|c_j|\right)+\eta.
+```
+
+Here $\eta$ must cover node placement, evaluation, summation and scaling. For a smooth physical integrand $g$ with
+$|g^{(32)}|/32!\le M$ on the panel, `smooth_panel_error` uses $\varepsilon=Mh^{32}$. This gives a truncation term
+proportional to $h^{33}$ per panel. With a common $M$, splitting into $n$ equal pieces divides this term by
+$n^{32}$ (`subdivision_error`). Fine mode uses $n=4$. Each piece has its own coefficient sum and arithmetic
+error. `leg_error` accounts for repeated legs and final summation. The ellipse alone supplies neither $M$ nor $\eta$.
+
+Run `python3 lean/bridge/compare.py kerr_panels` for the stored table, power integrals through degree 32 and
+independent radial integrals with and without a turn. The Rust tests exercise forced widths and count nodes
+on both refinement levels.
+
 **Metrics** (`Tensor.lean`, `Statics.lean`, `Gaps.lean`, `Tables.lean`). For any metric: the 4 × 4 inverse, Christoffel symbols, $g^{\mu\nu}p_\mu p_\nu$ conserved by
 `geodesic_rhs`, dual numbers. Reissner–Nordström, Kottler, isotropic coordinates, the Ellis wormhole. `bl_to_ks_metric`: the change of
 chart carries the Kerr–Newman metric to its Kerr–Schild form. Splines ($C^2$), Page and Thorne's disc flux from the orbits' `E` and `L`,
@@ -111,8 +138,8 @@ flows' energy density is nowhere positive (`energy_density`, `never_positive`); 
   is not too small. For the direct branch of `image`: that its bracket starts below the grazing ray's impact parameter, as the code
   has it.
 - **Tested only.** That Chandrupatla's search ends within its 200 steps (at most 152 on 580 000 functions, random and made to be hard);
-  the error of the 16-node quadrature; step control and convergence of the integrators; the radial part of `φ`
-  in the Kerr tracer, which is a quadrature.
+  step control and convergence of the integrators. The actual error in the radial part of $\phi$ is still tested
+  on rays. Uniform approximation and floating-point budgets for these Kerr integrands remain open.
 - **Cited.** Butcher's theorem behind order conditions; Gragg's, that the midpoint rule errs in even powers only.
 - `f64` rounding outside `grkit-arrival` and `grkit-prec`.
 - That the metrics solve Einstein's equations, and what matter a throat or a bubble needs: SymPy, from the curvature (`oracle/cas`).

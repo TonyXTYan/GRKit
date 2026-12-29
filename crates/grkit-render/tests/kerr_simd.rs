@@ -150,6 +150,12 @@ fn panels_resolve_every_ray() {
             continue;
         }
         let fine = trace_with(&hole, &st, unit(d), Quad::Fine).1;
+        // KerrPanels.node_budget: two inner legs of at most 201 panels
+        // and a far tail, or a single inner leg and up to two far panels.
+        assert_eq!(t.evals % 16, 0);
+        assert!(t.evals <= 6448);
+        assert_eq!(fine.evals, 4 * t.evals);
+        assert!(fine.evals <= 25792);
         worst = worst.max((t.phi_r - fine.phi_r).abs() / (1.0 + fine.phi_r.abs()));
         evals += t.evals as u64;
         most = most.max(t.evals);

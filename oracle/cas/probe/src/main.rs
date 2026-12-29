@@ -250,6 +250,36 @@ fn call(name: &str, w: &[&str]) -> Out {
             );
             f(&[r, n as f64])
         }
+        "gauss_table" => {
+            // Observe both signed nodes in evaluation order. Integrating
+            // a function that selects just one node recovers its weight.
+            let mut nodes = Vec::new();
+            quad::gauss(
+                |x| {
+                    nodes.push(x);
+                    0.0
+                },
+                -1.0,
+                1.0,
+            );
+            let mut values = Vec::new();
+            for &z in &nodes {
+                let weight = quad::gauss(|x| if x == z { 1.0 } else { 0.0 }, -1.0, 1.0);
+                let batched = quad::gauss_batch(
+                    |x, y| {
+                        assert_eq!(x.as_slice(), nodes.as_slice());
+                        for (v, &t) in y.iter_mut().zip(x) {
+                            *v = if t == z { 1.0 } else { 0.0 };
+                        }
+                    },
+                    -1.0,
+                    1.0,
+                );
+                assert_eq!(weight.to_bits(), batched.to_bits());
+                values.extend([z, weight]);
+            }
+            f(&values)
+        }
         "gauss" => {
             // power, a, b: ∫ x^power; then with a pole: re, im, a, b: ∫ dx/((x − re)² + im²)
             if a.len() == 3 {

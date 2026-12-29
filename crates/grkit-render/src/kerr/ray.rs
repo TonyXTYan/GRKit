@@ -532,20 +532,12 @@ impl<'a> Remainder<'a> {
         let s1 = shortest(&|p| C64::re(1.0) / p);
         let w1 = 1.0 / s1;
         let mut inner = |from: f64, to: f64| {
-            let (mut a, mut sum) = (from, 0.0);
-            for k in 0.. {
-                let mut b = a + shortest(&|p| p - C64::re(a));
-                // the panels are bounded in number unless a singularity lies on the path, where g has no integral
-                if b >= to || b.is_nan() || k == 200 {
-                    b = to;
-                }
-                sum += panel(a, b, false);
-                if b == to {
-                    break;
-                }
-                a = b;
-            }
-            sum
+            inner_panels(
+                from,
+                to,
+                |a| shortest(&|p| p - C64::re(a)),
+                |a, b| panel(a, b, false),
+            )
         };
         let total = match ro.map(|ro| (ro - lo).max(0.0).sqrt()) {
             Some(wo) if wo > 0.0 && wo < w1 => {
@@ -559,6 +551,66 @@ impl<'a> Remainder<'a> {
             _ => inner(0.0, w1) + panel(0.0, s1, true),
         };
         (total, evals)
+    }
+}
+
+// KerrPanels.inner: after 200 advances, the last panel must finish.
+// Its width can exceed the proposed reach. The work limit alone gives
+// no accuracy guarantee for that panel.
+#[inline]
+fn inner_panels(
+    mut a: f64,
+    to: f64,
+    mut reach_at: impl FnMut(f64) -> f64,
+    mut panel: impl FnMut(f64, f64) -> f64,
+) -> f64 {
+    let mut sum = 0.0;
+    for k in 0..=200 {
+        let mut b = a + reach_at(a);
+        if b >= to || b.is_nan() || k == 200 {
+            b = to;
+        }
+        sum += panel(a, b);
+        if b == to {
+            break;
+        }
+        a = b;
+    }
+    sum
+}
+
+#[test]
+fn ordinary_and_forced_panels() {
+    // A constant integrand measures the covered length independently.
+    for (stop, count, oversized) in [(5.5, 6, 0), (201.0, 201, 0), (202.0, 201, 1)] {
+        let (mut panels, mut wide) = (0, 0);
+        let length = inner_panels(
+            0.0,
+            stop,
+            |_| 1.0,
+            |a, b| {
+                panels += 1;
+                wide += i32::from(b - a > 1.0);
+                b - a
+            },
+        );
+        assert_eq!((length, panels, wide), (stop, count, oversized));
+    }
+    // A positive reach smaller than a spacing can leave the start
+    // unchanged. A non-finite proposed endpoint also needs a guard.
+    let a = (1_u64 << 60) as f64;
+    for (reach, count) in [(1.0, 201), (f64::NAN, 1)] {
+        let mut panels = 0;
+        let length = inner_panels(
+            a,
+            a + 256.0,
+            |_| reach,
+            |x, y| {
+                panels += 1;
+                y - x
+            },
+        );
+        assert_eq!((length, panels), (256.0, count));
     }
 }
 
