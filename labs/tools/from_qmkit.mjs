@@ -51,13 +51,20 @@ export const asLink = (view) => pairs(view).map(([k, v]) => \`\${k}=\${encodeURI
     row.scrollLeft = here.offsetLeft - (row.clientWidth - here.offsetWidth) / 2;
   }
 `, `  let link = given;
+  addEventListener("lab-linked", () => (link = true)); // the bar has put a link in the address, where it could not copy it
   view.on("frame", () => {
     if (view.params === kept) return;
     store.write(name, (kept = view.params));
     if (link) history.replaceState(history.state, "", location.pathname); // or a reload would bring back what the link had
     link = false;
   });
-  dispatchEvent(new CustomEvent("lab-ready", { detail: { link: () => asLink(view) } })); // for the bar over the lab: tools/pages/lab.js
+  dispatchEvent(new CustomEvent("lab-ready", { detail: { link: () => asLink(view), why: () => demo.unlinked?.(view.params) ?? "" } })); // for the bar over the lab: tools/pages/lab.js
+`],
+  ],
+  given: [
+    ["const DEGREE = Math.PI / 180;\n", 'const DEGREE = Math.PI / 180;\nconst TURNS = ["yaw", "pitch"];\n'],
+    ["String(v) === String(params[name]))) continue;\n", `String(v) === String(params[name]))) continue;
+    if (TURNS.includes(name) && demo.params[name] && !demo.params[name].options) continue; // it turns its picture by settings of its own
 `],
   ],
   stand: [
@@ -98,6 +105,7 @@ const CHANGES = {
   ],
   // Another folder.
   "tools/look.mjs": [['"../demos/kit/', '"../kit/', "all"]],
+  "kit/given.js": LINK.given,
   "tests/page.mjs": LINK.stand,
   "tools/thumbs.mjs": [['"../demos/', '"../', "all"], ["demos/thumbs/", "labs/thumbs/", "all"], ["node tools/thumbs.mjs", "node labs/tools/thumbs.mjs", "all"]],
 };

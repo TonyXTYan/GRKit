@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { clock, frames, heard, observers, parse, run, settle } from "./page.mjs";
 import { demos, find } from "../all.js";
 import { Run } from "../kit/run.js";
+import { read as readAddress } from "../kit/given.js";
 import { serve } from "../kit/worker.js";
 import { still } from "../kit/still.js";
 import { GUIDE, embed, page, write } from "../tools/pages.mjs";
@@ -358,4 +359,14 @@ test("a lab's page has one way back, and its related labs at the bottom", () => 
     assert.match(html, /<a class="all" href="\.\.\/\.\.\/">/);
     assert.ok(!html.includes('class="tabs"') && html.indexOf('class="related"') > html.indexOf("</main>"), name);
   }
+});
+
+test("a link to the wave keeps where the Earth is seen from, and a drawing by hand says that no link has it", () => {
+  const demo = find("message");
+  const { options, wrong } = readAddress(demo, "?yaw=120&pitch=-30&tilt=0");
+  assert.equal(options.params.yaw, 120);
+  assert.equal(options.params.pitch, -30);
+  assert.ok(options.yaw === undefined && options.pitch === undefined, JSON.stringify(wrong));
+  assert.match(demo.unlinked({ source: "own" }), /drawing/);
+  assert.equal(demo.unlinked({ source: "spiral" }), "");
 });

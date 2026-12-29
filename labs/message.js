@@ -149,6 +149,7 @@ export default define({
   thumb: { from: 0.12, to: 1, seconds: 9, hold: 1.2, width: 640, params: { noise: "on", sample: 4 } },
   backends: ["js"],
   shape: "tall",
+  unlinked: ({ source }) => (source === "own" ? "A drawing by hand can't go in a link" : ""),
   params: {
     source: choice("The source follows", [...Object.entries(DRAWINGS).map(([k, { says }]) => [k, says]), ["own", "Your drawing"], ["GW170814", "No drawing: a real merger, GW170814"]], "spiral"),
     lasts: range("The drawing lasts", [0.05, 1e5, 0.001], 0.15, { ...EASE, text: long, when: (p) => p.source !== "GW170814" }),
