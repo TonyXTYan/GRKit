@@ -12,7 +12,7 @@ import { still } from "../kit/still.js";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, button, dressed, fonts, sheet } from "./look.mjs";
-import { bar, barScript, css as shared, dress, finder, foot, list, proved, readMore, related } from "./pages/parts.mjs";
+import { abstract, bar, barScript, css as shared, dress, finder, foot, list, proved, readMore, related } from "./pages/parts.mjs";
 import { from, proofs } from "./proofs.mjs";
 
 const labs = fileURLToPath(new URL("..", import.meta.url));
@@ -93,10 +93,11 @@ const card = (d, out = "", up = "") => {
 /** What goes in the front page, site/index.html, by the marks that it has for it: `<!-- labs: list -->` and so on. */
 const FRONT = {
   head: () => `${dressed}\n${fonts()}\n<link rel="stylesheet" href="lab/style.css">`,
+  abstract: () => safe(abstract("GRKit", demos.length)),
   bar: () => finder({ kit: "GRKit", names: demos.map((d) => d.name), links: [["#films", "Films"], ["#kit", "In the kit"], [DOCS, "Documentation"]], look: button }),
   list: (out) => list({
     kit: "GRKit", names: demos.map((d) => d.name), card: (name) => card(demos.find((d) => d.name === name), out),
-    words: "Throw a ship round a black hole, drag one across the sky, steer a warp trip through time, hear two holes merge, and run a power station on a spinning hole. Each lab runs in your browser, on GRKit itself.",
+    words: "Each lab runs in your browser, on GRKit itself.",
   }),
   foot: () => foot({ kit: "GRKit", links: [["#films", "Films"], [DOCS, "Documentation"], CODE] }),
 };
