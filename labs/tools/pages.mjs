@@ -11,8 +11,8 @@ import { DEFAULT } from "../kit/style.js";
 import { still } from "../kit/still.js";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
-import { asked, button, fonts, sheet } from "./look.mjs";
-import { abstract, bar, barScript, checks, css as shared, dress, dressed, finder, foot, list, proved, readMore, related } from "./pages/parts.mjs";
+import { asked, fonts, sheet } from "./look.mjs";
+import { abstract, bar, barScript, checks, css as shared, dress, dressed, finder, foot, list, look, proved, readMore, related } from "./pages/parts.mjs";
 import { changes } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
 
@@ -48,7 +48,7 @@ export const reading = ({ name, title }) => ({
 export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed()}\n${fonts()}` })}<body data-demo="${demo.name}">
 
 <a class="skip" href="#demo">Skip to the lab</a>
-${bar({ kit: "GRKit", home: "../../", read: reading(demo), look: button })}
+${bar({ kit: "GRKit", home: "../../", read: reading(demo), look })}
 
 <main id="demo" tabindex="-1">
 <section class="demo"></section>
@@ -98,7 +98,7 @@ const FRONT = {
   head: () => `${dressed()}\n${fonts()}\n<link rel="stylesheet" href="lab/style.css">`,
   abstract: () => safe(abstract("GRKit", demos.length)),
   checks: () => checks("GRKit"),
-  bar: () => finder({ kit: "GRKit", names: demos.map((d) => d.name), links: [["#films", "Films"], ["#kit", "In the kit"], [DOCS, "Documentation"]], look: button, dates }),
+  bar: () => finder({ kit: "GRKit", names: demos.map((d) => d.name), links: [["#films", "Films"], ["#kit", "In the kit"], [DOCS, "Documentation"]], look, dates }),
   list: (out) => list({
     kit: "GRKit", names: demos.map((d) => d.name), card: (name) => card(demos.find((d) => d.name === name), out),
     words: "Each lab runs in your browser, on GRKit itself.", dates,
