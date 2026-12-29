@@ -1,7 +1,7 @@
 # Review of Antigravity's GRKit audit fixes (issues #1–#3)
 
-Date: 18 Dec 2026. Status: settled (merged into `claude/dev` at 70f3fd1, CI green). Branch reviewed:
-`antigravity/audit-fixes-2026-12-18` (3ab5875); merged with one extra fix via `claude/antigravity-review-2026-12-18`.
+Date: 18 Dec 2026. Status: settled (merged into `claude/dev` at 32ef904, CI green). Branch reviewed:
+`antigravity/audit-fixes-2026-12-18` (a50ea0e); merged with one extra fix via `claude/antigravity-review-2026-12-18`.
 
 - Asked by Tony (18 Dec 2026, through the coordinator): check Antigravity's issues and fixes, merge what works.
 - #1 Kerr vortical polar motion (`kerr/ray.rs`, `kerr.wgsl`): the ψ₀ start lost precision (cancellation) and gave NaN

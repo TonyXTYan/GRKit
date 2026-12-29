@@ -12,4 +12,4 @@ with every method tagged by what it is and where it holds); first two steps buil
   Thin-lens ring: ρ_o ≥ 5422 M (error −(15π/64)√(M/ρ_o), derived).
 - Binary: superposed boosted Kerr–Schild, approximate, domain separation ≥ 10 M_total; vacuum residual measured to
   fall as M/d (about 1.6 M/d at the midpoint, 0.34 M/d near a hole); orbits prescribed (inertial or Kepler).
-- Not started: PN/EOB waveforms, SXS import (the first `Data` method), wiring the binary into the renderer.
+- Not started: PN/EOB waveforms, SXS import (the first `Data` method), wiring the binary into the renderer. Since done, later the same day, but for EOB waveforms.
