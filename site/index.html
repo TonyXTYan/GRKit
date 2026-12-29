@@ -290,19 +290,19 @@
   const film = document.querySelector("#intro video"), [button, hands] = document.querySelectorAll("#intro button");
   const less = matchMedia("(prefers-reduced-motion: reduce)");
   const plain = () => document.documentElement.dataset.look === "academic";
-  let wanted = !less.matches && !plain(), seen = false, rounds = 0;
+  let wish = !less.matches, wanted = wish && !plain(), seen = false, rounds = 0;
   const show = () => { button.textContent = wanted ? "Pause" : film.ended ? "Play again" : "Play"; };
   const follow = () => {
     if (wanted && seen) film.play().catch((e) => { if (e.name === "NotAllowedError") { wanted = false; show(); } });
     else film.pause();
     show();
   };
-  const turn = () => { wanted = !wanted; if (wanted) rounds = film.ended ? 1 : 0; follow(); };
-  film.addEventListener("ended", () => { wanted = ++rounds < 2; follow(); });
+  const turn = () => { wish = wanted = !wanted; if (wanted) rounds = film.ended ? 1 : 0; follow(); };
+  film.addEventListener("ended", () => { wish = wanted = ++rounds < 2; follow(); });
   film.addEventListener("click", turn);
   button.addEventListener("click", turn);
-  less.addEventListener("change", () => { if (less.matches) { wanted = false; follow(); } });
-  addEventListener("physics-kits-look", () => { wanted = !less.matches && !plain() && rounds < 2; follow(); });
+  less.addEventListener("change", () => { if (less.matches) { wish = wanted = false; follow(); } });
+  addEventListener("physics-kits-look", () => { wanted = wish && !plain(); follow(); });
   new IntersectionObserver(([it]) => { seen = it.isIntersecting; follow(); }, { threshold: 0.25 }).observe(film);
   button.hidden = hands.hidden = false;
   // "Play with it" puts the same picture there live, from the moment that the film is at: site/intro/live.js.
