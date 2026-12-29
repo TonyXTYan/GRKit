@@ -10,6 +10,7 @@
   /* The labs' style sheet, lab/style.css, dresses the whole page. This is what the rest of it needs besides. */
   .front { display: grid; gap: 14px 40px; align-items: center; max-width: 1500px; margin: 0 auto; padding: 24px var(--gutter) 20px; }
   .front h1 { color: var(--accent); }
+  .front .checks { margin-top: 14px; }
   @media (min-width: 601px) { .front { gap: 14px 28px; grid-template-columns: minmax(0, 1fr) minmax(0, 38%); } }
   @media (min-width: 901px) { .front { gap: 14px 40px; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); } }
   figure { margin: 0; }
@@ -61,6 +62,7 @@
     <div>
       <h1>GRKit</h1>
       <p><!-- labs: abstract --></p>
+      <!-- labs: checks -->
     </div>
     <figure id="intro">
       <video muted playsinline preload="none" width="1280" height="720" poster="media/intro.jpg" src="media/intro.mp4"
