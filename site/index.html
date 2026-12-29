@@ -285,24 +285,22 @@
 </script>
 <script>
 // The intro plays by itself, twice, while it is on screen, and rests on its last picture, which is its first. Someone who asked their system for
-// less motion gets that picture alone, and can play it, and so it is in Academic. So can anyone whose browser won't start it. Made in site/intro/.
+// less motion gets that picture alone, and can play it, and so can anyone whose browser won't start it. Made in site/intro/.
 {
   const film = document.querySelector("#intro video"), [button, hands] = document.querySelectorAll("#intro button");
   const less = matchMedia("(prefers-reduced-motion: reduce)");
-  const plain = () => document.documentElement.dataset.look === "academic";
-  let wish = !less.matches, wanted = wish && !plain(), seen = false, rounds = 0;
+  let wanted = !less.matches, seen = false, rounds = 0;
   const show = () => { button.textContent = wanted ? "Pause" : film.ended ? "Play again" : "Play"; };
   const follow = () => {
     if (wanted && seen) film.play().catch((e) => { if (e.name === "NotAllowedError") { wanted = false; show(); } });
     else film.pause();
     show();
   };
-  const turn = () => { wish = wanted = !wanted; if (wanted) rounds = film.ended ? 1 : 0; follow(); };
-  film.addEventListener("ended", () => { wish = wanted = ++rounds < 2; follow(); });
+  const turn = () => { wanted = !wanted; if (wanted) rounds = film.ended ? 1 : 0; follow(); };
+  film.addEventListener("ended", () => { wanted = ++rounds < 2; follow(); });
   film.addEventListener("click", turn);
   button.addEventListener("click", turn);
-  less.addEventListener("change", () => { if (less.matches) { wish = wanted = false; follow(); } });
-  addEventListener("physics-kits-look", () => { wanted = wish && !plain(); follow(); });
+  less.addEventListener("change", () => { if (less.matches) { wanted = false; follow(); } });
   new IntersectionObserver(([it]) => { seen = it.isIntersecting; follow(); }, { threshold: 0.25 }).observe(film);
   button.hidden = hands.hidden = false;
   // "Play with it" puts the same picture there live, from the moment that the film is at: site/intro/live.js.
