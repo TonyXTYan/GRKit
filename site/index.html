@@ -285,7 +285,8 @@
 // less motion gets that picture alone, and can play it. So can anyone whose browser won't start it. Made in site/intro/.
 {
   const film = document.querySelector("#intro video"), [button, hands] = document.querySelectorAll("#intro button");
-  let wanted = !matchMedia("(prefers-reduced-motion: reduce)").matches, seen = false, rounds = 0;
+  const less = matchMedia("(prefers-reduced-motion: reduce)");
+  let wanted = !less.matches, seen = false, rounds = 0;
   const show = () => { button.textContent = wanted ? "Pause" : film.ended ? "Play again" : "Play"; };
   const follow = () => {
     if (wanted && seen) film.play().catch((e) => { if (e.name === "NotAllowedError") { wanted = false; show(); } });
@@ -296,6 +297,7 @@
   film.addEventListener("ended", () => { wanted = ++rounds < 2; follow(); });
   film.addEventListener("click", turn);
   button.addEventListener("click", turn);
+  less.addEventListener("change", () => { if (less.matches) { wanted = false; follow(); } });
   new IntersectionObserver(([it]) => { seen = it.isIntersecting; follow(); }, { threshold: 0.25 }).observe(film);
   button.hidden = hands.hidden = false;
   // "Play with it" puts the same picture there live, from the moment that the film is at: site/intro/live.js.
