@@ -40,7 +40,7 @@ def place(assets, site):
 
 def check(site):
     # the page's script names files too, so this reads all of its text and not only its tags
-    gone = [(p.name, m) for p in sorted(Path(site).glob("*.html")) for m in sorted(set(re.findall(r"\bmedia/[\w.-]+", p.read_text(encoding="utf-8"))))
+    gone = [(p.name, m) for p in sorted(Path(site).glob("*.html")) for m in sorted(set(re.findall(r"\bmedia/(?:[\w-]+/)*[\w.-]+", p.read_text(encoding="utf-8"))))
             if not (Path(site) / m).is_file()]
     for page, name in gone:
         print(f"{page} names {name}, which isn't in the pinned assets-only commit.")

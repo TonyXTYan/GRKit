@@ -5,8 +5,10 @@
 mod algorithms;
 mod bridges;
 mod exotic;
+mod generator;
 mod more;
 mod warp;
+mod waves;
 
 use grkit_match as gm;
 use grkit_methods::{binary, lens, pn};
@@ -354,6 +356,10 @@ fn call(name: &str, w: &[&str]) -> Out {
         }
         // grkit-exotic
         n if n.starts_with("exotic.") => f(&exotic::call(&n[7..], &a)),
+        // grkit-web, the energy generator
+        n if n.starts_with("generator.") => f(&generator::call(&n[10..], &a)),
+        // grkit-waves
+        n if n.starts_with("waves.") => f(&waves::call(&n[6..], &a)),
         // grkit-warp
         n if n.starts_with("warp.") => f(&warp::call(&n[5..], &a)),
         // grkit-metric

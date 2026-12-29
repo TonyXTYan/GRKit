@@ -96,6 +96,19 @@ impl Sky {
         3000.0 * libm::pow(10.0, 1.0 - t)
     }
 
+    /// Every star: its direction, its brightness and its [temperature](Self::star_temperature), for a renderer of its own. They are in
+    /// order of the cells of latitude and longitude, 2° each way, from the south pole and from −180°.
+    pub fn stars(&self) -> Vec<([f64; 3], f64, f64)> {
+        let mut keys: Vec<_> = self.stars.keys().copied().collect();
+        keys.sort_unstable();
+        keys.iter()
+            .flat_map(|k| &self.stars[k])
+            .map(|&(v, mag, t)| (v, mag, Self::star_temperature(t)))
+            .collect()
+    }
+    /// Radius of a star's disc of light, `exp(−(θ/this)²)`, rad.
+    pub const STAR: f64 = SR;
+
     /// Temperature given to the faint band in blackbody shading.
     pub const BAND_T: f64 = 5000.0;
 

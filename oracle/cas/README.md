@@ -22,6 +22,8 @@ python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 | `checks/post_newtonian.py` | `PN`: TaylorT4's coefficients from the binding energy and the flux, the orbit's radius |
 | `checks/warp.py` | `WRP`: a warp bubble's profiles, the Einstein tensor of flat slices with any flow, energies, the centre, the horizon and the Mach cone, rays and dust |
 | `checks/exotic.py` | `EXO`: what an observer sees of a white hole and of a warp bubble: the path through the horizons, the sweep without roots, the shift of what comes out, light in a moving medium and who can see whom, a trip from rest to rest |
+| `checks/generator.py` | `GEN`: energy out of a spinning hole by a capsule that turns into two flashes of light: what each is worth, which light gets away, the brink, the first law, the 29.3%, and a whole game of the lab in 40 digits |
+| `checks/waves.py` | `WAV`: a weak wave past the Earth: that it solves Einstein's equations to first order, free masses and rock in it, light along an arm of any length, the quadrupole wave and power of a drawn source with its smoothing, two directions from three detectors, and the sum over distance and phase |
 | `checks/wide_types.py` | `NUM`: every ball holds the true value, double-doubles stay in their 106 bits, fixed point is exact, the arrival ladder decides rightly |
 
 What is taken from the literature and not derived here: the post-Newtonian binding energy and flux themselves (sources in the file). What is only numerical: a check with `code=` and no `sympy=`.
@@ -40,6 +42,10 @@ wolframscript -file oracle/cas/wolfram/run.wl
 ```
 
 `wolfram/STATUS.tsv` says which have been run, when and how far. No result rests on Wolfram alone: every twin has a SymPy or mpmath check above it.
+
+## The last run
+
+On 29 December 2026 all 72 checks passed: 407 identities simplified to 0, and 50,430 numbers of the compiled code agreed.
 
 ## The count
 

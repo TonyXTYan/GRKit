@@ -1,0 +1,802 @@
+// The numbers that a visitor reads, held to sums done here another way: plain quadratures and textbook formulas that share no code with GRKit.
+// GRKit's own tests of what the labs ask of it are crates/grkit-web/tests. Needs labs/grkit.wasm: labs/tools/build_wasm.sh.
+//     node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import "./page.mjs";
+import { demos, find } from "../all.js";
+import { Recorder, themes } from "../kit/draw.js";
+import * as gr from "../kit/gr.js";
+import { Run } from "../kit/run.js";
+import { Station } from "../parts/station.js";
+
+const DEGREE = Math.PI / 180;
+const start = (name, params = {}, t = 0) => {
+  const run = new Run(find(name), params, { seed: 1 });
+  run.seek(t);
+  return run;
+};
+const told = (run) => run.demo.tell(run.frame, run.params);
+const row = (run, title) => told(run).rows.find(([name]) => name.startsWith(title))?.[1] ?? null;
+/** Every number in a text, with a true minus sign read as one. */
+const numbers = (text) => (text.replaceAll("−", "-").replaceAll(",", "").match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+const near = (a, b, by, what = "") => assert.ok(Math.abs(a - b) <= by, `${what} ${a} is not ${b} to ${by}`);
+/** Midpoint sums over a smooth, even and periodic integrand: from 0 to π they converge faster than any power of 1/n. */
+const over = (f, n = 4000) => {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += f(((i + 0.5) * Math.PI) / n);
+  return (sum * Math.PI) / n;
+};
+
+// --- orbits. With G = c = M = 1 and u = 1/r, a throw at speed v and angle α gives E = γ√(1 − 2/r), L = rγ v sin α, and
+//     (du/dφ)² = 2u³ − u² + 2u/L² + (E² − 1)/L² = 2(u − u₁)(u₂ − u)(u₃ − u), where the three roots add up to ½.
+function schwarzschild(r, v, alpha) {
+  const g = 1 / Math.sqrt(1 - v * v);
+  const [E, L] = [g * Math.sqrt(1 - 2 / r), r * g * v * Math.sin(alpha)];
+  const f = (u) => 2 * u ** 3 - u * u + (2 * u + E * E - 1) / (L * L);
+  const root = (a, b) => {
+    for (let i = 0; i < 200; i++) {
+      const m = (a + b) / 2;
+      if (f(a) * f(m) <= 0) b = m;
+      else a = m;
+    }
+    return (a + b) / 2;
+  };
+  // f' = 0 at (1 ± √(1 − 12/L²))/6, and the roots lie between and beyond
+  const s = Math.sqrt(1 - 12 / (L * L));
+  const [low, high] = [(1 - s) / 6, (1 + s) / 6];
+  const [u1, u2] = [root(0, low), root(low, high)];
+  const u3 = 0.5 - u1 - u2;
+  const at = (chi) => (u1 + u2) / 2 - ((u2 - u1) / 2) * Math.cos(chi);
+  const turn = 2 * over((chi) => 1 / Math.sqrt(2 * (u3 - at(chi))));
+  const period = 2 * over((chi) => E / (L * at(chi) ** 2 * (1 - 2 * at(chi))) / Math.sqrt(2 * (u3 - at(chi))));
+  return { E, L, near: 1 / u2, far: 1 / u1, advance: turn - 2 * Math.PI, period };
+}
+
+test("orbits: the rosette's turn, its ends and its time are those of the textbook integrals", () => {
+  for (const [distance, speed, heading] of [[20, 0.2, 90], [18, 0.2001, 90], [30, 0.17, 60], [12, 0.3, 100]]) {
+    const run = start("orbits", { distance, speed, heading, spin: 0 }, 50);
+    const it = schwarzschild(distance, speed, heading * DEGREE);
+    const { readings } = run;
+    near(readings.energy, it.E, 1e-12);
+    near(readings.momentum, it.L, 1e-11);
+    near(readings.near, it.near, 1e-8 * it.near);
+    near(readings.far, it.far, 1e-8 * it.far);
+    near(readings.advance, it.advance, 1e-7);
+    near(readings.period, it.period, 1e-6 * it.period);
+    near(numbers(told(run).figure[0])[0], it.advance / DEGREE, 0.051, "the figure");
+    const [closest, farthest] = numbers(row(run, "Closest and farthest"));
+    near(closest, it.near, 0.0051);
+    near(farthest, it.far, 0.0051);
+    // Einstein's 6π/p, with p from the two ends of the orbit
+    const wide = (2 * it.near * it.far) / (it.near + it.far);
+    assert.ok(numbers(row(run, "Einstein"))[0] < it.advance / DEGREE, "the first term falls short of the whole");
+    near(numbers(row(run, "Einstein"))[0], (6 * Math.PI) / wide / DEGREE, 0.051);
+  }
+});
+
+test("orbits: whatever has less energy than at rest far away is kept, however far out it goes", () => {
+  for (const [distance, speed, heading] of [[20, 0.31, 90], [20, 0.313, 90], [60, 0.17, 90]]) {
+    const run = start("orbits", { distance, speed, heading, spin: 0 });
+    const it = schwarzschild(distance, speed, heading * DEGREE);
+    assert.ok(it.E < 1 && it.far > 350);
+    assert.equal(run.readings.end, "round", `${distance} at ${speed}`);
+    near(Math.max(...run.frame.path.r), it.far, 2e-3 * it.far);
+    near(run.readings.far, it.far, 1e-7 * it.far);
+    assert.doesNotMatch(told(run).story, /does not come back/);
+  }
+  // straight out: it falls back in from 1/r = (1 − E²)/2
+  const up = start("orbits", { distance: 20, speed: 0.31, heading: 0 });
+  assert.equal(up.readings.end, "swallowed");
+  near(Math.max(...up.frame.path.r), 2 / (1 - up.readings.energy ** 2), 0.5);
+  // the escape speed is Newton's, √(2/r), and just below it nobody waits for the turn
+  const [least, most] = [start("orbits", { distance: 20, speed: 0.316 }), start("orbits", { distance: 20, speed: 0.317 })];
+  assert.ok(least.readings.energy < 1 && /turns back in the end/.test(told(least).story));
+  assert.ok(most.readings.energy > 1 && /does not come back/.test(told(most).story));
+});
+
+test("orbits: the path that is drawn turns by that much between its closest points", () => {
+  const { path } = start("orbits", { distance: 20, speed: 0.2, heading: 90, spin: 0 }).frame;
+  const lows = [];
+  for (let i = 1; i < path.n - 1; i++) {
+    if (path.r[i] < path.r[i - 1] && path.r[i] <= path.r[i + 1]) {
+      const [a, b, c] = [path.r[i - 1], path.r[i], path.r[i + 1]]; // the lowest point of the parabola through three
+      const [p, q, s] = [path.far[i - 1], path.far[i], path.far[i + 1]];
+      lows.push(q - 0.5 * ((q - p) ** 2 * (b - c) - (q - s) ** 2 * (b - a)) / ((q - p) * (b - c) - (q - s) * (b - a)));
+    }
+  }
+  assert.ok(lows.length > 5);
+  for (let i = 1; i < lows.length; i++) near(lows[i] - lows[i - 1] - 2 * Math.PI, schwarzschild(20, 0.2, Math.PI / 2).advance, 2e-3);
+});
+
+test("orbits: the dotted orbit is Newton's, also for a ship thrown straight out, straight in or not at all", async () => {
+  for (const [r, speed, degrees] of [[20, 0.2, 90], [20, 0.25, 40], [20, 0.25, -130], [20, 0.2, 0], [20, 0.2, 180], [12, 0, 180], [20, 0.4, 20], [20, Math.sqrt(0.1), 75], [20, 0.5, 0]]) {
+    const heading = degrees * DEGREE;
+    const reach = 45;
+    const flat = gr.newton({ a: 0, r, speed, heading }, reach, 1201);
+    const points = Array.from({ length: 1201 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]);
+    const off = (x, y) => Math.min(...points.slice(1).map(([bx, by], i) => { // from the nearest piece of the line
+      const [ax, ay] = points[i];
+      const [dx, dy] = [bx - ax, by - ay];
+      const s = Math.min(Math.max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0), 1);
+      return Math.hypot(ax + s * dx - x, ay + s * dy - y);
+    }));
+    // the same throw by Newton's law alone, in small steps of leapfrog
+    let [x, y, u, w] = [r, 0, speed * Math.cos(heading), speed * Math.sin(heading)];
+    let far = 0;
+    for (let i = 0, h = 0.02; i < 40000; i++) {
+      const pull = (h / 2) / Math.hypot(x, y) ** 3;
+      [u, w] = [u - pull * x, w - pull * y];
+      [x, y] = [x + h * u, y + h * w];
+      const back = (h / 2) / Math.hypot(x, y) ** 3;
+      [u, w] = [u - back * x, w - back * y];
+      const d = Math.hypot(x, y);
+      if (d < 0.5 || d > 0.98 * reach) break;
+      far = Math.max(far, d);
+      if (i % 500 === 0) assert.ok(off(x, y) < 0.01, `${[r, speed, degrees]}: ${x}, ${y} is off the line by ${off(x, y)}`);
+    }
+    const top = 1 / (1 / r - speed ** 2 / 2); // how far one thrown straight out gets
+    if (degrees === 0 || degrees === 180) near(Math.max(...points.map((p) => Math.hypot(...p))), top > 0 ? top : reach, 1e-6 * reach);
+    assert.ok(points.every((p) => p.every(Number.isFinite)));
+  }
+});
+
+test("orbits: the innermost stable orbit is Bardeen, Press and Teukolsky's, and a tap decides there", () => {
+  for (const spin of [0, 0.3, 0.7, 0.95]) {
+    const z1 = 1 + Math.cbrt(1 - spin * spin) * (Math.cbrt(1 + spin) + Math.cbrt(1 - spin));
+    const z2 = Math.sqrt(3 * spin * spin + z1 * z1);
+    for (const [heading, sign] of [[90, -1], [-90, 1]]) {
+      const run = start("orbits", { spin, heading, distance: 20, speed: 0.2 });
+      near(numbers(row(run, "Innermost stable orbit"))[0], 3 + z2 + sign * Math.sqrt((3 - z1) * (3 + z1 + 2 * z2)), 0.0051);
+    }
+  }
+  assert.equal(start("orbits", { distance: 6, speed: 0.5 }).readings.end, "round");
+  assert.equal(start("orbits", { distance: 6, speed: 0.495 }).readings.end, "swallowed");
+  assert.equal(start("orbits", { distance: 20, speed: 0.9 }).readings.end, "away");
+});
+
+test("orbits: dropped from rest it falls along a cycloid, and by a faraway clock it never arrives", () => {
+  const r0 = 12;
+  const eta = Math.acos(4 / r0 - 1);
+  const fall = Math.sqrt(r0 ** 3 / 8) * (eta + Math.sin(eta)); // its own time down to r = 2
+  const own = start("orbits", { distance: r0, speed: 0, heading: 180 }, 5);
+  near(numbers(told(own).figure[0])[0], fall, 0.051);
+  near(own.readings.rate, (1 - 2 / own.readings.r) / Math.sqrt(1 - 2 / r0), 2e-3, "the clock's rate");
+  own.seek(own.end);
+  assert.ok(own.readings.r < 1 && row(own, "Its clock runs").startsWith("no rate"));
+  const far = start("orbits", { distance: r0, speed: 0, heading: 180, clock: "far" });
+  far.seek(far.end);
+  assert.ok(far.readings.r >= 2 && far.readings.r < 2.001 && far.readings.t > 40, `${far.readings.r} at ${far.readings.t}`);
+  assert.match(told(far).story, /never gets in/);
+});
+
+test("orbits: times and lengths for a hole of so many Suns", () => {
+  const [km, seconds] = [1.476625, 4.925491e-6]; // GM☉/c² and GM☉/c³
+  const run = start("orbits", { hole: "sgr" });
+  near(numbers(row(run, "For a hole of"))[0], (run.readings.period * 4.3e6 * seconds) / 3600, 0.051);
+  near(numbers(row(start("orbits", { hole: "ten", distance: 20, speed: 0.9 }), "For a hole of"))[1] ?? 15, 10 * km, 0.5);
+});
+
+// --- the lens. With b = r sin θ/√(1 − 2/r), light goes by (du/dφ)² = 1/b² − u² + 2u³, and turns where that is 0
+function sweep(r, theta) {
+  const b = (r * Math.sin(theta)) / Math.sqrt(1 - 2 / r);
+  // the turning point from r₀ as in Weinberg: 1/b² = u₂²(1 − 2u₂)
+  let [lo, hi] = [0, 1 / 3];
+  for (let i = 0; i < 200; i++) {
+    const m = (lo + hi) / 2;
+    if (m * m * (1 - 2 * m) < 1 / (b * b)) lo = m;
+    else hi = m;
+  }
+  const u2 = (lo + hi) / 2;
+  // u = u₂ sin ψ takes the root out of the end point. What is left of the cubic is divided by hand.
+  const angle = (from) => {
+    const n = 20000;
+    let sum = 0;
+    const [a, z] = [Math.asin(Math.min(from / u2, 1)), Math.PI / 2];
+    for (let i = 0; i < n; i++) {
+      const s = Math.sin(a + ((i + 0.5) * (z - a)) / n);
+      sum += 1 / Math.sqrt(1 - (2 * u2 * (1 + s + s * s)) / (1 + s));
+    }
+    return (sum * (z - a)) / n;
+  };
+  return angle(0) + (theta < Math.PI / 2 ? 1 : -1) * angle(1 / r);
+}
+
+test("lens: a galaxy is shown where its light really arrives, on both sides, and as bright", () => {
+  for (const [distance, x, y] of [[40, 7, 2.5], [40, 20, -9], [12, 10, 4], [120, 3, 0]]) {
+    const run = start("lens", { distance, x, y, drift: "off" });
+    const { off, first, second, shadow, brighter, ring } = run.readings;
+    // seen at θ, it lies at β = π − sweep from the hole, and at −β for the light that comes round the far side
+    near(Math.PI - sweep(distance, first * DEGREE), off * DEGREE, 1e-6, "first image");
+    near(sweep(distance, second * DEGREE) - Math.PI, off * DEGREE, 1e-6, "second image");
+    near(sweep(distance, ring * DEGREE), Math.PI, 1e-6, "ring");
+    near(Math.sin(shadow * DEGREE), (Math.sqrt(27) / distance) * Math.sqrt(1 - 2 / distance), 1e-12, "the shadow's edge");
+    const gain = (theta) => {
+      const d = 1e-4;
+      return (Math.sin(theta) * 2 * d) / Math.abs(sweep(distance, theta + d) - sweep(distance, theta - d)) / Math.sin(off * DEGREE);
+    };
+    near(brighter, gain(first * DEGREE) + gain(second * DEGREE), 2e-4 * brighter, "how bright");
+    const shown = numbers(row(run, "Its images"));
+    near(shown[0], first, 0.051);
+    near(shown[1], second, 0.051);
+    near(numbers(told(run).figure[0])[0], 2 * ring, 0.051);
+  }
+  const lined = start("lens", { x: 0, y: 0, drift: "off" });
+  assert.match(told(lined).story, /ring/);
+  assert.match(row(lined, "Its images"), /all round/);
+});
+
+test("lens: the table that the shader reads is the closed form, and the closed form is the quadrature", () => {
+  for (const r of [8, 40, 120]) {
+    const lens = gr.lens(r);
+    let worst = 0;
+    for (let k = 5; k < 400; k++) { // from e⁻¹⁷·⁵ of the way on, where the table begins to be read
+      const theta = lens.edge + (Math.PI - lens.edge) * (k / 400) ** 4;
+      worst = Math.max(worst, Math.abs(gr.betaOf(lens, theta) - gr.beta(r, theta)));
+      if (k % 80 === 0) near(gr.beta(r, theta), Math.PI - sweep(r, theta), 1e-5, `β at ${theta}`);
+    }
+    assert.ok(worst < 1.3e-4, `the table is off by ${worst}`);
+  }
+});
+
+// --- the trip: far from the bubble light goes straight and at 1, which is enough to say when most of it left
+test("trip: the clocks that each witness sees are those that straight light allows", () => {
+  const [v, length] = [2, 16];
+  const eye = (end) => [end === "origin" ? -5 : length + 5, -2.5, 0.5];
+  const ship = (x) => [x, 0, 0];
+  const far = (a, b) => Math.hypot(...a.map((c, i) => c - b[i]));
+  const run = start("trip", { v, length, show: "all" });
+  const { stop } = run.frame;
+  near(stop, length / v + 2, 0.35, "about as long as the cruise and the two ramps take");
+  for (const t of [3, 6, 14, 24, 33]) {
+    run.seek(t);
+    const now = run.frame.t;
+    const { readings: seen } = run;
+    for (const end of ["origin", "destination"]) {
+      const left = seen[`${end}_ship`];
+      if (left === undefined || (left > 0 && left < stop)) continue;
+      const [first, again] = [now - far(eye(end), ship(0)), now - far(eye(end), ship(length))];
+      if (end === "destination" && first < 0 && again > stop) assert.match(told(run).story, /twice/);
+      else near(left, left <= 0 ? first : again, 0.42, `${end} at ${now}`); // the ship is a ball of radius 0.4, and its near side is seen
+    }
+  }
+});
+
+test("trip: under way the ship is seen slowed by 1 + v from behind, and the destination in fast motion from aboard", () => {
+  for (const v of [2, 3]) {
+    const run = start("trip", { v, length: 24, show: "all" });
+    // light from a ship that recedes at v comes slowed by 1 + v, whatever v is
+    run.seek(2 + 5 + (24 / v) * (1 + v) * 0.6);
+    const cruise = run.readings;
+    assert.ok(cruise.origin_ship > 2 && cruise.origin_ship < run.frame.stop - 2);
+    near(cruise.origin_ship_g, 1 / (1 + v), 0.03, "from the origin");
+    // from aboard, light from ahead meets the ship at 1 + v times the rate at which it left, a little less for one off to the side
+    run.seek(3);
+    assert.ok(run.readings.ahead_destination_g > 0.9 * (1 + v) && run.readings.ahead_destination_g < 1 + v, `${run.readings.ahead_destination_g}`);
+    run.seek(6);
+    assert.ok((run.readings.astern_origin_g ?? 0) < 0.005, "what little light keeps up from behind is reddened to nothing");
+    assert.equal(row(run, "The origin's clock"), "not seen");
+  }
+  const slow = start("trip", { v: 0.8, length: 16, show: "all" }, 8);
+  assert.ok(slow.readings.astern_origin !== undefined, "below the speed of light it does");
+});
+
+test("trip: the ship is at the destination while its old light still shows it waiting, and is never seen to come", () => {
+  for (const [v, length] of [[2, 16], [4, 24]]) {
+    const run = start("trip", { v, length, show: "destination" });
+    let both = 0;
+    for (let t = 0; t < run.end; t += 0.25) {
+      run.seek(t);
+      const { ship } = run.frame.seen.destination;
+      if (!ship) continue;
+      if (ship.first < 0 && ship.last > run.frame.stop) both++;
+      // what is seen left before the trip, or at its very end when the bubble has slowed down below the speed of light
+      if (ship.last < run.frame.stop - 3) assert.ok(ship.last <= 0.1, `${ship.last}`);
+    }
+    assert.ok(both >= 4, `seen twice for ${both / 4}`);
+  }
+});
+
+test("trip: without a graphics card a picture that stands still gets finer by steps, and one that moves does not wait for that", () => {
+  const run = start("trip", { show: "origin" });
+  for (let i = 0; i < 3; i++) (run.advance(0.4), void run.frame);
+  const wide = [run.frame.seen.origin.w];
+  while (run.frame.finer && wide.length < 9) {
+    run.seek(run.t); // as a view does that has stood still for a moment
+    wide.push(run.frame.seen.origin.w);
+  }
+  assert.ok(wide.length > 1 && wide.length < 9, `${wide}`);
+  for (let i = 1; i < wide.length; i++) assert.ok(wide[i] > wide[i - 1], `finer each time: ${wide}`);
+  const clock = run.frame.seen.origin.ship.left;
+  run.advance(0.1);
+  assert.ok(run.frame.seen.origin.w < wide.at(-1), "once it moves it is quick again");
+  assert.ok(Math.abs(run.frame.seen.origin.ship.left - clock) < 0.2);
+});
+
+// --- the merger. A Sun's mass is 4.925491 µs, and x = (πMf)^(2/3) for a wave of frequency f from a total mass M, M measured where the frequency is
+const SUN = 4.925491025e-6;
+const pn = (run) => {
+  const { heavy, light, distance } = run.params;
+  const total = heavy + light;
+  const [z, far] = redshift(distance);
+  return { total, z, far, eta: (heavy * light) / total ** 2, own: total * SUN, seen: total * SUN * (1 + z) };
+};
+/** The redshift at so many millions of parsecs in a flat universe, by small steps outwards from here, and the distance in seconds of light. */
+function redshift(mpc) {
+  const dz = 1e-5;
+  let [z, comoving] = [0, 0];
+  while ((1 + z) * comoving < mpc) {
+    comoving += ((299792.458 / 67.66) * dz) / Math.sqrt(0.3111 * (1 + z + dz / 2) ** 3 + 0.6889);
+    z += dz;
+  }
+  return [z, mpc * 1.0292712503e14];
+}
+/** Time to the end from the frequency, for holes without spin, to third and a half order (Blanchet 2014, eq. 314, in the form of Buonanno and others 2009). */
+function timeLeft(eta, x) {
+  const v = Math.sqrt(x);
+  const pi = Math.PI;
+  const sixth = -10052469856691 / 23471078400 + (128 / 3) * pi ** 2 + (6848 / 105) * (0.5772156649 + Math.log(4 * v)) + (3147553127 / 3048192 - (451 / 12) * pi ** 2) * eta - (15211 / 1728) * eta ** 2 + (25565 / 1296) * eta ** 3;
+  return (5 / (256 * eta)) * v ** -8 * (1 + (743 / 252 + (11 / 3) * eta) * x - (32 / 5) * pi * v ** 3 + (3058673 / 508032 + (5429 / 504) * eta + (617 / 72) * eta ** 2) * x ** 2 - (7729 / 252 - (13 / 3) * eta) * pi * v ** 5 + sixth * v ** 6 + (-15419335 / 127008 - (75703 / 756) * eta + (14809 / 378) * eta ** 2) * pi * v ** 7);
+}
+/** The signal at many times at once, which spares the picture of the sky for each. */
+function everything(run, n, from = 0, to = run.end) {
+  const { t } = run.readings;
+  const wave = gr.signal(t - run.t + from, t - run.t + to, n, run.params.tilt * DEGREE, run.params.turn * DEGREE);
+  assert.equal(wave.plus.length, n);
+  return wave;
+}
+const before = (run) => numbers(row(run, "Now"))[0] * (/ ms/.test(row(run, "Now")) ? 1e-3 : 1);
+
+test("merger: the pitch rises as post-Newtonian theory says, and Kepler's law gives the distance", () => {
+  for (const [heavy, light] of [[35.6, 30.6], [20, 5], [50, 6]]) {
+    const run = start("merger", { heavy, light, rounds: 20, distance: 440 });
+    const { eta, seen, total } = pn(run);
+    const went = [];
+    for (const s of [0.02, 0.4]) {
+      run.seek(s * run.end);
+      const { omega, t } = run.readings;
+      const x = (omega / 2) ** (2 / 3);
+      went.push([t, timeLeft(eta, x)]);
+      near(numbers(row(run, "Pitch"))[0], omega / (2 * Math.PI * seen), 0.51, "hertz");
+      near(before(run), -t * seen, 0.0051, "seconds");
+      // r³ω² = M with the first correction, in harmonic coordinates, which are M less than those of the picture
+      const r = (1 / x) * (1 - (1 - eta / 3) * x) + 1;
+      near(numbers(row(run, "Between"))[0] / (r * total * SUN * 299792.458), 1, 0.02, "km");
+      near(run.readings.speed / Math.cbrt(omega / 2), 1, 0.06, "speed");
+    }
+    // between two frequencies, because where that series puts the end itself is not the peak of the signal
+    const [[from, first], [to, second]] = went;
+    near((to - from) / (first - second), 1, 0.01, `${heavy} and ${light}: how long it takes`);
+  }
+});
+
+test("merger: the strain is that of a changing quadrupole at that distance, seen from that side", () => {
+  for (const [tilt, plus, cross] of [[0, 1, 1], [90, 0.5, 0], [60, 0.625, 0.5], [180, 1, -1]]) {
+    const run = start("merger", { rounds: 12, tilt, turn: 0, distance: 440 });
+    const { eta, seen, far } = pn(run);
+    const wave = everything(run, 400, 20, 220); // a little more than a round of the wave
+    const [p, c] = [wave.plus, wave.cross].map((list) => Math.max(...list.map(Math.abs)));
+    const x = (wave.omega[200] / 2) ** (2 / 3);
+    const whole = 4 * eta * x * (1 - (107 / 42 - (55 / 42) * eta) * x + 2 * Math.PI * x ** 1.5);
+    near(p / whole, plus, 0.03 * plus, `plus from ${tilt}°`);
+    near(c / whole, Math.abs(cross), 0.03, `cross from ${tilt}°`);
+    run.seek(100);
+    const said = row(run, "It stretches").replace(/ × 10⁻(.*) at most/, (_, e) => `e-${[...e].map((d) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(d)).join("")}`);
+    near(+said / ((Math.hypot(run.readings.plus, run.readings.cross) * seen) / far), 1, 0.06, said);
+  }
+});
+
+test("merger: what is left, and its ring, are those of simulations and of perturbed Kerr holes", () => {
+  // Scheel and others 2009 for equal masses at rest: 0.95162 and 0.68646
+  const equal = start("merger", { heavy: 30, light: 30, spin: 0, other: 0 });
+  const [left, spin] = numbers(row(equal, "What is left"));
+  near(left, 60 * 0.95162, 0.051);
+  near(spin, 68.6, 0.51);
+  near(numbers(told(equal).figure[0])[0], 60 * (1 - 0.95162), 0.051);
+  for (const name of ["GW150914", "GW170729", "GW190814", "Spins with the orbit"]) {
+    const run = start("merger", { ...find("merger").presets[name], rounds: 8 });
+    const { seen, total } = pn(run);
+    const [mass, percent] = numbers(row(run, "What is left"));
+    // Berti, Cardoso and Will 2006, table VIII: good to 3% or so
+    const j = percent / 100;
+    const f = (1.5251 - 1.1568 * (1 - j) ** 0.1292) / ((mass / total) * seen);
+    const q = 0.7 + 1.4187 * (1 - j) ** -0.499;
+    const [hertz, ms] = numbers(row(run, "It rings"));
+    near(hertz * 2 * Math.PI / f, 1, 0.03, `${name}: pitch`);
+    near((ms * 1e-3) / ((2 * q) / f), 1, 0.05, `${name}: how fast it fades`);
+    run.seek(run.end - 20);
+    near(numbers(row(run, "Pitch"))[0], hertz, 5, "and the end of the signal has it");
+    near(+row(run, "Redshift"), pn(run).z, 0.0051);
+  }
+  // the published values (GWTC-1, arXiv:1811.12907; GW190814, arXiv:2006.12611) with their errors
+  for (const [name, mass, by] of [["GW150914", 63.1, 3], ["GW151226", 20.5, 1.5], ["GW170729", 79.5, 10.2], ["GW190814", 25.6, 0.9]]) near(numbers(row(start("merger", find("merger").presets[name]), "What is left"))[0], mass, by, name);
+});
+
+test("merger: the power adds up to the mass that is gone, less what went before the picture began", () => {
+  const run = start("merger", { heavy: 35.6, light: 30.6, rounds: 12 });
+  const { eta } = pn(run);
+  const wave = everything(run, 4001);
+  const sum = (wave.power.reduce((a, b) => a + b) * run.end) / 4000;
+  const x = (wave.omega[0] / 2) ** (2 / 3);
+  const bound = ((eta * x) / 2) * (1 - ((9 + eta) / 12) * x - ((81 - 57 * eta + eta * eta) / 24) * x * x); // the energy that they had lost by then
+  const [left] = numbers(row(run, "What is left"));
+  near((sum + bound) / (1 - left / 66.2), 1, 0.05);
+});
+
+test("merger: the simulation shows only beside masses and spins like its own, and lies on the model", () => {
+  const run = start("merger", { ...find("merger").presets["Beside a simulation"] });
+  assert.match(row(run, "Against"), /^SXS:BBH:0305: 99\.99\d% alike$/);
+  assert.match(row(start("merger", { heavy: 30, light: 30, spin: 0, other: 0 }), "Against"), /^SXS:BBH:0180: 99\.9\d\d% alike$/);
+  assert.equal(row(start("merger", {}), "Against"), null);
+  assert.equal(row(start("merger", { heavy: 30, light: 30, check: "off" }), "Against"), null);
+});
+
+test("merger: the lighter hole stays within what the model holds for", () => {
+  const run = start("merger", { heavy: 100, light: 2.5 });
+  near(run.params.light, 10, 1e-9);
+  run.set({ heavy: 5 });
+  near(run.params.light, 5, 1e-9);
+  assert.equal(numbers(row(run, "What is left")).length, 2);
+  for (const bad of [0.9, -0.9]) near(Math.abs(new Run(find("merger"), { spin: bad }, {}).params.spin), 0.85, 1e-12);
+});
+
+// --- the energy generator. On the equator of Kerr's hole, G = c = 1 and M the hole's mass now, a capsule from rest far away (E = 1) has
+//     r²ṙ² = 2r − L² + 2(L − a)²/r,   ṫ = (r² + a² + 2a²/r − 2aL/r)/Δ,   φ̇ = ((1 − 2/r)L + 2a/r)/Δ,   and light the same with E² (r² + a²) in front
+/** Angle and time from `from` in to `to`, by plain midpoint sums in ln r. */
+function fall(a, E, L, rest, from, to, n = 40000) {
+  let [phi, t] = [0, 0];
+  const [x0, x1] = [Math.log(to), Math.log(from)];
+  for (let i = 0; i < n; i++) {
+    const r = Math.exp(x0 + ((i + 0.5) * (x1 - x0)) / n);
+    const D = r * r - 2 * r + a * a;
+    const root = Math.sqrt((E * (r * r + a * a) - a * L) ** 2 - D * ((L - a * E) ** 2 + rest * r * r)) / (r * r);
+    const by = (((x1 - x0) / n) * r) / root / D;
+    phi += by * ((1 - 2 / r) * L + (2 * a * E) / r);
+    t += by * ((r * r + a * a + (2 * a * a) / r) * E - (2 * a * L) / r);
+  }
+  return { phi, t };
+}
+const irreducible = (M, a) => M * Math.sqrt((1 + Math.sqrt(1 - a * a)) / 2);
+
+test("generator: what comes back is ½ + ½√(2/r), and the hole pays for it to the last digit", () => {
+  const run = start("generator");
+  run.act("begin");
+  let [mass, spin, power] = [1, 0.998, 0];
+  for (const [under, early] of [[0.01, 0.2], [0.03, 0.5], [-0.02, null], [0.004, 0.1], [0.012, 0.3]]) {
+    run.act("aim", 2 * (1 + Math.sqrt(1 - spin)) * (1 - under));
+    run.advance(0.1);
+    run.act("throw");
+    const { path } = run.frame.capsule;
+    run.advance(early === null ? path.low : path.lost - early);
+    const { capsule: { r, back } } = run.frame;
+    run.act("cut");
+    const q = Math.sqrt((2 * mass) / r);
+    near(back, (1 + q) / 2, 1e-9, "what comes back");
+    // what falls in: k₂ = (u + (∂ₜ − u)/q)/2, whose turn is (L + (g_tφ − L)/q)/2
+    const L = path.l;
+    const [energy, turn] = [(1 - q) / 2, (L + ((-2 * spin * mass) / r - L) / q) / 2];
+    const J = spin * mass * mass + 0.05 * mass * turn;
+    const before = irreducible(mass, spin);
+    mass += 0.05 * energy;
+    spin = J / (mass * mass);
+    power += 0.05 * (back - 1);
+    near(run.readings.mass, mass, 1e-9, "mass");
+    near(run.readings.spin, spin, 1e-9, "spin");
+    near(run.readings.locked, irreducible(mass, spin), 1e-9);
+    assert.ok(irreducible(mass, spin) > before, "the horizon grows");
+    near(run.readings.power, power, 1e-9);
+    near(1 - mass, power, 1e-12, "the lamps get what the hole has lost");
+    while (run.frame.phase !== "aim") run.advance(0.1);
+    assert.equal(run.frame.towns, Math.floor(1000 * power));
+    assert.equal(run.frame.lamps.filter((t) => t !== null).length, run.frame.towns);
+    near(numbers(row(run, "Its mass"))[0], 100 * mass, 0.051);
+  }
+});
+
+test("generator: the capsules and the light go where the integrals say", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.act("aim", 2.05);
+  run.advance(0.1);
+  run.act("throw");
+  const { path } = run.frame.capsule;
+  const at = (way, r, mass = 1) => { // the angle where a way that goes in has come to r, between two rows
+    const i = way.r.findIndex((v) => v < r * mass);
+    const s = (way.r[i - 1] - r * mass) / (way.r[i - 1] - way.r[i]);
+    return way.phi[i - 1] + s * (way.phi[i] - way.phi[i - 1]);
+  };
+  for (const r of [5, 2, 1.3]) near(at(path, r), fall(0.998, 1, 2.05, 1, 9, r).phi, 2e-3, `the angle down to ${r}`);
+  // cut on the way in, close to the last chance: the light goes in further, turns, and comes out
+  run.advance(path.lost - 0.5);
+  run.act("cut");
+  const { light } = run.frame;
+  const q = Math.sqrt(2 / light.r);
+  const [E, L] = [(1 + q) / 2, (2.05 - ((-2 * 0.998) / light.r - 2.05) / q) / 2];
+  const f = (r) => E * E * r ** 3 + (0.998 ** 2 * E * E - L * L) * r + 2 * (L - 0.998 * E) ** 2;
+  let [lo, hi] = [Math.sqrt((L * L - 0.998 ** 2 * E * E) / 3) / E, light.r];
+  for (let i = 0; i < 200; i++) {
+    const m = (lo + hi) / 2;
+    if (f(m) < 0) lo = m;
+    else hi = m;
+  }
+  near(Math.min(...light.one.r), hi, 1e-3 * hi, "where the light turns");
+  // from its turning point with r = r₀ + s², so that nothing is infinite there
+  const way = (to) => {
+    let phi = 0;
+    const n = 40000;
+    const top = Math.sqrt(to - hi);
+    for (let i = 0; i < n; i++) {
+      const s = ((i + 0.5) * top) / n;
+      const r = hi + s * s;
+      phi += ((2 * s * top) / n) * (((1 - 2 / r) * L + (2 * 0.998 * E) / r) / (r * r - 2 * r + 0.998 ** 2)) * (r * r / Math.sqrt(r * f(r)));
+    }
+    return phi;
+  };
+  near(light.one.phi.at(-1), way(light.r) + way(light.one.r.at(-1)), 5e-3, "how far round it goes");
+});
+
+test("generator: too late is too late, and what is swallowed makes the hole heavier by all of it", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.act("aim", 2.0);
+  run.advance(0.1);
+  run.act("throw");
+  const { path } = run.frame.capsule;
+  run.advance(path.lost + 0.02);
+  assert.equal(run.frame.capsule.lost, true);
+  assert.match(told(run).story, /Too late/);
+  run.act("cut");
+  assert.equal(run.frame.phase, "fed");
+  near(run.readings.mass, 1.05, 1e-12);
+  near(run.readings.spin, (0.998 + 0.05 * 2.0) / 1.05 ** 2, 1e-12);
+  for (let i = 0; i < 2; i++) {
+    while (run.frame.phase !== "aim") run.advance(0.1);
+    run.act("aim", 1.9);
+    run.advance(0.1);
+    run.act("throw");
+    while (run.frame.phase === "fall") run.advance(0.1);
+  }
+  run.advance(3);
+  assert.deepEqual([run.frame.phase, run.frame.over, run.readings.towns], ["over", "full", 0]);
+});
+
+test("generator: a hole fed when it is tired spins faster, and one that is played without a fault gives 79 lamps", () => {
+  const game = (feed) => {
+    const run = start("generator");
+    run.act("begin");
+    const spins = [];
+    for (let i = 0; i < 60 && run.frame.phase !== "over"; i++) {
+      const spin = run.readings.spin;
+      const eat = feed && run.readings.best < 1.08 && run.readings.fed < 2;
+      run.act("aim", 2 * (1 + Math.sqrt(1 - spin)) * 0.999);
+      run.advance(0.1);
+      run.act("throw");
+      if (!eat) {
+        run.advance(run.frame.capsule.path.lost - 0.02);
+        run.act("cut");
+      }
+      while (!["aim", "over"].includes(run.frame.phase)) run.advance(0.25);
+      if (eat) spins.push(run.readings.spin - spin);
+    }
+    return { towns: run.readings.towns, throws: run.readings.throws, spins };
+  };
+  const plain = game(false);
+  assert.ok(Math.abs(plain.towns - 79) <= 1 && plain.throws === 16, JSON.stringify(plain));
+  const fed = game(true);
+  assert.ok(fed.towns >= 100 && fed.spins.length === 2 && fed.spins.every((v) => v > 0), JSON.stringify(fed));
+});
+
+test("generator: far out the weaker flash can get away where the better one falls in, and the hole gets only what fell", () => {
+  const it = new Station({ help: "full", pace: "usual" });
+  it.begin();
+  it.hole = { mass: 1, spin: 0.9, locked: gr.station(0.9).locked }; // as after a few throws
+  it.aim(1.9);
+  it.throw();
+  const { at, r } = it.fall;
+  it.advance(at[r.findIndex((v) => v < 3)]);
+  const now = it.frame().capsule.r;
+  it.cut();
+  const { light, last, hole } = it.frame();
+  near(light.back, (1 - Math.sqrt(2 / now)) / 2, 1e-9, "the weaker one comes back");
+  assert.deepEqual([last.kind, it.fed, light.one.end, light.two.end], ["loss", 0, "away", "swallowed"]);
+  near(hole.mass, 1 + 0.05 * (1 - light.back), 1e-12, "the hole's mass");
+});
+
+test("generator: help can be changed in the middle of a throw, and the best goes by the most that a game has had", () => {
+  const run = start("generator");
+  run.act("begin");
+  run.set({ help: "none" });
+  assert.equal(run.frame.help, "none");
+  run.act("throw");
+  run.advance(1.5);
+  const drawn = (help) => {
+    run.set({ help });
+    const c = new Recorder("x");
+    run.demo.pictures.stage.still(c, { frame: run.frame, params: run.params, t: run.t, w: 600, h: 400, theme: themes.dark, keep: {}, room: 0, ratio: 1 });
+    return c.svg(600, 400).length;
+  };
+  assert.ok(drawn("none") < drawn("light"), "the light's way is drawn only with help");
+  assert.ok(run.t > 1.4, "and the game goes on");
+});
+
+// --- a drawn gravitational wave. Two masses m at the ends of a turning rod of half length R, seen from above, at speed v: h₊ and h× swing with 8 (Gm/c²D)(v/c)², twice a turn, and
+//     (128/5) (c⁵/G) (Gm/c²)² (v/c)⁴ (ω/c)² leaves in waves. What the detectors make of it is put together here from their surveys and from Ajith's fit to the noise of LIGO.
+const C = 299792458;
+const [GM, GMC] = [1.32712440018e20, 1.32712440018e20 / C ** 2]; // a Sun's, m
+const LY = 9.4607304725808e15;
+const SITE = { // latitude, longitude, height; the arms from north through east (LIGO-T980044, VIR-NOT-CAS-1400-61)
+  Hanford: [46.4551467, -119.4076571, 142.554, 324.0006, 234.0006], Livingston: [30.5628943, -90.7742404, -6.574, 252.2835, 162.2835], Virgo: [43.6314145, 10.5044966, 51.884, 19.4326, 289.4326],
+};
+const inner = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+/** A place on the ellipsoid of WGS 84, and where north and east are there. */
+function ground([lat, lon, height, ...arms]) {
+  const [p, l] = [lat * DEGREE, lon * DEGREE];
+  const n = 6378137 / Math.sqrt(1 - 0.00669437999014 * Math.sin(p) ** 2);
+  const at = [(n + height) * Math.cos(p) * Math.cos(l), (n + height) * Math.cos(p) * Math.sin(l), (n * (1 - 0.00669437999014) + height) * Math.sin(p)];
+  const north = [-Math.sin(p) * Math.cos(l), -Math.sin(p) * Math.sin(l), Math.cos(p)];
+  const east = [-Math.sin(l), Math.cos(l), 0];
+  return { at, arms: arms.map((a) => north.map((v, i) => Math.cos(a * DEGREE) * v + Math.sin(a * DEGREE) * east[i])) };
+}
+const above = (lon, lat) => [Math.cos(lat * DEGREE) * Math.cos(lon * DEGREE), Math.cos(lat * DEGREE) * Math.sin(lon * DEGREE), Math.sin(lat * DEGREE)];
+/** The part of a wave from above that a detector hears, √(F₊² + F×²), for two directions across the line of sight. */
+function hears({ arms: [u, v] }, n) {
+  const flat = Math.hypot(n[0], n[1]);
+  const a = [-n[1] / flat, n[0] / flat, 0];
+  const b = [n[1] * a[2] - n[2] * a[1], n[2] * a[0] - n[0] * a[2], n[0] * a[1] - n[1] * a[0]];
+  const [ua, ub, va, vb] = [inner(u, a), inner(u, b), inner(v, a), inner(v, b)];
+  return Math.hypot((ua * ua - ub * ub - va * va + vb * vb) / 2, ua * ub - va * vb);
+}
+/** Noise of LIGO as designed, 1/Hz (Ajith 2011, arXiv:1107.1267, eq. 4.7). */
+const ligo = (f, x = f / 245.4) => 1e-48 * (0.0152 * x ** -4 + 0.2935 * x ** (9 / 4) + 2.7951 * x ** (3 / 2) - 6.508 * x ** (3 / 4) + 17.7622);
+/** What a text gives as 1.2 × 10⁻²¹. */
+const small = (text) => { const [, a, e] = /([\d.]+) × 10([⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)/.exec(text); return +a * 10 ** Number([...e].map((d) => (d === "⁻" ? "-" : "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(d))).join("")); };
+/** A drawing by hand: seven rounds, opening over the first quarter and closing over the last. */
+const rounds = (turns = 7) => Array.from({ length: 1201 }, (_, i) => {
+  const s = i / 1200;
+  const r = 0.8 * Math.sin(Math.PI * Math.min(2 * s, 2 - 2 * s, 0.5)) ** 2;
+  return [s, r * Math.cos(2 * Math.PI * turns * s), r * Math.sin(2 * Math.PI * turns * s)];
+});
+/** How long it is as loud as in the middle, by the square of the wave: that goes as r⁴, r as sin² while the circle opens and closes, and the average of sin⁸ is 35/128. */
+const LOUD = 0.5 + (0.5 * 35) / 128;
+const shrunk = Math.exp(-((2 * Math.PI * 7 * 0.003) ** 2) / 2);
+const drawnRound = (params) => {
+  const run = start("message", { smooth: 0.003, noise: "off", detectors: "H+L+V", ...params });
+  run.act("draw", rounds());
+  return run;
+};
+
+test("message: a circle gives the waves, the size and the lost energy of two masses on a rod", () => {
+  for (const [lasts, fastest, suns, distance] of [[0.1, 0.1, 1.4, 2.5e7], [0.5, 0.05, 30, 1e8], [600, 0.2, 10, 1e6]]) {
+    const run = drawnRound({ lasts, fastest, suns, distance });
+    const { wave } = run.frame;
+    const omega = (2 * Math.PI * 7) / lasts;
+    const h = 8 * ((suns * GMC) / (distance * LY)) * fastest ** 2;
+    // the fastest moment may be where the circle opens, so its size is asked for and the rest follows from it. Smoothing by a bell curve makes a circle smaller by exp(−(ωσ)²/2)
+    const v = (shrunk * 0.8 * wave.size * omega) / C;
+    assert.ok(v > 0.95 * fastest && v < 1.001 * fastest, `${v} of ${fastest}`);
+    const list = gr.strainOf(-0.1 * lasts, 0.1 * lasts, 400);
+    for (let i = 0; i < 400; i++) near(Math.hypot(list[2 * i], list[2 * i + 1]) / (h * (v / fastest) ** 2), 1, 2e-3, "strain");
+    const power = (128 / 5) * (suns * GMC) ** 2 * v ** 4 * (omega / C) ** 2; // of c⁵/G
+    near((wave.energy * GMC) / (power * LOUD * lasts * C), 1, 0.05, "energy");
+    near(small(told(run).figure[0]) / wave.peak, 1, 0.05);
+  }
+});
+
+test("message: gaps and loudness are those of the surveys and of LIGO's noise", () => {
+  for (const [longitude, latitude] of [[-73, -40], [20, 50], [150, 0], [-100, 80]]) {
+    const run = drawnRound({ lasts: 0.07, longitude, latitude, distance: 1.2e7 });
+    const { wave, heard } = run.frame;
+    const n = above(longitude, latitude);
+    const place = Object.fromEntries(Object.entries(SITE).map(([k, v]) => [k, ground(v)]));
+    const early = Object.values(place).map(({ at }) => inner(at, n) / C);
+    early.forEach((v, k) => near(wave.detectors[k].early, v, 2e-9, "seconds before the middle of the Earth"));
+    const f = (2 * 7) / 0.07; // two waves a turn: 200 Hz
+    const v = (shrunk * 0.8 * wave.size * Math.PI * f) / C;
+    const h = 8 * ((1.4 * GMC) / (1.2e7 * LY)) * v * v;
+    for (const [name, k] of [["Hanford", 0], ["Livingston", 1]]) {
+      // ρ² = 4∫|h̃|²/S df = 2∫h²dt/S, and h² is half of its square on average
+      const ratio = Math.sqrt((hears(place[name], n) ** 2 * h * h * 0.07 * LOUD) / ligo(f));
+      near(heard[k].ratio / ratio, 1, 0.04, `${name} from ${longitude}, ${latitude}`);
+      if (ratio > 0.4) near(numbers(row(run, name))[0] / heard[k].ratio, 1, 0.06, name);
+    }
+    run.seek(1);
+    run.seek(1);
+    const loud = Object.keys(SITE).filter((_, k) => heard[k].ratio >= 4);
+    const first = Math.min(...early.map((e) => -e));
+    for (const name of loud) {
+      const gap = -early[Object.keys(SITE).indexOf(name)] - first;
+      if (gap > 1e-7) near(numbers(row(run, name).split("noise,")[1])[0], 1000 * gap, 0.051, `${name}, ms later`);
+      else assert.match(row(run, name), /first on the ground/);
+    }
+    // each circle on the sky holds the source, and so does one of the crossings
+    const { rings, crossings } = run.frame.found;
+    if (rings.length < 3) continue;
+    for (const r of rings) near(inner(r.axis, n), r.cos, 1e-6);
+    near(Math.max(...crossings.map((c) => inner(c, n))), 1, 1e-9);
+  }
+});
+
+test("message: one line is for LIGO or for LISA, as it goes fast or slowly", () => {
+  const presets = find("message").presets;
+  const [fast, slow] = ["For LIGO", "The same line, for LISA"].map((k) => start("message", presets[k], 1));
+  assert.match(row(fast, "Livingston"), /^heard/);
+  assert.equal(row(fast, "LISA"), "nothing");
+  assert.match(row(slow, "LISA"), /^heard/);
+  for (const k of ["Hanford", "Livingston", "Virgo"]) assert.equal(row(slow, k), "nothing");
+  // the same top speed: h goes with 1/distance only, and lengths with time
+  near((slow.frame.wave.peak * 3e6) / (fast.frame.wave.peak * 2.5e7), 1, 1e-6);
+  near(slow.frame.wave.size / fast.frame.wave.size / (4000 / 0.15), 1, 1e-6);
+});
+
+test("message: only a wave longer than the Earth is said to squeeze all of it at once", () => {
+  const { presets } = find("message");
+  const says = (params) => told(start("message", params, 0.5)).story;
+  for (const name of ["For LIGO", "SOS", "GW170814"]) assert.match(says(presets[name]), /at the speed of light/, name);
+  assert.match(says(presets["The same line, for LISA"]), /at once/);
+  // seven rounds make fourteen waves: 25 000 km long, which is twice the Earth, at 14 / 1.19 s
+  const run = drawnRound({ lasts: 1.1 });
+  run.seek(0.5);
+  assert.match(told(run).story, /at the speed of light/);
+  near(run.frame.pitch, 14 / 1.1, 0.6);
+  run.set({ lasts: 1.3 });
+  run.seek(0.5);
+  assert.match(told(run).story, /at once/);
+});
+
+test("message: GW170814 is heard, and found, as it was", () => {
+  const heardAll = (preset) => {
+    const run = start("message", find("message").presets[preset], 1);
+    run.seek(1); // where it came from is worked out once nothing moves
+    return run;
+  };
+  const run = heardAll("GW170814");
+  // PRL 119, 141101: 9.7, 14.8 and 4.8 times the noise (this day's noise moves that by one or so), 8 and 14 ms after Livingston
+  for (const [name, ratio, later] of [["Hanford", 9.7, 8], ["Livingston", 14.8, 0], ["Virgo", 4.8, 14]]) {
+    const [r, ms = 0] = numbers(row(run, name));
+    near(r, ratio, 0.25, name);
+    near(ms, later, 0.5, name);
+  }
+  const n = above(-72.97, -44.95);
+  const found = (it) => numbers(row(it, "Where"))[0];
+  assert.ok(found(run) > 10 && found(run) < 60, row(run, "Where"));
+  const nearest = Math.max(...run.frame.found.pieces.map((p) => inner(p.n, n)));
+  assert.ok(Math.acos(nearest) / DEGREE < 12, "the patch is near the published place");
+  const two = heardAll("Only LIGO");
+  assert.ok(found(two) > 5 * found(run), `${found(two)} and ${found(run)}`);
+  assert.equal(two.frame.found.crossings, null);
+  near(small(row(run, "Free masses")) / (0.5 * run.frame.wave.peak * 6371008.8), 1, 0.15);
+});
+
+test("message: free masses move by half the strain added up on the way from the middle of the Earth", () => {
+  const { wave } = start("message", { source: "round", lasts: 0.07 }).frame;
+  const larger = 0.1 / wave.peak;
+  const step = 1e-5;
+  const list = gr.strainOf(-0.08, 0.08, 16001);
+  const h = (t, k) => { const u = (t + 0.08) / step; const i = Math.floor(u); return list[2 * i + k] + (u - i) * (list[2 * i + 2 + k] - list[2 * i + k]); };
+  const R = 6371008.8 / C;
+  for (const u of [above(10, 5), above(-60, 30), above(130, -50), wave.x, wave.y, wave.n]) {
+    const [a, b, c] = [wave.x, wave.y, wave.n].map((e) => inner(e, u));
+    // a place at s u gets at t what the middle gets at t + s u·n/c
+    for (const t of [-0.01, 0, 0.013]) {
+      let sum = 0;
+      for (let i = 0; i < 400; i++) { const s = (i + 0.5) / 400; const at = t + R * s * c; sum += (h(at, 0) * (a * a - b * b) + 2 * h(at, 1) * a * b) / 400; }
+      near(gr.stretched(t, "ripples", larger, u)[0], 1 + 0.5 * larger * sum, 2e-4);
+      near(gr.stretched(t, "usual", larger, u)[0], 1 + 0.5 * larger * (h(t, 0) * (a * a - b * b) + 2 * h(t, 1) * a * b), 2e-4);
+    }
+  }
+});
+
+test("message: a long list still arrives when the memory has to grow for it", () => {
+  const { wave } = start("message").frame;
+  const n = 400000; // some 10 MB, more than was ever asked for
+  const list = Array.from({ length: n }, () => wave.x).flat();
+  const got = gr.stretched(0, "ripples", 0.1 / wave.peak, list);
+  assert.equal(got.length, n);
+  assert.equal(got.at(-1), gr.stretched(0, "ripples", 0.1 / wave.peak, wave.x)[0]);
+});
+
+test("every lab has notes, a line and a still of its own", () => {
+  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "message", "generator"]);
+  for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);
+});
