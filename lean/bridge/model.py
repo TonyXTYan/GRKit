@@ -414,6 +414,27 @@ def quartic(a, lam, eta):
     return a * a - eta - lam * lam, 2 * (eta + (lam - a) * (lam - a)), -a * a * eta
 
 
+def radial_phi(a, r, lam, eta, inward):
+    """Integrate the original radial azimuth in x = 1/r. No constant subtraction or Gauss panels."""
+    import mpmath as mp
+    A, B, C = quartic(a, lam, eta)
+    rate = lambda x: a*x*(2-a*lam*x)/(1-2*x+a*a*x*x)
+    out = mp.quad(lambda x: rate(x)/sqrt(1+A*x*x+B*x**3+C*x**4), [0, 1/r])
+    if not inward:
+        return out
+    # For an escaping ray launched inwards, the outermost positive
+    # turning radius gives the smallest positive root in x.
+    roots = mp.polyroots([C, B, A, 0, 1], maxsteps=500, extraprec=64)
+    z = min(x.real for x in roots if x.imag == 0 and x.real > 0)
+    assert 1/r < z < 1/(1+sqrt(1-a*a))
+    # Factor P(x) - P(z) before substituting x = z - s².
+    def turn(s):
+        x = z-s*s
+        q = -(A*(x+z) + B*(x*x+x*z+z*z) + C*(x+z)*(x*x+z*z))
+        return 2*rate(x)/sqrt(q)
+    return out + 2*mp.quad(turn, [0, sqrt(z-1/r)])
+
+
 def jacobian(a, w, r, s, c, S, C, R, Th, Ph):
     psi = Ph + a / (r ** 2 + a ** 2 - w) * R
     return [s * C * R + c * (r * C - a * S) * Th + s * (-r * S - a * C) * psi,

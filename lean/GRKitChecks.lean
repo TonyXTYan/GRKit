@@ -14,6 +14,8 @@ import GRKitChecks.Integrators
 import GRKitChecks.Interval
 import GRKitChecks.Jacobi
 import GRKitChecks.Kerr
+import GRKitChecks.KerrIntegral
+import GRKitChecks.KerrPanels
 import GRKitChecks.KerrRays
 import GRKitChecks.KerrStep
 import GRKitChecks.Kruskal

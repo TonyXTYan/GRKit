@@ -395,6 +395,48 @@ def images(n):
 
 
 @group
+def kerr_panels(_):
+    """Compare the compiled table exactly, then integrate monomials and Kerr rays independently."""
+    proof = (Path(__file__).resolve().parents[1] / "GRKitChecks/KerrPanels.lean").read_text()
+    def coefficients(name):
+        data = proof.split("def " + name + " (i : Fin 8) : ℚ :=", 1)[1]
+        m = re.match(r"\s*\(!\[([\d,\s]+)\] i : ℚ\) / 2\^(\d+)", data)
+        assert m, name
+        values = [Fraction(int(x), 2**int(m[2])) for x in m[1].split(",")]
+        assert len(values) == 8
+        return values
+    pairs = zip(coefficients("node"), coefficients("weight"))
+    table = [entry for x, w in pairs for entry in (-x, w, x, w)]
+    ask("gauss_table", [], lambda words: list(zip(map(lambda x: Fraction(float(x)), words), table, strict=True)))
+    for j in range(32):
+        ask("gauss", [j, -1, 1], [((1-(-1)**(j+1))/mpf(j+1), 1)], 2e-15)
+
+    # The first power outside the rule's range. On [-h,h] its error
+    # scales as h^33. Use the stored dyadic table to separate the
+    # truncation error from arithmetic in the Rust evaluation.
+    x, w = coefficients("node"), coefficients("weight")
+    q32 = 2*sum(b*a**32 for a, b in zip(x, w))
+    defect = Fraction(2, 33)-q32
+    assert Fraction(720, 10**12) < defect < Fraction(721, 10**12)
+    for k in range(5):
+        h = mpf(2)**-k
+        value = mpf(q32.numerator)/q32.denominator * h**33
+        ask("gauss", [32, -h, h], [(value, h**33)], 2e-15)
+
+    # Use the returned constants of motion to isolate the radial
+    # integral. The launch constants have their own test in images().
+    for a in [-.8, .2, .95, .998]:
+        for r, d in [(5, (.8, .48, -.36)), (20, (.6, 0, .8)), (20, (-.6, .48, .64))]:
+            def check(w, a=a, r=r, inward=d[0]<0):
+                with mp.workdps(70):
+                    assert float(w[0]) == 1 and 0 < float(w[6]) <= 6448 and float(w[6]) % 16 == 0
+                    lam, eta = [mpf(float(t)) for t in w[1:3]]
+                    phi = M.radial_phi(mpf(a), mpf(r), lam, eta, inward)
+                    return [(mpf(float(t)), (phi, 1+abs(phi))) for t in w[4:6]]
+            ask("edge", [a, r, 1.1, *d], check, 2e-11)
+
+
+@group
 def tables(n):
     for _ in range(n // 2):
         k = rng.randint(4, 9)

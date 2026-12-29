@@ -134,10 +134,10 @@ GRKit	grkit-render/kerr/ell.rs	rf rc1 rj	proved	Carlson.Run.carlson_rf Carlson.R
 GRKit	grkit-render/kerr/ell.rs	rf_c	part	rfc_duplication	each step for conjugate arguments; not the closing polynomial
 GRKit	grkit-render/kerr/ell.rs	new reduce sncndn (sncndn_red) f pi_c pi_w	proved	certified level bottom sn_from_cs legendre_K Jacobi.descend J_last jacobi_exists J_shift J_pi legendre_F legendre_Pi KerrRays.crossing	over the reals
 GRKit	grkit-render/kerr/quad.rs	integrate	unsuited		Gauss–Kronrod with a heuristic error estimate
-GRKit	grkit-render/kerr/quad.rs	reach	proved	Radius.reach	the panel is exactly as long as the ellipse allows
-GRKit	grkit-render/kerr/quad.rs	gauss gauss_batch	open		the error of the 16-node rule, ρ^−32 from the literature, is tested only
+GRKit	grkit-render/kerr/quad.rs	reach	proved	Radius.reach KerrPanels.reach_lower	the ellipse and the lower bound on proposed width given pole separation
+GRKit	grkit-render/kerr/quad.rs	gauss gauss_batch	part	KerrPanels.in_range KerrPanels.moment_error KerrPanels.stored_defects KerrPanels.degree_32 KerrPanels.rule_poly KerrPanels.panel_error KerrPanels.smooth_panel_error KerrPanels.subdivision_error	stored moments through degree 31 and panel subdivision given approximation or derivative bounds and arithmetic budgets
 GRKit	grkit-render/kerr/ray.rs	new*2 alpha omega varpi sig	proved	srkit:horizons station	over the reals
-GRKit	grkit-render/kerr/ray.rs	trace trace_with (along) (radius) (sqrt_r)	part	launch_constants quartic linear_nonneg mino_four mino_two mino_none polar_cn polar_dn polar_complement phi_rate phi_polar remainder_factor Radius.four Radius.two Radius.none none_start g0_sq log_deriv Radius.reach	all but the radial part of φ: there the length of the panels is proved, the error of the rule on them is not
+GRKit	grkit-render/kerr/ray.rs	trace trace_with (along) (inner_panels) (radius) (sqrt_r)	part	launch_constants quartic linear_nonneg mino_four mino_two mino_none polar_cn polar_dn polar_complement phi_rate phi_polar remainder_factor Radius.four Radius.two Radius.none none_start g0_sq log_deriv Radius.reach KerrPanels.hard_cap KerrPanels.by_distance KerrPanels.node_budget KerrPanels.leg_error	panel count and conditional error accumulation. The required approximation and arithmetic bounds on each radial integrand remain open
 GRKit	grkit-render/kerr/render.rs	direction render ppm	unsuited		image loop
 GRKit	grkit-render/kerr/roots.rs	roots	proved	ferrari resolvent_root quad quad_complex	over the reals
 GRKit	grkit-render/kerr/shade.rs	new camera sample render ppm g_ppm	unsuited		image loop
