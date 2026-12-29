@@ -43,9 +43,9 @@ What is registered now:
 **Derivation of the predicted error.** The exact equatorial Kerr bend has the weak-field series, in $x=M/|b|$,
 $\hat a=a/M$, $s=+1$ prograde,
 
-$$
+```math
 \alpha=4x+(15\pi/4-4s\hat a)x^2+(128/3-10\pi s\hat a+4\hat a^2)x^3+O(x^4),
-$$
+```
 
 checked against integrated Kerr rays at b = 1000 M to 1e-9 (`grkit-metric`, `kerr_weak_field_series`). Born keeps
 the first term, so its relative error is $4x/\alpha-1\approx-(15\pi/16-s\hat a)x$: about −2.95 M/b for Schwarzschild. The
@@ -79,9 +79,9 @@ Schwarzschild only.
 **Derivation.** For a source at infinity behind the hole, the ring is where the bend equals the viewing angle,
 $\theta=\alpha(b)$, with $b\approx\rho_o\theta$ for a distant observer. With $\alpha=(4M/b)(1+(15\pi/16)M/b)$:
 
-$$
+```math
 \theta^2=\frac{4M}{\rho_o}\left(1+\frac{15\pi}{16}\frac{M}{\rho_o\theta}\right)\quad\Rightarrow\quad\theta=\theta_0\left(1+\frac{15\pi}{64}\sqrt{\frac M{\rho_o}}\right),\qquad\theta_0=\sqrt{\frac{4M}{\rho_o}},
-$$
+```
 
 using $\frac{M}{\rho_o\theta_0}=\frac12\sqrt{M/\rho_o}$. So the thin-lens ring is low by $(15\pi/64)\sqrt{M/\rho_o}\approx0.736\sqrt{M/\rho_o}$, a half-order
 error, so its domain is far out: ρ_o ≥ ((15π/64)/tol)² M ≈ 5422 M at 1%.
@@ -104,23 +104,23 @@ error and the domain needs no margin. Tested at 1, 2, 10, 100 × ρ_min.
 
 One Kerr hole at rest, Cartesian Kerr–Schild coordinates:
 
-$$
+```math
 \begin{gathered}g=\eta+f l\otimes l,\qquad f=\frac{2Mr^3}{r^4+a^2z^2},\\l_\mu=\left(1,\frac{rx+ay}{r^2+a^2},\frac{ry-ax}{r^2+a^2},\frac zr\right),\end{gathered}
-$$
+```
 
 with `l` null for both η and g. For a hole moving with constant velocity v, write the event's separation from the hole
 at equal coordinate time, $\Delta=x-z(t)$; its rest-frame position is $X'=\Delta+\frac{\gamma^2}{\gamma+1}(v\cdot\Delta)v$ (rest-frame time does
 not enter, the metric being stationary), and the covector boosts as
 
-$$
+```math
 l_0=\gamma(l'_0-v\cdot l'),\qquad l_j=l'_j+\frac{\gamma^2}{\gamma+1}(v\cdot l')v_j-\gamma v_j l'_0,
-$$
+```
 
 with f evaluated at X'. This is exact Kerr for constant v. Two or more holes:
 
-$$
+```math
 g=\eta+\sum_i f_i l_i\otimes l_i.
-$$
+```
 
 **Why it is not a solution.** For one Kerr–Schild term the Ricci tensor is linear in f, which is why one hole is
 exact. With two, each lᵢ is null for η but not for the other hole's metric, and the products of the two fields in
@@ -360,9 +360,9 @@ the peak both terms turn into the last hole's. Two terms at one place with one s
 
 **Light in half the variables.** Along a null ray p_t follows from the rest, so only x(t) and pᵢ(t) are left, with t the coordinate time:
 
-$$
+```math
 \frac{dx^i}{dt}=\frac{u^i}{u^t},\qquad \frac{dp_i}{dt}=\frac{\partial_i S}{u^t},\qquad S=\frac12\sum_k f_k(l_k\cdot u)^2\quad\text{at fixed }u=g^{-1}p.
-$$
+```
 
 Neither ∂_t g nor the holes' accelerations come in. For two terms g⁻¹ is closed (Woodbury), so `flow` needs no derivative of the ten components.
 

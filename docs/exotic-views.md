@@ -19,9 +19,9 @@ it would need has negative energy, and nothing says such matter exists. The skie
 
 Eye at rest at r = 15 M. Follow a ray back from it, with impact parameter b. The path is
 
-$$
+```math
 \begin{gathered}w^2+b^2u^2A=1,\qquad \frac{d\phi}{d\sigma}=b,\qquad \frac{dw}{d\sigma}=-b^2(u-3u^2+2Q^2u^3),\\ u=\frac1r,\qquad w=\frac{du}{d\sigma},\qquad A=1-2u+Q^2u^2\quad(M=1).\end{gathered}
-$$
+```
 
 - **b > 3√3 M** turns round outside and ends on the sky. That uses the outside only, which a white hole shares with a black one. So the lensed sky is the same
   (checked against `grkit-render`'s Kerr camera at a = 0).
@@ -39,9 +39,9 @@ So the disc needs an assumption, and each panel makes one:
 
 `g` is the frequency at the eye over that at the source. For the dust, with s = √(2M/r) its speed of rise,
 
-$$
+```math
 \frac\omega E=\frac{1+s^2b^2/r^2}{1+sw},
-$$
+```
 
 which is finite on the horizon. **Why a white hole is not red.** At a black hole's horizon outgoing light is lowered without bound because the source falls away from us and
 hangs there. Here the source comes *towards* us, and the two effects leave ω = E/2: light from the middle is *raised*, by 2/√A(eye). **Why the deep one shrinks to a point.** Near r = 0 the

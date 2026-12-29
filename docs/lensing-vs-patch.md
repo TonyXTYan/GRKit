@@ -78,7 +78,7 @@ error is the "enhanced" second-order term $\approx-2m^2R/b_s^2$ (chord length `R
 grows with path length: past $4mR/b_s^2\sim1$ the straight chord passes noticeably closer to the body than the
 bent ray does, and the formula is off by percents (table C: +2.2% at $b=1000m$, $\rho=10^5m$; +14% at
 $b=100m$, $\rho=3000m$). Tracing the patch ray instead stays within 0.1% there. At the game's lens star B
-($m=1\,\mathrm{m}$) that crossover is a path of a few tens of metres past the limb.
+($`m=1\,\mathrm{m}`$) that crossover is a path of a few tens of metres past the limb.
 
 ## Recommendations
 

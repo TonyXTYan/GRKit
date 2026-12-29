@@ -40,9 +40,9 @@ the site, and are held against closed forms and quadratures. The other five are 
 
 **One light ray per swept angle** (`RaySweep.lean`; `grkit-arrival::image`, `grkit-schwarzschild::image`). With $y=r_p/r$, $\varepsilon=2m/r_p$,
 
-$$
+```math
 \phi=\int_{r_p/r}^{1}\frac{dy}{\sqrt{1-y^2-\varepsilon(1-y^3)}}.
-$$
+```
 
 Lowering the periapsis `r_p` widens the range and raises the integrand, so the sweep rises (`sweepTurning_strictAnti`). On the
 branch that does not turn, $d\phi/dr$ rises with `b` (`sweepDirect_strictMono`). The branches meet at the grazing ray, so a sweep fixes

@@ -8,15 +8,15 @@ Units: G = c = 1 and one length unit, the same for times and energies. Signature
 
 ## 1. The metric
 
-Take flat space at every instant and let it flow. If the points of space move with velocity $\beta(t,x)$, then a clock carried along has $dx=\beta\,dt$, and
+Take flat space at every instant and let it flow. If the points of space move with velocity $\beta(t,x)$, then a clock carried along has $`dx=\beta\,dt`$, and
 
-$$
+```math
 ds^2=-dt^2+|dx-\beta\,dt|^2.
-$$
+```
 
 Three things follow at once.
 
-- A clock that rides the flow reads `t` (put $dx=\beta\,dt$). Its momentum is $p_\mu=(-1,0,0,0)$ for ever, because $\frac{dp_\mu}{d\tau}=\frac12\partial_\mu g_{\alpha\beta}u^\alpha u^\beta$ is the gradient of a square, $|dx-\beta\,dt|^2$, at a place where the square is zero. So it falls freely. These are the Eulerian observers, with $n=\partial_t+\beta\cdot\nabla$.
+- A clock that rides the flow reads `t` (put $`dx=\beta\,dt`$). Its momentum is $p_\mu=(-1,0,0,0)$ for ever, because $\frac{dp_\mu}{d\tau}=\frac12\partial_\mu g_{\alpha\beta}u^\alpha u^\beta$ is the gradient of a square, $`|dx-\beta\,dt|^2`$, at a place where the square is zero. So it falls freely. These are the Eulerian observers, with $n=\partial_t+\beta\cdot\nabla$.
 - Each slice of constant `t` is Euclidean, so all curvature is in the gradients of `β`. A uniform `β` is flat spacetime seen from a moving frame.
 - $\det g=-1$.
 
@@ -42,25 +42,25 @@ Charts: `Lab` (t, x, y, z), inertial far away; `Comoving` (t, X, y, z), where no
 
 With flat slices the constraint $G(n,n)=\frac12(\theta^2-\theta_{ij}\theta_{ij})$, $\theta_{ij}=\partial_{(i}\beta_{j)}$, gives the energy density that Eulerian observers measure. With $c=X/r$, $s^2=(y^2+z^2)/r^2$:
 
-$$
+```math
 \begin{aligned}\text{Alcubierre}\quad\rho&=-\frac{v^2}{32\pi}(f')^2s^2,\\\text{Natário}\quad\rho&=-\frac{v^2}{32\pi}\left[3(f')^2c^2+\left(f'+\frac12rf''\right)^2s^2\right].\end{aligned}
-$$
+```
 
 It is nowhere positive, for any `v`, slow or fast. For Alcubierre it sits in a ring around the waist and vanishes on the axis.
 
 **Null energy.** For light along the axis, $k=n\pm\hat x$,
 
-$$
+```math
 8\pi T(k,k)=-v^2(\nabla_\perp f)^2\pm v\nabla_\perp^2f.
-$$
+```
 
 The two senses add to $-2v^2(\nabla_\perp f)^2<0$, so one of them is always negative off the axis where `f′ ≠ 0`. No observer dependence is left in that statement. The second term is linear in `v`: going slowly doesn't cure it.
 
 **Added up over a slice** (angles: $\langle s^2\rangle=2/3$, $\langle c^2\rangle=1/3$, then one integration by parts):
 
-$$
+```math
 \begin{aligned}\text{Alcubierre}\quad\int\rho\,d^3x&=-\frac{v^2}{12}\int r^2(f')^2dr\\\text{Natário}\quad\int\rho\,d^3x&=-\frac{v^2}{12}\int r^2(f')^2dr-\frac{v^2}{48}\int r^4(f'')^2dr\\\text{Wall}\quad\int r^2(f')^2dr&=\frac{19600}{w}\left[\frac{a^2+aw}{12012}+\frac{w^2}{45045}\right],\quad a=\text{inner},\ w=\text{thickness}\\\text{Tanh}\quad\int r^2(f')^2dr&=\frac\sigma3\left[R^2+\frac{\pi^2-6}{12\sigma^2}\right]\quad\text{up to terms in }e^{-2\sigma R}\end{aligned}
-$$
+```
 
 So the cost grows as R²/w for Alcubierre, and as R⁴/w³ for Natário. In kilograms, for a bubble flat out to 100 m at $v=1$ (scale by v²):
 
@@ -77,15 +77,15 @@ This is not a mass that anyone outside could weigh. Beyond `Wall` the metric is 
 
 $E=-p_t$ is conserved in the co-moving chart. For light of frequency ω and direction n̂ according to the Eulerian observer on the spot, $\omega=-n^\mu p_\mu$ gives
 
-$$
+```math
 E=\omega(1+w\cdot\hat n),\qquad w=\beta-v\hat x.
-$$
+```
 
 At the centre $w=0$, far away $w=-v\hat x$. Hence, whatever the path and whatever the profile,
 
-$$
+```math
 \frac{\omega_{\mathrm{centre}}}{\omega_{\mathrm{far}}}=1-vn_x=1+v\cos(\text{angle between the source and the direction of flight}).
-$$
+```
 
 It is the classical Doppler formula for a moving receiver, with no γ, because the passenger's clock runs at the rate of the far ones. The light comes from ahead raised by at most 1 + v, not by √((1+v)/(1−v)).
 
@@ -141,7 +141,7 @@ Clark, Hiscock & Larson (1999) found both cones, and the likeness to Mach's, by 
 
 **What this means for a ship.** The front of the wall lies outside the passenger's future. They cannot make it, steer it or switch it off: whatever holds it up must have been put along the route beforehand, by someone slower than light. This argument is Krasnikov's (1998), and Everett & Roman's (1997). What the code shows is only the causal boundary.
 
-**Dust in the way.** A grain at rest in the lab at distance ρ from the axis is dragged forward by $\int\frac f{1-f}\,dX$, whatever `v` is (Alcubierre's flow): 0.653 at ρ = 1.25, 14.4 at ρ = 1.1, for the wall from 1 to 1.5. If ρ ≤ 1 it never comes out: it enters the front of the wall and closes on the flat inside for ever. So the bubble collects what it meets. McMonigal, Lewis & O'Byrne (2012) work out what that does on arrival.
+**Dust in the way.** A grain at rest in the lab at distance ρ from the axis is dragged forward by $`\int\frac f{1-f}\,dX`$, whatever `v` is (Alcubierre's flow): 0.653 at ρ = 1.25, 14.4 at ρ = 1.1, for the wall from 1 to 1.5. If ρ ≤ 1 it never comes out: it enters the front of the wall and closes on the flat inside for ever. So the bubble collects what it meets. McMonigal, Lewis & O'Byrne (2012) work out what that does on arrival.
 
 ## 5. Why not to build one
 
@@ -167,7 +167,7 @@ Inferred, not tested: curvature in the wall is of order $v^2/w^2$, so in a wall 
 | Total energy | SymPy (shell by shell); mpmath; and a two-dimensional quadrature of the numerical Einstein tensor, to 1e-9 |
 | Free fall of the centre and of dust | geodesics integrated in the lab chart; drag against quadrature |
 | Frequency shift | measured at the end of integrated rays, both flows, v up to 2, to 1e-9 |
-| Rays | three other routes: ray optics in a moving medium ($dX/dt=\hat n+w$, $dp/dt=-\nabla(w\cdot p)$) in the crate's tests and in 30-digit mpmath, and the time-dependent lab chart; thin-wall refraction, with an error falling as the thickness |
+| Rays | three other routes: ray optics in a moving medium ($dX/dt=\hat n+w$, $`dp/dt=-\nabla(w\cdot p)`$) in the crate's tests and in 30-digit mpmath, and the time-dependent lab chart; thin-wall refraction, with an error falling as the thickness |
 | Times along the axis, lead | quadrature against integrated rays and mpmath, to 1e-9 and 1e-11 |
 | Horizon | closed form $\sinh\sigma r_H=\cosh\sigma R/\sqrt{v-1}$ for `Tanh`; exponent κ; blueshift; $X=\lambda$ |
 | Mach cone | angle; 30 rays from the centre per bubble, all behind it and up to 1e-4 from it; the apex against mpmath to 1e-8 |
