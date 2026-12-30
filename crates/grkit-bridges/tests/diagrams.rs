@@ -282,9 +282,13 @@ fn charge_regimes_horizons_and_scri() {
     assert!(b[0] > a[0], "decreasing r is the future");
     close(a[1], b[1], 1e-12, "constant t is vertical");
     // White hole: increasing r is the future. Reversing t alone would not do this.
-    let w0 = rn_penrose_patch(1.0, 0.5, 0.0, 0.8, true);
-    let w1 = rn_penrose_patch(1.0, 0.5, 0.0, 1.0, true);
+    let w0 = rn_penrose_patch(1.0, 0.5, 0.4, 0.8, true);
+    let w1 = rn_penrose_patch(1.0, 0.5, 0.4, 1.0, true);
     assert!(w1[0] > w0[0], "white hole future increases r");
+    // The flag does not reverse t where t is timelike.
+    let e0 = rn_penrose_patch(1.0, 0.5, 0.0, 4.0, true);
+    let e1 = rn_penrose_patch(1.0, 0.5, 1.0, 4.0, true);
+    assert!(e1[0] > e0[0], "exterior future still increases t");
     // Outside, increasing t is the future and constant r is upright.
     let c = rn_penrose_patch(1.0, 0.5, 0.0, 4.0, false);
     let d = rn_penrose_patch(1.0, 0.5, 1.0, 4.0, false);

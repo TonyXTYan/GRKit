@@ -396,15 +396,14 @@ pub fn tortoise_rn(m: f64, q: f64, r: f64) -> f64 {
 
 /// Compactified double-null coordinates of one RN (or Schwarzschild) patch: u = t − r*, v = t + r*.
 /// Where A > 0, t is timelike and increasing t increases T′. Where A < 0, r is timelike.
-/// `white_hole` chooses the time orientation: false is the black hole, where decreasing r is the
-/// future; true is the white hole, where increasing r is the future. Reversing t alone does not
-/// reverse that radial future, because t is spacelike there.
+/// `white_hole` chooses the radial future where r is timelike: false means decreasing r, true means
+/// increasing r. Where t is timelike the flag does nothing: increasing t stays the future. t is not
+/// reversed, because that would send the future downward and mirror the patch.
 pub fn rn_penrose_patch(m: f64, q: f64, t: f64, r: f64, white_hole: bool) -> [f64; 2] {
     let rs = tortoise_rn(m, q, r);
     if !rs.is_finite() || !t.is_finite() {
         return [NAN, NAN];
     }
-    let t = if white_hole { -t } else { t };
     let a = ReissnerNordstrom::new(m, q).a(r);
     orient_patch(compactify_null(t - rs, t + rs), a, !white_hole)
 }
@@ -509,7 +508,6 @@ pub fn kn_axis_penrose(m: f64, a: f64, q: f64, t: f64, r: f64, white_hole: bool)
     if !rs.is_finite() || !t.is_finite() || (r == 0.0 && a == 0.0) {
         return [NAN, NAN];
     }
-    let t = if white_hole { -t } else { t };
     let delta = KerrNewman::new(m, a, q).delta(r);
     orient_patch(compactify_null(t - rs, t + rs), delta, !white_hole)
 }
