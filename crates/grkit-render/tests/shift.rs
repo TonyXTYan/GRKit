@@ -191,6 +191,66 @@ fn page_thorne_far_field_is_newtonian() {
     }
 }
 
+/// The coincident-root limits of the heating integral at signed extremality.
+#[test]
+fn page_thorne_exact_extremal_spins() {
+    use grkit_render::kerr::quad::integrate;
+    use grkit_render::shift::Disc;
+    let pi = core::f64::consts::PI;
+    for a in [-1.0_f64, 1.0] {
+        let r0 = isco(a);
+        let x0 = r0.sqrt();
+        assert_eq!(page_thorne(a, r0), 0.0);
+        let adjacent = f64::from_bits(r0.to_bits() + 1);
+        let flux = page_thorne(a, adjacent);
+        assert!(flux.is_finite() && flux > 0.0, "spin {a}: {flux}");
+        if a > 0.0 {
+            assert!((flux - 1.0 / (12.0 * pi)).abs() < 1e-14);
+            assert!((page_thorne(a, 1.0 + 2e-12) - 0.026_525_823_848_515_1).abs() < 1e-14);
+            assert!((page_thorne(a, 12.0) - 3.747_287_905_26e-5).abs() < 1e-15);
+        } else {
+            assert!((page_thorne(a, 12.0) - 3.068_351_066_32e-6).abs() < 1e-15);
+        }
+        for r in [r0 * 1.01, r0 * 1.2, r0 * 2.0, r0 * 12.0] {
+            let x = r.sqrt();
+            let (br, _, _) = integrate(
+                |u| {
+                    if a > 0.0 {
+                        (u - 1.0) * (u + 3.0) / (u * (u + 2.0))
+                    } else {
+                        (u + 1.0) * (u - 3.0) / (u * (u - 2.0))
+                    }
+                },
+                x0,
+                x,
+                1e-14,
+            );
+            let d = if a > 0.0 {
+                (x - 1.0).powi(2) * (x + 2.0)
+            } else {
+                (x + 1.0).powi(2) * (x - 2.0)
+            };
+            let reference = 3.0 * br / (8.0 * pi * x.powi(4) * d);
+            let got = page_thorne(a, r);
+            assert!(got > 0.0 && (got / reference - 1.0).abs() < 1e-10);
+            // At fixed r outside the ISCO, the subextremal formula tends
+            // to this value; do not demand uniform convergence at the edge.
+            if r >= 2.0 * r0 {
+                let near = page_thorne(a * (1.0 - 1e-8), r);
+                assert!((near / got - 1.0).abs() < 2e-3, "{a}, {r}: {near} vs {got}");
+            }
+        }
+        let disc = Disc::new(a, r0, 20.0 * r0, 1000.0);
+        assert_eq!(disc.temperature(r0), 0.0);
+        assert!(disc.temperature(adjacent).is_finite() && disc.temperature(adjacent) > 0.0);
+        let t = disc.temperature(2.0 * r0);
+        assert!(
+            t.is_finite() && t > 0.0 && t <= 1000.0 * (1.0 + 1e-10),
+            "spin {a}: {t}"
+        );
+    }
+}
+
 /// Negative spins (`a < 0`) represent retrograde orbits (`Ω > 0` against a hole spinning in `−φ`): `isco(a)` must
 /// give the retrograde ISCO, `page_thorne(a, r)` must stay positive and match the conservation-law integral, and
 /// `Disc` must peak at `t_peak`.

@@ -290,13 +290,43 @@ impl Camera {
 }
 
 /// Novikov–Thorne flux per unit accretion rate, `F(r)/Ṁ`, prograde disc from the ISCO (Page & Thorne 1974,
-/// closed form above). Zero at and inside the ISCO. Unit mass.
+/// closed form above, with the repeated-root limits for exactly extremal signed spin). Zero at and inside the ISCO. Unit mass.
 pub fn page_thorne(a: f64, r: f64) -> f64 {
     let r0 = isco(a);
     if r <= r0 {
         return 0.0;
     }
     let (x, x0) = (r.sqrt(), r0.sqrt());
+    // At a = ±1 the roots coincide and the partial fractions cannot be
+    // evaluated separately. Cancel the repeated roots in the heating
+    // integrand first; its integral is the same function of t = x − x₀
+    // at both endpoints (x₀ = 1 for +1, x₀ = 3 for −1):
+    //   t − (3/2) log(1+t) + (3/2) log(1+t/3).
+    // Use the difference-of-squares form for t and cancel the linear
+    // logarithm terms analytically near the edge.
+    if a == 1.0 || a == -1.0 {
+        let t = (r - r0) / (x + x0);
+        let log1pmx = |v: f64| {
+            if v < 0.01 {
+                let mut term = -v * v;
+                let mut sum = 0.0;
+                for n in 2..=12 {
+                    sum += term / n as f64;
+                    term *= -v;
+                }
+                sum
+            } else {
+                libm::log1p(v) - v
+            }
+        };
+        let br = 1.5 * (log1pmx(t / 3.0) - log1pmx(t));
+        let d = if a > 0.0 {
+            t * t * (x + 2.0)
+        } else {
+            (x + 1.0).powi(2) * (x - 2.0)
+        };
+        return 3.0 * br / (8.0 * core::f64::consts::PI * x.powi(4) * d);
+    }
     let ac = libm::acos(a.clamp(-1.0, 1.0));
     let pi = core::f64::consts::PI;
     let xs = [
@@ -348,12 +378,19 @@ impl Disc {
                 hi = m2;
             }
         }
+        let mut f_peak = f(0.5 * (lo + hi));
+        if a == 1.0 && r_in == 1.0 {
+            // The one-sided limiting flux at the extremal prograde ISCO
+            // is 1/(12π). The search may round the peak radius back to
+            // the boundary, where page_thorne deliberately returns 0.
+            f_peak = f_peak.max(1.0 / (12.0 * core::f64::consts::PI));
+        }
         Disc {
             a,
             r_in,
             r_out,
             t_peak,
-            f_peak: f(0.5 * (lo + hi)),
+            f_peak,
         }
     }
 
