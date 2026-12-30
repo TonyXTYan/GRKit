@@ -18,7 +18,7 @@ Issue 35 asks for an education lab of Penrose–Carter and Kruskal–Szekeres di
 | Kruskal → Penrose | `kruskal_penrose`, `schwarzschild_penrose` | arctan of U and of V; the second stays finite when (U, V) overflow |
 | Constant r, constant t, r = 0 | `kruskal_const_r`, `kruskal_const_t_region_i`, `schwarzschild_singularity_tx` | hyperbolae, and UV = 1 |
 | Reissner–Nordström | `tortoise_rn`, `rn_penrose_patch`, `rn_region`, `rn_kruskal_outer` | sub-, extremal and super-extremal |
-| Kerr–Newman, axis | `tortoise_kn_axis`, `kn_axis_penrose` | r may be negative; the ring is off this slice |
+| Kerr–Newman, axis | `tortoise_kn_axis`, `kn_axis_penrose` | dr*/dr = (r² + a²)/Δ; r may be negative; the ring is off this slice |
 | Kottler | `kottler_horizons`, `tortoise_kottler`, `kottler_scri` | de Sitter and anti-de Sitter; ℐ spacelike, null or timelike |
 | Pure de Sitter | `desitter_penrose` | static patch |
 | Ellis | `ellis_penrose` | speculative; labelled so |

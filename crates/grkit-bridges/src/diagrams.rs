@@ -235,10 +235,10 @@ pub fn penrose_to_kruskal(tp: f64, rp: f64) -> [f64; 2] {
     expand_null(tp, rp)
 }
 
-/// r = 0 in Kruskal: UV = 1. `branch` is +1 for the black-hole singularity (T > 0) and −1 for
-/// the white-hole singularity (T < 0). Returns (T, X) with X in (−1, 1).
+/// r = 0 in Kruskal: T² − X² = 1. `branch` is +1 for the black-hole singularity (T > 0) and −1 for
+/// the white-hole singularity (T < 0). X may be any finite value.
 pub fn schwarzschild_singularity_tx(x: f64, branch: f64) -> [f64; 2] {
-    if !(fabs(x) < 1.0) || !(branch == 1.0 || branch == -1.0) {
+    if !x.is_finite() || !(branch == 1.0 || branch == -1.0) {
         return [NAN, NAN];
     }
     // UV = 1, T² − X² = 1, T = branch √(1 + X²)? UV = (T − X)(T + X) = T² − X² = 1, so T² = 1 + X².
@@ -421,19 +421,16 @@ pub fn rn_kruskal_outer(m: f64, q: f64, t: f64, r: f64, block: i32) -> [f64; 2] 
     }
     let u = t - rs;
     let v = t + rs;
-    // Exterior: U < 0, V > 0. Across r₊, U changes sign. `block` even: this exterior; odd: the next.
-    let (su, sv) = match (r > rp, block.rem_euclid(4)) {
-        (true, 0) => (-1.0, 1.0),
-        (false, 0) => (1.0, 1.0),
-        (true, 1) => (1.0, -1.0),
-        (false, 1) => (-1.0, -1.0),
-        (true, 2) => (1.0, 1.0),
-        (false, 2) => (-1.0, 1.0),
-        (true, 3) => (-1.0, -1.0),
-        (false, 3) => (1.0, -1.0),
-        _ => return [NAN, NAN],
-    };
-    [su * exp(-kappa * u), sv * exp(kappa * v)]
+    // Block 0 is this exterior and the region between the horizons: U changes sign at r₊, V does not.
+    // Block 1 is the other exterior, where the Killing time runs the other way, so U and V swap
+    // the null coordinates. Outside, U and V have opposite signs; between the horizons, the same sign.
+    match (r > rp, block.rem_euclid(2)) {
+        (true, 0) => [-exp(-kappa * u), exp(kappa * v)],
+        (false, 0) => [exp(-kappa * u), exp(kappa * v)],
+        (true, 1) => [exp(kappa * v), -exp(-kappa * u)],
+        (false, 1) => [-exp(kappa * v), -exp(-kappa * u)],
+        _ => [NAN, NAN],
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -445,37 +442,34 @@ pub fn kn_horizons(m: f64, a: f64, q: f64) -> (f64, f64) {
     KerrNewman::new(m, a, q).horizons()
 }
 
-/// Tortoise on the axis of Kerr–Newman, where Δ = r² − 2Mr + a² + Q². Same closed forms as
-/// Reissner–Nordström with Q² replaced by a² + Q². r may be negative: on the axis the metric is
+/// Tortoise on the axis of Kerr–Newman: dr*/dr = (r² + a²)/Δ, Δ = r² − 2Mr + a² + Q².
+/// With r± the roots of Δ, r* = r + [(2M r₊ − Q²)/(r₊ − r₋)] ln|r − r₊| − [(2M r₋ − Q²)/(r₊ − r₋)] ln|r − r₋|.
+/// At a = 0 this is the Reissner–Nordström tortoise. r may be negative: on the axis the metric is
 /// regular at r = 0, and the ring singularity is at r = 0, θ = π/2, off this slice.
 pub fn tortoise_kn_axis(m: f64, a: f64, q: f64, r: f64) -> f64 {
     if !(m > 0.0) || !r.is_finite() {
         return NAN;
     }
-    let qeff2 = a * a + q * q;
-    let qeff = sqrt(qeff2);
-    if r > 0.0 {
-        tortoise_rn(m, qeff, r)
+    let disc = m * m - a * a - q * q;
+    if disc > 0.0 {
+        let (rp, rm) = KerrNewman::new(m, a, q).horizons();
+        if r == rp || r == rm {
+            return f64::NEG_INFINITY;
+        }
+        let d = rp - rm;
+        let cp = (2.0 * m * rp - q * q) / d;
+        let cm = (2.0 * m * rm - q * q) / d;
+        r + cp * log(fabs(r - rp)) - cm * log(fabs(r - rm))
+    } else if disc == 0.0 {
+        if r == m {
+            return f64::NEG_INFINITY;
+        }
+        // Δ = (r − M)², (2Mr − Q²)/Δ = 2M/(r − M) + (2M² − Q²)/(r − M)²
+        r + 2.0 * m * log(fabs(r - m)) - (2.0 * m * m - q * q) / (r - m)
     } else {
-        // For r < 0, A = 1 − 2M/r + qeff²/r² is never zero for a black hole. Integrate 1/A.
-        tortoise_rn_negative(m, qeff, r)
-    }
-}
-
-fn tortoise_rn_negative(m: f64, q: f64, r: f64) -> f64 {
-    // Same antiderivative as for r > 0. For a black hole, r < 0 is not a horizon, and |r − r±| = r± − r.
-    match rn_charge(m, q) {
-        Charge::Subextremal => {
-            let (rp, rm) = ReissnerNordstrom::new(m, q).horizons();
-            let d = rp - rm;
-            r + (rp * rp / d) * log(rp - r) - (rm * rm / d) * log(rm - r)
-        }
-        Charge::Extremal => r + 2.0 * m * log(m - r) - m * m / (r - m),
-        Charge::SuperExtremal => {
-            let delta = sqrt(q * q - m * m);
-            let disc = (r - m) * (r - m) + delta * delta;
-            r + m * log(disc) + ((2.0 * m * m - q * q) / delta) * atan((r - m) / delta)
-        }
+        let delta = sqrt(-disc);
+        let dlt = (r - m) * (r - m) + delta * delta;
+        r + m * log(dlt) + ((2.0 * m * m - q * q) / delta) * atan((r - m) / delta)
     }
 }
 
@@ -488,10 +482,9 @@ pub fn kn_axis_penrose(m: f64, a: f64, q: f64, t: f64, r: f64) -> [f64; 2] {
     compactify_null(t - rs, t + rs)
 }
 
-/// Outer ergosurface on the axis: r = M + √(M² − Q²), independent of spin. The ergosphere meets
-/// the horizon at the poles.
-pub fn kn_ergo_axis(m: f64, q: f64) -> f64 {
-    KerrNewman::new(m, 0.0, q).ergosurface(0.0)
+/// Outer ergosurface on the axis: it meets the outer horizon, r₊ = M + √(M² − a² − Q²).
+pub fn kn_ergo_axis(m: f64, a: f64, q: f64) -> f64 {
+    KerrNewman::new(m, a, q).ergosurface(0.0)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -588,6 +581,11 @@ pub fn tortoise_kottler(m: f64, lambda: f64, r: f64) -> f64 {
     }
     if r == rb || r == rc {
         return f64::NEG_INFINITY;
+    }
+    if rc == rb {
+        // Nariai: horizons coincide at 3M, and the third root is −6M.
+        // r* = −2M ln|r − 3M| + 9M²/(r − 3M) + 2M ln|r + 6M|
+        return -2.0 * m * log(fabs(r - rb)) + 9.0 * m * m / (r - rb) + 2.0 * m * log(fabs(r - rn));
     }
     // A = −(Λ/(3r)) (r − rc)(r − rb)(r − rn)
     // 1/A = −(3r/Λ) / [(r − rc)(r − rb)(r − rn)]

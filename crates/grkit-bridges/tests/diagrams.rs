@@ -230,7 +230,43 @@ fn charge_regimes_horizons_and_scri() {
     assert!(tortoise_kn_axis(1.0, 0.5, 0.0, -1.0).is_finite());
     let (rp, rm) = kn_horizons(1.0, 0.5, 0.0);
     assert!(rp > rm && rm > 0.0);
-    close(kn_ergo_axis(1.0, 0.0), 2.0, 1e-15, "ergo axis");
+    close(kn_ergo_axis(1.0, 0.0, 0.0), 2.0, 1e-15, "ergo axis");
+    let h = 1e-6;
+    let (rp, _) = kn_horizons(1.0, 0.5, 0.0);
+    close(kn_ergo_axis(1.0, 0.5, 0.0), rp, 1e-14, "ergo meets horizon");
+    // axis tortoise: dr*/dr = (r² + a²)/Δ
+    let hole = grkit_metric::KerrNewman::kerr(1.0, 0.5);
+    let rr = 3.0;
+    let num = (tortoise_kn_axis(1.0, 0.5, 0.0, rr + h) - tortoise_kn_axis(1.0, 0.5, 0.0, rr - h))
+        / (2.0 * h);
+    let delta = hole.delta(rr);
+    close(num, (rr * rr + 0.25) / delta, 1e-5, "Kerr axis tortoise");
+    // Nariai tortoise stays finite away from the horizon
+    let nariai = 1.0 / 9.0;
+    let num = (tortoise_kottler(1.0, nariai, 4.0 + h) - tortoise_kottler(1.0, nariai, 4.0 - h))
+        / (2.0 * h);
+    close(
+        num,
+        1.0 / Kottler::new(1.0, nariai).a(4.0),
+        2e-5,
+        "Nariai tortoise",
+    );
+    // singularity continues past |X| = 1
+    let [tt, xx] = schwarzschild_singularity_tx(1.5, 1.0);
+    close(tt * tt - xx * xx, 1.0, 1e-14, "singularity");
+    // RN Kruskal: exterior has opposite signs, the region between the horizons the same sign
+    let (u0, v0) = {
+        let p = rn_kruskal_outer(1.0, 0.5, 0.0, 3.0, 0);
+        (p[0], p[1])
+    };
+    assert!(u0 < 0.0 && v0 > 0.0);
+    let mid = 0.5
+        * (ReissnerNordstrom::new(1.0, 0.5).horizons().0
+            + ReissnerNordstrom::new(1.0, 0.5).horizons().1);
+    let p = rn_kruskal_outer(1.0, 0.5, 0.0, mid, 0);
+    assert!(p[0] > 0.0 && p[1] > 0.0);
+    let p = rn_kruskal_outer(1.0, 0.5, 0.0, 3.0, 1);
+    assert!(p[0] > 0.0 && p[1] < 0.0);
 }
 
 #[test]
