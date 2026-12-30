@@ -16,7 +16,7 @@ import { read as readAddress } from "../kit/given.js";
 import { serve } from "../kit/worker.js";
 import { still } from "../kit/still.js";
 import { GUIDE, embed, page, reading, write } from "../tools/pages.mjs";
-import { known } from "../tools/pages/parts.mjs";
+import { about, known } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
 const { place } = await import("../page.js");
@@ -361,6 +361,7 @@ test("they are labs, in everything that a visitor reads", async () => {
 test("the shared parts of the pages are as they were taken, and know every lab", () => {
   assert.deepEqual(changed(), []);
   assert.deepEqual(known("GRKit").toSorted(), demos.map((d) => d.name).toSorted());
+  for (const { name, title } of demos) assert.equal(about("GRKit", name).title, title, "a lab has the same title in kit.json as in its own code");
 });
 
 test("a lab's page has one way back, and its related labs at the bottom", () => {
