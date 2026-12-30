@@ -479,3 +479,27 @@ fn a_zero_matches_the_schwarzschild_lensing_oracle() {
     }
     assert!(n >= 5, "only {n} rows");
 }
+
+// The x coefficient of the inverse metric vanishes at the regular
+// Schwarzschild horizon in Cartesian Kerr–Schild coordinates.
+#[test]
+fn complete_momentum_linear_at_kerr_schild_horizon() {
+    let m = KerrSchild::kerr(1.0, 0.0);
+    let x = [0.0, 2.0, 0.0, 0.0];
+    assert_eq!(m.inverse_components(&x)[1][1], 0.0);
+    for sign in [-1.0, 1.0] {
+        let p = complete_momentum(&m, &x, &[-1.0, 0.0, 0.0, 0.0], 1, 1.0, sign);
+        assert_eq!(p[1], -0.5);
+        assert!((norm_covector(&m, &x, &p) + 1.0).abs() < 1e-14);
+        let none = complete_momentum(&m, &x, &[0.0; 4], 1, 1.0, sign);
+        let any = complete_momentum(&m, &x, &[0.0; 4], 1, 0.0, sign);
+        assert!(none[1].is_nan() && any[1].is_nan());
+    }
+    // On either side the quadratic has two roots; pick the finite branch.
+    for (r, sign) in [(2.0 - 1e-6, 1.0), (2.0 + 1e-6, -1.0)] {
+        let x = [0.0, r, 0.0, 0.0];
+        let p = complete_momentum(&m, &x, &[-1.0, 0.0, 0.0, 0.0], 1, 1.0, sign);
+        assert!((p[1] + 0.5).abs() < 1e-6);
+        assert!((norm_covector(&m, &x, &p) + 1.0).abs() < 1e-14);
+    }
+}

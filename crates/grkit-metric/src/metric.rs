@@ -279,8 +279,10 @@ pub fn lower<M: Metric, T: Real>(m: &M, x: &[T; 4], u: &[T; 4]) -> [T; 4] {
 
 /// Solve g^μν p_μ p_ν = −μ² for the component `idx` of `p`, the others
 /// given. `sign` picks the larger (> 0) or the smaller root for p_idx, which
-/// is the root with that sign when the two differ in sign. NaN if there is no
-/// real root, or if a certified type cannot tell the two roots apart.
+/// is the root with that sign when the two differ in sign. If the quadratic
+/// coefficient is exactly zero, either sign selects the unique linear root,
+/// provided the linear coefficient is provably nonzero. NaN if the constraint
+/// has no real root, is underdetermined, or a certified type cannot decide.
 pub fn complete_momentum<M: Metric, T: Real>(
     m: &M,
     x: &[T; 4],
@@ -303,6 +305,18 @@ pub fn complete_momentum<M: Metric, T: Real>(
                 c = c + gi[i][j] * p[i] * p[j];
             }
         }
+    }
+    if a.is_zero() {
+        // A regular null coordinate (e.g. Kerr–Schild at the horizon) can
+        // make the constraint linear. Only branch on an exact zero and
+        // divide when the linear coefficient has a proven strict sign.
+        let zero = T::cst(0.0);
+        let mut out = *p;
+        out[idx] = match (b.at_least(zero), (-b).at_least(zero)) {
+            (Some(true), Some(false)) | (Some(false), Some(true)) => -c / b,
+            _ => T::cst(f64::NAN),
+        };
+        return out;
     }
     let disc = b * b - T::cst(4.0) * a * c;
     let sq = disc.sqrt();

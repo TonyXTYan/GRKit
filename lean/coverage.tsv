@@ -71,7 +71,7 @@ GRKit	grkit-metric/kerr_schild.rs	new kerr boyer_lindquist	plumbing
 GRKit	grkit-metric/kerr_schild.rs	radius	proved	kerrSchild_radius	over the reals
 GRKit	grkit-metric/kerr_schild.rs	lz bl_to_ks	proved	Gaps.bl_to_ks_metric Gaps.lz_eq	over the reals
 GRKit	grkit-metric/measured.rs	new from_spin through through_with monte_carlo	plumbing		the propagation is SRKit's srkit-uncertain, proved in its lean/
-GRKit	grkit-metric/metric.rs	det inverse metric_derivatives christoffel norm_covector raise lower complete_momentum geodesic_rhs	proved	inverse_spec dual_ring dual_div dual_functions christoffel_spec norm_conserved lower_raise Tensor.complete_momentum killing	any metric; over the reals
+GRKit	grkit-metric/metric.rs	det inverse metric_derivatives christoffel norm_covector raise lower complete_momentum geodesic_rhs	proved	inverse_spec dual_ring dual_div dual_functions christoffel_spec norm_conserved lower_raise Tensor.complete_momentum Tensor.complete_momentum_linear killing	any metric; over the reals
 GRKit	grkit-metric/metric.rs	metric_jet geodesic_rhs_jet	part	norm_conserved dual_ring	the same maths; the four-slot jet is not written out
 GRKit	grkit-metric/metric.rs	riemann ricci kretschmann	part	christoffel_spec dual_ring dual_functions	the connection and its derivatives; the contractions are the definitions, copied by eye
 GRKit	grkit-metric/ode.rs	integrate	part	dormandPrince_order5 dormandPrince_order4 dormandPrince_fsal	the table's order conditions, not step control
