@@ -384,7 +384,8 @@ node labs/tests/browser.mjs SITE SHOTS       # real browsers; needs Playwright, 
 1. A lab is one file in `labs/`, called by its name. It says its settings, its simulation, its pictures and its words with `define` (`labs/kit/define.js`), and gets every number from `labs/kit/gr.js`. `labs/orbits.js` is the pattern. Add it to `labs/all.js`.
 2. What it needs of GRKit goes into `crates/grkit-web`, first as a Rust module with tests and then as a function in `lib.rs`.
 3. Give it a heading here, and name that heading in `GUIDE` in `labs/tools/pages.mjs`.
-4. Its moving picture for the front page comes from `labs/tools/thumbs.mjs`, which writes to `labs/thumbs/`. Git ignores that folder. Made smaller, the two files go to `media/labs/` on the branch `assets-only` ([site/README.md](../site/README.md)). Until then the card shows a still.
+4. Its title, area, level, tags and related labs go under `labs` in [`kit.json`](../kit.json). The front page is made from that, and so is the [page of all kits](https://tonyxtyan.github.io/PhysicsKits/), which takes it and the picture from `main` once a night, or at once with **Run workflow** under Actions, Pages, in [PhysicsKits](https://github.com/TonyXTYan/PhysicsKits).
+5. Its moving picture for the front page comes from `labs/tools/thumbs.mjs`, which writes to `labs/thumbs/`. Git ignores that folder. Made smaller, the two files go to `media/labs/` on the branch `assets-only` ([site/README.md](../site/README.md)). Until then the card shows a still.
 
    ```sh
    ffmpeg -i labs/thumbs/NAME.mp4 -vf scale=720:450:flags=lanczos,fps=30 -c:v libx264 -preset veryslow -crf 27 -pix_fmt yuv420p -movflags +faststart -an media/labs/NAME.mp4

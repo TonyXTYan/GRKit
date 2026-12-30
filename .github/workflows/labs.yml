@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - 'labs/**'
+      - kit.json
       - 'crates/**'
       - 'Cargo.*'
       - 'srkit'
@@ -19,6 +20,7 @@ on:
     branches: ['claude/dev']
     paths:
       - 'labs/**'
+      - kit.json
       - 'crates/**'
       - 'Cargo.*'
       - 'srkit'
