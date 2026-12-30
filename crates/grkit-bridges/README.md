@@ -7,6 +7,7 @@ An astrophysical black hole is not a way to anywhere: collapse makes neither the
 | Item | Where |
 |---|---|
 | Maximal Schwarzschild in null Kruskal–Szekeres coordinates: regions, bridge radius, a body thrown out of the white hole in closed form (`Cycloid`) | `kruskal` |
+| Chart maps for Penrose and Kruskal diagrams: compactification, tortoise coordinates, inverses in every region, collapse ([docs/diagrams.md](../../docs/diagrams.md)) | `diagrams` |
 | `Eddington<S>`: ingoing coordinates through every horizon, for Reissner–Nordström, Kottler and the black bounce. `TimeReversed<M>`: a white hole from any black hole's chart | `charts` |
 | Radial fall in closed form for any energy, the turn inside r₋, surface gravity, the shift of light met on the way | `radial` |
 | `CompactThroat` (matter for \|l\| < a, flat outside) and `BlackBounce` (Simpson–Visser). For any static spherical metric: matter, tides, null-energy integral, crossing times, angle swept by light. The Ellis metric is `grkit-metric`'s | `wormhole` |
