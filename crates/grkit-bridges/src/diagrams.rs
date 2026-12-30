@@ -395,16 +395,18 @@ pub fn tortoise_rn(m: f64, q: f64, r: f64) -> f64 {
 }
 
 /// Compactified double-null coordinates of one RN (or Schwarzschild) patch: u = t − r*, v = t + r*.
-/// Where A > 0, t is timelike and increasing t increases T′. Where A < 0, r is timelike: the
-/// diagram is turned so that decreasing r, the future of the black-hole interior, increases T′.
-/// A white-hole interior is the same patch with t reversed before this call.
-pub fn rn_penrose_patch(m: f64, q: f64, t: f64, r: f64) -> [f64; 2] {
+/// Where A > 0, t is timelike and increasing t increases T′. Where A < 0, r is timelike.
+/// `white_hole` chooses the time orientation: false is the black hole, where decreasing r is the
+/// future; true is the white hole, where increasing r is the future. Reversing t alone does not
+/// reverse that radial future, because t is spacelike there.
+pub fn rn_penrose_patch(m: f64, q: f64, t: f64, r: f64, white_hole: bool) -> [f64; 2] {
     let rs = tortoise_rn(m, q, r);
     if !rs.is_finite() || !t.is_finite() {
         return [NAN, NAN];
     }
+    let t = if white_hole { -t } else { t };
     let a = ReissnerNordstrom::new(m, q).a(r);
-    orient_patch(compactify_null(t - rs, t + rs), a, true)
+    orient_patch(compactify_null(t - rs, t + rs), a, !white_hole)
 }
 
 /// Turn a compactified patch so that the future points to increasing T′.
@@ -501,15 +503,15 @@ pub fn tortoise_kn_axis(m: f64, a: f64, q: f64, r: f64) -> f64 {
     }
 }
 
-/// Compactified axis patch of Kerr–Newman. Same orientation rule as [`rn_penrose_patch`]:
-/// where Δ < 0, decreasing r is the future.
-pub fn kn_axis_penrose(m: f64, a: f64, q: f64, t: f64, r: f64) -> [f64; 2] {
+/// Compactified axis patch of Kerr–Newman. Same orientation rule as [`rn_penrose_patch`].
+pub fn kn_axis_penrose(m: f64, a: f64, q: f64, t: f64, r: f64, white_hole: bool) -> [f64; 2] {
     let rs = tortoise_kn_axis(m, a, q, r);
     if !rs.is_finite() || !t.is_finite() || (r == 0.0 && a == 0.0) {
         return [NAN, NAN];
     }
+    let t = if white_hole { -t } else { t };
     let delta = KerrNewman::new(m, a, q).delta(r);
-    orient_patch(compactify_null(t - rs, t + rs), delta, true)
+    orient_patch(compactify_null(t - rs, t + rs), delta, !white_hole)
 }
 
 /// Outer ergosurface on the axis: it meets the outer horizon, r₊ = M + √(M² − a² − Q²).
@@ -764,8 +766,8 @@ pub fn schwarzschild_line_element_pair(m: f64, t: f64, r: f64, dt: f64, dr: f64)
 
 /// Place a repeating RN block: block index `n` (…, −1, 0, 1, …) stacks copies of the compactified
 /// patch along T′. Even n: an exterior-type block; the caller still passes (t, r) of that copy.
-pub fn rn_stacked_penrose(m: f64, q: f64, t: f64, r: f64, n: i32) -> [f64; 2] {
-    let [tp, rp] = rn_penrose_patch(m, q, t, r);
+pub fn rn_stacked_penrose(m: f64, q: f64, t: f64, r: f64, n: i32, white_hole: bool) -> [f64; 2] {
+    let [tp, rp] = rn_penrose_patch(m, q, t, r, white_hole);
     if !tp.is_finite() {
         return [NAN, NAN];
     }

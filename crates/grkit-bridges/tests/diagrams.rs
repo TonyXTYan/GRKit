@@ -277,13 +277,17 @@ fn charge_regimes_horizons_and_scri() {
     let p = rn_kruskal_outer(1.0, 0.5, 0.0, 3.0, 1);
     assert!(p[0] > 0.0 && p[1] < 0.0);
     // Between the horizons, constant t is timelike, so the patch puts it upright.
-    let a = rn_penrose_patch(1.0, 0.5, 0.0, 1.0);
-    let b = rn_penrose_patch(1.0, 0.5, 0.0, 0.8);
+    let a = rn_penrose_patch(1.0, 0.5, 0.0, 1.0, false);
+    let b = rn_penrose_patch(1.0, 0.5, 0.0, 0.8, false);
     assert!(b[0] > a[0], "decreasing r is the future");
     close(a[1], b[1], 1e-12, "constant t is vertical");
+    // White hole: increasing r is the future. Reversing t alone would not do this.
+    let w0 = rn_penrose_patch(1.0, 0.5, 0.0, 0.8, true);
+    let w1 = rn_penrose_patch(1.0, 0.5, 0.0, 1.0, true);
+    assert!(w1[0] > w0[0], "white hole future increases r");
     // Outside, increasing t is the future and constant r is upright.
-    let c = rn_penrose_patch(1.0, 0.5, 0.0, 4.0);
-    let d = rn_penrose_patch(1.0, 0.5, 1.0, 4.0);
+    let c = rn_penrose_patch(1.0, 0.5, 0.0, 4.0, false);
+    let d = rn_penrose_patch(1.0, 0.5, 1.0, 4.0, false);
     assert!(d[0] > c[0], "increasing t is the future");
     let (rp, rm) = ReissnerNordstrom::new(1.0, 0.5).horizons();
     assert!(tortoise_rn(1.0, 0.5, rp).is_infinite() && tortoise_rn(1.0, 0.5, rp) < 0.0);
