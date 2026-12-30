@@ -14,7 +14,7 @@
 //! on (U, V) for |t| ≳ 2800 M; the compactified coordinates stay finite, from the logarithms.
 
 use crate::kruskal::{areal_ratio, Cycloid, Kruskal, Region};
-use grkit_metric::{KerrNewman, Kottler, ReissnerNordstrom};
+use grkit_metric::{KerrNewman, Kottler, ReissnerNordstrom, StaticSpherical};
 use libm::{atan, exp, fabs, log, sqrt, tan, tanh};
 
 const PI: f64 = core::f64::consts::PI;
@@ -203,11 +203,13 @@ pub fn kruskal_to_schwarzschild(m: f64, u: f64, v: f64) -> (f64, f64, Option<Reg
         };
         return (t, two_m, region);
     }
+    // log|V| − log|U|, not log of the ratio: for |t| ≳ 1400 M one of U, V is tiny and the
+    // ratio overflows or underflows while both coordinates are still finite.
     let t = match region {
-        Some(Region::Exterior) => two_m * log(v / (-u)),
-        Some(Region::OtherExterior) => two_m * log(u / (-v)),
-        Some(Region::BlackHole) => two_m * log(v / u),
-        Some(Region::WhiteHole) => two_m * log(u / v),
+        Some(Region::Exterior) => two_m * (log(v) - log(-u)),
+        Some(Region::OtherExterior) => two_m * (log(u) - log(-v)),
+        Some(Region::BlackHole) => two_m * (log(v) - log(u)),
+        Some(Region::WhiteHole) => two_m * (log(-u) - log(-v)),
         None => NAN,
     };
     (t, r, region)
@@ -369,8 +371,11 @@ pub fn tortoise_rn(m: f64, q: f64, r: f64) -> f64 {
     match rn_charge(m, q) {
         Charge::Subextremal => {
             let (rp, rm) = ReissnerNordstrom::new(m, q).horizons();
-            if r == rp || r == rm {
+            if r == rp {
                 return f64::NEG_INFINITY;
+            }
+            if r == rm {
+                return f64::INFINITY;
             }
             let d = rp - rm;
             r + (rp * rp / d) * log(fabs(r - rp)) - (rm * rm / d) * log(fabs(r - rm))
@@ -390,12 +395,32 @@ pub fn tortoise_rn(m: f64, q: f64, r: f64) -> f64 {
 }
 
 /// Compactified double-null coordinates of one RN (or Schwarzschild) patch: u = t − r*, v = t + r*.
+/// Where A > 0, t is timelike and increasing t increases T′. Where A < 0, r is timelike: the
+/// diagram is turned so that decreasing r, the future of the black-hole interior, increases T′.
+/// A white-hole interior is the same patch with t reversed before this call.
 pub fn rn_penrose_patch(m: f64, q: f64, t: f64, r: f64) -> [f64; 2] {
     let rs = tortoise_rn(m, q, r);
     if !rs.is_finite() || !t.is_finite() {
         return [NAN, NAN];
     }
-    compactify_null(t - rs, t + rs)
+    let a = ReissnerNordstrom::new(m, q).a(r);
+    orient_patch(compactify_null(t - rs, t + rs), a, true)
+}
+
+/// Turn a compactified patch so that the future points to increasing T′.
+/// `future_decreasing_r` is the black-hole interior; otherwise, in a T-region, future is increasing r.
+fn orient_patch(p: [f64; 2], a: f64, future_decreasing_r: bool) -> [f64; 2] {
+    if a > 0.0 {
+        p
+    } else if a < 0.0 {
+        if future_decreasing_r {
+            [p[1], -p[0]]
+        } else {
+            [-p[1], p[0]]
+        }
+    } else {
+        [NAN, NAN]
+    }
 }
 
 /// Surface gravity κ = ½ A′(r_h) at a RN horizon. Positive at r₊, negative at r₋.
@@ -447,14 +472,17 @@ pub fn kn_horizons(m: f64, a: f64, q: f64) -> (f64, f64) {
 /// At a = 0 this is the Reissner–Nordström tortoise. r may be negative: on the axis the metric is
 /// regular at r = 0, and the ring singularity is at r = 0, θ = π/2, off this slice.
 pub fn tortoise_kn_axis(m: f64, a: f64, q: f64, r: f64) -> f64 {
-    if !(m > 0.0) || !r.is_finite() {
+    if !(m > 0.0) || !r.is_finite() || (r == 0.0 && a == 0.0) {
         return NAN;
     }
     let disc = m * m - a * a - q * q;
     if disc > 0.0 {
         let (rp, rm) = KerrNewman::new(m, a, q).horizons();
-        if r == rp || r == rm {
+        if r == rp {
             return f64::NEG_INFINITY;
+        }
+        if r == rm {
+            return f64::INFINITY;
         }
         let d = rp - rm;
         let cp = (2.0 * m * rp - q * q) / d;
@@ -473,13 +501,15 @@ pub fn tortoise_kn_axis(m: f64, a: f64, q: f64, r: f64) -> f64 {
     }
 }
 
-/// Compactified axis patch of Kerr–Newman.
+/// Compactified axis patch of Kerr–Newman. Same orientation rule as [`rn_penrose_patch`]:
+/// where Δ < 0, decreasing r is the future.
 pub fn kn_axis_penrose(m: f64, a: f64, q: f64, t: f64, r: f64) -> [f64; 2] {
     let rs = tortoise_kn_axis(m, a, q, r);
-    if !rs.is_finite() || !t.is_finite() {
+    if !rs.is_finite() || !t.is_finite() || (r == 0.0 && a == 0.0) {
         return [NAN, NAN];
     }
-    compactify_null(t - rs, t + rs)
+    let delta = KerrNewman::new(m, a, q).delta(r);
+    orient_patch(compactify_null(t - rs, t + rs), delta, true)
 }
 
 /// Outer ergosurface on the axis: it meets the outer horizon, r₊ = M + √(M² − a² − Q²).
@@ -579,13 +609,21 @@ pub fn tortoise_kottler(m: f64, lambda: f64, r: f64) -> f64 {
     if !(rb.is_finite() && rc.is_finite()) {
         return NAN;
     }
-    if r == rb || r == rc {
-        return f64::NEG_INFINITY;
-    }
     if rc == rb {
+        if r == rb {
+            // Nariai: the double horizon is a pole, +∞ on one side and −∞ on the other.
+            return NAN;
+        }
         // Nariai: horizons coincide at 3M, and the third root is −6M.
         // r* = −2M ln|r − 3M| + 9M²/(r − 3M) + 2M ln|r + 6M|
         return -2.0 * m * log(fabs(r - rb)) + 9.0 * m * m / (r - rb) + 2.0 * m * log(fabs(r - rn));
+    }
+    if r == rb {
+        return f64::NEG_INFINITY;
+    }
+    if r == rc {
+        // The cosmological horizon is approached with r* → +∞ from the static side.
+        return f64::INFINITY;
     }
     // A = −(Λ/(3r)) (r − rc)(r − rb)(r − rn)
     // 1/A = −(3r/Λ) / [(r − rc)(r − rb)(r − rn)]
@@ -623,13 +661,17 @@ fn tortoise_kottler_ads(m: f64, lambda: f64, r: f64) -> f64 {
     (3.0 / l) * (aa * log(fabs(r - rh)) + ln + at)
 }
 
-/// Compactified Kottler patch.
+/// Compactified Kottler patch. Between the horizons t is timelike. Inside the event horizon,
+/// decreasing r is the future. Outside a cosmological horizon, increasing r is the future.
 pub fn kottler_penrose(m: f64, lambda: f64, t: f64, r: f64) -> [f64; 2] {
     let rs = tortoise_kottler(m, lambda, r);
     if !rs.is_finite() || !t.is_finite() {
         return [NAN, NAN];
     }
-    compactify_null(t - rs, t + rs)
+    let a = Kottler::new(m, lambda).a(r);
+    let rc = kottler_horizons(m, lambda).1;
+    let cosmological = rc.is_finite() && r > rc;
+    orient_patch(compactify_null(t - rs, t + rs), a, !cosmological)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -692,10 +734,13 @@ pub fn desitter_tortoise(lambda: f64, r: f64) -> f64 {
 
 pub fn desitter_penrose(lambda: f64, t: f64, r: f64) -> [f64; 2] {
     let rs = desitter_tortoise(lambda, r);
-    if !rs.is_finite() || !t.is_finite() {
+    if !rs.is_finite() || !t.is_finite() || !(lambda > 0.0) {
         return [NAN, NAN];
     }
-    compactify_null(t - rs, t + rs)
+    let h2 = lambda / 3.0;
+    let a = 1.0 - h2 * r * r;
+    // Outside the horizon, increasing r is the future.
+    orient_patch(compactify_null(t - rs, t + rs), a, false)
 }
 
 /// Check that a displacement (dt, dr) of Schwarzschild has the same ds² in Kruskal, for a radial
@@ -724,6 +769,7 @@ pub fn rn_stacked_penrose(m: f64, q: f64, t: f64, r: f64, n: i32) -> [f64; 2] {
     if !tp.is_finite() {
         return [NAN, NAN];
     }
+    // Stack along the diagram time after orientation, so a T-region block stacks the same way.
     [tp + (n as f64) * PI, rp]
 }
 

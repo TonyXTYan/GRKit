@@ -26,6 +26,8 @@ Issue 35 asks for an education lab of Penrose–Carter and Kruskal–Szekeres di
 
 The compactification is U′ = arctan U, V′ = arctan V, T′ = ½(V′+U′), R′ = ½(V′−U′). For a number that overflows, `atan_from_ln` uses the logarithm of its absolute value.
 
+The inverse Kruskal time uses log|V| − log|U|, so it stays finite whenever U and V themselves are finite. A patch compactified from (t, r*) keeps t as the diagram time only where t is timelike. Where r is timelike, the patch is turned so that the future points to increasing T′: decreasing r in a black-hole interior, and increasing r outside a cosmological horizon. The tortoise returns −∞ at an event horizon and +∞ at an inner or cosmological horizon, which are the limits of the closed forms.
+
 ## Labels
 
 - Maximal Schwarzschild, maximal Reissner–Nordström and the Kerr axis extension are exact solutions and **idealised extensions**. A hole made by collapse has the star's interior where regions III and IV would be.

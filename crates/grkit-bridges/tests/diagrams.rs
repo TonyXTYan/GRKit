@@ -64,6 +64,15 @@ fn schwarzschild_uv_matches_from_static_and_inverts_in_every_region() {
         close(r2, r, 1e-12 * r, "r back");
         assert_eq!(reg, Some(Region::Exterior));
     }
+    // |t| large enough that V/−U overflows, while U and V are still finite
+    for t in [1500.0, -1500.0] {
+        let [u, v] = schwarzschild_to_uv(1.0, t, 4.0, Region::Exterior);
+        assert!(u.is_finite() && v.is_finite() && u != 0.0 && v != 0.0);
+        let (t2, r2, reg) = kruskal_to_schwarzschild(1.0, u, v);
+        close(t2, t, 1e-9 * t.abs(), "large t");
+        close(r2, 4.0, 1e-12, "large t radius");
+        assert_eq!(reg, Some(Region::Exterior));
+    }
     let cases = [
         (Region::Exterior, 4.0, 1.0),
         (Region::BlackHole, 0.6 * m, 0.4),
@@ -267,6 +276,21 @@ fn charge_regimes_horizons_and_scri() {
     assert!(p[0] > 0.0 && p[1] > 0.0);
     let p = rn_kruskal_outer(1.0, 0.5, 0.0, 3.0, 1);
     assert!(p[0] > 0.0 && p[1] < 0.0);
+    // Between the horizons, constant t is timelike, so the patch puts it upright.
+    let a = rn_penrose_patch(1.0, 0.5, 0.0, 1.0);
+    let b = rn_penrose_patch(1.0, 0.5, 0.0, 0.8);
+    assert!(b[0] > a[0], "decreasing r is the future");
+    close(a[1], b[1], 1e-12, "constant t is vertical");
+    // Outside, increasing t is the future and constant r is upright.
+    let c = rn_penrose_patch(1.0, 0.5, 0.0, 4.0);
+    let d = rn_penrose_patch(1.0, 0.5, 1.0, 4.0);
+    assert!(d[0] > c[0], "increasing t is the future");
+    let (rp, rm) = ReissnerNordstrom::new(1.0, 0.5).horizons();
+    assert!(tortoise_rn(1.0, 0.5, rp).is_infinite() && tortoise_rn(1.0, 0.5, rp) < 0.0);
+    assert!(tortoise_rn(1.0, 0.5, rm).is_infinite() && tortoise_rn(1.0, 0.5, rm) > 0.0);
+    assert!(tortoise_kn_axis(1.0, 0.0, 0.0, 0.0).is_nan());
+    let (_, rc) = kottler_horizons(1.0, 0.01);
+    assert!(tortoise_kottler(1.0, 0.01, rc) > 0.0);
 }
 
 #[test]
