@@ -8,7 +8,7 @@ name: Pages
 on:
   push:
     branches: [main, 'claude/dev']
-    paths: ['site/**', 'labs/**', 'crates/**', 'Cargo.*', srkit, assets-only.lock, tools/site_assets.py, '.github/workflows/pages.yml']
+    paths: ['site/**', 'labs/**', kit.json, 'crates/**', 'Cargo.*', srkit, assets-only.lock, tools/site_assets.py, '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
