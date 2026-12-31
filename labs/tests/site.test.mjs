@@ -20,6 +20,7 @@ import { still, stillTime } from "../kit/still.js";
 import { html } from "../kit/tex.js";
 import { settle as settled } from "../kit/define.js";
 import { GUIDE, cards, embed, page, reading, write } from "../tools/pages.mjs";
+import { version } from "../tools/pages/dates.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
@@ -342,6 +343,15 @@ test("what Lean has proved about a lab is linked from its page, and nothing is p
     assert.doesNotMatch(bar, /\bLean\b/, "it is told once, under the lab");
     assert.ok(bar.includes(`#${GUIDE[demo.name]}"`), "the bar leads to the documentation");
     for (const { to } of lean) assert.match(to, /^https:\/\/github\.com\/TonyXTYan\/(GRKit\/blob\/main\/lean\/GRKitChecks\/\w+\.lean#L\d+|SRKit\/blob\/main\/lean\/SRKitChecks\/\w+\.lean)$/);
+  }
+});
+
+test("every lab's page says how to cite it, with the commit that it was built from", () => {
+  const made = version(root);
+  assert.match(made.commit, /^[0-9a-f]{40}$/);
+  for (const name of [...demos.map((demo) => demo.name), "stellar"]) {
+    const html = read(`lab/${name}/index.html`);
+    assert.ok(html.includes(`GRKit, version ${made.commit.slice(0, 7)} of `) && html.includes(`<a href="https://github.com/TonyXTYan/GRKit/tree/${made.commit}">`), name);
   }
 });
 

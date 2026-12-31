@@ -37,14 +37,14 @@ const marked = (page, v, names) => names.reduce((text, name) => {
   return text.replace(`${name}"`, `${name}?v=${v}"`);
 }, page);
 
-/** Both pages. `docs` is what readMore() needs, and `card(name)` gives the card of another lab, as on every lab's page. */
-export function pages({ docs, card, v = mark() }) {
+/** Both pages. `docs` and `cite` are what readMore() needs, and `card(name)` gives the card of another lab, as on every lab's page. */
+export function pages({ docs, cite, card, v = mark() }) {
   const head = (up) => `${dressed()}\n${fonts()}\n<link rel="stylesheet" href="${up}shared.css?v=${v}">`;
   const links = [[`${CODE}/tree/main/labs/stellar`, "The solver, its runs and this page"]];
   const lab = marked(fill(read("index.html"), {
     head: head("./"),
     bar: bar({ kit: "GRKit", home: "../../", read: { docs }, look }),
-    below: `${readMore({ docs, links })}\n${related({ kit: "GRKit", name: stellar.name, card })}\n${foot({ kit: "GRKit", links: [[docs.to, "Documentation"], [CODE, "Code"]] })}\n${barScript()}`,
+    below: `${readMore({ docs, links, cite })}\n${related({ kit: "GRKit", name: stellar.name, card })}\n${foot({ kit: "GRKit", links: [[docs.to, "Documentation"], [CODE, "Code"]] })}\n${barScript()}`,
   }), v, ["./style.css", "./app.mjs"]);
   const words = [["settings", "Settings", "Settings of the picture (I)", ' aria-controls="inspector" aria-expanded="false"'], ["help", "About", "About this picture (H)", ""]];
   const over = bar({ kit: stellar.title, home: "../", look, own: words.map(([id, word, title, more]) => `<button class="word" id="${id}" type="button" data-action="${id}" title="${title}"${more}>${word}</button>`).join("\n") })
@@ -55,13 +55,13 @@ export function pages({ docs, card, v = mark() }) {
 }
 
 /** Writes all of it into the site at `out`. */
-export function write(out, { docs, card }) {
+export function write(out, { docs, cite, card }) {
   const v = mark(), to = (name) => join(out, "lab", stellar.name, name);
   const put = (name, text) => {
     mkdirSync(dirname(to(name)), { recursive: true });
     writeFileSync(to(name), text);
   };
-  for (const [name, text] of Object.entries({ ...pages({ docs, card, v }), "shared.css": sheet() })) put(name, text);
+  for (const [name, text] of Object.entries({ ...pages({ docs, cite, card, v }), "shared.css": sheet() })) put(name, text);
   for (const name of FILES) {
     if (name.endsWith(".mjs")) put(name, read(name).replace(/( from '\.\.?\/[\w./-]+\.mjs)(?=')/g, `$1?v=${v}`));
     else {
