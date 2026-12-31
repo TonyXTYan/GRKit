@@ -2,6 +2,7 @@
 
 import { STORY, choice, define, range } from "./kit/define.js";
 import { SANS, SERIF, disc, glow, polyline } from "./kit/draw.js";
+import { gentle, touching } from "./kit/gentle.js";
 import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { rated } from "./parts/shades.js";
@@ -135,7 +136,7 @@ export default define({
   pictures: {
     stage: canvas(draw, {
       label: "A black hole from above, with a ship on its orbit. Dashed circles mark the innermost stable orbit and the orbit of light.",
-      hand: { down, move, up, cancel: up, key, cursor: "crosshair" },
+      hand: gentle({ down, move, up, cancel: up, key, cursor: "crosshair" }, { takes: () => true, near: onStar }),
     }),
     chart: canvas(chart, { label: "The least energy that the ship needs at each distance, and the energy that it has." }),
   },
@@ -198,6 +199,12 @@ function tip(f, { distance, place, speed, heading }) {
   const [x, y] = from(f, distance, a);
   const d = a + heading * DEGREE;
   return [x + f.arrow * speed * Math.cos(d), y - f.arrow * speed * Math.sin(d)];
+}
+/** Whether a finger is on the star, or on the tip of its arrow. */
+function onStar(at, state) {
+  const f = frame_(state);
+  const { params } = state;
+  return [from(f, params.distance, params.place * DEGREE), tip(f, params)].some(([x, y]) => touching(at, { x, y }, 30));
 }
 function down(at, state, view) {
   const f = frame_(state);
