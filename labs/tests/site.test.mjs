@@ -17,7 +17,7 @@ import { asLink } from "../kit/advanced.js";
 import { asFile, fromFile } from "../kit/share.js";
 import { serve } from "../kit/worker.js";
 import { still, stillTime } from "../kit/still.js";
-import { html } from "../kit/tex.js";
+import { html, plain } from "../kit/tex.js";
 import { settle as settled } from "../kit/define.js";
 import { GUIDE, cards, embed, page, reading, write } from "../tools/pages.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
@@ -467,5 +467,41 @@ test("formulas in what the labs say are LaTeX, and it can be read", () => {
       const words = html(text).replace(/<math.*?<\/math>|<bdi.*?<\/bdi>/gs, ""); // an error in a formula throws
       assert.doesNotMatch(words, /[$\\²³√αβγδθλπρτφψωΔΩ∝≈=]|\d c\b|GM|(?:^|\s)(?!a\b|h\b)[a-z](?=[\s.,;:)]|$)/, `${demo.name}: typed, or left over, in "${text}"`);
     }
+  }
+});
+
+/** A formula's text, with a stroke wherever a line may end. */
+const lines = (text) => html(text).split("\u200b").map((part) => [...part.matchAll(/>([^<]+)/g)].map(([, it]) => it).join("")).join("|");
+const LONG = "$f = (a + b) + (c + d) + (e - f) + (g - h)$";
+test("a long formula can end a line after a sign that compares or adds, and a short one nowhere", () => {
+  assert.equal(lines("$a = b + c$"), "a=b+c");
+  assert.equal(lines("$d\\rho/dt = -(i/\\hbar)[H, \\rho] + \\kappa(a\\rho a^\\dagger - n\\rho)$"), "dρ/dt=|−(i/ℏ)[H,ρ]+|κ(aρa†−nρ)");
+  assert.equal(lines(LONG), "f=|(a+b)+|(c+d)+|(e−f)+|(g−h)", "between brackets and not inside them");
+  assert.doesNotMatch(html(`$${LONG}$`), /\u200b/, "on a line of its own it stays whole");
+});
+
+test("within brackets a line ends only where there is no other place", () => {
+  assert.equal(lines("$x = (a, b, c, d, e, f, g, h, k, l, m, n, p, q, r, s, t)$"), "x=|(a,b,c,d,e,f,g,|h,k,l,m,n,p,q,|r,s,t)");
+});
+
+test("a minus in front of a letter stays with it, and one between two keeps its room at the end of a line", () => {
+  const long = html("$E = -a - b - c - d - e - f - g - h - k = -m$");
+  assert.ok(long.startsWith('<math><mi>E</mi><mo form="infix">=</mo></math>\u200b<math><mo form="prefix">−</mo><mi>a</mi><mo form="infix">−</mo></math>\u200b<math><mi>b</mi>'), long);
+  assert.ok(long.endsWith('<mo>=</mo><mo form="prefix">−</mo><mi>m</mi></math>'), "nor does a line start with the last two signs");
+  assert.equal(lines("$x = (a, b, c, d, e, f, -g, h, k, l)$"), "x=|(a,b,c,d,e,f,−g,|h,k,l)", "nor does one end between a sign and its letter");
+});
+
+test("a stop, a comma or a bracket after a formula is held to it", () => {
+  assert.match(html("so $a = b$, and"), /^so <bdi class="held"><math>.*<\/math>,<\/bdi> and$/);
+  assert.match(html(`It is ${LONG}. Next`), /\u200b<bdi class="held"><math>(?:(?!<math).)*<\/math>\.<\/bdi> Next$/, "to its last part alone");
+  assert.match(html("(as $c$); then"), /<\/math>\);<\/bdi> then$/);
+  assert.doesNotMatch(html("$c$ and"), /held/);
+});
+
+test("a lab's unit of time is a formula beside its number, and letters where only those can stand, as at the top of a table", () => {
+  for (const name of ["merger", "orbits"]) {
+    const { unit } = demos.find((demo) => demo.name === name).clock;
+    assert.match(html(unit), /^<math>.*<msup><mi>c<\/mi><mn>3<\/mn><\/msup><\/math>$/);
+    assert.equal(plain(unit), "GM/c³");
   }
 });

@@ -124,7 +124,7 @@ export default define({
     "Against it": { spin: 0.95, distance: 4, speed: 0.5, heading: -90 },
     Dropped: { distance: 12, speed: 0, heading: 180 },
   },
-  clock: { unit: "GM/c³", pace: (p, run) => run.pace, rest: 1.6 },
+  clock: { unit: "$GM/c^3$", pace: (p, run) => run.pace, rest: 1.6 },
   still: (p) => (p.speed > 0.05 ? 900 : 60),
   simulate: (p) => new Fall(p),
   readings: ({ r, tau, far, rate, facts, path }) => ({
