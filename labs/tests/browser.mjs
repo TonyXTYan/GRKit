@@ -294,7 +294,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       const waiting = [];
       let slow = true;
       await page.route(/\/lab\/(kit|parts)\//, async (route) => { if (slow) await new Promise((go) => waiting.push(go)); await route.continue(); });
-      await page.goto(`${base}lab/orbits/`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${base}lab/orbits/`, { waitUntil: "commit" }); // the page is not whole before its scripts are here
       const bar = page.locator(".lab-loading");
       await bar.waitFor();
       assert.match(await bar.innerText(), /….*(files are here|Starting the lab)/s);
