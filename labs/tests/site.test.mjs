@@ -134,6 +134,41 @@ test("lens: the hole follows the hand, and stays where it is let go", async () =
   assert.match(words(), /Einstein's ring/);
 });
 
+test("lens: choosing either image traces its own arrival and path", async () => {
+  await open("lens");
+  button("Come close").click();
+  view.set({ marks: "off", sky: "grid", ray: "second" });
+  await run(3);
+  canvas().context.words.length = 0;
+  button("Two images").click();
+  await run(4);
+  assert.equal(view.params.distance, 40);
+  assert.match(words(), /Tracing[\s\S]*Image 1 · near side/);
+  assert.match(words(), /Selected ray arrives at/);
+  const first = view.readings.first;
+  assert.ok(canvas().context.words.includes("1") && canvas().context.words.includes("2"), "both images fit after the close-up");
+  assert.equal(canvas().context.globalAlpha, 1, "small stars must not dim the labels");
+  const state = { keep: { images: [[100, 50], [300, 100]] }, w: 400, h: 300, frame: view.shown.frame };
+  find("lens").pictures.stage.hand.down({ x: 301, y: 100 }, state, view);
+  await run(4);
+  assert.equal(view.playing, false);
+  assert.equal(view.params.x, 7);
+  assert.equal(view.params.y, 2.5);
+  assert.match(words(), /Tracing[\s\S]*Image 2 · far side/);
+  assert.notEqual(view.readings.second, first);
+  assert.ok(canvas(1).context.words.some((text) => text.includes("TRACING · IMAGE 2")));
+  const link = asLink(view);
+  assert.equal(readAddress(find("lens"), `?${link}`).options.params.ray, "second");
+  // The numbered badge is outside the ring. Clicking it must not move the lens.
+  find("lens").pictures.stage.hand.down({ x: 116, y: 38 }, state, view);
+  await run(3);
+  assert.equal(view.params.ray, "first");
+  assert.deepEqual([view.params.x, view.params.y], [7, 2.5]);
+  view.set({ light: "straight" });
+  await run(3);
+  assert.match(words(), /Choose bent light to follow an image/);
+});
+
 test("trip: the chart takes it to any moment, and only a press on the chart does", async () => {
   await open("trip");
   const before = view.t;

@@ -53,6 +53,12 @@ no further, because no real hole is expected to look like the formulas there. A 
 
 Drag a hole over an invented sky. `crates/grkit-web/src/lens.rs`, and `labs/parts/lens-view.js` for the pixels.
 
+Choose **Two images**. Tap a numbered image to stop the clock and follow its light, or use **Trace the image**.
+The cross marks the direction of the galaxy without the lens. The selected image and its path have the same
+colour. The thicker solid path in the side view gives the arrival angle and bend shown in the readings.
+A link keeps the selected ray. **Line it up** brings the images together into a ring, so there is no preferred
+side. **Straight on** hides both curved paths. Turning off the marks leaves the sky clear.
+
 **One function is enough.** The hole does not spin and the eye hovers at rest at r, so a ray stays in the plane of the eye, the hole and the way it looks. Seen at the angle θ from the middle
 of the hole, it left the sky at the angle
 
