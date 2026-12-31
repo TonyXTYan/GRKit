@@ -92,5 +92,22 @@ button:not(:disabled):hover { border-color: var(--strong); }
   .slide input[type="range"] { height: 40px; }
 }
 /* Academic: what academic.css can't know of this lab. */
+[data-look="academic"] .below .elsewhere { padding-inline: var(--gutter); }
 [data-look="academic"] .slide input[type="range"] { height: 24px; }
+@media (pointer: coarse) { [data-look="academic"] .slide input[type="range"] { height: 40px; } }
+@media (pointer: fine) { /* low rows, as in the kits' lab panel; a finger keeps its 40 px and more */
+  [data-look="academic"] .panel { gap: 10px; }
+  [data-look="academic"] .controls { gap: 6px; }
+  [data-look="academic"] .controls + .controls, [data-look="academic"] .choice + .controls { padding-top: 10px; }
+  [data-look="academic"] .choice { gap: 4px; }
+  [data-look="academic"] .choice :is(button, .chip) { min-height: 28px; padding: 2px 8px; }
+  [data-look="academic"] :is(.buttons, .transport) button { min-height: 28px; padding: 2px 8px; }
+  [data-look="academic"] .pick { gap: 2px; }
+  [data-look="academic"] .pick select { min-height: 28px; font-size: 14px; }
+  [data-look="academic"] .slide input[type="range"] { height: 20px; }
+  [data-look="academic"] .stay { min-height: 24px; }
+  [data-look="academic"] .stay input { width: 16px; height: 16px; }
+  [data-look="academic"] .numbers > div { padding: 1px 0; }
+  [data-look="academic"] .words p { font-size: 14px; line-height: 1.35; }
+}
 [data-look="academic"] .choice .chip { background: none; border: 0; padding-inline: 4px; }

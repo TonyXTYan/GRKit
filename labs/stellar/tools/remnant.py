@@ -61,11 +61,11 @@ jhat = J / max(np.linalg.norm(J), 1e-30)
 rel = x[bound] - c
 cyl = rel - np.outer(rel @ jhat, jhat)
 R2 = (cyl ** 2).sum(axis=1)
-vphi = (np.cross(jhat, cyl) * vbnd).sum(axis=1)
+lz = (np.cross(jhat, cyl) * vbnd).sum(axis=1)  # R v_phi, so that lz / R^2 is the angular velocity
 zc = rel @ jhat
 Menc = m * np.searchsorted(np.sort(r), r)
 sel = (r > 0.7 * r90) & (r < r90) & (np.abs(zc) < 0.3 * r)
-omega = float(np.mean(vphi[sel] / np.sqrt(R2[sel]) / np.sqrt(Menc[sel] / r[sel] ** 3))) if sel.any() else 0.0
+omega = float(np.mean(lz[sel] / R2[sel] / np.sqrt(Menc[sel] / r[sel] ** 3))) if sel.any() else 0.0
 out = {
     "particles": n, "bound_mass": Mb, "unbound_mass": m * (~bound).sum(), "unbound_fraction": float((~bound).mean()),
     "bound_from_A": float(m * (bound & (origin < 0.5)).sum()), "bound_from_B": float(m * (bound & (origin > 0.5)).sum()),

@@ -3,6 +3,7 @@
 import csv
 import importlib.util
 import json
+import math
 import os
 import struct
 import subprocess
@@ -45,11 +46,11 @@ class TestSodCoverage(unittest.TestCase):
 
 class TestRemnant(unittest.TestCase):
     def run_checkpoint(self, velocities):
+        return self.report([(x, 0, 0, vx, 0, 0, 0, 1, 1, -1, 0.5, origin) for x, vx, origin in zip((-1.0, 1.0), velocities, (0.0, 1.0))])
+
+    def report(self, rows):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "synthetic.bin"
-            rows = []
-            for x, vx, origin in zip((-1.0, 1.0), velocities, (0.0, 1.0)):
-                rows.append((x, 0, 0, vx, 0, 0, 0, 1, 1, -1, 0.5, origin))
             path.write_bytes(struct.pack("<i", len(rows)) + b"".join(struct.pack("<12d", *r) for r in rows))
             result = subprocess.run([sys.executable, "-I", str(ROOT / "tools" / "remnant.py"), str(path)],
                                     capture_output=True, text=True, check=True)
@@ -70,6 +71,20 @@ class TestRemnant(unittest.TestCase):
         self.assertEqual(report["bound_mass"], 1)
         self.assertEqual(report["unbound_fraction"], 0)
         self.assertIsNotNone(report["remnant_r90"])
+
+    def test_a_shell_on_circular_orbits_turns_at_break_up(self):
+        # 1600 particles close to the centre and 400 round them, each at the speed of its own circular orbit, at any radius
+        for scale in (0.5, 1.0, 1.6, 4.0):
+            n, core = 2000, 1600
+            rows = []
+            for i in range(n):
+                angle = i * math.pi * (3 - math.sqrt(5))
+                r = scale * (1e-6 * i if i < core else 0.9 + 0.1 * (i - core) / (n - core))
+                speed = math.sqrt(i / n / r) if i >= core else 0.0  # i particles of mass 1/n lie inside
+                rows.append((r * math.cos(angle), r * math.sin(angle), 0, -speed * math.sin(angle), speed * math.cos(angle), 0,
+                             0, 1, 1, -100 - (i == 0), 0.5, i % 2))
+            report = self.report(rows)
+            self.assertAlmostEqual(report["equatorial_omega_over_kepler_0p7_to_1_r90"], 1, delta=0.01, msg=f"at {scale}")
 
 
 if __name__ == "__main__":
