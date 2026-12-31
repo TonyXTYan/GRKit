@@ -72,6 +72,18 @@ class TestRemnant(unittest.TestCase):
         self.assertEqual(report["unbound_fraction"], 0)
         self.assertIsNotNone(report["remnant_r90"])
 
+    def test_one_bound_particle_has_no_size_and_no_spin(self):
+        report = self.report([(0, 0, 0, 0, 0, 0, 1, 1, 1, -1, 0.5, 0)])
+        self.assertEqual((report["bound_mass"], report["remnant_r90"], report["spin_J"]), (1, 0, 0))
+        self.assertIsNone(report["spin_J_over_sqrtGM3R90"])
+        self.assertIsNone(report["equatorial_omega_over_kepler_0p7_to_1_r90"])
+
+    def test_an_empty_shell_does_not_say_that_nothing_turns(self):
+        report = self.report([(0, 0, 0, 0, -1, 0, 0, 1, 1, -5, 0.5, 0), (1, 0, 0, 0, 1, 0, 0, 1, 1, -2, 0.5, 1)])
+        self.assertAlmostEqual(report["spin_J"], 0.5)
+        self.assertEqual(report["remnant_r90"], 1)
+        self.assertIsNone(report["equatorial_omega_over_kepler_0p7_to_1_r90"])
+
     def test_a_shell_on_circular_orbits_turns_at_break_up(self):
         # 1600 particles close to the centre and 400 round them, each at the speed of its own circular orbit, at any radius
         for scale in (0.5, 1.0, 1.6, 4.0):
