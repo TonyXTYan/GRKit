@@ -108,10 +108,10 @@ const HANDS = {
     assert.ok(still > SHARP, `a paused picture is sharp: ${still}`);
     await drag(page, [0.3, 0.8], [0.52, 0.8]);
     const now = await row(page, "Time now");
-    assert.ok(parseFloat(now.match(/t ([\d.]+)$/)[1]) > 8, now);
+    assert.ok(parseFloat(now.match(/([\d.]+)$/)[1]) > 8, now);
     // one clock: the time that the panel gives is the time that it stays at
     const stay = await page.getByLabel("The time to stay at").inputValue();
-    assert.ok(Math.abs(parseFloat(stay) - parseFloat(now.match(/t ([\d.]+)$/)[1])) < 0.11, `${stay} and ${now}`);
+    assert.ok(Math.abs(parseFloat(stay) - parseFloat(now.match(/([\d.]+)$/)[1])) < 0.11, `${stay} and ${now}`);
     await page.waitForTimeout(1500);
   },
   async merger(page) {

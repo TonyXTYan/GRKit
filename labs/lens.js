@@ -63,7 +63,7 @@ export default define({
   thumb: { from: 0.5, to: 14.5, seconds: 9 },
   backends: ["js"],
   params: {
-    distance: range("Your distance from the hole", [8, 120, 1], 40, { text: (v) => `${Math.round(v)} GM/c²` }),
+    distance: range("Your distance from the hole", [8, 120, 1], 40, { text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
     light: choice("Light goes", [["bent", "Where gravity bends it"], ["straight", "Straight on"]], "bent", { look: true }),
     sky: choice("Behind it", [["stars", "Stars and galaxies"], ["grid", "A chequered sky"]], "stars", { look: true }),
     drift: choice("The hole", [["on", "Drifts by itself"], ["off", "Stays where you put it"]], "on"),
@@ -121,7 +121,7 @@ export default define({
     ["What is computed", "The hole does not spin, and you hover at rest at the distance that is set. Seen from there, a ray depends on one angle only: how far from the middle of the hole you look. GRKit's closed form, one elliptic integral, says where on the sky that ray came from. A table of 1,024 of them makes the picture, and the shader looks each pixel up in it."],
     ["How exact it is", "Between its rows the table is right to 0.0001 radians. The graphics card then works in single precision. Both together move nothing in the picture by more than a thirtieth of a pixel, measured pixel by pixel against the closed form on a software renderer. The documentation has the figures."],
     ["What is drawn", "The sky is invented. Stars are points, so the hole changes how bright they are: each is drawn at its first two images, by the brightness that the lens gives it. Galaxies and clouds have an extent and keep the brightness of their surface, but grow and shrink. Colours are as without the hole. At rest at this distance everything would be a few per cent bluer."],
-    ["The black disc", "It is not the horizon. Any ray aimed closer than √27 GM/c² ends in the hole, so far away the disc looks 2.6 times as wide as the horizon would if light went straight."],
+    ["The black disc", "It is not the horizon. Any ray aimed closer than $\\sqrt{27}\\,GM/c^2$ ends in the hole, so far away the disc looks 2.6 times as wide as the horizon would if light went straight."],
   ],
 });
 
