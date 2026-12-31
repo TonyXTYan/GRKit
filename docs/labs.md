@@ -348,6 +348,7 @@ Each lab has a page without the site's header, made for a frame:
 ```
 
 `orbits` can be `lens`, `trip`, `merger`, `message` or `generator`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
+A frame is drawn on automatic, which begins on medium and follows how fast the pictures come. The trip and the merging holes stay on medium. The graphics level that a reader chose on the site is not used there, and there is no word for it in the address.
 
 | lab | settings |
 |---|---|

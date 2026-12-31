@@ -337,7 +337,7 @@ test("what Lean has proved about a lab is linked from its page, and nothing is p
     const [bar] = /<div class="head labbar">.*?<\/div>/s.exec(read(`lab/${demo.name}/index.html`));
     assert.equal(/class="read lean"/.test(bar), lean.length > 0, demo.name);
     assert.ok(bar.includes(`#${GUIDE[demo.name]}"`), "the bar leads to the documentation");
-    for (const { to } of lean) assert.match(to, /^https:\/\/github\.com\/TonyXTYan\/(GRKit\/blob\/claude\/dev\/lean\/GRKitChecks\/\w+\.lean#L\d+|SRKit\/blob\/main\/lean\/SRKitChecks\/\w+\.lean)$/);
+    for (const { to } of lean) assert.match(to, /^https:\/\/github\.com\/TonyXTYan\/(GRKit\/blob\/main\/lean\/GRKitChecks\/\w+\.lean#L\d+|SRKit\/blob\/main\/lean\/SRKitChecks\/\w+\.lean)$/);
   }
 });
 
@@ -347,7 +347,7 @@ test("every page leads to its part of the documentation, and to what it needs", 
     const html = read(`lab/${name}/index.html`);
     for (const anchor of [GUIDE[name], "in-your-own-page"]) {
       assert.ok(headings.includes(anchor), `docs/labs.md has no heading for #${anchor}`);
-      assert.ok(html.includes(`https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/labs.md#${anchor}"`));
+      assert.ok(html.includes(`https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md#${anchor}"`));
     }
     for (const file of [`lab/${name}/index.html`, `embed/${name}/index.html`]) {
       const from = dirname(join(out, file));

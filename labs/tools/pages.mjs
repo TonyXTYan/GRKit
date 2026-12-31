@@ -17,7 +17,7 @@ import { changes } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
 
 const labs = fileURLToPath(new URL("..", import.meta.url));
-const DOCS = "https://github.com/TonyXTYan/GRKit/blob/claude/dev/docs/labs.md";
+const DOCS = "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md";
 /** The part of docs/labs.md about each lab: its heading as GitHub makes an address of it. tests/pages.test.mjs checks that it is there. */
 export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", trip: "a-warp-trip", merger: "two-black-holes-merge", message: "draw-a-gravitational-wave", generator: "black-hole-energy-generator" };
 
@@ -41,7 +41,7 @@ ${more}
 /** Where to read more about a lab: its part of the documentation, and what Lean has proved. */
 export const reading = ({ name, title }) => ({
   docs: { to: `${DOCS}#${GUIDE[name]}`, words: title },
-  lean: from[name] ? [from[name]] : proved(new URL("../../lean/GRKitChecks/", import.meta.url), "https://github.com/TonyXTYan/GRKit/blob/claude/dev/lean/GRKitChecks/", proofs[name]),
+  lean: from[name] ? [from[name]] : proved(new URL("../../lean/GRKitChecks/", import.meta.url), "https://github.com/TonyXTYan/GRKit/blob/main/lean/GRKitChecks/", proofs[name]),
   links: [[`${DOCS}#in-your-own-page`, "Put this lab in your own page"]],
 });
 /** The page of one lab. `out` is the site as it stands so far: a related lab shows its recording if that is there. */
