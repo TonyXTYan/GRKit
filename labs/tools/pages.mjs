@@ -14,8 +14,8 @@ import { stellar, write as writeStellar } from "../stellar/site.mjs";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, fonts, sheet } from "./look.mjs";
-import { abstract, bar, barScript, checks, css as shared, dress, dressed, finder, foot, list, look, proved, readMore, related } from "./pages/parts.mjs";
-import { changes } from "./pages/dates.mjs";
+import { abstract, bar, barScript, checks, cited, css as shared, dress, dressed, finder, foot, list, look, proved, readMore, related } from "./pages/parts.mjs";
+import { changes, version } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
 
 const labs = fileURLToPath(new URL("..", import.meta.url));
@@ -48,6 +48,7 @@ export const reading = ({ name, title }) => ({
   proofs: ["https://github.com/TonyXTYan/GRKit/blob/main/lean/README.md", "What is proved for GRKit, and how it is used"],
   lean: from[name] ? [from[name]] : proved(new URL("../../lean/GRKitChecks/", import.meta.url), "https://github.com/TonyXTYan/GRKit/blob/main/lean/GRKitChecks/", proofs[name]),
   links: [[`${DOCS}#in-your-own-page`, "Put this lab in your own page"]],
+  cite: cited("GRKit", title, version(join(labs, ".."))),
 });
 /** The page of one lab. `out` is the site as it stands so far: a related lab shows its recording if that is there. */
 export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed()}\n${fonts()}` })}<body data-demo="${demo.name}">
@@ -140,7 +141,7 @@ export function write(out) {
   }
   put("index.html", front);
   fresh(join(out, "lab"), [join(out, "index.html"), ...demos.map(({ name }) => join(out, "embed", name, "index.html"))]);
-  writeStellar(out, { docs: reading(stellar).docs, card: (name) => cardOf(name, out, "../../") }); // after fresh(): its files have marks of their own
+  writeStellar(out, { docs: reading(stellar).docs, cite: reading(stellar).cite, card: (name) => cardOf(name, out, "../../") }); // after fresh(): its files have marks of their own
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
