@@ -300,7 +300,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         const bar = page.locator(".lab-loading");
         await bar.waitFor();
         assert.match(await bar.innerText(), /….*(files are here|Starting the lab)/s);
-        await page.screenshot({ path: join(shots, `loading-bar-${screen}-${name}.png`) });
+        if (name === "chromium") await page.screenshot({ path: join(shots, `loading-bar-${screen}-${name}.png`) }); // WebKit takes no picture of a page that is still coming
         slow = false;
         for (const go of waiting) go();
         await page.locator(".demo canvas").first().waitFor();
