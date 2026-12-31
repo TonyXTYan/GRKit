@@ -175,7 +175,7 @@ test("orbits: times and lengths for a hole of so many Suns", () => {
   const [km, seconds] = [1.476625, 4.925491e-6]; // GM☉/c² and GM☉/c³
   const run = start("orbits", { hole: "sgr" });
   near(numbers(row(run, "For a hole of"))[0], (run.readings.period * 4.3e6 * seconds) / 3600, 0.051);
-  near(numbers(row(start("orbits", { hole: "ten", distance: 20, speed: 0.9 }), "For a hole of"))[1] ?? 15, 10 * km, 0.5);
+  near(numbers(row(start("orbits", { hole: "ten", distance: 20, speed: 0.9 }), "For a hole of")).at(-1), 10 * km, 0.5);
 });
 
 // --- the lens. With b = r sin θ/√(1 − 2/r), light goes by (du/dφ)² = 1/b² − u² + 2u³, and turns where that is 0

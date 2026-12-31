@@ -16,7 +16,9 @@ import { read as readAddress } from "../kit/given.js";
 import { asLink } from "../kit/advanced.js";
 import { asFile, fromFile } from "../kit/share.js";
 import { serve } from "../kit/worker.js";
-import { still } from "../kit/still.js";
+import { still, stillTime } from "../kit/still.js";
+import { html } from "../kit/tex.js";
+import { settle as settled } from "../kit/define.js";
 import { GUIDE, embed, page, reading, write } from "../tools/pages.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
@@ -437,4 +439,31 @@ test("each lab saves a setup and opens it again, a drawing by hand included", as
   assert.deepEqual([view.params.source, view.t, view.playing], ["own", 0.4, false]);
   assert.ok(view.shown.frame.spec.points.every((v, i) => Math.abs(v - spec.points[i]) < 1e-5));
   for (const hand of [[], "x", points.slice(0, 3), points.map(([t, x]) => [t, x, 7]), points.toReversed()]) assert.deepEqual(fromFile(view, JSON.stringify({ ...JSON.parse(text), hand })), ["hand"]);
+});
+
+/** What a lab says before it runs: its words and notes, its settings at both ends and at each preset, and what it says of a run. */
+function* sayings(demo) {
+  yield* [demo.words, demo.notes].flat(2);
+  yield* Object.keys(demo.presets);
+  const plays = [{}, ...Object.values(demo.presets)].map((it) => settled(demo, it));
+  for (const params of plays) {
+    for (const p of Object.values(demo.params)) {
+      yield* [typeof p.label === "function" ? p.label(params) : p.label, p.note, ...(p.options ?? []).map(([, text]) => text)];
+      if (p.kind === "range") for (const v of [p.min, p.value, p.max]) yield p.text(v, params);
+    }
+    const run = new Run(demo, params, { seed: 1 });
+    run.seek(stillTime(demo, params));
+    const { story, key, figure = [], rows = [] } = demo.tell(run.frame, run.params);
+    yield* [story, key, figure, rows].flat(2);
+  }
+}
+
+test("formulas in what the labs say are LaTeX, and it can be read", () => {
+  for (const demo of demos) {
+    for (const text of sayings(demo)) {
+      if (typeof text !== "string") continue;
+      const words = html(text).replace(/<math.*?<\/math>|<bdi.*?<\/bdi>/gs, ""); // an error in a formula throws
+      assert.doesNotMatch(words, /[$\\²³√αβγδθλπρτφψωΔΩ∝≈=]|\d c\b|GM|(?:^|\s)(?!a\b|h\b)[a-z](?=[\s.,;:)]|$)/, `${demo.name}: typed, or left over, in "${text}"`);
+    }
+  }
 });
