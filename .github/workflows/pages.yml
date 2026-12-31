@@ -15,13 +15,12 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   deploy:
     if: github.ref == 'refs/heads/main' # also when somebody starts it by hand
+    concurrency: # of the job, so that a run which is skipped does not stop one from main
+      group: pages
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
