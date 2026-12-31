@@ -4,7 +4,7 @@ GRKit works out how light and matter move in curved spacetime: round still and s
 
 It is the general-relativity sibling of [SRKit](https://github.com/TonyXTYan/SRKit). SRKit stays flat; its gravity (`srkit-gravity`) is a gravity patch to special relativity, not general relativity.
 
-Status (23 Dec 2026): public, early. Work goes on `claude/dev` and reaches `main` when it has been checked and approved. Site with renders: [tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/) (from `site/` and `labs/`, deployed by `.github/workflows/pages.yml` on pushes to `main` or `claude/dev`). Physics numbers are backed by tests and oracles; timings in the crate READMEs are indicative only.
+Status (23 Dec 2026): public, early. Work goes on `claude/dev` and reaches `main` when it has been checked and approved. Site with renders: [tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/) (from `site/` and `labs/`, deployed by `.github/workflows/pages.yml` on pushes to `main`). Physics numbers are backed by tests and oracles; timings in the crate READMEs are indicative only.
 
 ## Crates
 

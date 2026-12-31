@@ -1,13 +1,12 @@
 name: Pages
 
-# Publishes the site to GitHub Pages from main and claude/dev: site/ (the front page with its renders) and the labs, which are compiled here
+# Publishes the site to GitHub Pages from main alone: site/ (the front page with its renders) and the labs, which are compiled here
 # from labs/ and crates/grkit-web by the script that anyone can run at home, labs/tools/build_site.sh.
-# Both branches deploy to the same site, so the last push wins.
 # The pictures and clips live on the branch assets-only (its own root, no shared history). assets-only.lock pins one commit
 # of it, so a push there changes nothing until the lock points at it. Only plain files come from it: nothing in it runs.
 on:
   push:
-    branches: [main, 'claude/dev']
+    branches: [main]
     paths: ['site/**', 'labs/**', kit.json, 'crates/**', 'Cargo.*', srkit, assets-only.lock, tools/site_assets.py, '.github/workflows/pages.yml']
   workflow_dispatch:
 
@@ -16,12 +15,12 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main' # also when somebody starts it by hand
+    concurrency: # of the job, so that a run which is skipped does not stop one from main
+      group: pages
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
