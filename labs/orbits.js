@@ -5,7 +5,7 @@ import { SANS, SERIF, disc, glow, polyline } from "./kit/draw.js";
 import { gentle, touching } from "./kit/gentle.js";
 import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
-import { rated } from "./parts/shades.js";
+import { rated } from "./kit/shift.js";
 
 await gr.load();
 

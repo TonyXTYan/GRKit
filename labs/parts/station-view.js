@@ -2,7 +2,7 @@
 
 import { SANS, SERIF, disc, polyline } from "../kit/draw.js";
 import { NIGHT, photo } from "../kit/style.js";
-import { rated } from "./shades.js";
+import { rated } from "../kit/shift.js";
 import { AIMS, LAMPS, RING, SHARE, SPARES, where } from "./station.js";
 
 const DOWN = -Math.PI / 2; // the station is at the bottom, and a capsule leaves it upwards
