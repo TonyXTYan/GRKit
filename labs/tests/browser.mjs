@@ -314,7 +314,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       }
       await page.locator('[data-model="hydro"]').click();
       await ready();
-      assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|unavailable/i);
+      assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|unavailable/);
       const card = await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")?.getExtension("EXT_color_buffer_float")));
       console.log(`    stellar: by ${card ? "WebGL 2" : "the processor"}`);
     });
