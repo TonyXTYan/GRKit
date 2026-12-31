@@ -59,7 +59,9 @@ const CHANGES = {
   ],
   // Another folder.
   "tools/look.mjs": [['"../demos/kit/', '"../kit/', "all"]],
-  "tools/thumbs.mjs": [['"../demos/', '"../', "all"], ["demos/thumbs/", "labs/thumbs/", "all"], ["node tools/thumbs.mjs", "node labs/tools/thumbs.mjs", "all"]],
+  "tools/thumbs.mjs": [['"../demos/', '"../', "all"], ["demos/thumbs/", "labs/thumbs/", "all"], ["node tools/thumbs.mjs", "node labs/tools/thumbs.mjs", "all"],
+    ['import { media } from "./media.mjs";\n', ""], ["media();\n", ""], // QMKit fetches the recordings it has first. Here they are not needed for a new one
+    ['docs/demos.md, "Writing a lab"', "docs/labs.md"]],
 };
 
 const sum = (text) => createHash("sha256").update(text).digest("hex");

@@ -206,7 +206,7 @@
   "tools/thumbs.mjs": {
    "from": "tools/thumbs.mjs",
    "changed": true,
-   "sha256": "cf7b65c44d9b670a5ff7d82dfef9cfbb50f2e41e18130e5d0561989e064a8dc9"
+   "sha256": "20491e5ac28692dad82198428127cf8a8d1fe686c7c0537917945c4d944d6422"
   },
   "tests/page.mjs": {
    "from": "tests/js/page.mjs",
