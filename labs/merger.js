@@ -203,7 +203,7 @@ export default define({
     "Spins against it": { heavy: 30, light: 30, spin: -0.8, other: -0.8, distance: 440 },
     "Beside a simulation": { heavy: 35.6, light: 29.15, spin: 0.33, other: -0.44, distance: 440, check: "on" },
   },
-  clock: { unit: "GM/c³", pace: (p, run) => run.pace, real: { unit: "ms", per: (p) => 1000 * scales(p).seconds }, step: 5, rest: 2 },
+  clock: { unit: "$GM/c^3$", pace: (p, run) => run.pace, real: { unit: "ms", per: (p) => 1000 * scales(p).seconds }, step: 5, rest: 2 },
   scrub: { step: 0.5, label: "Time", text: (t, p) => { const it = scales(p); return when((it.start + t) * it.seconds); } },
   still: (p) => 0.62 * -scales(p).start,
   simulate: (p) => new Fall(p),
