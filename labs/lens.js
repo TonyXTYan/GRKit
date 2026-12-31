@@ -8,6 +8,7 @@ import { canvas } from "./kit/pictures.js";
 import { photo } from "./kit/style.js";
 import { putSky } from "./parts/lens-view.js";
 import { GALAXIES, cross, sky } from "./parts/sky.js";
+import { HOLE } from "./parts/units.js";
 
 await gr.load();
 
@@ -64,7 +65,7 @@ export default define({
   thumb: { from: 0.5, to: 14.5, seconds: 9 },
   backends: ["js"],
   params: {
-    distance: range("Your distance from the hole", [8, 120, 1], 40, { text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
+    distance: range("Your distance from the hole", [8, 120, 1], 40, { of: "length", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
     light: choice("Light goes", [["bent", "Where gravity bends it"], ["straight", "Straight on"]], "bent", { look: true }),
     sky: choice("Behind it", [["stars", "Stars and galaxies"], ["grid", "A chequered sky"]], "stars", { look: true }),
     drift: choice("The hole", [["on", "Drifts by itself"], ["off", "Stays where you put it"]], "on"),
@@ -79,6 +80,7 @@ export default define({
     "Two images": { drift: "off", x: 7, y: 2.5, light: "bent" },
     "Come close": { distance: 10, light: "bent" },
   },
+  units: HOLE,
   clock: { unit: "s", pace: () => 1, step: 0.25, hold: false },
   still: 1.2,
   simulate: (p) => new Lens(p),

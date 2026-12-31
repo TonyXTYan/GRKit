@@ -6,6 +6,7 @@ import { gentle, touching } from "./kit/gentle.js";
 import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { rated } from "./kit/shift.js";
+import { HOLE } from "./parts/units.js";
 
 await gr.load();
 
@@ -13,10 +14,10 @@ const DEGREE = Math.PI / 180;
 const FASTEST = 0.95; // of light, that a hand can throw
 const ROUNDS = 24;
 const FARTHEST = 1000; // GM/c², to which a ship that is bound to come back is followed
-const HOLES = { ten: [10, "10 Suns"], sgr: [4.3e6, "4.3 million Suns"], m87: [6.5e9, "6.5 billion Suns"] };
+const SUNS = 4.3e6; // of the hole in the middle of our galaxy, for an idea of the size of things
 
 const thrown = (p) => ({ a: p.spin, r: p.distance, speed: p.speed, heading: p.heading * DEGREE });
-const length = (v) => `$${v.toFixed(v < 9.95 ? 2 : 1)}\\,GM/c^2$`;
+const length = (v, n = v < 9.95 ? 2 : 1) => `$${v.toFixed(n)}\\,GM/c^2$`;
 /** A stretch of time in words that fit its size, from seconds. */
 function lasting(s) {
   const units = [[31557600, "years"], [86400, "days"], [3600, "hours"], [60, "minutes"], [1, "seconds"], [1e-3, "milliseconds"], [1e-6, "microseconds"]];
@@ -105,16 +106,13 @@ export default define({
   thumb: { from: 0, to: 700, params: { distance: 20, speed: 0.2 }, seconds: 10 },
   backends: ["js"],
   params: {
-    speed: range("Speed", [0, FASTEST, 0.001], 0.2, { text: (v) => `$${v.toFixed(3)}\\,c$` }),
+    speed: range("Speed", [0, FASTEST, 0.001], 0.2, { of: "speed", text: (v) => `$${v.toFixed(3)}\\,c$` }),
     heading: range("Direction", [-180, 180, 1], 90, { text: direction }),
-    distance: range("Distance", [2.2, 60, 0.1], 20, { text: length }),
+    distance: range("Distance", [2.2, 60, 0.1], 20, { of: "length", text: (v) => length(v) }),
     spin: range("Spin of the hole", [0, 0.98, 0.01], 0, { text: (v) => (v < 0.005 ? "none" : `${Math.round(100 * v)}% of the most there can be`) }),
     clock: choice("Time goes by", [["own", "The ship's clock"], ["far", "A clock far away"]], "own"),
     newton: choice("The same throw in Newton's gravity", [["on", "Shown"], ["off", "Hidden"]], "on", { look: true }),
     place: range("Where it is thrown from", [-180, 180, 1], 0, { advanced: true, look: true, text: (v) => `${Math.round(v)}°`, note: "Only turns the picture: the hole is the same all round." }),
-    hole: choice("The hole weighs", Object.entries(HOLES).map(([k, [, words]]) => [k, words]), "sgr", {
-      advanced: true, look: true, note: "Everything here scales with the hole, so this changes only what the times and lengths come to. 4.3 million Suns is the one in the middle of our galaxy.",
-    }),
   },
   presets: {
     Rosette: { spin: 0, distance: 20, speed: 0.2, heading: 90 },
@@ -125,7 +123,8 @@ export default define({
     "Against it": { spin: 0.95, distance: 4, speed: 0.5, heading: -90 },
     Dropped: { distance: 12, speed: 0, heading: 180 },
   },
-  clock: { unit: "$GM/c^3$", pace: (p, run) => run.pace, rest: 1.6 },
+  units: HOLE,
+  clock: { unit: "$GM/c^3$", real: { unit: "$GM/c^3$", of: "time", per: () => 1 }, pace: (p, run) => run.pace, rest: 1.6 },
   still: (p) => (p.speed > 0.05 ? 900 : 60),
   simulate: (p) => new Fall(p),
   readings: ({ r, tau, far, rate, facts, path }) => ({
@@ -145,27 +144,29 @@ export default define({
     "Press on the picture and drag to throw the ship: where you press is where it starts, and the arrow is how fast it goes.",
     "Newton would let anything orbit at any distance if it only went fast enough. Near a black hole that fails. Closer than the innermost stable orbit, three times the radius of a hole that does not spin, the least tap inwards ends inside.",
   ],
-  tell(frame, p) {
+  tell(frame, p, say) {
     const { facts, path, r, rate, places, tau, far } = frame;
-    const [suns] = HOLES[p.hole];
-    const { seconds, km } = gr.unit(suns);
+    const { seconds, km } = gr.unit(SUNS);
+    const long = (v, n) => say(v, "length", length(v, n));
+    const time = (v) => say(v, "time", `$${v.toFixed(1)}\\,GM/c^3$`);
+    const own = say(1, "length", "own") === "own";
     const isco = places.isco[p.heading >= 0 ? 0 : 1];
     const falls = path.end === "swallowed";
     const cross = falls ? path.tau[path.t.findLastIndex(Number.isFinite)] : null;
     return {
       story: story(frame, p),
-      figure: falls ? [cross.toFixed(1), "$GM/c^3$ to the horizon, by its own clock"]
+      figure: falls ? [time(cross), "to the horizon, by its own clock"]
         : bound(frame) ? [`${(facts.advance / DEGREE).toFixed(1)}°`, "further on at each closest point"]
-          : circle(frame) ? [r.toFixed(2), "$GM/c^2$, all the way round"] : [facts.energy.toFixed(Math.abs(facts.energy - 1) < 0.0005 ? 5 : 3), "of its rest energy: more than 1 escapes"],
+          : circle(frame) ? [long(r), "all the way round"] : [facts.energy.toFixed(Math.abs(facts.energy - 1) < 0.0005 ? 5 : 3), "of its rest energy: more than 1 escapes"],
       key: "Colour is the rate of the ship's clock against one far away: red is slow. It is not the colour of its light, which its motion shifts too.",
       rows: [
-        ["Distance now", length(r)],
+        ["Distance now", long(r)],
         ["Its clock runs at", Number.isFinite(far) ? `${rate < 0.0995 ? rate.toPrecision(1) : rate.toFixed(2)} of a faraway one` : "no rate that shows outside"],
-        ["Closest and farthest", bound(frame) ? `${facts.near.toFixed(2)} and ${facts.far.toFixed(2)}` : null],
+        ["Closest and farthest", bound(frame) ? `${long(facts.near, 2)} and ${long(facts.far, 2)}` : null],
         ["Einstein's formula for wide orbits", bound(frame) ? `${(facts.slow / DEGREE).toFixed(1)}° a round` : null],
-        [`Innermost stable orbit${p.spin > 0.005 ? (p.heading >= 0 ? ", with the spin" : ", against it") : ""}`, length(isco)],
-        [`For a hole of ${HOLES[p.hole][1]}`, bound(frame) ? `a round takes ${lasting(facts.period * seconds)}` : falls ? `the fall takes ${lasting(cross * seconds)}` : `$1\\,GM/c^2$ is ${km < 1e6 ? `${Math.round(km).toLocaleString("en-AU")} km` : `${(km / 1e6).toPrecision(2)} million km`}`],
-        ["Time so far, its own", `$${tau.toFixed(1)}\\,GM/c^3$`],
+        [`Innermost stable orbit${p.spin > 0.005 ? (p.heading >= 0 ? ", with the spin" : ", against it") : ""}`, long(isco)],
+        ["For a hole of 4.3 million Suns", !own ? null : bound(frame) ? `a round takes ${lasting(facts.period * seconds)}` : falls ? `the fall takes ${lasting(cross * seconds)}` : `$1\\,GM/c^2$ is ${(km / 1e6).toPrecision(2)} million km`],
+        ["Time so far, its own", time(tau)],
       ],
     };
   },
