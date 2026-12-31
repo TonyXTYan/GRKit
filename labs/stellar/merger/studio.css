@@ -81,3 +81,9 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px var(--mono)}
   aside{top:8px;max-height:calc(100% - 74px)}#restart{display:none}
 }
 [data-look="academic"] input[type=range]{height:24px}
+@media(pointer:fine){ /* low rows, as in the lab beside it */
+  [data-look="academic"] main :is(button,select),[data-look="academic"] #engine button{min-height:28px;padding:2px 8px}
+  [data-look="academic"] #markers button{min-height:20px;padding:0 3px}
+  [data-look="academic"] input[type=range]{height:20px}
+  [data-look="academic"] main input[type=checkbox]{width:16px;height:16px}
+}
