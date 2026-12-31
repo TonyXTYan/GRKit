@@ -1,6 +1,6 @@
 // Records the moving thumbnails of the demos' grid: labs/thumbs/<name>.mp4, and <name>.webp, a still of it that shows until it plays.
-// They are recorded ahead so that the grid runs no simulation at all. Run it for a new demo, or when a demo's look changes, and commit
-// what it writes:
+// They are recorded ahead so that the grid runs no simulation at all. Run it for a new demo, or when a demo's look changes, and put
+// what it writes on the branch assets-only: docs/labs.md.
 //
 //     npm install --prefix /tmp/thumbs @resvg/resvg-js @expo-google-fonts/inter @expo-google-fonts/stix-two-text
 //     node labs/tools/thumbs.mjs --with /tmp/thumbs hydrogen bell      or --missing for those that have none
@@ -15,6 +15,9 @@
 //   seconds        how long it lasts, 5 if left out; `hold`, seconds more to stay on the last picture
 //   fade           seconds over which the end turns into the beginning, 0.7 if left out, and 0 where the end is the beginning
 //   width          how many points wide it is laid out, 400 if left out. More makes words and lines smaller
+//
+// One that shows more than a stretch of the demo has a file of its own, tools/thumbs/<name>.mjs, whose default export is { scenes, still, over, fade }. A scene has its `seconds` and `width`, and
+// either `params`, `from` and `to` as above or `draw(c, t, { w, h, theme })`, a picture of its own. Each turns into the next over `over` seconds, and `still` is [scene, second].
 
 import { spawn } from "node:child_process";
 import { existsSync, globSync, mkdirSync, statSync } from "node:fs";
@@ -22,7 +25,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { demos, find } from "../all.js";
-import { themes } from "../kit/draw.js";
+import { Recorder, themes } from "../kit/draw.js";
 import { draw } from "../kit/pictures.js";
 import { Run } from "../kit/run.js";
 import { stillTime } from "../kit/still.js";
@@ -96,9 +99,50 @@ async function record(demo) {
   console.log(`${demo.name}: ${Math.round(statSync(join(out, `${demo.name}.mp4`)).size / 1024)} KB`);
 }
 
+/** The pictures of a thumbnail out of scenes. */
+async function play(demo, { scenes, still: [which, when], over = 0.25, fade = 0.5 }) {
+  mkdirSync(out, { recursive: true });
+  const film = encoder(join(out, `${demo.name}.mp4`), ...MOVING);
+  const turns = Math.round(over * FPS);
+  let [first, last] = [];
+  for (const [k, { seconds, width = 400, params, from = 0, to, draw: paint }] of scenes.entries()) {
+    const size = { w: width, h: (width * HEIGHT) / WIDTH };
+    const run = paint ? null : new Run(demo, params, { seed: 1 });
+    const n = Math.round(seconds * FPS);
+    const before = last;
+    for (let i = 0; i < n; i++) {
+      let svg;
+      if (paint) {
+        const c = new Recorder(`${demo.name}-`);
+        paint(c, i / FPS, { ...size, theme: themes.dark });
+        svg = c.svg(size.w, size.h, { paper: themes.dark.paper });
+      } else {
+        run.seek(from + ((to - from) * i) / n);
+        svg = draw(demo, run, { width: size.w, height: size.h, theme: themes.dark });
+      }
+      last = Buffer.from(new Resvg(svg, { fitTo: { mode: "width", value: WIDTH }, font }).render().pixels);
+      if (k === which && i === Math.round(when * FPS)) {
+        const still = encoder(join(out, `${demo.name}.webp`), ...STILL);
+        await still.add(last);
+        await still.end();
+      }
+      first ??= last;
+      await film.add(before && i < turns ? mix(before, last, (i + 1) / (turns + 1)) : last);
+    }
+  }
+  const faded = Math.round(fade * FPS);
+  for (let i = 1; i <= faded; i++) await film.add(mix(last, first, i / (faded + 1)));
+  await film.end();
+  console.log(`${demo.name}: ${Math.round(statSync(join(out, `${demo.name}.mp4`)).size / 1024)} KB`);
+}
+
 const wanted = args.includes("--missing") ? demos.filter((d) => !existsSync(join(out, `${d.name}.mp4`))) : args.map((name) => {
   const demo = find(name);
   if (!demo) throw new RangeError(`no lab called "${name}"`);
   return demo;
 });
-for (const demo of wanted) await record(demo);
+for (const demo of wanted) {
+  const own = new URL(`./thumbs/${demo.name}.mjs`, import.meta.url);
+  if (existsSync(own)) await play(demo, (await import(own)).default);
+  else await record(demo);
+}

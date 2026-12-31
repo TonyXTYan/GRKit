@@ -220,6 +220,7 @@ export default define({
     stage: asking(canvas(draw, {
       label: "What an eye near two black holes would see: the stars behind them bent round two black discs. Beside it the orbit from above, and below it the gravitational wave over time.",
       hand: { down, move, up, cancel: up, key, cursor: "grab", scroll: "free" },
+      fits: true,
     })),
     chart: canvas(chart, { label: "The frequency of the wave on the Earth over time, and the distance between the holes." }),
   },
