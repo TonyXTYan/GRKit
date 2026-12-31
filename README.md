@@ -14,6 +14,8 @@ To add or replace a picture, commit it here under `media/`, then point `assets-o
 
 `films/earth-wave.mp4` is GW170814 on its way past the Earth, made by `labs/tools/earth_film.mjs` on the source branches. Coastlines: Natural Earth, public domain. `screenshots/labs/wave*.png` are drawn by the same script's renderer, not by a browser. The build copies neither.
 
+`media/stellar/` has the saved runs that the stellar collision lab plays, 38 MB, with their checksums and a README of their own. `media/labs/stellar.*` is made from them by `labs/stellar/tools/thumb.mjs`.
+
 Only add commits to this branch. Don't force-push or rewrite it: the commits that were pinned in the past have to stay reachable, or an old page can't be rebuilt.
 
 `warp-*` and `white-hole*` are made by `tools/exotic/media.py`, `kerr-*` by `site/render.sh`, `merger.*` by `site/render-merger.sh`. MIT licence, but for what the page credits to others: the sky in `camera-path.*` and the simulation data behind `merger.*`.
