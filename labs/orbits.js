@@ -170,7 +170,7 @@ export default define({
   },
   notes: [
     ["What is computed", "The path is a geodesic of Kerr's exact solution, Schwarzschild's where the hole does not spin, followed by GRKit with steps of order eight. The closest and farthest points, the turn from round to round and the time it takes come from the closed form in elliptic functions. The two agree to a few parts in 100,000, and tests hold them to it."],
-    ["What is drawn", "Distance from the middle is the coordinate r. Round a hole without spin a circle at r is 2πr long. Round a spinning one (Boyer–Lindquist's r) it is a little longer: by 4% at r = 4 with 95% of the most spin. Nor is r what a ruler would measure from the hole, which is longer. The ship weighs nothing here: it does not move the hole and sends out no gravitational waves."],
+    ["What is drawn", "Distance from the middle is the coordinate $r$. Round a hole without spin a circle at $r$ is $2\\pi r$ long. Round a spinning one (Boyer–Lindquist's $r$) it is a little longer: by 4% at $r = 4$ with 95% of the most spin. Nor is $r$ what a ruler would measure from the hole, which is longer. The ship weighs nothing here: it does not move the hole and sends out no gravitational waves."],
     ["Two clocks", "The ship crosses the horizon after a finite time of its own. A clock far away runs on for ever meanwhile. By that clock, near a spinning hole, everything ends up going round with the horizon, whichever way it was thrown. The speed that you set is what someone hovering there would measure."],
     ["Where it stops", "Inside a hole without spin the path is followed almost to the centre. With spin it is followed to the inner horizon. The formulas go on from there, but no real hole is expected to look like them."],
   ],
