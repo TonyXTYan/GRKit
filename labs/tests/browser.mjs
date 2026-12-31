@@ -279,11 +279,11 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
     // The lab with a page of its own: its gas plays, each of its pictures has something in it, a link opens it as it stood, and the two other models come.
     await visit("lab/stellar/?scenario=offaxis&right=origin&t=0.35", "stellar", async (page) => {
       const ready = () => page.waitForFunction(() => document.getElementById("stage").getAttribute("aria-busy") === "false" && !document.getElementById("play").disabled, null, { timeout: 60000 });
-      /** How many of 255 the brightest hundredth of a picture has, and its colours in all. */
+      /** How many of 255 the brightest thousandth of a picture has, since the remnant is drawn in dots, and its colours in all. */
       const seen = (which) => page.evaluate((id) => {
         const it = document.getElementById(id), { data } = it.getContext("2d").getImageData(0, 0, it.width, it.height), light = [], kinds = new Set();
         for (let i = 0; i < data.length; i += 4) { light.push(Math.max(data[i], data[i + 1], data[i + 2])); kinds.add((data[i] >> 3) << 10 | (data[i + 1] >> 3) << 5 | data[i + 2] >> 3); }
-        return { bright: light.sort((a, b) => b - a)[Math.floor(light.length / 100)], kinds: kinds.size };
+        return { bright: light.sort((a, b) => b - a)[Math.floor(light.length / 1000)], kinds: kinds.size };
       }, which);
       const both = async (what, kinds = 60) => { for (const which of ["slice", "cone"]) { const it = await seen(which); assert.ok(it.bright > 150 && it.kinds > kinds, `${what}, ${which}: ${JSON.stringify(it)}`); } };
       await ready();
