@@ -5,6 +5,7 @@
 import { STORY, choice, define } from "./kit/define.js";
 import { scale } from "./kit/effects.js";
 import * as gr from "./kit/gr.js";
+import { gentle } from "./kit/gentle.js";
 import { canvas } from "./kit/pictures.js";
 import { AIMS, PACES, SHARE, SPARES, Station } from "./parts/station.js";
 import { books, draw, layout, percent, praise } from "./parts/station-view.js";
@@ -121,7 +122,7 @@ export default define({
   pictures: {
     stage: canvas(draw, {
       label: "A spinning black hole from above, inside a ring of a hundred lamps. Arrow keys aim a capsule. The space bar throws it, and splits it on its way down.",
-      hand: { ...hand, cursor: "pointer" },
+      hand: gentle({ ...hand, cursor: "pointer" }, { takes: (p, { frame }) => !frame.playing || (frame.phase === "over" && frame.wait) }),
     }),
     chart: canvas(books, { label: "Bars, one for each throw: how much of the hole's mass was drawn out, how much is still in its spin, and how much is locked in for good." }),
   },

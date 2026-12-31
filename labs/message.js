@@ -5,6 +5,7 @@ import { decades } from "./kit/axes.js";
 import { STORY, choice, chosen, define, range, several } from "./kit/define.js";
 import { SANS, disc, polyline } from "./kit/draw.js";
 import * as gr from "./kit/gr.js";
+import { gentle, touching } from "./kit/gentle.js";
 import { canvas } from "./kit/pictures.js";
 import { DRAWINGS, enough, fewer } from "./parts/drawings.js";
 import { angles, camera, direction, drawDetectors, drawGlobe, drawMark, drawPieces, drawRing, drawSky, halo, inner } from "./parts/earth-view.js";
@@ -188,7 +189,7 @@ export default define({
   pictures: {
     stage: asking(canvas(draw, {
       label: "On the left a line that a mass follows, with its mirror image. On the right the Earth, with gravitational waves passing through it, detectors on it, and the sky as a ball round it. Below, what each detector records over time.",
-      hand: { down, move, up, cancel: up, key, cursor: "crosshair", scroll: "free" },
+      hand: gentle({ down, move, up, cancel: up, key, cursor: "crosshair" }, { takes: (at, state) => !holds(at, state) }),
       dense: 2,
     })),
     chart: canvas(chart, { label: "How strong the wave is at each frequency, against the noise of LIGO, Virgo, KAGRA and LISA." }),
@@ -267,6 +268,14 @@ const eye = (p, { at, size }) => camera({ yaw: p.yaw * DEGREE, pitch: p.pitch * 
 const source = (p) => (p.source === "GW170814" ? direction(GW170814.wave.longitude, GW170814.wave.latitude) : direction(p.longitude * DEGREE, p.latitude * DEGREE));
 const onPad = (pad, at) => [(2 * (at.x - pad.x)) / pad.w - 1, 1 - (2 * (at.y - pad.y)) / pad.h].map((v) => Math.min(Math.max(v, -1), 1));
 
+/** Whether a finger is on the pad to draw on, or on the source in the sky. */
+function holds(at, state) {
+  const { params } = state;
+  const lay = layout(state, which(params).length);
+  if (inside(lay.pad, at)) return true;
+  const [x, y] = eye(params, lay).to(source(params).map((v) => v * SKY));
+  return params.source !== "GW170814" && inside(lay.globe, at) && touching(at, { x, y });
+}
 function down(at, state, view) {
   const { params, keep } = state;
   const lay = layout(state, which(params).length);
@@ -288,7 +297,7 @@ function down(at, state, view) {
     return true;
   }
   keep.hand = { kind: "turn", from: at, yaw: params.yaw, pitch: params.pitch };
-  return "loose";
+  return true;
 }
 function move(at, state, view) {
   const { params, keep } = state;

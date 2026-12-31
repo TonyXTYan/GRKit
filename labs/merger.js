@@ -4,6 +4,7 @@
 import { STORY, choice, define, range } from "./kit/define.js";
 import { SANS, disc, pixels, polyline } from "./kit/draw.js";
 import * as gr from "./kit/gr.js";
+import { gentle } from "./kit/gentle.js";
 import { canvas } from "./kit/pictures.js";
 import { ring } from "./kit/sound.js";
 import { hasCard } from "./parts/card.js";
@@ -219,7 +220,7 @@ export default define({
   pictures: {
     stage: asking(canvas(draw, {
       label: "What an eye near two black holes would see: the stars behind them bent round two black discs. Beside it the orbit from above, and below it the gravitational wave over time.",
-      hand: { down, move, up, cancel: up, key, cursor: "grab", scroll: "free" },
+      hand: gentle({ down, move, up, cancel: up, key, cursor: "grab" }, { takes: () => true }),
       fits: true,
     })),
     chart: canvas(chart, { label: "The frequency of the wave on the Earth over time, and the distance between the holes." }),
@@ -330,7 +331,7 @@ function down(at, state, view) {
   }
   if (!inside(sky, at)) return false;
   state.keep.hand = { from: at, tilt: state.params.tilt, turn: state.params.turn };
-  return "loose"; // a finger may be about to scroll the page
+  return true;
 }
 function move(at, state, view) {
   const { hand } = state.keep;

@@ -2,6 +2,7 @@
 
 import { STORY, choice, define, range } from "./kit/define.js";
 import { SERIF, disc, pixels, polyline } from "./kit/draw.js";
+import { gentle } from "./kit/gentle.js";
 import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { photo } from "./kit/style.js";
@@ -87,7 +88,7 @@ export default define({
   pictures: {
     stage: canvas(draw, {
       label: "The sky with a black hole in front of it: a black disc, and round it the stars and galaxies bent into arcs and rings.",
-      hand: { down, move, up, cancel: up, key, cursor: "grab" }, dense: 2,
+      hand: gentle({ down, move, up, cancel: up, key, cursor: "grab" }, { takes: () => true, near: onHole }), dense: 2,
     }),
     chart: canvas(chart, { label: "From the side: the two ways that the galaxy's light takes round the hole to you." }),
   },
@@ -137,13 +138,17 @@ const spot = (at, state) => {
   return [((2 * at.x) / state.w - 1) * a, (1 - (2 * at.y) / state.h) * b];
 };
 const bounded = (v) => Math.min(Math.max(v / DEGREE, -WIDE), WIDE);
+function onHole(at, state) {
+  const [px, py] = spot(at, state);
+  const { x, y, ring } = state.frame;
+  return Math.hypot(px - Math.tan(x * DEGREE), py - Math.tan(y * DEGREE)) < Math.tan(ring);
+}
 function down(at, state, view) {
   const [px, py] = spot(at, state);
   const { frame, keep } = state;
   // take hold of the hole where it is touched, and elsewhere bring it to the finger
   const [hx, hy] = [Math.tan(frame.x * DEGREE), Math.tan(frame.y * DEGREE)];
-  const held = Math.hypot(px - hx, py - hy) < Math.tan(frame.ring);
-  keep.grip = held ? [hx - px, hy - py] : [0, 0];
+  keep.grip = onHole(at, state) ? [hx - px, hy - py] : [0, 0];
   place([px, py], keep.grip, view);
   return true;
 }
