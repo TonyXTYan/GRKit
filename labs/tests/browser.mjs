@@ -486,7 +486,9 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       await until(async () => Boolean(await caches.match(location.href)), "a lab that is open is kept");
       down = true;
       await works("orbits");
-      await assert.rejects(page.goto(`${base}lab/lens/`, { waitUntil: "load", timeout: 15000 }), "one that was never open has nothing to show");
+      const other = await context.newPage(); // of its own, since Chromium goes on to a page of its own about the error
+      await assert.rejects(other.goto(`${base}lab/lens/`, { waitUntil: "load", timeout: 15000 }), "one that was never open has nothing to show");
+      await other.close();
       down = false;
       await page.goto(base, { waitUntil: "load" });
       const button = page.locator(".kits .keep"), told = page.locator(".kits .kept");
