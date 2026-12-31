@@ -21,6 +21,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main' # also when somebody starts it by hand
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
