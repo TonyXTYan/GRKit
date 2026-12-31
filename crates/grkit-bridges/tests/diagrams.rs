@@ -311,6 +311,10 @@ fn charge_regimes_horizons_and_scri() {
         1e-6,
         "AdS large lambda",
     );
+    let tiny = kottler_horizons(1.0, -1e-300).0;
+    close(tiny, 2.0, 1e-15, "AdS tiny lambda");
+    let small = kottler_horizons(1.0, -1e80).0;
+    assert!(small > 0.0 && small < 1e-20, "AdS very large lambda");
 }
 
 #[test]

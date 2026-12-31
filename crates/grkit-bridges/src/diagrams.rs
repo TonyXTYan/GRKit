@@ -567,38 +567,25 @@ pub fn kottler_horizons(m: f64, lambda: f64) -> (f64, f64) {
 }
 
 fn kottler_ads_horizon(m: f64, lambda: f64) -> f64 {
-    // A = 0: (|Λ|/3) r³ + r − 2M = 0. One positive root, since the slope |Λ|r² + 1 is positive.
-    // For large |Λ| the root is near (6M/|Λ|)^{1/3}, far below 2M, so Newton starts inside a bracket.
+    // A = 0: (|Λ|/3) r³ + r − 2M = 0. The slope is positive, and f(2M) = (|Λ|/3)(2M)³ ≥ 0,
+    // so the one positive root lies in (0, 2M]. Bisection does not overflow for tiny |Λ|
+    // and still resolves a root many orders below 2M.
     let l = -lambda;
     let f = |r: f64| (l / 3.0) * r * r * r + r - 2.0 * m;
-    let mut lo = 0.0;
-    let mut hi = (2.0 * m).max(libm::cbrt(6.0 * m / l));
-    while f(hi) < 0.0 {
-        hi *= 2.0;
-        if !hi.is_finite() {
-            return NAN;
-        }
-    }
-    let mut r = 0.5 * (lo + hi);
-    for _ in 0..80 {
-        let fr = f(r);
-        if fr > 0.0 {
-            hi = r;
-        } else {
-            lo = r;
-        }
-        let df = l * r * r + 1.0;
-        let next = r - fr / df;
-        r = if next > lo && next < hi {
-            next
-        } else {
-            0.5 * (lo + hi)
-        };
-        if hi - lo <= 1e-15 * hi {
+    let (mut lo, mut hi) = (0.0, 2.0 * m);
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if !(mid > lo && mid < hi) {
             break;
         }
+        if f(mid) > 0.0 {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
     }
-    if fabs(f(r)) <= 1e-12 * (1.0 + 2.0 * m) {
+    let r = 0.5 * (lo + hi);
+    if r > 0.0 && fabs(f(r)) <= 1e-12 * (1.0 + 2.0 * m) {
         r
     } else {
         NAN
