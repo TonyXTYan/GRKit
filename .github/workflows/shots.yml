@@ -1,0 +1,21 @@
+name: Shots
+on: { push: { branches: ['tmp/stellar-shots'] } }
+permissions: { contents: read }
+jobs:
+  shots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { submodules: true }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rustup show && labs/tools/build_site.sh "$RUNNER_TEMP/site" > /dev/null 2>&1
+      - run: |
+          mkdir "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm install --silent --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps chromium > /dev/null
+      - run: PLAYWRIGHT_AT="$RUNNER_TEMP/pw" node shots.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/out"
+      - run: |
+          sudo apt-get install -y -q imagemagick > /dev/null
+          for f in "$RUNNER_TEMP"/out/*.png; do n=$(basename "$f" .png); convert "$f" -resize 900x -quality 62 "/tmp/$n.jpg"; echo "SHOT $n"; base64 -w 3000 "/tmp/$n.jpg" | sed 's/^/B64 /'; echo "END $n"; done
