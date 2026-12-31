@@ -51,7 +51,7 @@ aside #cam{margin:5px 0}
 #method{margin:6px 0 14px}
 summary{cursor:pointer}
 details{padding:12px 0;border-top:1px solid var(--line)}
-.grid{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;max-width:none;margin:11px 0 0;padding:0}
+#inspector .grid{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;max-width:none;margin:11px 0 0;padding:0}
 #note,#fail{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,460px);padding:18px 24px;text-align:center}
 #note{color:var(--on-sky);background:#080e1deb;border-radius:var(--corner);pointer-events:none}
 #note:empty{display:none}
@@ -81,6 +81,15 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px var(--mono)}
   aside{top:8px;max-height:calc(100% - 74px)}#restart{display:none}
 }
 [data-look="academic"] input[type=range]{height:24px}
+@media(pointer:coarse){ /* a finger's size, as in the lab beside it */
+  main :is(button,select),#engine button,dialog .dismiss{min-width:44px;min-height:44px}
+  main select{font-size:16px}
+  :root input[type=range]{height:40px}
+  #scale{height:auto}
+  #markers button{min-height:32px;padding:0 6px}
+  main input[type=checkbox]{width:24px;height:24px}
+}
+@media(pointer:coarse) and (min-height:570.02px){aside{max-height:calc(100% - 230px)}}
 @media(pointer:fine){ /* low rows, as in the lab beside it */
   [data-look="academic"] main :is(button,select),[data-look="academic"] #engine button{min-height:28px;padding:2px 8px}
   [data-look="academic"] #markers button{min-height:20px;padding:0 3px}
