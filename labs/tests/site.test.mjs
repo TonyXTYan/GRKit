@@ -22,6 +22,7 @@ import { settle as settled } from "../kit/define.js";
 import { GUIDE, cards, embed, page, reading, write } from "../tools/pages.mjs";
 import { version } from "../tools/pages/dates.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
+import { kept } from "../tools/pages/kept.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
 const { place } = await import("../page.js");
@@ -34,6 +35,7 @@ mkdirSync(join(out, "lab"));
 for (const file of ["main.js", "embed.js", "page.js", "apart.js", "open.js", "grkit.wasm", ...demos.map((d) => `${d.name}.js`)]) cpSync(join(labs, file), join(out, "lab", file));
 for (const folder of ["kit", "parts"]) cpSync(join(labs, folder), join(out, "lab", folder), { recursive: true });
 cpSync(join(root, "site/index.html"), join(out, "index.html"));
+for (const file of ["apple.js", "live.js"]) cpSync(join(root, "site/intro", file), join(out, "intro", file));
 write(out);
 const read = (file) => readFileSync(join(out, file), "utf8");
 
@@ -379,7 +381,7 @@ test("every page leads to its part of the documentation, and to what it needs", 
 
 test("the front page has a card for each lab, and still has all that it had", () => {
   const html = read("index.html");
-  for (const demo of cards) assert.ok(html.includes(`<a class="card" href="lab/${demo.name}/">`) && html.includes(`lab/${demo.name}.svg`) && existsSync(join(out, `lab/${demo.name}.svg`)), demo.name);
+  for (const demo of cards) assert.ok(html.includes(`<a class="card" href="lab/${demo.name}/"`) && html.includes(`lab/${demo.name}.svg`) && existsSync(join(out, `lab/${demo.name}.svg`)), demo.name);
   assert.ok(html.includes(`${cards.length} labs that run`));
   for (const anchor of ["merger", "labs"]) assert.ok(html.includes(`id="${anchor}"`), anchor);
 });
@@ -514,4 +516,18 @@ test("a lab's unit of time is a formula beside its number, and letters where onl
     assert.match(html(unit), /^<math>.*<msup><mi>c<\/mi><mn>3<\/mn><\/msup><\/math>$/);
     assert.equal(plain(unit), "GM/c³");
   }
+});
+
+test("a lab that was opened has all that it needs without a network, and so have all but the stellar collision, whose saved runs are large", async () => {
+  const one = kept(out), all = kept(out), own = demos.map(({ name }) => `lab/${name}/`);
+  await one.keep([own[0]]);
+  for (const file of [`lab/${demos[0].name}.js`, "lab/main.js", "lab/grkit.wasm"]) assert.ok(one.names().has(file), file);
+  assert.ok(!one.names().has(`lab/${demos[1].name}.js`), "and none of the others");
+  const [, wasm] = /<meta name="offline" content="\.\.\/grkit\.wasm(\?v=[0-9a-f]{10})">/.exec(read(`lab/${demos[0].name}/index.html`));
+  assert.ok(read("lab/kit/gr.js").includes(`const VERSION = "${wasm}"`), "the module is kept under the address that the script asks for");
+  assert.deepEqual(await all.keep([...own, ""]), { kept: own.length + 1, of: own.length + 1, failed: 0 });
+  for (const its of [one, all]) assert.deepEqual(await its.lost(), []);
+  assert.ok((await one.weight()) < 3 && (await all.weight()) < 15, `${await one.weight()} and ${await all.weight()} MB`);
+  assert.deepEqual([...read("index.html").matchAll(/<a class="card" href="lab\/(\w+)\/" data-online>/g)].map((it) => it[1]), ["stellar"]);
+  assert.deepEqual(await kept(out).keep(["lab/stellar/"]), { kept: 0, of: 1, failed: 1 });
 });

@@ -20,7 +20,9 @@ const playwright = createRequire(join(resolve(process.env.PLAYWRIGHT_AT ?? "."),
 
 // the site at the address that it has, /GRKit/, with parts of files for the films, which WebKit asks for
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4" };
+let down = false; // as if there were no network: every connection breaks off
 const server = createServer((ask, answer) => {
+  if (down) return answer.destroy();
   const path = decodeURIComponent(new URL(ask.url, "http://x").pathname);
   let file = path.startsWith("/GRKit/") && !path.includes("..") ? join(site, path.slice(7)) : "";
   if (file && existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html");
@@ -455,6 +457,63 @@ for (const name of ["chromium", "webkit"]) {
     trouble.push(e.message);
     console.log(`  ✗ the merger beside the stellar collision, ${name}: ${e.message}`);
   }
+  await browser.close();
+}
+// Without a network: a lab that was open works again, another one doesn't, and once all are kept all of them do.
+for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) {
+  const browser = await playwright[name].launch();
+  const context = await browser.newContext({ ...SCREENS.desktop, colorScheme: "dark" });
+  const page = await context.newPage(), wrong = [];
+  page.on("pageerror", (e) => wrong.push(e.message));
+  /** Asks the page again and again, since what a worker keeps comes by way of a promise. */
+  const until = async (ask, what, most = 30000) => {
+    for (const end = Date.now() + most; !(await page.evaluate(ask)); await page.waitForTimeout(250)) assert.ok(Date.now() < end, what);
+  };
+  /** A lab without the network: it is there, computes with the module, and moves. */
+  const works = async (lab) => {
+    await page.goto(`${base}lab/${lab}/`, { waitUntil: "load" });
+    const canvas = page.locator(".demo .stage canvas").first();
+    await canvas.waitFor({ timeout: 15000 });
+    await page.waitForTimeout(1500);
+    const one = await canvas.screenshot();
+    await page.waitForTimeout(500);
+    assert.ok(one.length > 4000 && !one.equals(await canvas.screenshot()), `${lab} moves`);
+  };
+  try {
+    await page.goto(`${base}lab/orbits/`, { waitUntil: "load" });
+    if (!(await page.evaluate(() => "serviceWorker" in navigator))) console.log(`  without a network: ${name} here has no service worker`);
+    else {
+      await until(async () => Boolean(await caches.match(location.href)), "a lab that is open is kept");
+      down = true;
+      await works("orbits");
+      const other = await context.newPage(); // of its own, since Chromium goes on to a page of its own about the error
+      await assert.rejects(other.goto(`${base}lab/lens/`, { waitUntil: "load", timeout: 15000 }), "one that was never open has nothing to show");
+      await other.close();
+      down = false;
+      await page.goto(base, { waitUntil: "load" });
+      const button = page.locator(".kits .keep"), told = page.locator(".kits .kept");
+      await button.waitFor({ timeout: 15000 });
+      await button.click();
+      await until(() => document.querySelector(".kits .kept").textContent.startsWith("All labs but 1 are kept"), "the button keeps all labs", 60000);
+      assert.equal(await button.isVisible(), false, "there is nothing more to keep");
+      await page.locator(".kits").screenshot({ path: join(shots, `kept-${name}.png`) });
+      down = true;
+      for (const { name: lab } of demos) await works(lab);
+      await context.setOffline(true);
+      await page.goto(base, { waitUntil: "load" });
+      await until(() => document.querySelector(".kits .kept").textContent.startsWith("There is no network"), "the list knows that there is no network");
+      assert.match(await told.innerText(), new RegExp(`${demos.length} of these labs work without it`));
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#labs .away")].map((it) => it.dataset.name)), ["stellar"]);
+      await page.locator("#labs").screenshot({ path: join(shots, `front-without-network-${name}.png`) });
+      assert.deepEqual(wrong, []);
+      console.log(`  ✓ without a network, ${name}: a lab that was open, then all ${demos.length}`);
+    }
+  } catch (e) {
+    trouble.push(e.message);
+    console.log(`  ✗ without a network, ${name}: ${e.message}`);
+    await page.screenshot({ path: join(shots, `without-network-wrong-${name}.png`) }).catch(() => {});
+  }
+  down = false;
   await browser.close();
 }
 // Where there is no WebGL at all GRKit draws every window itself, coarsely while it plays and finer by steps once it is paused.
