@@ -374,6 +374,7 @@ Each lab but the stellar collision has a page without the site's header, made fo
 
 `orbits` can be `lens`, `trip`, `merger`, `message` or `generator`. What follows the `?` sets the lab up. A name or value that the lab does not know is left out, and the browser's console says so.
 A frame is drawn on automatic, which begins on medium and follows how fast the pictures come. The trip and the merging holes stay on medium. The graphics level that a reader chose on the site is not used there, and there is no word for it in the address.
+The circle under the picture opens what a reader can switch: light or dark, more contrast, animation, and units where the lab has them. Each starts as the address says, and a choice lasts for the visit. `switches=off` leaves the circle out, and `theme=device` goes by what the reader's device asks for.
 With `units=si` orbits, the lens and the trip show their numbers in kilometres, seconds and km/s. For the first two `scale` says what the hole weighs: `ten` (Suns), `sgr` (4.3 million) or `m87` (6.5 billion). Settings in the address stay in the lab's own units.
 
 | lab | settings |

@@ -13,7 +13,7 @@ import { still } from "../kit/still.js";
 import { stellar, write as writeStellar } from "../stellar/site.mjs";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
-import { asked, fonts, sheet } from "./look.mjs";
+import { asked, circle, fonts, sheet } from "./look.mjs";
 import { abstract, bar, barScript, checks, cited, css as shared, dress, dressed, finder, foot, list, look, offline, proved, readMore, related, worker } from "./pages/parts.mjs";
 import { changes, version } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
@@ -81,7 +81,7 @@ ${offline("../../")}
 export const embed = (demo) => `${head({ title: `${demo.title} · GRKit`, description: demo.line, style: "../../lab/style.css", more: `<meta name="robots" content="noindex">\n${asked}` })}<body class="embed" data-demo="${demo.name}">
 ${failed(demo.title)}
 <main></main>
-<footer><a href="../../lab/${demo.name}/" target="_blank" rel="noopener">${safe(demo.title)}, in GRKit</a></footer>
+<footer><a href="../../lab/${demo.name}/" target="_blank" rel="noopener">${safe(demo.title)}, in GRKit</a>${circle}</footer>
 <noscript><p>${safe(demo.title)}: ${safe(demo.line)} It is worked out in your browser, so it needs JavaScript.</p></noscript>
 <script type="module" src="../../lab/embed.js" ${FAILED}></script>
 </body>

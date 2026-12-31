@@ -278,6 +278,26 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         });
       }
     }
+    // The circle under a frame opens its switches, and each does what it says.
+    await visit("embed/orbits/", "embed-switches", async (page) => {
+      const menu = page.locator(".switches"), pick = (row, words) => menu.locator("fieldset", { has: page.locator("legend", { hasText: row }) }).locator("label", { hasText: words }).click();
+      await page.locator("canvas").first().waitFor();
+      assert.equal(await menu.isVisible(), false);
+      await page.locator("footer .look").click();
+      const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      assert.equal(await paper(), "rgb(0, 0, 0)");
+      await pick("Colours", "Light");
+      assert.equal(await paper(), "rgb(255, 255, 255)");
+      await pick("Animation", "Off");
+      assert.ok(await page.getByRole("button", { name: "Play", exact: true }).isVisible());
+      await pick("Units", "SI");
+      assert.ok(await menu.getByText("10 Suns").count() > 0, "and what the hole weighs");
+      const { top, bottom, left } = await menu.evaluate((it) => it.getBoundingClientRect().toJSON());
+      assert.ok(top >= 0 && left >= 0 && bottom <= await page.evaluate(() => innerHeight), "all of it is inside the frame");
+      await page.keyboard.press("Escape");
+      assert.equal(await menu.isVisible(), false);
+      await page.locator("footer .look").click(); // for the picture
+    });
     // The lab with a page of its own: its gas plays, each of its pictures has something in it, a link opens it as it stood, and the two other models come.
     await visit("lab/stellar/?scenario=offaxis&right=origin&t=0.35", "stellar", async (page) => {
       const ready = () => page.waitForFunction(() => document.getElementById("stage").getAttribute("aria-busy") === "false" && !document.getElementById("play").disabled, null, { timeout: 60000 });
