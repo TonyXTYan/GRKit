@@ -573,7 +573,9 @@ fn kottler_ads_horizon(m: f64, lambda: f64) -> f64 {
     let l = -lambda;
     let f = |r: f64| (l / 3.0) * r * r * r + r - 2.0 * m;
     let (mut lo, mut hi) = (0.0, 2.0 * m);
-    for _ in 0..200 {
+    // Bisect to adjacent floats. A fixed 200 steps leaves an absolute width near M·2⁻²⁰⁰,
+    // which misses a horizon many orders below 2M.
+    for _ in 0..2100 {
         let mid = 0.5 * (lo + hi);
         if !(mid > lo && mid < hi) {
             break;
@@ -584,8 +586,9 @@ fn kottler_ads_horizon(m: f64, lambda: f64) -> f64 {
             lo = mid;
         }
     }
-    let r = 0.5 * (lo + hi);
-    if r > 0.0 && fabs(f(r)) <= 1e-12 * (1.0 + 2.0 * m) {
+    // The bracket has collapsed: take the end with the smaller residual.
+    let r = if fabs(f(lo)) <= fabs(f(hi)) { lo } else { hi };
+    if r > 0.0 && r <= 2.0 * m {
         r
     } else {
         NAN

@@ -315,6 +315,11 @@ fn charge_regimes_horizons_and_scri() {
     close(tiny, 2.0, 1e-15, "AdS tiny lambda");
     let small = kottler_horizons(1.0, -1e80).0;
     assert!(small > 0.0 && small < 1e-20, "AdS very large lambda");
+    let tinier = kottler_horizons(1.0, -1e200).0;
+    assert!(
+        tinier > 0.0 && tinier < 1e-60,
+        "AdS horizon below the old bisection floor"
+    );
 }
 
 #[test]
