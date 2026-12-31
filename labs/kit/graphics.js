@@ -30,12 +30,14 @@ const sort = (demo) => (demo.pictures.stage.words ? "flat" : "deep");
 /** The options of mount() for a lab: `quality`, and `known` if there is anything to go by. */
 export function remembered(kit, demo) {
   const { choice, labs, last } = read();
+  if (demo.pictures.stage.fits) return { quality: choice, known: { level: START } };
   const found = labs[`${kit}/${demo.name}`];
   const guess = ["lowest", "low"].includes(last[sort(demo)]) ? "low" : START;
   return { quality: choice, known: LEVELS.includes(found?.level) ? found : { level: guess } };
 }
 
 const WHY = {
+  fits: "No graphics setting here: this lab draws fewer points by itself while it moves, and all of them once it stands still.",
   one: "No graphics setting here: every level is the same for this lab on this screen.",
   sums: "No graphics setting here: the calculation is the slow part of this lab, and not the drawing.",
   tried: "No graphics setting here: a simpler picture didn't make this lab any faster.",

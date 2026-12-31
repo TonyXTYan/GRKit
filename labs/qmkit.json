@@ -55,8 +55,8 @@
   },
   "kit/graphics.js": {
    "from": "demos/kit/graphics.js",
-   "changed": false,
-   "sha256": "dc3c75b7696725debb45e41f9c4bcee8508feb2373559ff5f996300801e6e5c6"
+   "changed": true,
+   "sha256": "b3e73e16a5cb3fb22de4cf5f894a11018299109cb2550537cae396c64ecd84a7"
   },
   "kit/known.js": {
    "from": "demos/kit/known.js",
@@ -76,7 +76,7 @@
   "kit/mount.js": {
    "from": "demos/kit/mount.js",
    "changed": true,
-   "sha256": "d93860789c4870768c36360694c048770d2f76951ee08d8f91ff370c184e2b00"
+   "sha256": "cbf1bc6c3d2bf762bbd92b0201e2fa804f2140982f3a84f19e31acc2df3bd302"
   },
   "kit/mp4.js": {
    "from": "demos/kit/mp4.js",

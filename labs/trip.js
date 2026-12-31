@@ -153,7 +153,7 @@ export default define({
         if (y < box.top - 14 || y > state.h - state.room) return null;
         return Math.min(Math.max((x - box.left) / (box.right - box.left), 0), 1) * state.frame.end;
       },
-      cursor: "ew-resize",
+      cursor: "ew-resize", fits: true,
     })),
   },
   words: [

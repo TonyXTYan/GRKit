@@ -77,6 +77,17 @@ test("each lab's page has the setting for graphics, and a level that is chosen i
     assert.deepEqual([labGraphics.get(), labGraphics.now(), view.level], ["low", "low", "low"], demo.name);
   }
   labGraphics.set("auto");
+  // The two whose skies are drawn ray by ray draw fewer pixels by themselves while they move. Automatic leaves them on medium, however slow the frames, so that they are sharp once they stand still.
+  devicePixelRatio = 2;
+  for (const [name, moves, why] of [["orbits", true, /a simpler picture didn't make this lab any faster/], ["merger", false, /draws fewer points by itself while it moves/], ["trip", false, /draws fewer points by itself while it moves/]]) {
+    await open(name);
+    const levels = new Set([view.level]);
+    view.on("quality", () => levels.add(view.level));
+    await run(80); // a tenth of a second each
+    assert.deepEqual([levels.size > 1, view.level], [moves, "medium"], name);
+    assert.match(labGraphics.why(), why, name);
+  }
+  devicePixelRatio = 1;
   delete globalThis.localStorage;
 });
 

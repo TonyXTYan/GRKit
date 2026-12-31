@@ -586,6 +586,7 @@ export class View {
     const all = this.#shown.map((it) => new Set(LEVELS.map((level) => JSON.stringify(it.fineness(level)))));
     if (all.every(({ size }) => size === 1)) return "one";
     if (this.#choice !== "auto") return null;
+    if (this.main.picture.fits) return "fits";
     return this.#load.sums ? "sums" : this.#pace?.settled && this.#pace.vain ? "tried" : null;
   }
   #follow() {
@@ -604,7 +605,7 @@ export class View {
     } else if (this.#news !== null) this.#load.turn(ms);
     this.#busiest = this.main.drew ? 0 : this.#busiest + ms;
     if (!this.#pace) return;
-    if (this.#busiest > 250 || this.main.seen || this.#load.sums) return this.#pace.pause(100); // and what came before that is no part of what comes after
+    if (this.main.picture.fits || this.#busiest > 250 || this.main.seen || this.#load.sums) return this.#pace.pause(100); // and what came before that is no part of what comes after
     const { settled, vain } = this.#pace;
     const moved = this.#pace.frame(ms);
     if (moved) {

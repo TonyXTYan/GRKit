@@ -49,6 +49,13 @@ const CHANGES = {
       this.#ask();
     }
     for (const it of this.#shown) it.tick(seconds);\n`],
+    ['    if (this.#choice !== "auto") return null;\n', '    if (this.#choice !== "auto") return null;\n    if (this.main.picture.fits) return "fits";\n'],
+    ["if (this.#busiest > 250 || ", "if (this.main.picture.fits || this.#busiest > 250 || "],
+  ],
+  // A picture whose stage says `fits` draws fewer pixels by itself while it moves and all of them once it stands still. So automatic leaves it on medium, or it would never be sharp again on a slow computer.
+  "kit/graphics.js": [
+    ["  const found = labs[`${kit}/${demo.name}`];\n", "  if (demo.pictures.stage.fits) return { quality: choice, known: { level: START } };\n  const found = labs[`${kit}/${demo.name}`];\n"],
+    ["const WHY = {\n", "const WHY = {\n  fits: \"No graphics setting here: this lab draws fewer points by itself while it moves, and all of them once it stands still.\",\n"],
   ],
   // Another folder.
   "tools/look.mjs": [['"../demos/kit/', '"../kit/', "all"]],
