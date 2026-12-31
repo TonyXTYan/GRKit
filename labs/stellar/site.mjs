@@ -42,7 +42,7 @@ export function pages({ docs, cite, card, v = mark() }) {
   const head = (up) => `${dressed()}\n${fonts()}\n<link rel="stylesheet" href="${up}shared.css?v=${v}">`;
   const links = [[`${CODE}/tree/main/labs/stellar`, "The solver, its runs and this page"]];
   const lab = marked(fill(read("index.html"), {
-    head: head("./"),
+    head: `${head("./")}\n<meta name="offline" content="none">`, // its saved runs are too much to keep on a device
     bar: bar({ kit: "GRKit", home: "../../", read: { docs }, look }),
     below: `${readMore({ docs, links, cite })}\n${related({ kit: "GRKit", name: stellar.name, card })}\n${foot({ kit: "GRKit", links: [[docs.to, "Documentation"], [CODE, "Code"]] })}\n${barScript()}`,
   }), v, ["./style.css", "./app.mjs"]);

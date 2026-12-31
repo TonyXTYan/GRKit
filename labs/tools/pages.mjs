@@ -14,7 +14,7 @@ import { stellar, write as writeStellar } from "../stellar/site.mjs";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, fonts, sheet } from "./look.mjs";
-import { abstract, bar, barScript, checks, cited, css as shared, dress, dressed, finder, foot, list, look, proved, readMore, related } from "./pages/parts.mjs";
+import { abstract, bar, barScript, checks, cited, css as shared, dress, dressed, finder, foot, list, look, offline, proved, readMore, related, worker } from "./pages/parts.mjs";
 import { changes, version } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
 
@@ -72,6 +72,7 @@ ${foot({ kit: "GRKit", links: [[DOCS, "Documentation"], CODE] })}
 <noscript><p class="top">${safe(demo.title)}: ${safe(demo.line)} It is worked out in your browser, so it needs JavaScript.</p></noscript>
 
 ${barScript()}
+${offline("../../")}
 <script type="module" src="../main.js" ${FAILED}></script>
 </body>
 </html>
@@ -95,7 +96,7 @@ const card = (d, out = "", up = "") => {
   const picture = recorded
     ? `<img src="${up}${at}.webp" width="1024" height="640" alt="" loading="lazy" decoding="async"><video src="${up}${at}.mp4" width="1024" height="640" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video>`
     : `<img src="${up}lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
-  return `<a class="card" href="${up}lab/${d.name}/"><span class="picture">${picture}</span>\n<h3>${safe(d.title)}</h3><p>${safe(d.line)}</p></a>`;
+  return `<a class="card" href="${up}lab/${d.name}/"${d === stellar ? " data-online" : ""}><span class="picture">${picture}</span>\n<h3>${safe(d.title)}</h3><p>${safe(d.line)}</p></a>`;
 };
 const cardOf = (name, out, up) => card(cards.find((d) => d.name === name), out, up);
 /** When each lab was last changed, by the history of its own file or folder. */
@@ -110,7 +111,7 @@ const FRONT = {
     kit: "GRKit", names: cards.map((d) => d.name), card: (name) => cardOf(name, out),
     words: "Each lab runs in your browser, on GRKit itself. The stellar collision has code of its own, and its gas follows Newton’s gravity.", dates,
   }),
-  foot: () => foot({ kit: "GRKit", links: [["#films", "Films"], [DOCS, "Documentation"], CODE] }),
+  foot: () => `${foot({ kit: "GRKit", links: [["#films", "Films"], [DOCS, "Documentation"], CODE], keep: true })}\n${offline()}`,
 };
 
 export function write(out) {
@@ -119,6 +120,7 @@ export function write(out) {
     writeFileSync(join(out, file), text);
   };
   put("lab/style.css", `${sheet(join(labs, "style.css"))}\n${readFileSync(join(labs, "more.css"), "utf8")}\n${shared()}`);
+  put("sw.js", worker());
   // The module is not among the files that fresh() marks, so its own mark goes into the script that fetches it, before that is marked.
   const script = readFileSync(join(out, "lab/kit/gr.js"), "utf8");
   const mark = createHash("sha256").update(readFileSync(join(out, "lab/grkit.wasm"))).digest("hex").slice(0, 10);
@@ -132,7 +134,7 @@ export function write(out) {
   });
   for (const demo of demos) {
     const own = (at) => [`${demo.name}.js`].map((file) => at + file);
-    put(`lab/${demo.name}/index.html`, ahead(page(demo, out), join(out, "lab", demo.name), own("../")));
+    put(`lab/${demo.name}/index.html`, ahead(page(demo, out).replace("</head>", `<meta name="offline" content="../grkit.wasm?v=${mark}">\n</head>`), join(out, "lab", demo.name), own("../")));
     put(`embed/${demo.name}/index.html`, ahead(embed(demo), join(out, "embed", demo.name), own("../../lab/")));
     if (!existsSync(join(out, `media/labs/${demo.name}.webp`))) {
       console.error(`${demo.name} has no moving thumbnail here, so the front page shows a still`);

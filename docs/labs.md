@@ -359,6 +359,10 @@ Two stars of gas collide, and beside them stand a compact remnant, a tracer toy 
 
 **Credits.** The merger's page rests on [SXS:BBH:0305](https://doi.org/10.5281/zenodo.13182440) by the SXS Collaboration, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified: the run's masses, spins and horizon tracks were resampled and used to compute the ray maps. Its Milky Way panorama is by Axel Mellinger, University of Potsdam, via Stellarium. The rendering engine is loaded from the flight scene on the same host and checked by its hash.
 
+## Without a network
+
+A lab that you opened once on the site works again without a network, on a train or in a lecture hall. A button at the bottom of the front page keeps all of them on your device, in about 4 MB, but for the stellar collision, whose saved runs are 38 MB. With a network you always get the labs as they are now.
+
 ## In your own page
 
 Each lab but the stellar collision has a page without the site's header, made for a frame:
