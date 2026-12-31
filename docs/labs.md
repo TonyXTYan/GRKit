@@ -355,7 +355,7 @@ Two stars of gas collide, and beside them stand a compact remnant, a tracer toy 
 | their shift in frequency | `grkit-render`'s `g_stationary`, 1e-13 |
 | the photosphere | $4\pi R^2\sigma T^4$ of an even ball, 4% off |
 
-**Limits.** No nuclear burning, no cooling, no magnetic field. The mass that is thrown off is good to a factor of about 1.5. The photosphere and the light curve are estimates from the outermost gas that the particles resolve, not radiative transfer. [More on the method and its limits](../labs/stellar/hydro/README.md).
+**Limits.** No nuclear burning, no cooling, no magnetic field. The mass that is thrown off is good to a factor of about 1.5. The photosphere and the light curve are estimates from the outermost gas that the particles resolve, not radiative transfer. Late in each encounter a single puff of thin gas hides the whole picture, so they say nothing about the merged star then. [More on the method and its limits](../labs/stellar/hydro/README.md).
 
 **Credits.** The merger's page rests on [SXS:BBH:0305](https://doi.org/10.5281/zenodo.13182440) by the SXS Collaboration, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified: the run's masses, spins and horizon tracks were resampled and used to compute the ray maps. Its Milky Way panorama is by Axel Mellinger, University of Potsdam, via Stellarium. The rendering engine is loaded from the flight scene on the same host and checked by its hash.
 

@@ -32,7 +32,7 @@ const LUTS = {
 };
 export const RIGHT = {
   energy: {label: 'Gas temperature', note: 'Mass-weighted along the line of sight, for a Sun-like star A (μ = 0.62). Not emitted light.'},
-  photosphere: {label: 'Photosphere temperature', note: 'Grey Eddington estimate from the outermost resolved gas; electron-scattering opacity, no cooling.'},
+  photosphere: {label: 'Photosphere temperature', note: 'Grey Eddington estimate from the outermost resolved gas; electron-scattering opacity, no cooling. Once the stars have met, single puffs of thin gas grow wider than the picture and hide the rest, so late pictures and the late light curve show one puff and not the star.'},
   origin: {label: 'Which star the gas came from', note: 'Column-weighted fraction from star B (blue) against star A (orange).'},
   depth: {label: 'Original depth of the gas', note: 'Column-weighted initial mass coordinate m(r)/M: yellow was the core, purple the surface.'},
 };

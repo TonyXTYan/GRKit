@@ -89,3 +89,23 @@ The light curve is 4 Σ F A over the image (isotropic equivalent). This is an es
 the outermost resolved gas, which ends at the kernel support (2h), and there is no cooling, so it is resolution
 dependent and dominated by the hottest surface particles. A test checks it against 4πR²σT_eff⁴ for a uniform
 ball (agreement 4 %).
+
+### Limits of the photosphere
+
+After the encounter the picture turns to almost one colour, solid orange late in the grazing one. That is the
+estimate, not the colour scale. Gas that was thrown off has few particles, so each stands for a puff that grows
+as it thins: by the end 4 to 9 % of the particles have a kernel wider than half of the picture. In front of the
+star one such puff is still opaque by κ = 0.34 cm²/g, and alone gives most of the light in:
+
+| Encounter, from above | early | middle | end |
+|---|---|---|---|
+| Head-on | 6 % of the picture (t = 2.6) | 67 % (t = 5.1) | 100 % (t = 12.8) |
+| Grazing, equal | 18 % (t = 4) | 89 % (t = 20) | 100 % (t = 40) |
+| n = 3 meets n = 1.5 | 15 % (t = 4) | 66 % (t = 10) | 100 % (t = 20) |
+
+So from about then on neither the picture nor the light curve says anything about the merged star. Two repairs
+were tried on 31 December 2026 and left out. Letting recombined gas be transparent (Saha's equation for hydrogen)
+changes the temperatures and still leaves one puff over the picture. Leaving out the particles that are wider
+than half, a quarter or an eighth of the picture shows a star again, but its luminosity at the end of the grazing
+encounter is then 3800, 1300 or 260 L☉, against 0.07 with all of them: the answer is the choice of cut. It takes
+runs with more particles in the outer gas, and an opacity for gas that has cooled.
