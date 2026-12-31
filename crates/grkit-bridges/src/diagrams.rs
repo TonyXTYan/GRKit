@@ -659,26 +659,21 @@ fn tortoise_kottler_ads(m: f64, lambda: f64, r: f64) -> f64 {
     if r == rh {
         return f64::NEG_INFINITY;
     }
-    let l = -lambda; // |Λ|
-                     // A = (l/(3r)) (r − rh) (r² + rh r + rh² + 3/l)
-                     // 1/A = (3r/l) / [(r − rh)(r² + rh r + s)], s = rh² + 3/l
-    let s = rh * rh + 3.0 / l;
-    // r / [(r − rh)(r² + rh r + s)] = A/(r − rh) + (B r + C)/(r² + rh r + s)
-    // A = rh / (rh² + rh² + s) = rh / (2 rh² + s)
-    let aa = rh / (2.0 * rh * rh + s);
-    // Match: r = A (r² + rh r + s) + (B r + C)(r − rh)
-    // r = A r² + A rh r + A s + B r² − B rh r + C r − C rh
-    // 0 = A + B, 1 = A rh − B rh + C, 0 = A s − C rh
+    // (|Λ|/3) rh³ + rh = 2M, so 3/|Λ| = rh³/(2M − rh). Forming 3/|Λ| overflows when |Λ| is tiny.
+    // When the horizon has rounded to 2M, the AdS term is below float precision: Schwarzschild.
+    let delta = 2.0 * m - rh;
+    if delta == 0.0 {
+        return tortoise_schwarzschild(m, r);
+    }
+    let s = 2.0 * m * rh * rh / delta;
+    let aa = delta / (2.0 * rh * (3.0 * m - rh));
     let bb = -aa;
-    let cc = aa * s / rh;
-    // ∫ (B r + C) / (r² + rh r + s) dr
-    // = (B/2) ln(quadratic) + (C − B rh / 2) / ω  arctan((r + rh/2)/ω)
-    // discriminant of r² + rh r + s: rh² − 4s = rh² − 4 rh² − 12/l = −3 rh² − 12/l < 0
+    let cc = m / (3.0 * m - rh);
     let disc = 4.0 * s - rh * rh;
     let omega = 0.5 * sqrt(disc);
     let ln = 0.5 * bb * log(r * r + rh * r + s);
     let at = (cc - 0.5 * bb * rh) / omega * atan((r + 0.5 * rh) / omega);
-    (3.0 / l) * (aa * log(fabs(r - rh)) + ln + at)
+    (rh * rh * rh / delta) * (aa * log(fabs(r - rh)) + ln + at)
 }
 
 /// Compactified Kottler patch. Between the horizons t is timelike. Inside the event horizon,

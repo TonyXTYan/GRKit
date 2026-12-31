@@ -320,6 +320,12 @@ fn charge_regimes_horizons_and_scri() {
         tinier > 0.0 && tinier < 1e-60,
         "AdS horizon below the old bisection floor"
     );
+    // Tiny |Λ|: 3/|Λ| overflows, but the tortoise difference stays the Schwarzschild one.
+    let d = tortoise_kottler(1.0, -1e-308, 5.0) - tortoise_kottler(1.0, -1e-308, 4.0);
+    let want = tortoise_schwarzschild(1.0, 5.0) - tortoise_schwarzschild(1.0, 4.0);
+    close(d, want, 1e-12, "AdS to Schwarzschild");
+    let [tp, rp] = kottler_penrose(1.0, -1e-308, 1.0, 4.0);
+    assert!(tp.is_finite() && rp.is_finite(), "AdS Penrose finite");
 }
 
 #[test]
