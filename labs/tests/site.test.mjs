@@ -13,6 +13,8 @@ import { clock, frames, heard, observers, parse, run, settle } from "./page.mjs"
 import { demos, find } from "../all.js";
 import { Run } from "../kit/run.js";
 import { read as readAddress } from "../kit/given.js";
+import { asLink } from "../kit/advanced.js";
+import { asFile, fromFile } from "../kit/share.js";
 import { serve } from "../kit/worker.js";
 import { still } from "../kit/still.js";
 import { GUIDE, embed, page, reading, write } from "../tools/pages.mjs";
@@ -335,7 +337,7 @@ test("what Lean has proved about a lab is linked from its page, and nothing is p
   for (const demo of demos) {
     const { lean } = reading(demo);
     const [bar] = /<div class="head labbar">.*?<\/div>/s.exec(read(`lab/${demo.name}/index.html`));
-    assert.equal(/class="read lean"/.test(bar), lean.length > 0, demo.name);
+    assert.doesNotMatch(bar, /\bLean\b/, "it is told once, under the lab");
     assert.ok(bar.includes(`#${GUIDE[demo.name]}"`), "the bar leads to the documentation");
     for (const { to } of lean) assert.match(to, /^https:\/\/github\.com\/TonyXTYan\/(GRKit\/blob\/main\/lean\/GRKitChecks\/\w+\.lean#L\d+|SRKit\/blob\/main\/lean\/SRKitChecks\/\w+\.lean)$/);
   }
@@ -405,4 +407,34 @@ test("a link to the wave keeps where the Earth is seen from, and a drawing by ha
   assert.ok(options.yaw === undefined && options.pitch === undefined, JSON.stringify(wrong));
   assert.match(demo.unlinked({ source: "own" }), /drawing/);
   assert.equal(demo.unlinked({ source: "spiral" }), "");
+});
+
+test("each lab saves a setup and opens it again, a drawing by hand included", async () => {
+  for (const { name } of demos) {
+    const view = await open(name);
+    assert.equal(document.querySelectorAll(".share").length, 1, `${name} has the area once`);
+    view.pause();
+    const [text, link] = [asFile(view), asLink(view)];
+    assert.match(text, /"kit": "GRKit"/);
+    assert.deepEqual(fromFile(view, text), [], name);
+    await view.settled();
+    assert.equal(asLink(view), link, name);
+  }
+  const view = await open("message");
+  const points = Array.from({ length: 40 }, (_, i) => [i / 20, 0.6 * Math.cos(i / 6), 0.4 * Math.sin(i / 6)]);
+  view.act("draw", points);
+  view.set({ source: "own" });
+  view.pause();
+  await view.settled();
+  await view.seek(0.4);
+  const text = asFile(view), { spec } = view.shown.frame;
+  assert.equal(JSON.parse(text).hand.length, 40);
+  view.set({ source: "spiral" });
+  view.play();
+  await run(3);
+  assert.deepEqual(fromFile(view, text), []);
+  await view.settled();
+  assert.deepEqual([view.params.source, view.t, view.playing], ["own", 0.4, false]);
+  assert.ok(view.shown.frame.spec.points.every((v, i) => Math.abs(v - spec.points[i]) < 1e-5));
+  for (const hand of [[], "x", points.slice(0, 3), points.map(([t, x]) => [t, x, 7]), points.toReversed()]) assert.deepEqual(fromFile(view, JSON.stringify({ ...JSON.parse(text), hand })), ["hand"]);
 });

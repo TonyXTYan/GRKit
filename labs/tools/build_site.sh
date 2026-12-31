@@ -14,7 +14,7 @@ to="$(cd "$out" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -r "$work"' EXIT
 out="$work/site"
-mkdir -p "$out/lab/kit" "$out/lab/parts"
+mkdir -p "$out/lab/kit" "$out/lab/parts" "$out/lab/fonts"
 
 # the front page with its pictures and films
 cp "$root/site/index.html" "$out/"
@@ -34,6 +34,7 @@ python3 -I "$root/tools/site_assets.py" place "$assets" "$out"
 cp "$root/labs/grkit.wasm" "$root/LICENSE" "$out/lab/"
 cp "$root"/labs/*.js "$out/lab/" && rm "$out/lab/all.js"
 cp "$root"/labs/kit/*.js "$out/lab/kit/"
+cp "$root"/labs/fonts/* "$out/lab/fonts/"
 cp "$root"/labs/parts/*.js "$out/lab/parts/"
 node "$root/labs/tools/pages.mjs" "$out"
 python3 -I "$root/tools/site_assets.py" check "$out"
