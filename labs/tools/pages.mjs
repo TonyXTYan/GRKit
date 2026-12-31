@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { demos } from "../all.js";
 import { DEFAULT } from "../kit/style.js";
+import { html } from "../kit/tex.js";
 import { still } from "../kit/still.js";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
@@ -40,7 +41,8 @@ ${more}
 `;
 /** Where to read more about a lab: its part of the documentation, and what Lean has proved. */
 export const reading = ({ name, title }) => ({
-  docs: { to: `${DOCS}#${GUIDE[name]}`, words: title },
+  docs: { to: `${DOCS}#${GUIDE[name]}`, words: title, all: ["https://github.com/TonyXTYan/GRKit/tree/main/docs", "All of GRKit's documentation"] },
+  proofs: ["https://github.com/TonyXTYan/GRKit/blob/main/lean/README.md", "What is proved for GRKit, and how it is used"],
   lean: from[name] ? [from[name]] : proved(new URL("../../lean/GRKitChecks/", import.meta.url), "https://github.com/TonyXTYan/GRKit/blob/main/lean/GRKitChecks/", proofs[name]),
   links: [[`${DOCS}#in-your-own-page`, "Put this lab in your own page"]],
 });
@@ -57,7 +59,7 @@ ${readMore(reading(demo))}
 <section class="notes">
 <h2>What is computed, and what is drawn</h2>
 <div class="columns">
-${demo.notes.map(([title, text]) => `<div><h3>${safe(title)}</h3><p>${safe(text)}</p></div>`).join("\n")}
+${demo.notes.map(([title, text]) => `<div><h3>${safe(title)}</h3><p>${html(text)}</p></div>`).join("\n")}
 </div>
 </section>
 </main>

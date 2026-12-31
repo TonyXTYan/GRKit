@@ -150,6 +150,13 @@ export default define({
   backends: ["js"],
   shape: "tall",
   unlinked: ({ source }) => (source === "own" ? "A drawing by hand can't go in a link" : ""),
+  // but it goes in a file: when the hand was where on the pad, whose sides are at -1 and 1
+  byHand: {
+    act: "draw",
+    of: ({ drawing }, { source }) => (source === "own" ? drawing.points.map((p) => p.map((v) => +v.toFixed(5))) : null),
+    fits: (points) => Array.isArray(points) && points.length <= 1200
+      && points.every((p, i) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && Math.max(Math.abs(p[1]), Math.abs(p[2])) <= 1 && p[0] >= (points[i - 1]?.[0] ?? 0)) && enough(points),
+  },
   params: {
     source: choice("The source follows", [...Object.entries(DRAWINGS).map(([k, { says }]) => [k, says]), ["own", "Your drawing"], ["GW170814", "No drawing: a real merger, GW170814"]], "spiral"),
     lasts: range("The drawing lasts", [0.05, 1e5, 0.001], 0.15, { ...EASE, text: long, when: (p) => p.source !== "GW170814" }),
