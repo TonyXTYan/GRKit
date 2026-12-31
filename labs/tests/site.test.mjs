@@ -66,6 +66,20 @@ test("each lab has a page of its own that starts, plays, and says no nonsense", 
   }
 });
 
+test("each lab's page has the setting for graphics, and a level that is chosen in one holds in the next", async () => {
+  const kept = {};
+  globalThis.localStorage = { getItem: (key) => kept[key] ?? null, setItem: (key, text) => (kept[key] = text) };
+  await open("orbits");
+  assert.deepEqual([labGraphics.levels, labGraphics.get()], [["auto", "lowest", "low", "medium", "high"], "auto"]);
+  labGraphics.set("low");
+  for (const demo of demos) {
+    await open(demo.name);
+    assert.deepEqual([labGraphics.get(), labGraphics.now(), view.level], ["low", "low", "low"], demo.name);
+  }
+  labGraphics.set("auto");
+  delete globalThis.localStorage;
+});
+
 test("orbits: a throw by hand starts where it is pressed and goes the way of the arrow", async () => {
   await open("orbits");
   const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1 });

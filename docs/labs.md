@@ -7,6 +7,8 @@ The physics is this library's. `crates/grkit-web` compiles the crates below to W
 relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
+The menu behind the circle has **Graphics**: how finely every lab is drawn, on automatic by how fast this computer is. It changes only the drawing. [QMKit's guide](https://github.com/TonyXTYan/QMKit/blob/main/docs/demos.md#how-finely-it-is-drawn) says how it finds its level. The warp trip also draws fewer pixels by itself while it moves, on any level, and all of its level's once it stands still.
+
 Units: $G=c=1$, and lengths and times in units of the hole's mass M, as $GM/c^2$ and $GM/c^3$.
 
 ## Black hole orbits
