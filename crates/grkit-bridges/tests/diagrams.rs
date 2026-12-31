@@ -356,6 +356,33 @@ fn charge_regimes_horizons_and_scri() {
         let v = tortoise_kottler(m, lam, r);
         assert!(v.is_finite(), "AdS tortoise finite at M={m}, got {v}");
     }
+    // |Λ| rh² overflows, but r* is a finite subnormal.
+    let big = tortoise_kottler(8e307, -1e308, 10.0);
+    close(
+        big,
+        1.312511712824626e-308,
+        1e-320,
+        "AdS tortoise large |Λ| rh²",
+    );
+    let [tp, rp] = kottler_penrose(8e307, -1e308, 1.0, 10.0);
+    assert!(
+        tp.is_finite() && rp.is_finite(),
+        "AdS Penrose finite at large |Λ| rh²"
+    );
+    // rh² overflows while |Λ| rh² does not.
+    let m = 2e154;
+    let lam = -3e-308;
+    let rh = kottler_horizons(m, lam).0;
+    assert!(rh > 1e154, "horizon square overflows, rh={rh}");
+    let r = 1.5 * rh;
+    let h = 1e150;
+    let num = (tortoise_kottler(m, lam, r + h) - tortoise_kottler(m, lam, r - h)) / (2.0 * h);
+    close(
+        num,
+        1.0 / Kottler::new(m, lam).a(r),
+        1e-6,
+        "AdS tortoise when rh² overflows",
+    );
     let far = tortoise_kottler(1.0, -1e-20, 1e12);
     assert!(
         far.is_finite() && far < 1e11,

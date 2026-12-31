@@ -15,7 +15,7 @@
 
 use crate::kruskal::{areal_ratio, Cycloid, Kruskal, Region};
 use grkit_metric::{KerrNewman, Kottler, ReissnerNordstrom, StaticSpherical};
-use libm::{atan, exp, fabs, log, sqrt, tan, tanh};
+use libm::{atan, exp, fabs, hypot, log, sqrt, tan, tanh};
 
 const PI: f64 = core::f64::consts::PI;
 const HALF_PI: f64 = core::f64::consts::FRAC_PI_2;
@@ -659,22 +659,46 @@ fn tortoise_kottler_ads(m: f64, lambda: f64, r: f64) -> f64 {
     if r == rh {
         return f64::NEG_INFINITY;
     }
-    // Work with |Λ| itself. Forming 3/|Λ|, rh² or rh³ overflows or underflows while the
+    // Work with |Λ| itself. Forming 3/|Λ|, rh² or |Λ| rh² overflows or underflows while the
     // tortoise stays finite, and a horizon that has rounded to 2M is not a Schwarzschild
     // horizon at large r, where |Λ|r²/3 need not be small.
     let l = -lambda;
-    let den = 1.0 + l * rh * rh;
-    let aa = rh / den;
-    let bb = -aa;
-    let cc = m / (3.0 * m - rh);
-    let omega = sqrt(3.0) / sqrt(l) * sqrt(1.0 + l * rh * rh / 4.0);
+    let p = ads_lambda_rh2(m, rh, l);
+    // Coefficient of ln|r − rh| after multiplying by 3/|Λ|.
+    let aa = if p.is_finite() {
+        rh / (1.0 + p)
+    } else {
+        (1.0 / l) / rh
+    };
+    // M/(3M − rh) = (|Λ| rh² + 3) / (3(|Λ| rh² + 1)). 3M overflows for large M.
+    let cc = if !p.is_finite() {
+        1.0 / 3.0
+    } else if (3.0 * (p + 1.0)).is_finite() {
+        (p + 3.0) / (3.0 * (p + 1.0))
+    } else {
+        ((p + 3.0) / (p + 1.0)) / 3.0
+    };
+    // ω = (√3/2) √(rh² + 4/|Λ|), without forming |Λ| rh².
+    let omega = 0.5 * sqrt(3.0) * hypot(rh, 2.0 / sqrt(l));
     let log_q = log_ads_quadratic(r, rh, l);
-    let logs = aa * log(fabs(r - rh)) + 0.5 * bb * log_q;
-    let arg = (r + 0.5 * rh) / omega;
-    // (3/|Λ|)/ω = ω / (1 + |Λ| rh²/4), so the coefficient stays finite when 3/|Λ| overflows.
-    let corr2 = 1.0 + l * rh * rh / 4.0;
-    let at = (cc * omega / corr2 + 0.5 * aa * rh / omega) * atan(arg);
-    logs + at
+    let logs = aa * log(fabs(r - rh)) - 0.5 * aa * log_q;
+    let three_cc = 3.0 / l * cc;
+    let at_coef = if three_cc.is_finite() {
+        (three_cc + 0.5 * aa * rh) / omega
+    } else {
+        3.0 * cc / (l * omega) + 0.5 * aa * rh / omega
+    };
+    logs + at_coef * atan((r + 0.5 * rh) / omega)
+}
+
+/// |Λ| rh², from the product when it is finite and from the horizon equation otherwise.
+fn ads_lambda_rh2(m: f64, rh: f64, l: f64) -> f64 {
+    let p = l * rh * rh;
+    if p.is_finite() {
+        p
+    } else {
+        3.0 * (2.0 * m - rh) / rh
+    }
 }
 
 /// ln(r² + rh r + rh² + 3/|Λ|), including when a square or 3/|Λ| overflows.
