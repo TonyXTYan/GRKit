@@ -17,7 +17,7 @@ import { asLink } from "../kit/advanced.js";
 import { asFile, fromFile } from "../kit/share.js";
 import { serve } from "../kit/worker.js";
 import { still, stillTime } from "../kit/still.js";
-import { html } from "../kit/tex.js";
+import { html, plain } from "../kit/tex.js";
 import { settle as settled } from "../kit/define.js";
 import { GUIDE, cards, embed, page, reading, write } from "../tools/pages.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
@@ -496,4 +496,12 @@ test("a stop, a comma or a bracket after a formula is held to it", () => {
   assert.match(html(`It is ${LONG}. Next`), /\u200b<bdi class="held"><math>(?:(?!<math).)*<\/math>\.<\/bdi> Next$/, "to its last part alone");
   assert.match(html("(as $c$); then"), /<\/math>\);<\/bdi> then$/);
   assert.doesNotMatch(html("$c$ and"), /held/);
+});
+
+test("a lab's unit of time is a formula beside its number, and letters where only those can stand, as at the top of a table", () => {
+  for (const name of ["merger", "orbits"]) {
+    const { unit } = demos.find((demo) => demo.name === name).clock;
+    assert.match(html(unit), /^<math>.*<msup><mi>c<\/mi><mn>3<\/mn><\/msup><\/math>$/);
+    assert.equal(plain(unit), "GM/c³");
+  }
 });
