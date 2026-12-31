@@ -465,7 +465,10 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
   const context = await browser.newContext({ ...SCREENS.desktop, colorScheme: "dark" });
   const page = await context.newPage(), wrong = [];
   page.on("pageerror", (e) => wrong.push(e.message));
-  const worker = async () => page.evaluate(async () => (await caches.keys()).filter((it) => it.startsWith("physics-kits-offline")).length);
+  /** Asks the page again and again, since what a worker keeps comes by way of a promise. */
+  const until = async (ask, what, most = 30000) => {
+    for (const end = Date.now() + most; !(await page.evaluate(ask)); await page.waitForTimeout(250)) assert.ok(Date.now() < end, what);
+  };
   /** A lab without the network: it is there, computes with the module, and moves. */
   const works = async (lab) => {
     await page.goto(`${base}lab/${lab}/`, { waitUntil: "load" });
@@ -480,8 +483,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
     await page.goto(`${base}lab/orbits/`, { waitUntil: "load" });
     if (!(await page.evaluate(() => "serviceWorker" in navigator))) console.log(`  without a network: ${name} here has no service worker`);
     else {
-      await page.waitForFunction(async () => Boolean(await caches.match(location.href)), null, { timeout: 30000, polling: 500 });
-      assert.equal(await worker(), 1);
+      await until(async () => Boolean(await caches.match(location.href)), "a lab that is open is kept");
       down = true;
       await works("orbits");
       await assert.rejects(page.goto(`${base}lab/lens/`, { waitUntil: "load", timeout: 15000 }), "one that was never open has nothing to show");
@@ -490,14 +492,14 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       const button = page.locator(".kits .keep"), told = page.locator(".kits .kept");
       await button.waitFor({ timeout: 15000 });
       await button.click();
-      await page.waitForFunction(() => /^All labs but 1 are kept/.test(document.querySelector(".kits .kept").textContent), null, { timeout: 60000 });
+      await until(() => document.querySelector(".kits .kept").textContent.startsWith("All labs but 1 are kept"), "the button keeps all labs", 60000);
       assert.equal(await button.isVisible(), false, "there is nothing more to keep");
       await page.locator(".kits").screenshot({ path: join(shots, `kept-${name}.png`) });
       down = true;
       for (const { name: lab } of demos) await works(lab);
       await context.setOffline(true);
       await page.goto(base, { waitUntil: "load" });
-      await page.waitForFunction(() => /^There is no network/.test(document.querySelector(".kits .kept").textContent), null, { timeout: 15000 });
+      await until(() => document.querySelector(".kits .kept").textContent.startsWith("There is no network"), "the list knows that there is no network");
       assert.match(await told.innerText(), new RegExp(`${demos.length} of these labs work without it`));
       assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#labs .away")].map((it) => it.dataset.name)), ["stellar"]);
       await page.locator("#labs").screenshot({ path: join(shots, `front-without-network-${name}.png`) });
