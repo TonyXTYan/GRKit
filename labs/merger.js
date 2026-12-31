@@ -173,6 +173,7 @@ export default define({
   backends: ["js"],
   shape: "tall",
   heavy: true,
+  limit: 1000,
   params: {
     heavy: mass("Heavier hole", [5, 150], 35.6),
     light: mass("Lighter hole", [2.5, 150], 30.6, { limits: (p) => [Math.max(2.5, p.heavy / UNEVEN), p.heavy] }),

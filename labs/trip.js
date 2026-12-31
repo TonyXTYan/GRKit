@@ -121,6 +121,7 @@ export default define({
   backends: ["js"],
   shape: "tall",
   heavy: true,
+  limit: 1000,
   params: {
     v: range("Top speed", [0.5, 4, 0.1], 2, { text: (v) => `${v.toFixed(1)} times light` }),
     length: range("Distance", [10, 30, 1], 16, { limits: (p) => [Math.max(10, Math.ceil(2 * p.v + 3)), 30], text: (v) => `${Math.round(v)} light-seconds` }),
