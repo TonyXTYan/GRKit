@@ -1,0 +1,98 @@
+/* The merger: a sky that fills the window under the bar, with the controls on it. The page round it, its colours and its type come from tools/pages/, which tools/site.mjs
+   puts in front of this file as shared.css. The sky is dark in every style, and what stands on it without a panel of its own is light. */
+:root{--pad:clamp(12px,3.4vw,48px);--gap:max(16px,env(safe-area-inset-bottom));--glass:color-mix(in srgb,var(--paper) 97%,transparent);--on-sky:#f1eff6}
+html,body{height:100%}
+body{padding-top:env(safe-area-inset-top);display:flex;flex-direction:column;height:100dvh;overflow:hidden;font-size:14px;line-height:1.48}
+[hidden],.clean .overlay,.clean #note{display:none!important}
+:root:fullscreen[data-panel="hidden"] :is(.labbar,.own){display:none}
+:root:fullscreen[data-panel="hidden"] body{padding-top:0}
+main{position:relative;flex:1;min-height:0;background:#03060c}
+#view{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#view:active{cursor:grabbing}
+.clean #view{cursor:none}
+main p,dialog :is(p,h2),aside h2{margin:0}
+main h1{font-size:1.5rem;letter-spacing:0}
+h2{font-size:1.25rem}
+.own .word[aria-expanded=true]{color:var(--accent)}
+#phase,#fps,main output,dt{font-size:14px;font-variant-numeric:tabular-nums}
+main :is(button,select),dialog button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:0 12px;border-color:var(--line);background:none}
+main select{width:100%;min-height:36px;padding:0 8px;border-color:var(--edge);background:var(--well)}
+main :is(button,select):disabled{cursor:default;opacity:.4}
+main button:enabled:hover,dialog button:hover{border-color:var(--soft)}
+main button[aria-pressed=true]{color:var(--paper);background:var(--ink);border-color:var(--ink)}
+input[type=range]{width:100%;height:24px;margin:0;padding:0;background:none;border:0;-webkit-appearance:none;appearance:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:var(--edge)}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:var(--edge)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9.5px;border-radius:50%;background:var(--ink);border:0}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--ink);border:0}
+main input[type=checkbox]{width:20px;height:20px;margin:0;justify-self:end;accent-color:var(--ink)}
+main svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.row,.timeline,#phase{display:flex;align-items:center}
+.row{justify-content:space-between;gap:12px}
+#phase,#controls,aside,#note,#restore,#fail{position:absolute}
+#controls,aside,dialog,#restore,#fail{color:var(--ink);border:1px solid var(--line);background:var(--glass);border-radius:var(--corner)}
+#phase{left:var(--pad);top:14px;flex-wrap:wrap;gap:2px 14px;color:var(--on-sky);text-shadow:0 1px 3px #000,0 0 10px #000;pointer-events:none}
+#phase h1{flex-basis:100%}
+#fps,#method,dialog p,dd{color:var(--soft)}
+#controls{bottom:var(--gap);left:50%;transform:translateX(-50%);width:min(880px,100% - 2 * var(--pad));padding:10px 16px 12px}
+#engine{display:flex;gap:6px}
+#engine button,#pilot{font-size:14px}
+#engine button{min-height:36px}
+.timeline{gap:7px;margin-top:9px}
+#scale{flex:1;min-width:0;padding:0 10px;height:51px}
+#markers{display:flex;justify-content:space-between;align-items:center}
+#markers button{min-height:20px;padding:0 3px;font-size:13px;color:var(--soft);border:0}
+#markers .active{color:var(--ink);text-decoration:underline;text-underline-offset:.25em}
+#tLabel{margin:0 5px;min-width:8ch;text-align:right}
+#rate,#inspect{font-size:14px}
+aside{width:min(314px,100% - 2 * var(--pad));right:var(--pad);top:14px;max-height:calc(100% - 160px);overflow:auto;padding:14px 18px;scrollbar-width:thin;overscroll-behavior:contain}
+aside .row{margin:8px 0}
+aside #cam{margin:5px 0}
+#method{margin:6px 0 14px}
+summary{cursor:pointer}
+details{padding:12px 0;border-top:1px solid var(--line)}
+#inspector .grid{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center;max-width:none;margin:11px 0 0;padding:0}
+#note,#fail{left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,460px);padding:18px 24px;text-align:center}
+#note{color:var(--on-sky);background:#080e1deb;border-radius:var(--corner);pointer-events:none}
+#note:empty{display:none}
+#restore{bottom:var(--gap);left:50%;transform:translateX(-50%);opacity:0}
+#restore:is(:focus-visible,:hover){opacity:1}
+#save{display:flex;width:100%;margin-top:10px;border-color:var(--edge)}
+#capture:not(:empty){display:block;margin:7px 0 0;color:var(--soft)}
+dialog{width:min(92vw,580px);max-height:90dvh;padding:25px;background:var(--paper)}
+dialog::backdrop{background:#0008}
+.dismiss{min-width:40px;font-size:22px;line-height:1}
+dialog .dismiss{position:absolute;right:12px;top:10px}
+dialog p,#error{margin:13px 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:7px 20px}
+dd{margin:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px var(--mono)}
+@media(max-width:680px){
+  #controls{padding:7px 9px}
+  .timeline{gap:4px;display:grid;grid-template-columns:auto 1fr auto;margin-top:6px}
+  #restart{display:none}
+  #scale{grid-area:1/1/2/4;padding:0 2px;height:46px}#tLabel{text-align:center}
+  #engine button{padding:0 9px}
+}
+@media(max-height:570px){
+  :root{--gap:7px}
+  #controls{padding:5px 10px}.timeline{margin:0;display:flex}#scale{height:32px}
+  #markers,#controls .row,#phase{display:none}
+  aside{top:8px;max-height:calc(100% - 74px)}#restart{display:none}
+}
+[data-look="academic"] input[type=range]{height:24px}
+@media(pointer:coarse){ /* a finger's size, as in the lab beside it */
+  main :is(button,select),#engine button,dialog .dismiss{min-width:44px;min-height:44px}
+  main select{font-size:16px}
+  :root input[type=range]{height:40px}
+  #scale{height:auto}
+  #markers button{min-height:32px;padding:0 6px}
+  main input[type=checkbox]{width:24px;height:24px}
+}
+@media(pointer:coarse) and (min-height:570.02px){aside{max-height:calc(100% - 230px)}}
+@media(pointer:fine){ /* low rows, as in the lab beside it */
+  [data-look="academic"] main :is(button,select),[data-look="academic"] #engine button{min-height:28px;padding:2px 8px}
+  [data-look="academic"] #markers button{min-height:20px;padding:0 3px}
+  [data-look="academic"] input[type=range]{height:20px}
+  [data-look="academic"] main input[type=checkbox]{width:16px;height:16px}
+}

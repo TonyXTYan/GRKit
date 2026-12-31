@@ -27,7 +27,7 @@ Status (23 Dec 2026): public, early. Work goes on `claude/dev` and reaches `main
 
 The Schwarzschild renderers are unchanged by the redshift work; for a shaded Schwarzschild picture use `grkit-render kerr 0 …`.
 
-Also here: `tools/sxs/` (the SXS import script, and the labs' merger signal against eleven more runs), [`site/`](site/README.md) (the front page of the site, whose pictures and clips live on the branch `assets-only`), [`labs/`](docs/labs.md) (its labs, which run in the browser on `grkit-web`), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), [`lean/`](lean/README.md) (Lean 4 proofs of what the algorithms claim, and a script that holds the code against them), and `srkit/` (SRKit as a git submodule).
+Also here: `tools/sxs/` (the SXS import script, and the labs' merger signal against eleven more runs), [`site/`](site/README.md) (the front page of the site, whose pictures and clips live on the branch `assets-only`), [`labs/`](docs/labs.md) (its labs, which run in the browser on `grkit-web`), [`labs/stellar/`](labs/stellar/README.md) (one with code of its own: stars of gas that collide under Newton's gravity, beside a compact remnant and a merger under Einstein's), `oracle/` (mpmath references and `oracle_check.py`), `tools/` (plots and the demo lens comparison), `docs/` (write-ups and tables), [`lean/`](lean/README.md) (Lean 4 proofs of what the algorithms claim, and a script that holds the code against them), and `srkit/` (SRKit as a git submodule).
 
 ## Build and test
 
@@ -44,7 +44,7 @@ The site, labs and all, on your own computer (needs Node 22 too):
 labs/tools/build_site.sh /tmp/grkit-site && python3 -m http.server -d /tmp/grkit-site
 ```
 
-The GPU crate builds on its own: `cd crates/grkit-render-gpu && cargo run --release --bin kerr-gpu -- 0.9 20 85 1024 1024 --fov=40`. CI (pushes to `claude/**` and pull requests) runs fmt, clippy, the workspace tests, a `wasm32` build of `grkit-schwarzschild`, the oracle check, and the comparison of the code with the proofs' formulas; a second workflow checks the proofs when `lean/` changes, and a third the labs, in Node and in two browsers, when they or a crate change.
+The GPU crate builds on its own: `cd crates/grkit-render-gpu && cargo run --release --bin kerr-gpu -- 0.9 20 85 1024 1024 --fov=40`. CI (pushes to `claude/**` and pull requests) runs fmt, clippy, the workspace tests, a `wasm32` build of `grkit-schwarzschild`, the oracle check, and the comparison of the code with the proofs' formulas; a second workflow checks the proofs when `lean/` changes, a third the labs, in Node and in two browsers, when they or a crate change, and a fourth the solver and the runs of the stellar collision lab.
 
 Notes for agents: [AGENTS.md](AGENTS.md). Settled results: `.ai/memory/results/`.
 

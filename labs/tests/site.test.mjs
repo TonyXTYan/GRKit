@@ -19,7 +19,7 @@ import { serve } from "../kit/worker.js";
 import { still, stillTime } from "../kit/still.js";
 import { html } from "../kit/tex.js";
 import { settle as settled } from "../kit/define.js";
-import { GUIDE, embed, page, reading, write } from "../tools/pages.mjs";
+import { GUIDE, cards, embed, page, reading, write } from "../tools/pages.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
@@ -347,6 +347,7 @@ test("what Lean has proved about a lab is linked from its page, and nothing is p
 
 test("every page leads to its part of the documentation, and to what it needs", () => {
   const headings = [...readFileSync(join(root, "docs/labs.md"), "utf8").matchAll(/^#+ (.*)$/gm)].map(([, text]) => text.toLowerCase().replace(/[^\w\- ]/g, "").replaceAll(" ", "-"));
+  assert.ok(headings.includes(GUIDE.stellar) && read("lab/stellar/index.html").includes(`docs/labs.md#${GUIDE.stellar}"`));
   for (const { name } of demos) {
     const html = read(`lab/${name}/index.html`);
     for (const anchor of [GUIDE[name], "in-your-own-page"]) {
@@ -368,12 +369,13 @@ test("every page leads to its part of the documentation, and to what it needs", 
 
 test("the front page has a card for each lab, and still has all that it had", () => {
   const html = read("index.html");
-  for (const demo of demos) assert.ok(html.includes(`<a class="card" href="lab/${demo.name}/">`) && html.includes(`lab/${demo.name}.svg`), demo.name);
+  for (const demo of cards) assert.ok(html.includes(`<a class="card" href="lab/${demo.name}/">`) && html.includes(`lab/${demo.name}.svg`) && existsSync(join(out, `lab/${demo.name}.svg`)), demo.name);
+  assert.ok(html.includes(`${cards.length} labs that run`));
   for (const anchor of ["merger", "labs"]) assert.ok(html.includes(`id="${anchor}"`), anchor);
 });
 
 test("they are labs, in everything that a visitor reads", async () => {
-  const pages = ["index.html", ...demos.flatMap((d) => [`lab/${d.name}/index.html`, `embed/${d.name}/index.html`])];
+  const pages = ["index.html", "lab/stellar/index.html", "lab/stellar/merger/index.html", ...demos.flatMap((d) => [`lab/${d.name}/index.html`, `embed/${d.name}/index.html`])];
   for (const file of pages) {
     const html = read(file); // of the front page its own part: further down it speaks of another project's demo
     const part = file === "index.html" ? /<div class="labs" id="labs"[\s\S]*?<\/section>/.exec(html)[0] : html;
@@ -389,12 +391,12 @@ test("they are labs, in everything that a visitor reads", async () => {
 
 test("the shared parts of the pages are as they were taken, and know every lab", () => {
   assert.deepEqual(changed(), []);
-  assert.deepEqual(known("GRKit").toSorted(), demos.map((d) => d.name).toSorted());
-  for (const { name, title } of demos) assert.equal(about("GRKit", name).title, title, "a lab has the same title in kit.json as in its own code");
+  assert.deepEqual(known("GRKit").toSorted(), cards.map((d) => d.name).toSorted());
+  for (const { name, title } of cards) assert.equal(about("GRKit", name).title, title, "a lab has the same title in kit.json as in its own code");
 });
 
 test("a lab's page has one way back, and its related labs at the bottom", () => {
-  for (const { name } of demos) {
+  for (const { name } of cards) {
     const html = read(`lab/${name}/index.html`);
     assert.match(html, /<a class="all" href="\.\.\/\.\.\/"[ >]/);
     assert.ok(!html.includes('class="tabs"') && html.indexOf('class="related"') > html.indexOf("</main>"), name);
