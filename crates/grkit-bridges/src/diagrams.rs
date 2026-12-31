@@ -567,19 +567,42 @@ pub fn kottler_horizons(m: f64, lambda: f64) -> (f64, f64) {
 }
 
 fn kottler_ads_horizon(m: f64, lambda: f64) -> f64 {
-    // A = 0: (|Λ|/3) r³ + r − 2M = 0. One positive root. Newton from 2M.
+    // A = 0: (|Λ|/3) r³ + r − 2M = 0. One positive root, since the slope |Λ|r² + 1 is positive.
+    // For large |Λ| the root is near (6M/|Λ|)^{1/3}, far below 2M, so Newton starts inside a bracket.
     let l = -lambda;
-    let mut r = 2.0 * m;
-    for _ in 0..40 {
-        let f = (l / 3.0) * r * r * r + r - 2.0 * m;
+    let f = |r: f64| (l / 3.0) * r * r * r + r - 2.0 * m;
+    let mut lo = 0.0;
+    let mut hi = (2.0 * m).max(libm::cbrt(6.0 * m / l));
+    while f(hi) < 0.0 {
+        hi *= 2.0;
+        if !hi.is_finite() {
+            return NAN;
+        }
+    }
+    let mut r = 0.5 * (lo + hi);
+    for _ in 0..80 {
+        let fr = f(r);
+        if fr > 0.0 {
+            hi = r;
+        } else {
+            lo = r;
+        }
         let df = l * r * r + 1.0;
-        let step = f / df;
-        r -= step;
-        if fabs(step) <= 1e-15 * r {
+        let next = r - fr / df;
+        r = if next > lo && next < hi {
+            next
+        } else {
+            0.5 * (lo + hi)
+        };
+        if hi - lo <= 1e-15 * hi {
             break;
         }
     }
-    r
+    if fabs(f(r)) <= 1e-12 * (1.0 + 2.0 * m) {
+        r
+    } else {
+        NAN
+    }
 }
 
 /// The three roots of Λ r³ − 3r + 6M = 0 for 0 < 9ΛM² ≤ 1: cosmological, event, and the negative
@@ -628,9 +651,16 @@ pub fn tortoise_kottler(m: f64, lambda: f64, r: f64) -> f64 {
     // A = −(Λ/(3r)) (r − rc)(r − rb)(r − rn)
     // 1/A = −(3r/Λ) / [(r − rc)(r − rb)(r − rn)]
     // r / [(r−rc)(r−rb)(r−rn)] = Σ c_i / (r − r_i), c_i = r_i / Π_{j≠i} (r_i − r_j)
+    // cc + cb + cn = 0. The two large roots give logs that cancel only if their difference is
+    // formed as log1p, not as a ratio that rounds to 1 when Λ is tiny.
     let c = |ri: f64, rj: f64, rk: f64| ri / ((ri - rj) * (ri - rk));
-    let (cc, cb, cn) = (c(rc, rb, rn), c(rb, rc, rn), c(rn, rc, rb));
-    let integ = cc * log(fabs(r - rc)) + cb * log(fabs(r - rb)) + cn * log(fabs(r - rn));
+    let (cb, cn) = (c(rb, rc, rn), c(rn, rc, rb));
+    let dlog = if r < rc {
+        libm::log1p((2.0 * r + rb) / (rc - r))
+    } else {
+        libm::log1p((rc - rn) / (r - rc))
+    };
+    let integ = cb * log(fabs(r - rb)) + cn * dlog - cb * log(fabs(r - rc));
     -(3.0 / lambda) * integ
 }
 

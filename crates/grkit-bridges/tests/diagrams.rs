@@ -299,6 +299,18 @@ fn charge_regimes_horizons_and_scri() {
     assert!(tortoise_kn_axis(1.0, 0.0, 0.0, 0.0).is_nan());
     let (_, rc) = kottler_horizons(1.0, 0.01);
     assert!(tortoise_kottler(1.0, 0.01, rc) > 0.0);
+    // Tiny Λ: the tortoise difference must stay the Schwarzschild one.
+    let d = tortoise_kottler(1.0, 1e-30, 5.0) - tortoise_kottler(1.0, 1e-30, 4.0);
+    let want = tortoise_schwarzschild(1.0, 5.0) - tortoise_schwarzschild(1.0, 4.0);
+    close(d, want, 1e-9, "Kottler to Schwarzschild");
+    // Large |Λ|: the AdS horizon is the root, not an unconverged Newton step.
+    let rh = kottler_horizons(1.0, -1e24).0;
+    close(
+        Kottler::new(1.0, -1e24).a(rh),
+        0.0,
+        1e-6,
+        "AdS large lambda",
+    );
 }
 
 #[test]
