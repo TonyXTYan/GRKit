@@ -659,21 +659,53 @@ fn tortoise_kottler_ads(m: f64, lambda: f64, r: f64) -> f64 {
     if r == rh {
         return f64::NEG_INFINITY;
     }
-    // (|Λ|/3) rh³ + rh = 2M, so 3/|Λ| = rh³/(2M − rh). Forming 3/|Λ| overflows when |Λ| is tiny.
-    // When the horizon has rounded to 2M, the AdS term is below float precision: Schwarzschild.
-    let delta = 2.0 * m - rh;
-    if delta == 0.0 {
-        return tortoise_schwarzschild(m, r);
-    }
-    let s = 2.0 * m * rh * rh / delta;
-    let aa = delta / (2.0 * rh * (3.0 * m - rh));
+    // Work with |Λ| itself. Forming 3/|Λ|, rh² or rh³ overflows or underflows while the
+    // tortoise stays finite, and a horizon that has rounded to 2M is not a Schwarzschild
+    // horizon at large r, where |Λ|r²/3 need not be small.
+    let l = -lambda;
+    let den = 1.0 + l * rh * rh;
+    let aa = rh / den;
     let bb = -aa;
     let cc = m / (3.0 * m - rh);
-    let disc = 4.0 * s - rh * rh;
-    let omega = 0.5 * sqrt(disc);
-    let ln = 0.5 * bb * log(r * r + rh * r + s);
-    let at = (cc - 0.5 * bb * rh) / omega * atan((r + 0.5 * rh) / omega);
-    (rh * rh * rh / delta) * (aa * log(fabs(r - rh)) + ln + at)
+    let omega = sqrt(3.0) / sqrt(l) * sqrt(1.0 + l * rh * rh / 4.0);
+    let log_q = log_ads_quadratic(r, rh, l);
+    let logs = aa * log(fabs(r - rh)) + 0.5 * bb * log_q;
+    let arg = (r + 0.5 * rh) / omega;
+    // (3/|Λ|)/ω = ω / (1 + |Λ| rh²/4), so the coefficient stays finite when 3/|Λ| overflows.
+    let corr2 = 1.0 + l * rh * rh / 4.0;
+    let at = (cc * omega / corr2 + 0.5 * aa * rh / omega) * atan(arg);
+    logs + at
+}
+
+/// ln(r² + rh r + rh² + 3/|Λ|), including when a square or 3/|Λ| overflows.
+fn log_ads_quadratic(r: f64, rh: f64, l: f64) -> f64 {
+    let mut parts = [f64::NEG_INFINITY; 4];
+    let mut n = 0;
+    if r > 0.0 {
+        parts[n] = 2.0 * log(r);
+        n += 1;
+        if rh > 0.0 {
+            parts[n] = log(r) + log(rh);
+            n += 1;
+        }
+    }
+    if rh > 0.0 {
+        parts[n] = 2.0 * log(rh);
+        n += 1;
+    }
+    parts[n] = log(3.0) - log(l);
+    n += 1;
+    let mut top = parts[0];
+    for p in parts.iter().take(n) {
+        if *p > top {
+            top = *p;
+        }
+    }
+    let mut sum = 0.0;
+    for p in parts.iter().take(n) {
+        sum += libm::exp(p - top);
+    }
+    top + log(sum)
 }
 
 /// Compactified Kottler patch. Between the horizons t is timelike. Inside the event horizon,

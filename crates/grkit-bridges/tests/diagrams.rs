@@ -326,6 +326,41 @@ fn charge_regimes_horizons_and_scri() {
     close(d, want, 1e-12, "AdS to Schwarzschild");
     let [tp, rp] = kottler_penrose(1.0, -1e-308, 1.0, 4.0);
     assert!(tp.is_finite() && rp.is_finite(), "AdS Penrose finite");
+    let h = 1e-6;
+    let num = (tortoise_kottler(1.0, -1e-308, 4.0 + h) - tortoise_kottler(1.0, -1e-308, 4.0 - h))
+        / (2.0 * h);
+    close(
+        num,
+        1.0 / Kottler::new(1.0, -1e-308).a(4.0),
+        1e-6,
+        "AdS tortoise at tiny lambda",
+    );
+    // |Λ|M² is tiny, but |Λ|r²/3 is not, once r is about 10^153. A point slope is below
+    // the spacing of r* there, so the check is the increment across a wide interval.
+    let k = Kottler::new(1.0, -1e-308);
+    let (r0, r1) = (1e153, 1.01e153);
+    let n = 2000;
+    let mut quad = 0.0;
+    let dr = (r1 - r0) / n as f64;
+    for i in 0..n {
+        let r = r0 + (i as f64 + 0.5) * dr;
+        quad += dr / k.a(r);
+    }
+    let got = tortoise_kottler(1.0, -1e-308, r1) - tortoise_kottler(1.0, -1e-308, r0);
+    close(got, quad, 1e-6 * quad, "AdS tortoise at large r");
+    assert!(
+        (got - (r1 - r0)).abs() > 1e-4 * (r1 - r0),
+        "large-r AdS increment left the Schwarzschild one"
+    );
+    for (m, lam, r) in [(1e100, -1e-10, 3e100), (1e-100, -1e-10, 3e-100)] {
+        let v = tortoise_kottler(m, lam, r);
+        assert!(v.is_finite(), "AdS tortoise finite at M={m}, got {v}");
+    }
+    let far = tortoise_kottler(1.0, -1e-20, 1e12);
+    assert!(
+        far.is_finite() && far < 1e11,
+        "AdS tortoise saturates, got {far}"
+    );
 }
 
 #[test]
