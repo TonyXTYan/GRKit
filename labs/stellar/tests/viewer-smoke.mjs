@@ -3,6 +3,8 @@
 // mode, checks the light curve fills in, and that a link's settings are kept. Usage: node tests/viewer-smoke.mjs
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import {data} from './data.mjs';
 
 function ctx2d() {
   const calls = {drawImage: 0};
@@ -20,7 +22,8 @@ globalThis.ImageData = class { constructor(w, h) { this.width = w; this.height =
 globalThis.document = {createElement: element, getElementById: id => byId[id] ?? (byId[id] = element('div'))};
 globalThis.devicePixelRatio = 1;
 globalThis.fetch = async url => {
-  const path = new URL(url).pathname;
+  const runs = /\/media\/stellar\/(.*)$/.exec(new URL(url).pathname); // on the site they are there, and here where data.mjs says
+  const path = runs ? join(data, runs[1]) : new URL(url).pathname;
   const bytes = readFileSync(path);
   return {ok: true, json: async () => JSON.parse(bytes), arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)};
 };

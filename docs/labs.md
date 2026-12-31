@@ -1,10 +1,10 @@
 # The labs on the site
 
-[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has six labs that run in the reader's own browser. This page says what each computes, how that was
+[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has seven labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
 The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (430 KB, 200 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
-relativity stands in a lab's own file. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
+relativity stands in a lab's own file, but for the [stellar collision](#stellar-collision), which came with code of its own. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
 The menu behind the circle has **Graphics**: how finely every lab is drawn, on automatic by how fast this computer is. It changes only the drawing. [QMKit's guide](https://github.com/TonyXTYan/QMKit/blob/main/docs/demos.md#how-finely-it-is-drawn) says how it finds its level. The warp trip and the merging holes draw fewer pixels by themselves while they move and all of them once they stand still. So automatic leaves those two alone, and the menu says so.
@@ -338,9 +338,30 @@ seen to cross the horizon: what is swallowed is shown for a while as a red mark 
 **Limits.** Matter that turns into two clean flashes, sent the best way, is better than any engineering. A convoy weighs 5% of the hole, but its capsules are followed as test bodies, each like the first, and the hole changes only when all are in. Nothing is radiated in
 gravitational waves. A fed hole is held at 99.8% of the most spin, about where a real disc would hold it (Thorne 1974): test-body numbers would carry it past 100%, which nothing can. Lamps light up near where the light comes in, whoever they belong to.
 
+## Stellar collision
+
+Two stars of gas collide, and beside them stand a compact remnant, a tracer toy and a binary merger. It came to GRKit from a repository of its own, and has a page, controls and code of its own: [`labs/stellar/`](../labs/stellar/README.md).
+
+**Which gravity.** The gas follows Newton's. So do the tracers of the toy. General relativity comes in with two parts: the remnant, one hole at rest with test bodies round it (exact), and the merger's page, which plays rays through an approximate metric of two holes fitted to SXS:BBH:0305 and then through Kerr's. The three do not follow from one another: the gas doesn't turn into the hole.
+
+**The gas** is not worked out in the browser. Three encounters were computed beforehand by smoothed-particle hydrodynamics with self-gravity and shocks, and the lab plays them back. It draws 16 384 of up to 80 000 particles, moves them between saved moments by cubic curves through places and speeds, and adds each one's kernel up along the line of sight. **Light takes time to arrive** draws every particle where it was when its light set off, $`t_e-\hat n\cdot x(t_e)/c=T`$. For real stars c is 686 times $\sqrt{GM/R}$ and nothing would show, so the slider goes down to a c just above the fastest gas.
+
+| Claim | Check |
+|---|---|
+| the solver | Sod's shock tube, Sedov's blast wave and a star that stays in balance, against their exact solutions |
+| the encounters | energy kept to 1.4 parts in 10 000 or better (`labs/stellar/tests/check_replays.py`); the head-on one repeated with 4 000 and 10 000 particles a star |
+| when light left the gas | the closed form for straight paths; SRKit's `Worldline.send` for curved ones, 5e-5 of the unit of time |
+| rays round the remnant | SciPy's quadrature, 33 rays; GRKit's closed form, 265 rays, impact parameter within 1e-4 GM/c² (`labs/stellar/gr/grkit.test.mjs`) |
+| their shift in frequency | `grkit-render`'s `g_stationary`, 1e-13 |
+| the photosphere | $4\pi R^2\sigma T^4$ of an even ball, 4% off |
+
+**Limits.** No nuclear burning, no cooling, no magnetic field. The mass that is thrown off is good to a factor of about 1.5. The photosphere and the light curve are estimates from the outermost gas that the particles resolve, not radiative transfer. [More on the method and its limits](../labs/stellar/hydro/README.md).
+
+**Credits.** The merger's page rests on [SXS:BBH:0305](https://doi.org/10.5281/zenodo.13182440) by the SXS Collaboration, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), modified: the run's masses, spins and horizon tracks were resampled and used to compute the ray maps. Its Milky Way panorama is by Axel Mellinger, University of Potsdam, via Stellarium. The rendering engine is loaded from the flight scene on the same host and checked by its hash.
+
 ## In your own page
 
-Each lab has a page without the site's header, made for a frame:
+Each lab but the stellar collision has a page without the site's header, made for a frame:
 
 ```html
 <iframe src="https://tonyxtyan.github.io/GRKit/embed/orbits/?spin=0.9&distance=6&speed=0.4&caption=on" title="Black hole orbits"
@@ -380,6 +401,7 @@ node labs/tools/check_trip_shader.mjs        # the trip's
 node labs/tools/check_merger_shader.mjs      # the merger's, for WebGL 2
 WEBGPU_AT=DIR node labs/tools/check_merger_gpu.mjs     # and for WebGPU; needs the npm package webgpu in DIR and a driver for Vulkan
 node labs/tests/browser.mjs SITE SHOTS       # real browsers; needs Playwright, which CI installs
+                                             # the stellar collision has its own checks: labs/stellar/README.md
 ```
 
 ## To write another

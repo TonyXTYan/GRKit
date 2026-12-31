@@ -1,4 +1,4 @@
-//! Oracle for demo_stellar_collision: g = nu_obs/nu_emit between a static observer at r_o = 45 and a
+//! Oracle for gr.mjs: g = nu_obs/nu_emit between a static observer at r_o = 45 and a
 //! prograde Keplerian emitter at radius r (a = 0), for photon lambda = L_z/E, from GRKit's shift module.
 use grkit_render::shift::{g_stationary, keplerian, KerrPoint, Stationary};
 fn main() {

@@ -1,5 +1,7 @@
 # Runs behind the shipped replays
 
+The packed replays are on the branch `assets-only`, in `media/stellar/`, with their checksums. The commands start in `labs/stellar/`.
+
 All on one 4-core cloud machine, `g++ -O3 -march=native -fopenmp -std=c++17 hydro/sph.cpp -o sph`, 2026-12-21.
 Units: G = 1; star A of the head-on and off-axis runs and the n = 3 star have M = R = 1.
 
@@ -20,6 +22,6 @@ Units: G = 1; star A of the head-on and off-axis runs and the n = 3 star have M 
 ./sph collide a=s15_10k.bin b=s15_10k.bin out=headon10k r0=3.2 vrel=0.6 tend=12.8 cadence=0.16 ship=4096
 ./sph collide a=s15_4k.bin b=s15_4k.bin out=headon4k r0=3.2 vrel=0.6 tend=12.8 cadence=0.16 ship=4096
 # Web replays and remnant diagnostics
-python3 -I tools/pack_replay.py headon hydro/data/headon --key headon --title "Head-on" --tol 0.1 --max-gap 1 --summary "..."
+python3 -I tools/pack_replay.py headon media/stellar/headon --key headon --title "Head-on" --tol 0.1 --max-gap 1 --summary "..."
 python3 -I tools/remnant.py headon/full-final.bin headon/run.json
 ```

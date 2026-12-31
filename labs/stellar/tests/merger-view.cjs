@@ -1,13 +1,13 @@
-// Browser check for the two sibling Pages sites. No GitHub credentials needed.
+// Browser check of the merger page with its engine, on a server that has this site as /GRKit/ and the flight scene as /demo_GRKit_first_person/.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { readFile } = require('node:fs/promises');
 const origin = process.env.DEMO_URL || 'http://127.0.0.1:8000/';
-const sandbox = new URL('demo_stellar_collision/merger/?renderer=webgl', origin);
+const sandbox = new URL('GRKit/lab/stellar/merger/?renderer=webgl', origin);
 const flight = '/demo_GRKit_first_person/';
 (async () => {
   const browser = await chromium.launch({
-    executablePath: process.env.CHROME || process.env.SRG_CHROMIUM,
+    executablePath: process.env.CHROME,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'],
   });
   try {

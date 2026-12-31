@@ -16,7 +16,7 @@ Optionally load the checked-in public [SRKit](https://github.com/TonyXTYan/SRKit
 
 ## Public SRKit provenance
 
-`vendor/srkit-0.3.0.js` is the unmodified output of `python3 -I tools/build_js.py` in the [public ee0e45f source](https://github.com/TonyXTYan/SRKit/tree/ee0e45f532a4306135fd2500846cc6cc626955c5) (SRKit `claude/dev`, 23 December 2026, still version 0.3.0). It replaces the 880158e build, whose light-time root search could return a wrong time when it ran out of steps. `vendor/SRKIT-LICENSE.txt` is the upstream MIT license. Bundle SHA-256: `e7c01c38b9fe951dd3cccb9ac280b79a21629f965b41b82c1c4e312319343879`; decoded WASM SHA-256: `aeeb2323031edc4a23df86cfcf9bdd6140156a0b383b65ab8ac14c0a9ef4b804`. The demo needs no runtime network calls for either backend.
+`vendor/srkit-0.3.0.js` is the unmodified output of `python3 -I tools/build_js.py` in the [public ee0e45f source](https://github.com/TonyXTYan/SRKit/tree/ee0e45f532a4306135fd2500846cc6cc626955c5) (SRKit `claude/dev`, 23 December 2026, still version 0.3.0). It replaces the 880158e build, whose light-time root search could return a wrong time when it ran out of steps. `vendor/SRKIT-LICENSE.txt` is the upstream MIT license. Bundle SHA-256: `e7c01c38b9fe951dd3cccb9ac280b79a21629f965b41b82c1c4e312319343879`; decoded WASM SHA-256: `aeeb2323031edc4a23df86cfcf9bdd6140156a0b383b65ab8ac14c0a9ef4b804`. The lab needs no runtime network calls for either backend.
 
 ## Cloud check
 

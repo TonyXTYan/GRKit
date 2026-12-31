@@ -15,20 +15,23 @@
  "areas": {
   "Orbits and energy": "What stays in orbit, what falls in, and what a spinning hole gives up.",
   "Light": "Light bent round a hole, and out of a warp bubble.",
-  "Gravitational waves": "Two black holes merge, and detectors pick up the waves."
+  "Gravitational waves": "Two black holes merge, and detectors pick up the waves.",
+  "Stars": "Gas that collides by Newton's laws, with a black hole and a merger to hold beside it."
  },
  "labs": {
   "orbits": {"title": "Black hole orbits", "area": "Orbits and energy", "level": "first course", "tags": ["educational"], "related": ["generator", "SRKit/orbit", "SRKit/orbiter"]},
   "generator": {"title": "Black hole energy generator", "area": "Orbits and energy", "level": "second course", "tags": ["game", "educational"], "related": ["orbits", "merger"]},
   "lens": {"title": "A black hole lens", "area": "Light", "level": "first course", "tags": ["educational"], "related": ["merger", "trip", "SRKit/lens", "SRKit/bend"]},
   "trip": {"title": "A warp trip, seen by everyone", "area": "Light", "level": "advanced", "tags": ["educational"], "related": ["lens", "SRKit/horizon", "SRKit/diagram"]},
-  "merger": {"title": "Two black holes merge", "area": "Gravitational waves", "level": "advanced", "tags": ["educational"], "related": ["message", "lens", "SRKit/laplace"]},
-  "message": {"title": "Draw a gravitational wave", "area": "Gravitational waves", "level": "second course", "tags": ["educational", "sandbox"], "related": ["merger", "SRKit/laplace"]}
+  "merger": {"title": "Two black holes merge", "area": "Gravitational waves", "level": "advanced", "tags": ["educational"], "related": ["message", "lens", "stellar", "SRKit/laplace"]},
+  "message": {"title": "Draw a gravitational wave", "area": "Gravitational waves", "level": "second course", "tags": ["educational", "sandbox"], "related": ["merger", "SRKit/laplace"]},
+  "stellar": {"title": "Stellar collision", "area": "Stars", "level": "second course", "tags": ["educational"], "related": ["merger", "lens", "orbits", "SRKit/jets"]}
  },
  "elsewhere": {
   "SRKit/bend": "Starlight past a star",
   "SRKit/diagram": "Whose now is it?",
   "SRKit/horizon": "Out of light's reach",
+  "SRKit/jets": "Faster than light, to look at",
   "SRKit/laplace": "Pulled to where it was",
   "SRKit/lens": "A star that bends light",
   "SRKit/orbit": "The orbit that never closes",

@@ -3,14 +3,13 @@
 // display projection conserves mass.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {loadReplay} from './replay.mjs';
+import {replay} from '../tests/data.mjs';
 import {projectColumns, VIEWS} from './optics.mjs';
 
 const root = new URL('./', import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL('scenarios.json', root)));
 for (const sc of manifest.scenarios) {
-  const dir = new URL(sc.dir + '/', root);
-  const r = await loadReplay({fetchJSON: async name => JSON.parse(readFileSync(new URL(name, dir))), fetchBytes: async name => { const b = readFileSync(new URL(name, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); }});
+  const r = await replay(sc.dir);
   const m = r.meta;
   // Interpolation reproduces stored frames (up to 16-bit quantisation of the frame box).
   let err = 0, vel = 0;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check every shipped hydro replay: manifest, sizes, finite fields, monotone times, conservation record.
 
-    python3 -I tests/check_replays.py hydro
+    python3 -I tests/check_replays.py hydro/scenarios.json RUNS        RUNS as tests/data.mjs prints it
 """
 import gzip
 import json
@@ -10,8 +10,8 @@ import os
 import struct
 import sys
 
-root = sys.argv[1]
-manifest = json.load(open(os.path.join(root, "scenarios.json")))
+manifest = json.load(open(sys.argv[1]))
+root = sys.argv[2]
 assert manifest["default"] in [s["key"] for s in manifest["scenarios"]]
 total = 0
 report = {}

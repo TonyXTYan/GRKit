@@ -1,19 +1,22 @@
-// The two pages as they are published: the shared parts are the ones that tools/pages/pin.json names, every part that a script asks for is there once,
-// the credits stand, and what is drawn on the page can be read in the dark and in the light style. Run: node --test tests/site.test.mjs
+// The two pages of the lab as they are published: every part that a script asks for is there once, everything that a page or a script loads is in the site,
+// the credits stand, and what is drawn on the page can be read in the dark and in the light style. The shared parts of the pages are held to their pin by
+// labs/tests/site.test.mjs. Run: node --test labs/stellar/tests/site.test.mjs
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { test } from "node:test";
-import { pages, RELATED } from "../tools/site.mjs";
-import { changed } from "../tools/pages/take.mjs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { stellar, write } from "../site.mjs";
+import { reading } from "../../tools/pages.mjs";
+import { data } from "./data.mjs";
 
 const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
-const { "index.html": lab, "merger/index.html": merger, "shared.css": shared } = pages("abc1234");
+const out = mkdtempSync(join(tmpdir(), "grkit-stellar-site-"));
+after(() => rmSync(out, { recursive: true }));
+write(out, { docs: reading(stellar).docs, card: (name) => `<a class="card" href="../../lab/${name}/">${name}</a>` });
+const built = (name) => readFileSync(join(out, "lab/stellar", name), "utf8");
+const [lab, merger, shared] = ["index.html", "merger/index.html", "shared.css"].map(built);
 const ids = (page) => [...page.matchAll(/\sid="([^"]+)"/g)].map(([, id]) => id);
-
-test("the shared pages are as they were taken", () => {
-  // take.mjs also wants a kit.json, which only a kit has.
-  assert.deepEqual(changed().filter((it) => !it.startsWith("kit.json: there is none")), []);
-});
 
 test("each page has every part that its scripts ask for, once", () => {
   const wants = {
@@ -36,20 +39,57 @@ test("each page has every part that its scripts ask for, once", () => {
 test("both have the bar, the looks and a way back, and the lab has the row of kits", () => {
   for (const page of [lab, merger]) {
     assert.equal(page.split('class="head labbar"').length, 2);
-    for (const part of ['class="look"', "physics-kits-look", 'data-kit="PhysicsKits"', "shared.css?v=abc1234", "lab-ready"]) assert.ok(page.includes(part), part);
+    for (const part of ['class="look"', "physics-kits-look", 'data-kit="GRKit"', "shared.css?v=", "lab-ready"]) assert.ok(page.includes(part), part);
     assert.ok(!page.includes("<!-- shared:"));
   }
-  assert.match(lab, /class="all" href="https:\/\/tonyxtyan\.github\.io\/PhysicsKits\/"/);
+  assert.match(lab, /class="all" href="\.\.\/\.\.\/"/);
   assert.match(merger, /class="all" href="\.\.\/"/);
   assert.equal(lab.split('<footer class="kits">').length, 2);
-  for (const [kit, name] of RELATED) assert.ok(lab.includes(`https://tonyxtyan.github.io/${kit}/lab/${name}/`));
+  for (const to of ["../../lab/merger/", "../../lab/lens/", "../../lab/orbits/", "https://tonyxtyan.github.io/SRKit/lab/jets/"]) assert.ok(lab.includes(`href="${to}"`), to);
 });
 
 test("the ways in and the credits are where they were", () => {
   assert.ok(lab.includes('href="./merger/"') && read("app.mjs").includes("address.get('srkit')==='1'"));
   for (const words of ["SXS Collaboration, SXS:BBH:0305", "https://doi.org/10.5281/zenodo.13182440", "https://creativecommons.org/licenses/by/4.0/", "modified: the run’s masses, spins and horizon tracks were resampled",
     "Milky Way panorama by Axel Mellinger, University of Potsdam, via Stellarium."]) assert.ok(merger.includes(words), words);
-  assert.ok(existsSync(new URL("../sr/vendor/SRKIT-LICENSE.txt", import.meta.url)));
+  assert.match(built("sr/vendor/SRKIT-LICENSE.txt"), /MIT License/);
+});
+
+test("the gas is said to be Newton's, and only the remnant and the merger Einstein's", () => {
+  assert.match(lab, /The gas follows Newton’s gravity\. Einstein’s comes in with the compact remnant and the binary merger\./);
+  assert.match(read("app.mjs"), /Newtonian smoothed-particle hydrodynamics/);
+  assert.match(read("app.mjs"), /Pressureless Newtonian tidal tracers/);
+});
+
+test("everything that the pages and their scripts load is there, and all of one build", () => {
+  const marks = new Set();
+  const has = (from, to) => {
+    const [path, mark] = to.split("?v=");
+    if (mark) marks.add(mark);
+    const file = new URL(path, `file://${join(out, "lab/stellar", from)}`);
+    assert.ok(existsSync(file), `${from} asks for ${to}`);
+  };
+  for (const page of ["index.html", "merger/index.html"]) for (const [, to] of built(page).matchAll(/<(?:link rel="stylesheet"|script type="module") (?:href|src)="(?!https:)([^"]+)"/g)) has(page, to);
+  let n = 0;
+  for (const file of readdirSync(join(out, "lab/stellar"), { recursive: true }).map(String).filter((name) => name.endsWith(".mjs"))) {
+    for (const [, to] of built(file).matchAll(/(?:from |import\()'(\.[^']+)'/g)) { has(file, to); n++; }
+  }
+  assert.ok(n >= 7 && marks.size === 1, `${n} imports, of the builds ${[...marks]}`);
+});
+
+test("the saved runs that the lab asks for are where the site has them", () => {
+  assert.match(read("hydro-view.mjs"), /new URL\('\.\.\/\.\.\/media\/stellar\/', import\.meta\.url\)/); // from lab/stellar/
+  const sums = Object.fromEntries(readFileSync(join(data, "SHA256SUMS"), "utf8").trim().split("\n").map((line) => line.split("  ").reverse()));
+  for (const { dir } of JSON.parse(read("hydro/scenarios.json")).scenarios) {
+    const { chunks } = JSON.parse(readFileSync(join(data, dir, "replay.json"), "utf8"));
+    for (const name of ["replay.json", "static.bin.gz", ...chunks.map(({ file }) => file)]) assert.match(sums[`${dir}/${name}`] ?? "", /^[0-9a-f]{64}$/, `${dir}/${name}`);
+  }
+});
+
+test("the merger asks its engine of the site beside this one", () => {
+  const at = /new URL\('([^']+)', location\.href\)/.exec(read("merger/studio.mjs"))[1];
+  assert.equal(new URL(at, "https://tonyxtyan.github.io/GRKit/lab/stellar/merger/?scene=merger").href, "https://tonyxtyan.github.io/demo_GRKit_first_person/");
+  assert.equal(merger.split(`href="${at}?scene=merger"`).length, 3);
 });
 
 test("words and lines can be read in every style", () => {

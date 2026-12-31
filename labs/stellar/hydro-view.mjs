@@ -45,6 +45,9 @@ const pow10 = e => '10' + e.toFixed(0).replace('-', '⁻').replace(/[0-9]/g, d =
 const CHOICES = {view: ['face', 'edge'], right: Object.keys(RIGHT)}, SLIDERS = {zoom: [0.5, 4], contrast: [0.5, 2.5], cExp: [0, 1]};
 const USUAL = {view: 'face', right: 'energy', contrast: 1, zoom: 1, flow: false, light: false, cExp: 0.3};
 
+/** The saved runs, on the site: they come from the branch assets-only, media/stellar/. */
+const RUNS = new URL('../../media/stellar/', import.meta.url);
+
 /** `asked` has the settings of a link, as text and by the names of viewState. What is not one of them, or out of range, counts for nothing. */
 export async function makeHydro(asked = {}) {
   const base = new URL('./hydro/', import.meta.url);
@@ -61,7 +64,7 @@ export async function makeHydro(asked = {}) {
     const entry = manifest.scenarios.find(s => s.key === key);
     if (!entry) throw Error('Unknown scenario ' + key);
     if (!replays.has(key)) {
-      const dir = new URL(entry.dir + '/', base);
+      const dir = new URL(entry.dir + '/', RUNS);
       status('Loading ' + entry.title + '…');
       replays.set(key, loadReplay({fetchJSON: name => getJSON(new URL(name, dir)), fetchBytes: name => getBytes(new URL(name, dir)),
         onProgress: f => status('Loading ' + entry.title + ' · ' + Math.round(100 * f) + '%')}).catch(e => { replays.delete(key); throw e; }));

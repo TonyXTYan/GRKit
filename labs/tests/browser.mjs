@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
 import { demos } from "../all.js";
+import { cards as all } from "../tools/pages.mjs";
 
 const { abs } = Math;
 
@@ -18,7 +19,7 @@ mkdirSync(shots, { recursive: true });
 const playwright = createRequire(join(resolve(process.env.PLAYWRIGHT_AT ?? "."), "x.js"))("playwright");
 
 // the site at the address that it has, /GRKit/, with parts of files for the films, which WebKit asks for
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4" };
 const server = createServer((ask, answer) => {
   const path = decodeURIComponent(new URL(ask.url, "http://x").pathname);
   let file = path.startsWith("/GRKit/") && !path.includes("..") ? join(site, path.slice(7)) : "";
@@ -233,7 +234,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
     };
     await visit("", "front", async (page) => {
       const cards = page.locator("#labs .grid li");
-      assert.equal(await cards.count(), demos.length);
+      assert.equal(await cards.count(), all.length);
       await page.locator("#labs").scrollIntoViewIfNeeded();
       // the pictures load as they come near the screen, and on a phone the last card is several screens down
       for (const card of await cards.all()) {
@@ -275,6 +276,48 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         });
       }
     }
+    // The lab with a page of its own: its gas plays, each of its pictures has something in it, a link opens it as it stood, and the two other models come.
+    await visit("lab/stellar/?scenario=offaxis&right=origin&t=0.35", "stellar", async (page) => {
+      const ready = () => page.waitForFunction(() => document.getElementById("stage").getAttribute("aria-busy") === "false" && !document.getElementById("play").disabled, null, { timeout: 60000 });
+      /** How many of 255 the brightest hundredth of a picture has, and its colours in all. */
+      const seen = (which) => page.evaluate((id) => {
+        const it = document.getElementById(id), { data } = it.getContext("2d").getImageData(0, 0, it.width, it.height), light = [], kinds = new Set();
+        for (let i = 0; i < data.length; i += 4) { light.push(Math.max(data[i], data[i + 1], data[i + 2])); kinds.add((data[i] >> 3) << 10 | (data[i + 1] >> 3) << 5 | data[i + 2] >> 3); }
+        return { bright: light.sort((a, b) => b - a)[Math.floor(light.length / 100)], kinds: kinds.size };
+      }, which);
+      const both = async (what, kinds = 60) => { for (const which of ["slice", "cone"]) { const it = await seen(which); assert.ok(it.bright > 150 && it.kinds > kinds, `${what}, ${which}: ${JSON.stringify(it)}`); } };
+      await ready();
+      assert.equal(await page.locator("#hydro-right").inputValue(), "origin");
+      assert.equal(await page.locator('[data-scenario="offaxis"]').getAttribute("aria-pressed"), "true");
+      await both("the grazing encounter");
+      await page.screenshot({ path: join(shots, `stellar-origin-${screen}-${name}.png`) });
+      const before = await page.locator("#clock").innerText();
+      assert.match(before, /^14\.\d+ t_dyn$/, "it opens at the moment of the link");
+      await page.locator("#play").click();
+      await page.waitForTimeout(1500);
+      await page.locator("#play").click();
+      assert.notEqual(await page.locator("#clock").innerText(), before, "it plays");
+      for (const right of ["energy", "photosphere", "depth"]) {
+        await page.locator("#hydro-right").selectOption(right);
+        await page.waitForTimeout(300);
+      }
+      await both("how deep the gas was");
+      await page.locator("#hydro-light").check();
+      await page.waitForTimeout(500);
+      assert.match(await page.locator("#stat-residual").innerText(), /^[\d.]+e-1\d t_dyn$/, "when the light left is solved for");
+      for (const model of ["sr", "gr"]) {
+        await page.locator(`[data-model="${model}"]`).click();
+        await page.waitForTimeout(200);
+        await ready();
+        await both(model, 20);
+        await page.screenshot({ path: join(shots, `stellar-${model}-${screen}-${name}.png`) });
+      }
+      await page.locator('[data-model="hydro"]').click();
+      await ready();
+      assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|unavailable/i);
+      const card = await page.evaluate(() => Boolean(document.createElement("canvas").getContext("webgl2")?.getExtension("EXT_color_buffer_float")));
+      console.log(`    stellar: by ${card ? "WebGL 2" : "the processor"}`);
+    });
     // one that never plays has to get its sky and all of its pixels too
     await visit("embed/trip/?time=14.4", "embed-trip-still", async (page) => {
       await page.locator("canvas").first().waitFor();
@@ -388,6 +431,29 @@ for (const name of ["webkit", "chromium"]) {
       console.log(`  ✗ the intro to play with, ${name}, ${screen}: ${e.message}`);
     }
     await page.close();
+  }
+  await browser.close();
+}
+// The merger beside the stellar collision takes its engine from another site on the same host. Where that is missing, as here, it says so, and its credits can still be read.
+for (const name of ["chromium", "webkit"]) {
+  if (only && only !== name) continue;
+  const browser = await playwright[name].launch();
+  const page = await browser.newPage(SCREENS.desktop);
+  const asked = [];
+  page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+  page.on("pageerror", (e) => trouble.push(e.message));
+  try {
+    await page.goto(`${base}lab/stellar/merger/`, { waitUntil: "load" });
+    await page.locator("#fail").waitFor({ timeout: 10000 });
+    assert.ok(asked.includes("/demo_GRKit_first_person/merger-runtime.json"), "it asks for its engine at the address that it has on the site");
+    assert.match(await page.locator("#error").innerText(), /shared GRKit renderer is missing/);
+    await page.locator("#help").click();
+    assert.match(await page.locator("#guide").innerText(), /SXS Collaboration, SXS:BBH:0305[\s\S]*CC BY 4\.0, modified[\s\S]*Axel Mellinger, University of Potsdam/);
+    await page.screenshot({ path: join(shots, `stellar-merger-${name}.png`) });
+    console.log(`  ✓ the merger beside the stellar collision, without its engine, ${name}`);
+  } catch (e) {
+    trouble.push(e.message);
+    console.log(`  ✗ the merger beside the stellar collision, ${name}: ${e.message}`);
   }
   await browser.close();
 }

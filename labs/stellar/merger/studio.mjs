@@ -1,7 +1,7 @@
-// Reuse the deployed renderer, including the exact same reference ray maps and
+// Reuse the renderer that the flight scene publishes on the same host, including the exact same reference ray maps and
 // live shaders. Never accept a script location from the address bar.
 const $ = id => document.getElementById(id);
-const flight = new URL('../../demo_GRKit_first_person/', location.href);
+const flight = new URL('../../../../demo_GRKit_first_person/', location.href);
 const modes = ['merger', 'merger-free', 'merger-hold', 'merger-orbit', 'merger-flyby'];
 const requested = new URL(location.href).searchParams.get('scene');
 

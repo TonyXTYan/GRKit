@@ -1,7 +1,7 @@
 # Gas collisions: SPH runs and replay
 
 The gas panel replays three encounters computed offline by `sph.cpp`, a Newtonian smoothed-particle
-hydrodynamics (SPH) code written for this demo. Nothing is simulated in the browser: it interpolates saved
+hydrodynamics (SPH) code written for this lab. Nothing is simulated in the browser: it interpolates saved
 particle worldlines, projects them and, if asked, applies light-travel time and a photosphere estimate.
 `RUNS.md` lists the exact commands.
 

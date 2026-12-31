@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { demos } from "../all.js";
 import { DEFAULT } from "../kit/style.js";
 import { still } from "../kit/still.js";
+import { stellar, write as writeStellar } from "../stellar/site.mjs";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, fonts, sheet } from "./look.mjs";
@@ -19,7 +20,9 @@ import { from, proofs } from "./proofs.mjs";
 const labs = fileURLToPath(new URL("..", import.meta.url));
 const DOCS = "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md";
 /** The part of docs/labs.md about each lab: its heading as GitHub makes an address of it. tests/pages.test.mjs checks that it is there. */
-export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", trip: "a-warp-trip", merger: "two-black-holes-merge", message: "draw-a-gravitational-wave", generator: "black-hole-energy-generator" };
+export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", trip: "a-warp-trip", merger: "two-black-holes-merge", message: "draw-a-gravitational-wave", generator: "black-hole-energy-generator", stellar: "stellar-collision" };
+/** Every lab with a card: those of all.js, and one whose page is its own. */
+export const cards = [...demos, stellar];
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** What a page says if its lab does not come or does not start, hidden until then: main.js shows it, and so does `FAILED`, because main.js itself may be
@@ -61,7 +64,7 @@ ${demo.notes.map(([title, text]) => `<div><h3>${safe(title)}</h3><p>${safe(text)
 </div>
 </section>
 </main>
-${related({ kit: "GRKit", name: demo.name, card: (name) => card(demos.find((d) => d.name === name), out, "../../") })}
+${related({ kit: "GRKit", name: demo.name, card: (name) => cardOf(name, out, "../../") })}
 ${foot({ kit: "GRKit", links: [[DOCS, "Documentation"], CODE] })}
 <noscript><p class="top">${safe(demo.title)}: ${safe(demo.line)} It is worked out in your browser, so it needs JavaScript.</p></noscript>
 
@@ -91,17 +94,18 @@ const card = (d, out = "", up = "") => {
     : `<img src="${up}lab/${d.name}.svg" width="1024" height="640" alt="" loading="lazy" decoding="async">`;
   return `<a class="card" href="${up}lab/${d.name}/"><span class="picture">${picture}</span>\n<h3>${safe(d.title)}</h3><p>${safe(d.line)}</p></a>`;
 };
-/** When each lab was last changed, by the history of its own file. */
-const dates = changes({ root: join(labs, ".."), files: Object.fromEntries(demos.map(({ name }) => [name, [`labs/${name}.js`]])) });
+const cardOf = (name, out, up) => card(cards.find((d) => d.name === name), out, up);
+/** When each lab was last changed, by the history of its own file or folder. */
+const dates = changes({ root: join(labs, ".."), files: { ...Object.fromEntries(demos.map(({ name }) => [name, [`labs/${name}.js`]])), stellar: ["labs/stellar"] } });
 /** What goes in the front page, site/index.html, by the marks that it has for it: `<!-- labs: list -->` and so on. */
 const FRONT = {
   head: () => `${dressed()}\n${fonts()}\n<link rel="stylesheet" href="lab/style.css">`,
-  abstract: () => safe(abstract("GRKit", demos.length)),
+  abstract: () => safe(abstract("GRKit", cards.length)),
   checks: () => checks("GRKit"),
-  bar: () => finder({ kit: "GRKit", names: demos.map((d) => d.name), links: [["#films", "Films"], ["#kit", "In the kit"], [DOCS, "Documentation"]], look, dates }),
+  bar: () => finder({ kit: "GRKit", names: cards.map((d) => d.name), links: [["#films", "Films"], ["#kit", "In the kit"], [DOCS, "Documentation"]], look, dates }),
   list: (out) => list({
-    kit: "GRKit", names: demos.map((d) => d.name), card: (name) => card(demos.find((d) => d.name === name), out),
-    words: "Each lab runs in your browser, on GRKit itself.", dates,
+    kit: "GRKit", names: cards.map((d) => d.name), card: (name) => cardOf(name, out),
+    words: "Each lab runs in your browser, on GRKit itself. The stellar collision has code of its own, and its gas follows Newton’s gravity.", dates,
   }),
   foot: () => foot({ kit: "GRKit", links: [["#films", "Films"], [DOCS, "Documentation"], CODE] }),
 };
@@ -134,6 +138,7 @@ export function write(out) {
   }
   put("index.html", front);
   fresh(join(out, "lab"), [join(out, "index.html"), ...demos.map(({ name }) => join(out, "embed", name, "index.html"))]);
+  writeStellar(out, { docs: reading(stellar).docs, card: (name) => cardOf(name, out, "../../") }); // after fresh(): its files have marks of their own
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
