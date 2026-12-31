@@ -15,7 +15,7 @@ const FARTHEST = 1000; // GM/c², to which a ship that is bound to come back is 
 const HOLES = { ten: [10, "10 Suns"], sgr: [4.3e6, "4.3 million Suns"], m87: [6.5e9, "6.5 billion Suns"] };
 
 const thrown = (p) => ({ a: p.spin, r: p.distance, speed: p.speed, heading: p.heading * DEGREE });
-const length = (v) => `${v.toFixed(v < 9.95 ? 2 : 1)} GM/c²`;
+const length = (v) => `$${v.toFixed(v < 9.95 ? 2 : 1)}\\,GM/c^2$`;
 /** A stretch of time in words that fit its size, from seconds. */
 function lasting(s) {
   const units = [[31557600, "years"], [86400, "days"], [3600, "hours"], [60, "minutes"], [1, "seconds"], [1e-3, "milliseconds"], [1e-6, "microseconds"]];
@@ -104,7 +104,7 @@ export default define({
   thumb: { from: 0, to: 700, params: { distance: 20, speed: 0.2 }, seconds: 10 },
   backends: ["js"],
   params: {
-    speed: range("Speed", [0, FASTEST, 0.001], 0.2, { text: (v) => `${v.toFixed(3)} c` }),
+    speed: range("Speed", [0, FASTEST, 0.001], 0.2, { text: (v) => `$${v.toFixed(3)}\\,c$` }),
     heading: range("Direction", [-180, 180, 1], 90, { text: direction }),
     distance: range("Distance", [2.2, 60, 0.1], 20, { text: length }),
     spin: range("Spin of the hole", [0, 0.98, 0.01], 0, { text: (v) => (v < 0.005 ? "none" : `${Math.round(100 * v)}% of the most there can be`) }),
@@ -153,9 +153,9 @@ export default define({
     const cross = falls ? path.tau[path.t.findLastIndex(Number.isFinite)] : null;
     return {
       story: story(frame, p),
-      figure: falls ? [cross.toFixed(1), "GM/c³ to the horizon, by its own clock"]
+      figure: falls ? [cross.toFixed(1), "$GM/c^3$ to the horizon, by its own clock"]
         : bound(frame) ? [`${(facts.advance / DEGREE).toFixed(1)}°`, "further on at each closest point"]
-          : circle(frame) ? [r.toFixed(2), "GM/c², all the way round"] : [facts.energy.toFixed(Math.abs(facts.energy - 1) < 0.0005 ? 5 : 3), "of its rest energy: more than 1 escapes"],
+          : circle(frame) ? [r.toFixed(2), "$GM/c^2$, all the way round"] : [facts.energy.toFixed(Math.abs(facts.energy - 1) < 0.0005 ? 5 : 3), "of its rest energy: more than 1 escapes"],
       key: "Colour is the rate of the ship's clock against one far away: red is slow. It is not the colour of its light, which its motion shifts too.",
       rows: [
         ["Distance now", length(r)],
@@ -163,14 +163,14 @@ export default define({
         ["Closest and farthest", bound(frame) ? `${facts.near.toFixed(2)} and ${facts.far.toFixed(2)}` : null],
         ["Einstein's formula for wide orbits", bound(frame) ? `${(facts.slow / DEGREE).toFixed(1)}° a round` : null],
         [`Innermost stable orbit${p.spin > 0.005 ? (p.heading >= 0 ? ", with the spin" : ", against it") : ""}`, length(isco)],
-        [`For a hole of ${HOLES[p.hole][1]}`, bound(frame) ? `a round takes ${lasting(facts.period * seconds)}` : falls ? `the fall takes ${lasting(cross * seconds)}` : `1 GM/c² is ${km < 1e6 ? `${Math.round(km).toLocaleString("en-AU")} km` : `${(km / 1e6).toPrecision(2)} million km`}`],
-        ["Time so far, its own", `${tau.toFixed(1)} GM/c³`],
+        [`For a hole of ${HOLES[p.hole][1]}`, bound(frame) ? `a round takes ${lasting(facts.period * seconds)}` : falls ? `the fall takes ${lasting(cross * seconds)}` : `$1\\,GM/c^2$ is ${km < 1e6 ? `${Math.round(km).toLocaleString("en-AU")} km` : `${(km / 1e6).toPrecision(2)} million km`}`],
+        ["Time so far, its own", `$${tau.toFixed(1)}\\,GM/c^3$`],
       ],
     };
   },
   notes: [
     ["What is computed", "The path is a geodesic of Kerr's exact solution, Schwarzschild's where the hole does not spin, followed by GRKit with steps of order eight. The closest and farthest points, the turn from round to round and the time it takes come from the closed form in elliptic functions. The two agree to a few parts in 100,000, and tests hold them to it."],
-    ["What is drawn", "Distance from the middle is the coordinate r. Round a hole without spin a circle at r is 2πr long. Round a spinning one (Boyer–Lindquist's r) it is a little longer: by 4% at r = 4 with 95% of the most spin. Nor is r what a ruler would measure from the hole, which is longer. The ship weighs nothing here: it does not move the hole and sends out no gravitational waves."],
+    ["What is drawn", "Distance from the middle is the coordinate $r$. Round a hole without spin a circle at $r$ is $2\\pi r$ long. Round a spinning one (Boyer–Lindquist's $r$) it is a little longer: by 4% at $r = 4$ with 95% of the most spin. Nor is $r$ what a ruler would measure from the hole, which is longer. The ship weighs nothing here: it does not move the hole and sends out no gravitational waves."],
     ["Two clocks", "The ship crosses the horizon after a finite time of its own. A clock far away runs on for ever meanwhile. By that clock, near a spinning hole, everything ends up going round with the horizon, whichever way it was thrown. The speed that you set is what someone hovering there would measure."],
     ["Where it stops", "Inside a hole without spin the path is followed almost to the centre. With spin it is followed to the inner horizon. The formulas go on from there, but no real hole is expected to look like them."],
   ],

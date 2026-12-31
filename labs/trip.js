@@ -169,9 +169,9 @@ export default define({
     return {
       story: story(frame, p),
       figure: [one(stop), `seconds for ${Math.round(light)} light-seconds`],
-      key: "All clocks were set together, and read t whenever they are at hand. What differs is when their light arrives.",
+      key: "All clocks were set together, and read $t$ whenever they are at hand. What differs is when their light arrives.",
       rows: [
-        ["Time now, t", one(t)],
+        ["Time now, $t$", one(t)],
         ["The ship's speed", `${speed.toFixed(2)} times light`],
         ["Its clock, seen from the origin", seen.origin ? clock(seen.origin.ship) ?? "not seen" : null],
         ["Its clock, seen from the destination", seen.destination ? clock(seen.destination.ship) ?? "not seen" : null],
