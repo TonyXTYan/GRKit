@@ -153,30 +153,6 @@ button[aria-pressed="true"], .qmkit-buttons button[aria-pressed="true"], .qmkit-
 /* So little height that nothing would be left for the settings. */
 @media (max-width: 599.98px) and (max-height: 430px) { .split > .stage { position: relative; top: 0; } }
 
-/* Linked pictures: the sky and its side view are one instrument. Both share the same View and remain
-   together on narrow windows, while the settings are scrolled, and when the settings are popped out.
-   The chart stays large enough for its ray labels; on very short windows let the instrument scroll. */
-:root:has(.split > .stage.with-chart) { --view: min(60svh, 100svh - var(--head) - 92px); }
-.split > .stage.with-chart { display: grid; grid-template-rows: minmax(0, 1fr) clamp(108px, 24%, 190px); min-height: 320px; }
-.with-chart > .linked-chart { height: 100%; min-height: 0; margin: 0; border-top: 1px solid var(--line); box-sizing: border-box; }
-.split:has(> .stage.with-chart) > .beside .numbers dl > div { padding-block: 4px; }
-/* The lens sky is always dark, even in light or Academic view. Its first action
-   consequently needs its own high-contrast photographic overlay, not a page-colour veil. */
-.with-chart > .qmkit-picture .qmkit-buttons button { color: #fff; background: rgba(15, 15, 15, 0.9); border-color: #aaa; }
-.with-chart > .qmkit-picture .qmkit-buttons button.qmkit-main { color: #111; background: #f5f5f5; border-color: #f5f5f5; }
-.with-chart > .qmkit-picture .qmkit-buttons button:hover,
-.with-chart > .qmkit-picture :focus-visible { border-color: #fff; outline-color: #fff; }
-@media (min-width: 1000px) {
-  .split:not(.apart):not(.bare):has(> .stage.with-chart) > .beside {
-    max-height: calc(100svh - var(--head));
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-}
-@media (max-height: 540px) {
-  .split > .stage.with-chart { position: relative; top: 0; }
-}
-
 /* The settings in a window of their own: the picture has all of this one, but for a row that says where they are. */
 .split.apart { display: block; }
 .split.apart > .stage { height: calc(100svh - var(--head) - 60px); }

@@ -309,14 +309,29 @@ function chart(c, state) {
   const { distance } = params;
   const straight = params.light === "straight";
   const selected = params.ray === "second" ? 1 : 0;
-  const name = `${distance} ${frame.off.toFixed(7)} ${straight}`;
+  const name = `${distance} ${frame.off.toFixed(7)}`;
   const far = 1.25 * distance;
+  const straightEnd = Math.tan(frame.off) * (far + distance);
   if (keep.name !== name) {
     const way = (theta) => gr.path(distance, theta, far, 40);
-    Object.assign(keep, { name, ways: straight ? [] : [way(frame.one.theta), way(frame.two.theta)] });
+    const ways = [way(frame.one.theta), way(frame.two.theta)];
+    // One aspect-preserving fit for both modes. Include both actual paths, the hole and
+    // the unbent comparison so toggling straight light does not change the camera.
+    const bounds = [-distance, far, -2, Math.max(2, straightEnd)];
+    ways.forEach((path, k) => {
+      for (let i = 0; i < path.length; i += 2) {
+        const [x, y] = [path[i], k ? -path[i + 1] : path[i + 1]];
+        bounds[0] = Math.min(bounds[0], x);
+        bounds[1] = Math.max(bounds[1], x);
+        bounds[2] = Math.min(bounds[2], y);
+        bounds[3] = Math.max(bounds[3], y);
+      }
+    });
+    Object.assign(keep, { name, ways, bounds });
   }
-  const size = Math.min((w - 24) / (2.15 * distance), (h - 22) / (0.95 * distance));
-  const [x0, y0] = [w / 2 - 0.06 * distance * size, h / 2];
+  const [left, right, bottom, top] = keep.bounds;
+  const size = Math.min(Math.max(1, w - 28) / (right - left), Math.max(1, h - 57) / (top - bottom));
+  const [x0, y0] = [(w - (left + right) * size) / 2, (h + 37 - 20 + (top + bottom) * size) / 2];
   const at = (x, y) => [x0 + x * size, y0 - y * size];
   const line = (flat, sign) => Array.from({ length: flat.length / 2 }, (_, i) => at(flat[2 * i], sign * flat[2 * i + 1]));
   c.save();
@@ -324,7 +339,7 @@ function chart(c, state) {
   c.rect(0, 0, w, h);
   c.clip();
   const eye = at(-distance, 0);
-  if (straight) polyline(c, [eye, at(far, Math.tan(frame.off) * (far + distance))], theme.strong, 1.5, frame.off < Math.asin(2 / distance) ? [3, 5] : []);
+  if (straight) polyline(c, [eye, at(far, straightEnd)], theme.strong, 1.5, frame.off < Math.asin(2 / distance) ? [3, 5] : []);
   else {
     // where it seems to come from
     [frame.one.theta, -frame.two.theta].forEach((theta) => polyline(c, [eye, at(-distance + 2.4 * distance * Math.cos(theta), 2.4 * distance * Math.sin(theta))], theme.rule, 1, [2, 4]));

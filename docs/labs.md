@@ -57,7 +57,7 @@ Press **Find two images** on the sky (or **Two images** in the settings). Tap a 
 and follow its light, or use the keyboard-accessible **Trace the image** choice.
 The cross marks the direction of the galaxy without the lens. The selected image and its path have the same
 colour. The thicker solid path in the side view beneath the sky gives the arrival angle and bend shown in the readings.
-The sky and this side view share a single run and stay together while you scroll the settings.
+The sky and this side view share a single run and stay together while you scroll the settings. The side view fits both traced paths and the straight-light comparison to the same scale, so choosing another view of the light never moves the eye.
 A link keeps the selected ray. **Line it up** brings the images together into a ring, so there is no preferred
 side. **Straight on** hides both curved paths and image markers but keeps the unlensed source cross when it is visible. Turning off the marks leaves the sky clear.
 

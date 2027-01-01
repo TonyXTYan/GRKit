@@ -216,6 +216,39 @@ test("lens: choosing either image traces its own arrival and path", async () => 
   assert.ok(find("lens").units, "SI unit support is preserved");
 });
 
+test("lens: both traced paths fit a small chart and straight light keeps its camera", async () => {
+  await open("lens");
+  const demo = find("lens"), c = canvas(1).context;
+  for (const [w, h] of [[320, 140], [940, 240]]) {
+    for (const setup of [demo.presets["Two images"], { drift: "off", x: 34, y: -34, distance: 8 }]) {
+      const params = settled(demo, setup), frame = demo.simulate(params).frame(), keep = {};
+      const traced = (light) => {
+        const strokes = [], previous = [c.beginPath, c.moveTo, c.lineTo, c.stroke];
+        let points = [];
+        c.beginPath = () => (points = []);
+        c.moveTo = (x, y) => points.push([x, y]);
+        c.lineTo = (x, y) => points.push([x, y]);
+        c.stroke = () => {
+          if ([7, 3, 1.25, 1.5].includes(c.lineWidth) && points.length > 1) strokes.push(points);
+        };
+        try {
+          demo.pictures.chart.still(c, { frame, params: { ...params, light }, w, h, ratio: 1, theme: themes.dark, keep, still: false });
+        } finally {
+          [c.beginPath, c.moveTo, c.lineTo, c.stroke] = previous;
+        }
+        return strokes;
+      };
+      const bent = traced("bent"), straight = traced("straight");
+      assert.equal(bent.length, 3, "two paths and one selected halo");
+      assert.equal(straight.length, 1);
+      assert.deepEqual(bent[0][0], straight[0][0], "the eye stays in place across modes");
+      for (const [x, y] of [...bent, ...straight].flat()) {
+        assert.ok(x >= 13 && x <= w - 13 && y >= 36 && y <= h - 19, `${w}×${h}: clipped ray [${x}, ${y}]`);
+      }
+    }
+  }
+});
+
 test("trip: the chart takes it to any moment, and only a press on the chart does", async () => {
   await open("trip");
   const before = view.t;
