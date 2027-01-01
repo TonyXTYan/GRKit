@@ -98,7 +98,22 @@ const HANDS = {
     await page.getByRole("button", { name: "Line it up" }).click();
     await page.waitForTimeout(600);
     assert.match(await words(page), /Einstein's ring/);
-    await page.getByRole("button", { name: "Two images" }).click();
+    const find = page.getByRole("button", { name: "Find two images", exact: true });
+    await find.focus();
+    await find.press("Enter");
+    const sky = page.locator(".demo .stage > .qmkit-picture canvas");
+    const rays = page.locator(".demo .stage .linked-chart canvas");
+    const [a, b] = await Promise.all([sky.boundingBox(), rays.boundingBox()]);
+    assert.ok(a && b && a.height >= 180 && b.height >= 100, "both pictures have room for the experiment");
+    assert.ok(a.y + a.height <= b.y + 2 && b.y - (a.y + a.height) < 6, "rays are immediately below the sky");
+    const layout = await page.evaluate(() => ({
+      width: innerWidth, clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
+      stageHeight: document.querySelector(".demo .stage").getBoundingClientRect().height,
+      sideHeight: document.querySelector(".demo .beside").getBoundingClientRect().height,
+    }));
+    assert.ok(layout.scrollWidth <= layout.clientWidth + 1, "no horizontal page overflow");
+    if (layout.width >= 1000) assert.ok(layout.sideHeight <= layout.stageHeight + 2, "wide controls do not leave an empty column");
+    assert.equal(await page.locator(".demo .beside .chart").count(), 0, "only one ray diagram");
     await page.getByLabel("Image 2 · far side").check();
     await page.waitForTimeout(400);
     assert.match(await row(page, "Tracing"), /Image 2 · far side/);

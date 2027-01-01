@@ -74,6 +74,16 @@ export function place(demo, section) {
   view.on("sound", () => (muted.now = !view.sound));
   const side = box(section, "beside");
   const column = panel(view, side, { heading: "h1", column: true });
+  // A chart that is part of the experiment stays with its main picture, even when controls pop out.
+  // Move the existing picture, not a second View: its readings, colour and frame are the same.
+  if (demo.linkedChart) {
+    const chart = column.querySelector(".chart");
+    if (chart) {
+      chart.classList.add("linked-chart");
+      stage.classList.add("with-chart");
+      stage.append(chart);
+    }
+  }
   if (demo.tools) {
     const own = box(column, "tools");
     column.querySelector(".controls").after(own);

@@ -17,6 +17,8 @@ const WIDE = 34; // degrees that the hole can go from the middle
 const ROWS = 721; // values of beta that images are kept for
 const TARGET = GALAXIES[0].at;
 const LINED = 0.7; // degrees from exactly behind that still look like a ring
+// From the close-up the far image can lie outside the view. Bring both markers back.
+const TWO_IMAGES = { drift: "off", x: 7, y: 2.5, distance: 40, light: "bent", sky: "stars", marks: "on", ray: "first" };
 
 const toward = (x, y) => {
   const v = [Math.tan(x * DEGREE), Math.tan(y * DEGREE), 1];
@@ -64,6 +66,10 @@ export default define({
   line: "Drag a black hole across the sky and see round it, and what is behind it.",
   thumb: { from: 0.5, to: 14.5, seconds: 9 },
   backends: ["js"],
+  linkedChart: true,
+  oneRow: true,
+  // The first useful comparison is available on the sky, without hunting through the settings.
+  buttons: [{ label: "Find two images", main: true, set: () => ({ ...TWO_IMAGES }) }],
   params: {
     distance: range("Your distance from the hole", [8, 120, 1], 40, { of: "length", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
     light: choice("Light goes", [["bent", "Where gravity bends it"], ["straight", "Straight on"]], "bent", { look: true }),
@@ -78,8 +84,7 @@ export default define({
   },
   presets: {
     "Line it up": { drift: "off", x: 0, y: 0, light: "bent" },
-    // From the close-up the far image can lie outside the view. Bring both markers back.
-    "Two images": { drift: "off", x: 7, y: 2.5, distance: 40, light: "bent", sky: "stars", marks: "on", ray: "first" },
+    "Two images": TWO_IMAGES,
     "Come close": { distance: 10, light: "bent" },
   },
   units: HOLE,
@@ -99,7 +104,7 @@ export default define({
   },
   words: [
     STORY,
-    "Tap either marked image to follow its ray. Drag the hole right in front of the galaxy and the two images open into a ring.",
+    "Find two images to compare their paths, or drag the hole yourself. Tap either numbered image (or choose it in Trace the image); its matching path is highlighted in the side view below the sky. Switch to straight light to compare what would be seen without bending. Drag the hole right in front of the galaxy and the two images open into a ring.",
     "All of the sky is in this picture at once. Close to the black disc, light from every direction is squeezed into thinner and thinner rings, even from behind you, and the whole sky comes again and again.",
   ],
   tell({ off, one, two, ring, lens }, p) {
@@ -353,5 +358,19 @@ function chart(c, state) {
     c.font = `12px ${SANS}`;
     c.fillStyle = theme.soft;
     c.fillText(`${deg(frame.off < LINED * DEGREE ? frame.ring : selected ? frame.two.theta : frame.one.theta)} from the hole`, 8, 32);
+    // On small screens the trace and its angle are enough; on wider ones show both keys as well.
+    if (frame.off >= LINED * DEGREE && w >= 290) {
+      c.textAlign = "right";
+      [0, 1].forEach((k) => {
+        c.fillStyle = theme.apart[k ? 0 : 1];
+        c.font = `${k === selected ? "bold " : ""}12px ${SANS}`;
+        c.fillText(k ? "2 · far side" : "1 · near side", w - 8, 16 + 16 * k);
+      });
+    }
+  } else {
+    c.textAlign = "left";
+    c.font = `bold 12px ${SANS}`;
+    c.fillStyle = theme.strong;
+    c.fillText("STRAIGHT LIGHT", 8, 16);
   }
 }

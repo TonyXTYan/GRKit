@@ -137,11 +137,13 @@ test("lens: the hole follows the hand, and stays where it is let go", async () =
 
 test("lens: choosing either image traces its own arrival and path", async () => {
   await open("lens");
+  assert.equal(document.querySelectorAll(".demo .stage .linked-chart canvas").length, 1);
+  assert.equal(document.querySelectorAll(".demo .beside .chart").length, 0);
   button("Come close").click();
   view.set({ marks: "off", sky: "grid", ray: "second" });
   await run(3);
   canvas().context.words.length = 0;
-  button("Two images").click();
+  button("Find two images").click();
   await run(4);
   assert.equal(view.params.distance, 40);
   assert.match(words(), /Tracing[\s\S]*Image 1 · near side/);
