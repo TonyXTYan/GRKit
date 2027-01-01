@@ -321,8 +321,14 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         await canvas.waitFor();
         await hint.waitFor();
         assert.match(await hint.innerText(), /^Drag the ship/);
-        const [over, buttons] = [await hint.boundingBox(), await page.locator(".qmkit-buttons").last().boundingBox()];
-        assert.ok(over.y + over.height <= buttons.y + 1, "it stands over the buttons and covers none");
+        // It is put there with the first picture, which takes a tenth of a second on a computer without a graphics card.
+        let over, buttons;
+        for (let i = 0; i < 20; i++) {
+          [over, buttons] = [await hint.boundingBox(), await page.locator(".qmkit-buttons").last().boundingBox()];
+          if (over.y + over.height <= buttons.y + 1) break;
+          await page.waitForTimeout(100);
+        }
+        assert.ok(over.y + over.height <= buttons.y + 1, `it stands over the buttons and covers none: ${JSON.stringify([over, buttons])}`);
         assert.equal(await back.isVisible(), false);
         await page.screenshot({ path: join(shots, `hint-${screen}-${name}.png`) });
         await drag(page, [0.8, 0.45], [0.8, 0.33]);
