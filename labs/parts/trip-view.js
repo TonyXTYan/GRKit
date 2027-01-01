@@ -76,8 +76,8 @@ precision highp int;
 precision highp sampler2D;
 uniform vec2 corner, size, half_;    // the window on the canvas, and tan of half of what it shows
 uniform vec3 eye, look, right, up;
-uniform bool aboard, natario, grid, late; // late: T is when the light passes the path, and it gets here later: trip::ray
-uniform float shift;                 // as gr.SHIFTS counts them
+uniform bool aboard, natario, late; // late: T is when the light passes the path, and it gets here later: trip::ray
+uniform float shift, grid;           // as gr.SHIFTS and gr.GRIDS count them
 uniform float T, v, len, inner, outer, ship, ramp, stop;
 uniform vec4 worlds[2];
 ${SAMPLERS}
@@ -275,7 +275,7 @@ vec3 paint(Seen h) {
   even = shift == 1.;
   if (h.what == SKY) {
     vec3 d = vec3(h.dir.x, ROLL.x * h.dir.y + ROLL.y * h.dir.z, ROLL.x * h.dir.z - ROLL.y * h.dir.y);
-    return sky(d, g, 0.) + (grid ? glow(.1 * lines(h.dir, 15., .16), 14000., g) : vec3(0.));
+    return sky(d, g, 0.) + (grid > .5 ? glow(.1 * max(lines(h.dir, 15., .16), grid > 1.5 ? .45 * lines(h.dir, 5., .11) : 0.), 14000., g) : vec3(0.));
   }
   if (h.what == SHIP) {
     vec2 on = ink(h.dir);
@@ -303,11 +303,11 @@ void main() {
 }`;
 
 /** The uniforms of one view, with `half` as tan of half the view: what the lab and the check both set. */
-export function uniforms({ v, length, natario, view, t, wide = 90, shift = "seen", grid = true }) {
+export function uniforms({ v, length, natario, view, t, wide = 90, shift = "seen", grid = "on" }) {
   const s = gr.scene({ v, length, view, wide });
   return {
     wide: s.wide,
-    set: { eye: s.eye ?? [0, 0, 0], look: s.look, right: s.right, up: s.up, aboard: !s.eye, late: view === "now", natario, grid, shift: gr.SHIFTS.indexOf(shift), T: t, v, len: length, inner: s.inner, outer: s.outer, ship: s.ship, ramp: s.ramp, stop: s.stop, worlds: s.worlds },
+    set: { eye: s.eye ?? [0, 0, 0], look: s.look, right: s.right, up: s.up, aboard: !s.eye, late: view === "now", natario, grid: gr.GRIDS.indexOf(grid), shift: gr.SHIFTS.indexOf(shift), T: t, v, len: length, inner: s.inner, outer: s.outer, ship: s.ship, ramp: s.ramp, stop: s.stop, worlds: s.worlds },
   };
 }
 

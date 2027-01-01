@@ -4,6 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import "./page.mjs";
 import { demos, find } from "../all.js";
 import { Recorder, themes } from "../kit/draw.js";
@@ -425,7 +426,13 @@ test("trip: one field of view for all four windows, and the grid, the rings and 
   near(share(40) / share(80), (Math.tan(40 * DEGREE) / Math.tan(20 * DEGREE)) ** 2, 0.15);
   for (const view of ["origin", "destination", "ahead", "astern"]) near(gr.scene({ v: 2, length: 16, view, wide: 60 }).wide, Math.tan(30 * DEGREE), 1e-12);
   const plain = start("trip", {}, 9);
-  for (const params of [{ grid: "off" }, { doppler: "off" }, { doppler: "map" }, { doppler: "seen" }, { rings: "off" }]) assert.deepEqual(start("trip", params, 9).readings, plain.readings, JSON.stringify(params));
+  for (const params of [{ grid: "off" }, { grid: "fine" }, { doppler: "off" }, { doppler: "map" }, { doppler: "seen" }, { rings: "off" }]) assert.deepEqual(start("trip", params, 9).readings, plain.readings, JSON.stringify(params));
+  // three times as many lines, and the 15° ones are there in both
+  const lit = (grid) => gr.look({ v: 2, length: 16, view: "ahead", wide: 60, t: 0, w: 640, h: 360, grid }).pixels;
+  const [none, some, more] = gr.GRIDS.map(lit);
+  const count = (a) => a.reduce((n, x, i) => n + (i % 4 === 2 && x > none[i] + 8), 0);
+  assert.ok(count(some) > 1000 && count(more) > 1.6 * count(some), `${count(some)} and ${count(more)} pixels`);
+  assert.ok(more.every((x, i) => x >= some[i] - 1));
   // the ship stays in sight, however narrow the view
   for (const fov of [25, 90]) for (const t of [0, 5, 10, 20, 34]) assert.ok(start("trip", { fov, show: "origin" }, t).frame.seen.origin.ship, `${fov}° at ${t}`);
 });
@@ -449,6 +456,24 @@ test("trip: from the side, one picture by the light that passes the way now, and
   const { readings } = start("trip", { side: "none" }, 9);
   const more = start("trip", { side: "both" }, 9).readings;
   for (const [k, x] of Object.entries(readings)) assert.equal(more[k], x, k);
+});
+
+test("trip: a setting that is changed on the way makes the same picture as one that was there from the start", () => {
+  const { params } = find("trip");
+  // with the long lists as a sum of theirs, or a difference would be put into words pixel by pixel
+  const brief = (frame) => JSON.stringify(frame, (_, x) => (ArrayBuffer.isView(x) ? `${x.length}: ${createHash("sha1").update(new Uint8Array(x.buffer, x.byteOffset, x.byteLength)).digest("hex")}` : x));
+  const before = { frame: "ship" }; // so that its floor matters
+  for (const [k, it] of Object.entries(params)) {
+    for (const value of it.options ? it.options.map(([id]) => id) : [it.min, it.max]) {
+      if (["usual", "fine", "finest"].includes(value) && k === "detail") continue; // only slower
+      const on = start("trip", { detail: "coarse", ...before }, 9);
+      void on.frame;
+      on.set({ [k]: value });
+      on.seek(9);
+      const fresh = start("trip", { detail: "coarse", ...before, [k]: value }, 9);
+      assert.equal(brief(on.frame), brief(fresh.frame), `${k}: ${value}`);
+    }
+  }
 });
 
 test("trip: without a graphics card a picture that stands still gets finer by steps, and one that moves does not wait for that", () => {

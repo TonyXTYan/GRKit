@@ -343,7 +343,7 @@ pub extern "C" fn gr_trip(v: f64, length: f64, from: f64, to: f64, n: u32) -> us
 }
 /// What a view shows at time `t`: `w × h` pixels RGBA at [`gr_pixels`], and for the ship, the origin and the destination five numbers
 /// each, as [`trip::Told`] has them, the ship's with the rays that are [`trip::aimed`] at it. `view` counts as in [`trip::View::ALL`]. The trip's pictures are painted as the films are, `shift` counting as in
-/// [`Shift`], and without the sky's grid where `grid` is 0.
+/// [`Shift`], and with the sky's `grid` as [`Ink::grid`] counts it.
 #[no_mangle]
 pub extern "C" fn gr_look(
     v: f64,
@@ -369,7 +369,7 @@ pub extern "C" fn gr_look(
     let ink = Ink {
         hull: s.hull,
         shift: [Shift::Seen, Shift::Hue, Shift::Map, Shift::Off][(shift as usize).min(3)],
-        grid: grid != 0,
+        grid: grid.min(2) as u8,
         rolled: true,
     };
     let seen = trip::look(&s, who, t, &cam, fine);

@@ -15,7 +15,7 @@ const [W, H] = [240, 135];
 const trips = [{ v: 2, length: 16, natario: false }, { v: 0.8, length: 16, natario: false }, { v: 4, length: 24, natario: false }, { v: 2, length: 16, natario: true }];
 const cases = trips.flatMap((trip) => gr.VIEWS.flatMap((view) => [0.4, 0.9, 1.5].map((s) => ({ ...trip, view, t: s * (trip.length / trip.v + 2) }))));
 // and other fields of view, with the other ways to paint
-for (const [wide, shift, grid] of [[30, "hue", true], [60, "map", false], [140, "off", false]]) cases.push(...gr.VIEWS.map((view, k) => ({ ...trips[k === 3 ? 1 : 0], view, t: [12, 11, 5, 9, 15, 6][k], wide, shift, grid })));
+for (const [wide, shift, grid] of [[30, "hue", "fine"], [60, "map", "off"], [140, "off", "fine"]]) cases.push(...gr.VIEWS.map((view, k) => ({ ...trips[k === 3 ? 1 : 0], view, t: [12, 11, 5, 9, 15, 6][k], wide, shift, grid })));
 const [part, parts] = (process.argv[2] ?? "1/1").split("/").map(Number);
 cases.push(...cases.splice(0).filter((_, k) => k % parts === part - 1));
 const scenes = cases.map((c) => {

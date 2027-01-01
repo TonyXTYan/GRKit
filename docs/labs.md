@@ -118,7 +118,7 @@ is straight there and the meeting is a closed form, a quadratic for each cone an
   path, blue. For v = 4 over 24 that is some 5 light-seconds out, and for a moment the old light still shows it waiting. From there it goes on, and redder. Without a bubble a second image would run back to the origin. Here it is the bubble's alone, dark, and with no ship in it.
 
 **From aboard: the shift and the angles.** Inside, light from straight ahead has $1+v$ times its frequency and from straight behind $1-v$ times, or none comes for $v\ge1$. The camera's field of view is a choice, one for all four windows, and does not change on the way. What changes is which part of the sky falls into it, and
-the rings say which: each is the circle of the sky at the angle written on it from the line of flight, where the bent light brings it, and the dotted one is where it would be without the bubble. In Alcubierre's flow $\beta=vf(r)\hat x$ a ray followed back from the middle runs along the radius, and the wall's pull
+the rings say which: each is the circle of the sky at the angle written on it from the line of flight, where the bent light brings it, and the dotted one is where it would be without the bubble. Those that don't fit into the window whole are left out. In Alcubierre's flow $\beta=vf(r)\hat x$ a ray followed back from the middle runs along the radius, and the wall's pull
 $-\nabla(\beta\cdot p)=-vp_xf'(r)\hat r$ is along it too. So ahead it changes the frequency and hardly the direction: what is seen at 45° lies at 45.4° for $v=0.8$. An ordinary ship at that speed would see there what lies at 102°, by $\tan(\theta/2)=\sqrt{(1+v)/(1-v)}\,\tan(\theta'/2)$.
 This one is at rest in the space around it. Astern, where light lingers in the wall, the directions change by up to some 30°. Natário's flow has parts across the ray and turns the sky ahead the other way from an ordinary ship, 45° to 29.5° for $v=2$.
 
@@ -145,7 +145,7 @@ real crossing where two rows of the table differ too much.
 | direction, for 99% of pixels | 5.8e-5 rad | 5.1e-4 rad |
 | time at which the light left | 1.8e-4 s | 9.3e-3 s |
 | frequency | 1.0e-4 | 1.8e-4 |
-| colour | 2.0 of 255 | 2.2 of 255 |
+| colour | 3.5 of 255 | 2.2 of 255 |
 
 As with the lens this is Mesa's software renderer, and that a real card does as well is inferred.
 
@@ -413,7 +413,7 @@ With `units=si` orbits and the lens show their numbers in kilometres, seconds an
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees) |
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
-| `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination, aboard or chart, `side` none, now, seen or both (the strip on top), `fov` 25 to 150 (degrees, in the four windows), `doppler` hue, seen, map or off, `grid` and `rings` on or off, `frame` ends or ship and `floor` space or radar (the chart), `pings` ship, ends, both or none, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
+| `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination, aboard or chart, `side` none, now, seen or both (the strip on top), `fov` 25 to 150 (degrees, in the four windows), `doppler` hue, seen, map or off, `grid` on (a line every 15°), fine (every 5°) or off, `rings` on or off, `frame` ends or ship and `floor` space or radar (the chart), `pings` ship, ends, both or none, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
 | `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `near` 20 to 120 (how far the eye is, GM/c²), `wide` 8 to 100 (how wide its view is, degrees), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `ride` hover or round, `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `steps` long, usual or short, `detail` as for the trip, or `webgl` for the graphics card without WebGPU. Its `time` is in milliseconds on the Earth from the beginning |
 | `message` | `source` spiral, round, shake, sos or GW170814, `lasts` 0.05 to 100000 (seconds), `fastest` 0.01 to 0.3 (of light), `suns` 0.1 to 1000000, `distance` 1000 to 1e10 (light-years), `detectors` any of H, L, V, K and I (LISA) joined by `+`, `noise` on or off, `sample` 1 to 99 (which noise), `ground` ripples, usual or still, `longitude` and `latitude` (of the source), `smooth` 0.003 to 0.05, `yaw` and `pitch` (of the view). Its `time` goes from 0 to 1 |
 | `generator` | `help` full, light or none, `pace` calm, usual or quick |

@@ -35,8 +35,8 @@ pub enum Shift {
 pub struct Ink {
     pub hull: Hull,
     pub shift: Shift,
-    /// Draw the sky's grid. The balls keep their lines, which tell the time.
-    pub grid: bool,
+    /// The sky's grid: 0 for none, 1 for a line every 15°, 2 for fainter ones every 5° as well. The balls keep their lines, which tell the time.
+    pub grid: u8,
     /// Roll the stars and the clouds about the x axis until the band of clouds lies along it, for an eye beside it. The grid stays where it is.
     pub rolled: bool,
 }
@@ -45,7 +45,7 @@ impl Default for Ink {
         Ink {
             hull: Hull::Ball,
             shift: Shift::Seen,
-            grid: true,
+            grid: 1,
             rolled: false,
         }
     }
@@ -180,17 +180,21 @@ impl Palette {
 
     /// Our sky: the kit's stars, a cloudy band, and a blue grid every 15°.
     pub fn sky(&self, d: &[f64; 3], g: f64) -> Rgb {
-        self.heaven(d, d, g, false, true)
+        self.heaven(d, d, g, false, 1)
     }
     /// `d` is the direction in the sky, and `net` in its grid.
-    fn heaven(&self, d: &[f64; 3], net: &[f64; 3], g: f64, even: bool, grid: bool) -> Rgb {
+    fn heaven(&self, d: &[f64; 3], net: &[f64; 3], g: f64, even: bool, grid: u8) -> Rgb {
         let shade = if even { Shade::Hue } else { Shade::Blackbody };
         let s = self.stars.colour_shaded(*d, g, shade, &self.bb);
         let [lum, t] = self.clouds(d);
         let b = self.shone(lum, t, g, even);
         let mut c = [s[0] * 1.6 + b[0], s[1] * 1.6 + b[1], s[2] * 1.6 + b[2]];
-        if self.grid && grid {
-            let l = self.shone(0.10 * lines(net, 15.0, 0.16), 14000.0, g, even);
+        if self.grid && grid > 0 {
+            let mut near = lines(net, 15.0, 0.16);
+            if grid > 1 {
+                near = near.max(0.45 * lines(net, 5.0, 0.11));
+            }
+            let l = self.shone(0.10 * near, 14000.0, g, even);
             for i in 0..3 {
                 c[i] += l[i];
             }

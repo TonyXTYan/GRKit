@@ -96,9 +96,11 @@ export function trip(v, length, from, to, n) {
 }
 /** What becomes of the change in frequency in a picture of the trip: as it is seen, its hue alone, a colour that stands for it, or nothing. */
 export const SHIFTS = ["seen", "hue", "map", "off"];
+/** The grid on the sky: none, a line every 15°, or fainter ones every 5° as well. */
+export const GRIDS = ["off", "on", "fine"];
 /** What one of VIEWS shows at `t`, `wide` degrees from side to side: its pixels, and for each body how much of the view it takes, when its light left, and its frequency. */
-export function look({ v, length, natario = false, view, wide = 90, t, w, h, fine = 8, shift = "seen", grid = true }) {
-  const all = out(x.gr_look(v, length, Number(natario), VIEWS.indexOf(view), wide, t, w, h, fine, SHIFTS.indexOf(shift), Number(grid)));
+export function look({ v, length, natario = false, view, wide = 90, t, w, h, fine = 8, shift = "seen", grid = "on" }) {
+  const all = out(x.gr_look(v, length, Number(natario), VIEWS.indexOf(view), wide, t, w, h, fine, SHIFTS.indexOf(shift), GRIDS.indexOf(grid)));
   const pixels = new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * w * h).slice();
   const body = (k) => (all[5 * k] ? { share: all[5 * k], first: all[5 * k + 1], left: all[5 * k + 2], last: all[5 * k + 3], g: all[5 * k + 4] } : null);
   return { w, h, pixels, ship: body(0), origin: body(1), destination: body(2) };

@@ -63,7 +63,7 @@ class Trip {
     const from = performance.now();
     const seen = {};
     const natario = p.flow === "natario";
-    const look = (view, w, h) => (seen[view] = gr.look({ v: p.v, length: p.length, natario, view, wide: p.fov, t, w, h, shift: p.doppler, grid: p.grid === "on" }));
+    const look = (view, w, h) => (seen[view] = gr.look({ v: p.v, length: p.length, natario, view, wide: p.fov, t, w, h, shift: p.doppler, grid: p.grid }));
     for (const view of shown) SIDES.both.includes(view) ? look(view, 2 * w, Math.round(0.4 * w)) : look(view, w, h);
     if (p.show === "chart") for (const view of TOLD_TOO) look(view, ...SIZES[TOLD]);
     const around = seen.ahead ? gr.around({ v: p.v, length: p.length, natario, t }) : null;
@@ -162,17 +162,18 @@ export default define({
   shape: "tall",
   heavy: true,
   limit: 1000,
+  // `look` only where frame() doesn't go by it: the simulation isn't told of a change in those
   params: {
     v: range("Top speed", [0.5, 4, 0.1], 2, { of: "speed", text: (v) => `${v.toFixed(1)} times light` }),
     length: range("Distance", [10, 30, 1], 16, { limits: (p) => [Math.max(10, Math.ceil(2 * p.v + 3)), 30], of: "length", text: (v) => `${Math.round(v)} light-seconds` }),
     show: choice("Windows", [["all", "All four"], ["origin", "Origin"], ["destination", "Destination"], ["aboard", "Aboard"], ["chart", "None, the chart alone"]], "all"),
-    side: choice("The whole way, from the side", [["none", "Hidden"], ["now", "As it is now"], ["seen", "As it is seen there"], ["both", "Both"]], "now", { look: true }),
-    fov: range("Field of view, in every window", [25, 150, 1], 90, { look: true, text: (v) => `${Math.round(v)}°`, when: (p) => p.show !== "chart" }),
-    doppler: choice("Doppler shift", [["hue", "In colour"], ["seen", "In colour and brightness"], ["map", "As a colour scale"], ["off", "Left out"]], "hue", { look: true, when: (p) => p.show !== "chart" }),
-    grid: choice("Grid on the sky", [["on", "Shown"], ["off", "Hidden"]], "on", { look: true, when: (p) => p.show !== "chart" }),
+    side: choice("The whole way, from the side", [["none", "Hidden"], ["now", "As it is now"], ["seen", "As it is seen there"], ["both", "Both"]], "now"),
+    fov: range("Field of view, in every window", [25, 150, 1], 90, { text: (v) => `${Math.round(v)}°`, when: (p) => p.show !== "chart" }),
+    doppler: choice("Doppler shift", [["hue", "In colour"], ["seen", "In colour and brightness"], ["map", "As a colour scale"], ["off", "Left out"]], "hue", { when: (p) => p.show !== "chart" || p.side !== "none" }),
+    grid: choice("Grid on the sky", [["on", "Every 15°"], ["fine", "Every 5°"], ["off", "Hidden"]], "on", { when: (p) => p.show !== "chart" || p.side !== "none" }),
     rings: choice("Rings round the way, aboard", [["on", "Shown"], ["off", "Hidden"]], "on", { look: true, when: (p) => ["all", "aboard"].includes(p.show) }),
-    frame: choice("The chart is in", FRAMES, "ends", { look: true }),
-    floor: choice("The ship's frame is made of", [["space", "Its own space"], ["radar", "Its radar"]], "space", { look: true, when: (p) => p.frame === "ship" }),
+    frame: choice("The chart is in", FRAMES, "ends"),
+    floor: choice("The ship's frame is made of", [["space", "Its own space"], ["radar", "Its radar"]], "space", { when: (p) => p.frame === "ship" }),
     pings: choice("Light pings in the chart, from", [["ship", "The ship"], ["ends", "Both ends"], ["both", "All three"], ["none", "Nobody"]], "ends", { look: true }),
     detail: choice("Who draws the windows", [["auto", "Graphics card"], ["coarse", "GRKit, coarse"], ["usual", "GRKit, usual"], ["fine", "GRKit, fine"], ["finest", "GRKit, finest"]], "auto", {
       advanced: true, note: "Every pixel is a ray of light followed back through the bubble. The graphics card does that in single precision, for each pixel of the screen. GRKit does it in double precision and with fewer pixels, and also where there is no card to use.",
@@ -272,7 +273,7 @@ function draw(c, state) {
   const [cw, ch] = [(w - gap * (across + 1)) / across, (foot - top - gap * (down - 1)) / down];
   const windows = views.map((view, k) => ({ view, x: gap + (k % across) * (cw + gap), y: top + Math.floor(k / across) * (ch + gap), w: cw, h: ch }));
   windows.unshift(...sides.map((view, k) => ({ view, x: gap, y: gap + k * (strip + gap), w: w - 2 * gap, h: strip })));
-  const trip = { v: params.v, length: params.length, natario: params.flow === "natario", t: frame.t, wide: params.fov, shift: params.doppler, grid: params.grid === "on" };
+  const trip = { v: params.v, length: params.length, natario: params.flow === "natario", t: frame.t, wide: params.fov, shift: params.doppler, grid: params.grid };
   const card = params.detail === "auto" ? windowsOn(state, windows, trip) : null;
   // Without a card these are GRKit's own pixels. The view asks for them once more when nothing has moved for a moment (kit/mount.js).
   if (card === null && !state.still) frame.more = frame.finer;
@@ -375,15 +376,16 @@ function marked(c, { x, y, w, small }, doppler) {
 }
 /**
  * Circles of the sky round the way ahead, or round the way back, where the bent light brings them in the window of an eye that looks along it. Each has its own angle and the change of frequency
- * written on it, and its colour is that of the scale for it. Dotted is where it would be with no bubble. They are marks and no light, so what reddening has taken away leaves them.
+ * written on it, and its colour is that of the scale for it. Dotted is where it would be with no bubble. Only those are drawn that fit in whole between the window's words. They are marks and no light, so what reddening has taken away leaves them.
  */
 function rings(c, { x, y, w, h, small }, astern, { from, g }, fov) {
   const n = from.length;
   const [cx, cy] = [x + w / 2, y + h / 2];
   const unit = (8 * Math.max(w / 16, h / 9)) / Math.tan((fov * Math.PI) / 360); // points for a tangent of 1
   const [sky, rate] = [(k) => (astern ? Math.PI - from[n - 1 - k] : from[k]), (k) => g[astern ? n - 1 - k : k]];
-  const step = fov < 45 ? 5 : fov < 70 ? 10 : 15;
-  const widest = Math.hypot(w, h) / 2;
+  const widest = Math.min(w / 2, h / 2 - (small ? 18 : 23)) - 3;
+  const room = (Math.atan(widest / unit) * 180) / Math.PI; // degrees
+  const step = [20, 15, 10, 5, 2].find((it) => room / it >= 2) ?? 1;
   c.font = `${small ? 10 : 12}px ${SANS}`;
   c.textBaseline = "middle";
   const word = (words, px, py, style, align = "left") => {
@@ -398,7 +400,7 @@ function rings(c, { x, y, w, h, small }, astern, { from, g }, fov) {
   const placed = [];
   for (let angle = step; angle < 180; angle += step) {
     const a = (angle * Math.PI) / 180;
-    if (a < 1.5 && unit * Math.tan(a) < widest) circle(c, cx, cy, unit * Math.tan(a), "rgb(255 255 255 / 0.45)", 1, [1, 4]);
+    if (a < 1.5 && unit * Math.tan(a) <= widest) circle(c, cx, cy, unit * Math.tan(a), "rgb(255 255 255 / 0.45)", 1, [1, 4]);
     // the outermost place where that circle shows
     for (let k = Math.min(Math.round((85 * (n - 1)) / 180), n - 2); k >= 0; k--) {
       const [p, q] = [sky(k) - a, sky(k + 1) - a];
@@ -408,11 +410,12 @@ function rings(c, { x, y, w, h, small }, astern, { from, g }, fov) {
       if (r > widest || r < 4) break;
       const d = Math.exp(Math.log(rate(k)) * (1 - s) + Math.log(rate(k + 1)) * s);
       circle(c, cx, cy, r, colour(d), 1.5);
-      const at = cx + r * Math.cos(0.35);
+      const side = angle % (2 * step) ? 1 : -1; // by turns above and below the middle, clear of the next ring's
+      const at = cx + r * Math.cos(0.45);
       const words = small ? `${angle}°` : d >= 1e-3 ? `${angle}° ${times(d)}` : `${angle}°, dark`;
-      if (at + c.measureText(words).width < x + w - 4 && placed.every((o) => Math.abs(o - at) > c.measureText(words).width + 8)) {
-        word(words, at + 5, cy - r * Math.sin(0.35), colour(d));
-        placed.push(at);
+      if (at + c.measureText(words).width < x + w - 4 && placed.every((o) => o.side !== side || Math.abs(o.at - at) > c.measureText(words).width + 8)) {
+        word(words, at + 5, cy - side * r * Math.sin(0.45), colour(d));
+        placed.push({ at, side });
       }
       break;
     }
