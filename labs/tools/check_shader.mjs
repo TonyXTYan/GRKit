@@ -90,7 +90,7 @@ let loose = 0;
 for (const [r, tilt, to] of [[10, 1.1, 12], [40, 1.36, 12], [40, 0.4, 20], [110, 1.5, 24]]) {
   const hole = unit([0.12, -0.05, 1]);
   const lens = gr.lens(r);
-  const disc = discAt(discOf(r, to), { tilt, time: 30, hot: 5000, shifted: true, raised: lens.raised });
+  const disc = discAt(discOf(r, to), { tilt, time: 30, hot: 5000, shifted: true });
   const wide = Math.min(1, 34 / r); // of the lab's view, so that the gas fills the picture
   const half = HALF.map((v) => v * wide);
   const [w, h] = [600, 375];
@@ -98,7 +98,7 @@ for (const [r, tilt, to] of [[10, 1.1, 12], [40, 1.36, 12], [40, 0.4, 20], [110,
   const clumps = Array.from({ length: disc.clumps.length / 4 }, (_, k) => [...disc.clumps.subarray(4 * k, 4 * k + 4)]);
   const given = {
     edge: lens.edge, beta: [...lens.beta], hole,
-    set: { gas: true, shifted: true, axis: disc.axis, zero: disc.zero, from: disc.from, to, far: r, reach: disc.reach, hot: disc.hot, clumps },
+    set: { gas: true, shifted: true, axis: disc.axis, zero: disc.zero, from: disc.from, to, far: r, hot: disc.hot, clumps },
     more: {
       ways: { w: gr.WAYS.columns, h: 2 * gr.WAYS.rows, parts: 1, data: text(disc.ways) },
       disc: { w: gr.WAYS.disc, h: 1, parts: 3, data: text(disc.rows) },

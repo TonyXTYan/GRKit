@@ -53,13 +53,17 @@ pub fn clumped(all: &[Clump], r: f64, phi: f64, t: f64) -> f64 {
 }
 
 /// The disc round the hole of the lens, which does not spin, for an eye at rest at `r`: in `n` rows from the outer edge `to` inwards, evenly in
-/// `√(6/r)`, the square of the temperature over the hottest one's, `√(1 − 3/r)/√(1 − 2/r_eye)`, and the angular velocity `Ω`. With the
-/// angular momentum `λ` of the light about the disc's axis, over its energy, its frequency is seen `second/(1 − Ω λ)` times as high.
+/// `√(6/r)`, the square of the temperature over the hottest one's, and the two parts `s` and `t` of the shift of its light. The
+/// frequency is seen `1/(s − t sin θ k)` times as high, `θ` being the angle from the way to the hole and `k` the component along the
+/// disc's axis of the normal of the ray's plane.
+///
+/// That is `g = √(1 − 3/r)/√(1 − 2/r_eye)/(1 − Ω λ)`: the angular momentum `λ` of the light about the axis, over its energy, is its impact
+/// parameter `r_eye sin θ/√(1 − 2/r_eye)` times `k`.
 ///
 /// The square of the temperature, because that is straight at the inner edge where the temperature itself goes as a root.
-pub fn round_one(r: f64, to: f64, n: usize) -> Vec<[f64; 3]> {
+pub fn round_one(r_eye: f64, to: f64, n: usize) -> Vec<[f64; 3]> {
     let from = isco(0.0);
-    let raised = 1.0 / libm::sqrt(1.0 - 2.0 / r);
+    let raised = 1.0 / libm::sqrt(1.0 - 2.0 / r_eye);
     let hot = (1..4000)
         .map(|k| page_thorne(0.0, from + (to - from) * k as f64 / 4000.0))
         .fold(0.0, f64::max);
@@ -72,8 +76,8 @@ pub fn round_one(r: f64, to: f64, n: usize) -> Vec<[f64; 3]> {
             let it = keplerian(0.0, r).expect("a circular orbit");
             [
                 libm::sqrt((page_thorne(0.0, r) / hot).max(0.0)),
-                raised / it.ut,
-                it.omega,
+                it.ut / raised,
+                it.ut * it.omega * r_eye,
             ]
         })
         .collect()

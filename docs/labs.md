@@ -119,7 +119,7 @@ alone gas half as hot would be less than a hundredth as bright, and the picture 
 | the ways, row by row | `grkit-schwarzschild`'s closed form for the angle between two radii: 1e-14 in 1/r, less close to the shadow's edge (`crates/grkit-web/tests/gas.rs`) |
 | crossings out of the table, all three orders | GRKit's closed form for discs of spinning holes (`kerr::disc::Path`) at no spin, 16,000 crossings from 8 to 120 GM/c²: radius within 3e-4 GM/c² for half, 2.4e-3 for 99%, 1.1e-2 at worst (there) |
 | shift | the same library's two four-velocities: 8e-4 from 8 GM/c², 9e-5 from 15 on (there) |
-| the shader | light followed by Runge and Kutta's rule in JavaScript, four views, 9,000 pixels each: radius within 1.6e-3 GM/c² and shift within 4.2e-5 for 99%, none on the wrong side of an edge (`labs/tools/check_shader.mjs`) |
+| the shader | light followed by Runge and Kutta's rule in JavaScript, four views, 9,000 pixels each: radius within 1.6e-3 GM/c² and shift within 4.3e-5 for 99%, none on the wrong side of an edge (`labs/tools/check_shader.mjs`) |
 | gas seen from straight above, and the bluest and reddest from the side | a quadrature, and $g$ for light along the orbit (`labs/tests/numbers.test.mjs`) |
 
 **Invented** are how hot the gas is, and with it the colours, and the clumps. Real gas there would shine in the ultraviolet or in X-rays. Each clump goes round at the speed for its own radius, 12 GM/c³ in a second of the lab's, and all are shown where they are at one moment, as if

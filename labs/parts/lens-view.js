@@ -166,7 +166,7 @@ class Card {
     if (this.ways !== ways) this.lay("ways", gr.WAYS.columns, 2 * gr.WAYS.rows, gl.R32F, gl.RED, (this.ways = ways));
     if (this.rows !== rows) this.lay("disc", gr.WAYS.disc, 1, gl.RGB32F, gl.RGB, (this.rows = rows));
     for (const name of ["axis", "zero"]) gl.uniform3f(this.where(name), ...disc[name]);
-    for (const name of ["from", "to", "reach", "hot"]) gl.uniform1f(this.where(name), disc[name]);
+    for (const name of ["from", "to", "hot"]) gl.uniform1f(this.where(name), disc[name]);
     gl.uniform1f(this.where("far"), disc.r);
     gl.uniform1f(this.where("close_"), within(disc));
     gl.uniform1i(this.where("shifted"), Number(disc.shifted));

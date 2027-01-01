@@ -94,7 +94,7 @@ export function lensWays(r) {
   return new Float32Array(new Float64Array(x.memory.buffer, x.gr_out(), n));
 }
 /** A thin disc of gas out to the radius `to`, for such an eye: its inner edge `from`, and WAYS.disc rows from the outer edge inwards, evenly in √(from/r), of the temperature over that of the
- *  hottest gas, squared, of its rate against the eye's, and of its angular velocity; and its clumps: ln r, azimuth, angular velocity and strength of each. */
+ *  hottest gas, squared, and of the two parts of the shift of its light, as round_one in gas.rs has them; and its clumps: ln r, azimuth, angular velocity and strength of each. */
 export function lensGas(r, to) {
   const [from, ...all] = out(x.gr_lens_gas(r, to, WAYS.disc));
   return { from, rows: Float32Array.from(all.slice(0, 3 * WAYS.disc)), clumps: all.slice(3 * WAYS.disc) };

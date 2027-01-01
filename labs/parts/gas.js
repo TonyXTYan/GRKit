@@ -58,7 +58,7 @@ const ROUND = 3 * Math.PI;
 /** GLSL for the lens: what a ray shows of the disc. It needs the uniforms of `discUniforms`, and `hole`, `edge`, `straight` of the lens. */
 export const DISC = `uniform bool gas, shifted;
 uniform vec3 axis, zero;      // the disc's, and from where its azimuths count
-uniform float from, to, far, reach, hot; // both edges; the eye's distance, and b over sin θ
+uniform float from, to, far, hot; // both edges, and the eye's distance
 uniform sampler2D ways, disc, heat;
 uniform vec4 clumps[${CLUMPS}];
 ${BLACK}${GLOW}${CLUMPED}
@@ -107,7 +107,7 @@ vec4 meets(vec3 d, vec3 across, float theta, float gone) {
   float low = sqrt(from / to), q = (sqrt(from / r) - low) / (1. - low) * ${float(gr.WAYS.disc - 1)};
   int i = clamp(int(q), 0, ${gr.WAYS.disc - 2});
   vec3 it = mix(texelFetch(disc, ivec2(i, 0), 0), texelFetch(disc, ivec2(i + 1, 0), 0), q - float(i)).xyz;
-  float g = it.y / (1. - it.z * reach * s * dot(axis, cross(hole, across)));
+  float g = 1. / (it.y - it.z * s * dot(axis, cross(hole, across))); // both parts from GRKit
   return vec4(r, g, clumped(0, log(r), atan(dot(at, cross(axis, zero)), dot(at, zero)), 0.), it.x + 2. * order);
 }
 `;
@@ -118,15 +118,15 @@ export const discOf = (r, to, have) => ({
   ...(have?.r === r && have?.to === to ? { from: have.from, rows: have.rows, clumps: have.clumps } : gr.lensGas(r, to)),
 });
 /** The same at a moment, in the lens's picture: `tilt` is the angle between its axis and the way to an eye that looks straight at it, and `time` is in GM/c³. */
-export function discAt(disc, { tilt, time, hot, shifted, raised }) {
+export function discAt(disc, { tilt, time, hot, shifted }) {
   const clumps = Float32Array.from(disc.clumps, (v, k) => (k % 4 === 1 ? (v + disc.clumps[k + 1] * time) % (2 * Math.PI) : v));
-  return { ...disc, clumps, axis: [0, -Math.sin(tilt), Math.cos(tilt)], zero: [1, 0, 0], hot, shifted, reach: disc.r * raised };
+  return { ...disc, clumps, axis: [0, -Math.sin(tilt), Math.cos(tilt)], zero: [1, 0, 0], hot, shifted };
 }
 /**
  * For the processor what `meets` is for the card: `(d, across, theta, gone)` to `[r, g, clumps, temperature², order]`, or null. `hole`, `edge` and `straight` are the scene's.
  */
 export function meeting(disc, { hole, edge, straight }) {
-  const { axis, zero, from, to, r: far, reach, ways, rows, clumps } = disc;
+  const { axis, zero, from, to, r: far, ways, rows, clumps } = disc;
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const up = dot(axis, hole);
   const third = cross(axis, zero);
@@ -172,7 +172,7 @@ export function meeting(disc, { hole, edge, straight }) {
     const q = ((Math.sqrt(from / r) - low) / (1 - low)) * (gr.WAYS.disc - 1);
     const i = Math.min(Math.max(Math.floor(q), 0), gr.WAYS.disc - 2);
     const of = (k) => rows[3 * i + k] + (rows[3 * i + 3 + k] - rows[3 * i + k]) * (q - i);
-    const g = of(1) / (1 - of(2) * reach * s * dot(axis, cross(hole, across)));
+    const g = 1 / (of(1) - of(2) * s * dot(axis, cross(hole, across))); // both parts from GRKit
     return [r, g, clumped(clumps, Math.log(r), Math.atan2(dot(at, third), dot(at, zero))), of(0), order];
   };
 }

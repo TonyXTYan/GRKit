@@ -84,7 +84,7 @@ class Lens {
     const hole = toward(x, y);
     const off = angle(hole, TARGET);
     const [one, two] = [gr.image(p.distance, off, 0), gr.image(p.distance, off, 1)];
-    const gas = p.gas === "disc" ? discAt(this.#disc(), { tilt: p.tilt * DEGREE, time: PACE * t, hot: p.hot, shifted: p.shift === "on", raised: lens.raised }) : null;
+    const gas = p.gas === "disc" ? discAt(this.#disc(), { tilt: p.tilt * DEGREE, time: PACE * t, hot: p.hot, shifted: p.shift === "on" }) : null;
     return { x, y, hole, off, one, two, lens, images, ring: gr.image(p.distance, 0, 0).theta, gas };
   }
 }

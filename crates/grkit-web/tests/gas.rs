@@ -153,10 +153,9 @@ fn the_lens_s_disc_is_the_kit_s() {
                 let u = (q - low) / (1.0 - low) * (n - 1) as f64;
                 let i = (u as usize).min(n - 2);
                 let of = |m: usize| rows[i][m] + (rows[i + 1][m] - rows[i][m]) * (u - i as f64);
-                let b = far * e.raised() * theta.sin();
                 // light comes the other way: its turning sense about the axis
-                let lambda = -b * tilt.sin() * turn.sin();
-                let g = of(1) / (1.0 - of(2) * lambda);
+                let along = -tilt.sin() * turn.sin();
+                let g = 1.0 / (of(1) - of(2) * theta.sin() * along);
                 let camera =
                     Camera::new(KerrPoint::new(0.0, far, tilt), Frame::Static, [0.0; 3]).unwrap();
                 let px = camera.pixel(d);
