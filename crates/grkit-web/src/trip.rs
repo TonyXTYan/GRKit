@@ -2,7 +2,8 @@
 //!
 //! The scene is the one of the film on the site: a bubble of radius 1 inside and 1.5 outside, a ship in it, a world
 //! beside each end of the path, and at each end an eye 5 beyond it, 2.5 to the side and 0.5 above. The ship is not the film's ball of radius 0.4
-//! but has a bow and a stern ([`Hull::Rocket`]), and is twice as long.
+//! but has a bow and a stern ([`Hull::Rocket`]), and is more than twice as long. From the side there is one more eye, far enough away to have the whole path in view, and a plan of
+//! the scene at one moment, framed as that eye has it.
 
 use grkit_exotic::camera::{cross, unit, Camera, Lens};
 use grkit_exotic::hull::Hull;
@@ -16,9 +17,20 @@ pub enum View {
     Destination,
     Ahead,
     Astern,
+    /// An eye beside the middle of the path.
+    Side,
+    /// No eye: where everything is at that moment, [`Voyage::now`].
+    Plan,
 }
 impl View {
-    pub const ALL: [View; 4] = [View::Origin, View::Destination, View::Ahead, View::Astern];
+    pub const ALL: [View; 6] = [
+        View::Origin,
+        View::Destination,
+        View::Ahead,
+        View::Astern,
+        View::Side,
+        View::Plan,
+    ];
 }
 
 /// How far beyond an end of the path its eye stands, how far to the side and above.
@@ -35,7 +47,7 @@ pub fn trip(v: f64, length: f64, flow: Flow) -> Option<Voyage> {
         flow,
         inner: 1.0,
         outer: 1.5,
-        ship: 0.8,
+        ship: 0.9,
         hull: Hull::Rocket,
         length,
         ramp: 2.0,
@@ -44,15 +56,25 @@ pub fn trip(v: f64, length: f64, flow: Flow) -> Option<Voyage> {
     .new()
 }
 
+/// How much of the path's line the views from the side show beyond each end.
+const SPARE: f64 = 3.0;
+/// How far above the path they are centred: below it, where the worlds reach further.
+const LOW: f64 = -0.25;
+/// How far from the path the eye at its side stands. It looks 90° wide, so this is also half of what it has in view there.
+pub fn aside(s: &Voyage) -> f64 {
+    0.5 * s.length + SPARE
+}
+
 pub fn eye(s: &Voyage, view: View) -> Eye {
     match view {
         View::Origin => Eye::At([-OFF[0], -OFF[1], OFF[2]]),
         View::Destination => Eye::At([s.length + OFF[0], -OFF[1], OFF[2]]),
-        _ => Eye::Traveller,
+        View::Side | View::Plan => Eye::At([0.5 * s.length, -aside(s), LOW]),
+        View::Ahead | View::Astern => Eye::Traveller,
     }
 }
 /// Its camera, `w` by `h` pixels with `ss²` rays each, and `wide` degrees from side to side. The two outside look at the whole scene. Narrower
-/// than 75° they turn towards the ship's path, which then is all that fits.
+/// than 75° they turn towards the ship's path, which then is all that fits. The views from the side are always 90° wide, so that they hold the whole path.
 pub fn camera(view: View, wide: f64, w: usize, h: usize, ss: usize) -> Camera {
     let side = 0.30 + 0.12 * ((wide - 40.0) / 35.0).clamp(0.0, 1.0);
     let look = match view {
@@ -60,6 +82,11 @@ pub fn camera(view: View, wide: f64, w: usize, h: usize, ss: usize) -> Camera {
         View::Destination => [-1.0, side, -0.08],
         View::Ahead => [1.0, 0.0, 0.0],
         View::Astern => [-1.0, 0.0, 0.0],
+        View::Side | View::Plan => [0.0, 1.0, 0.0],
+    };
+    let wide = match view {
+        View::Side | View::Plan => 90.0,
+        _ => wide,
     };
     let look = unit(look);
     Camera {
@@ -78,21 +105,54 @@ pub const UNSEEN: f64 = 1e-9;
 /// Angles in the table of the views from aboard.
 const ROWS: usize = 721;
 
+/// What one ray of a view's camera, in the direction `d`, meets at time `t`. Those of the plan are all parallel, and a pixel shows the place on the path that it has for the eye
+/// beside it.
+pub fn ray(s: &Voyage, view: View, t: f64, d: &[f64; 3], fine: f64) -> Seen {
+    let eye = eye(s, view);
+    match (view, eye) {
+        (View::Plan, Eye::At(p)) => {
+            let far = aside(s) / d[1];
+            let from = [p[0] + far * d[0], p[1], p[2] + far * d[2]];
+            s.now(t, &from, &[0.0, 1.0, 0.0])
+        }
+        _ => s.optics_until(t, eye, d, fine, 1.0 / UNSEEN),
+    }
+}
 /// What each ray of the camera meets at time `t`, by ray optics with steps `1/fine` of the wall.
 pub fn look(s: &Voyage, view: View, t: f64, cam: &Camera, fine: f64) -> Vec<Seen> {
-    let eye = eye(s, view);
-    if eye == Eye::Traveller {
+    if eye(s, view) == Eye::Traveller {
         let table = s.aboard(t, fine, 1.0 / UNSEEN, ROWS);
         return (0..cam.rays())
             .map(|i| cam.ray(i).map_or(Seen::DARK, |d| table.seen(&d)))
             .collect();
     }
     (0..cam.rays())
-        .map(|i| {
-            cam.ray(i).map_or(Seen::DARK, |d| {
-                s.optics_until(t, eye, &d, fine, 1.0 / UNSEEN)
-            })
+        .map(|i| cam.ray(i).map_or(Seen::DARK, |d| ray(s, view, t, &d, fine)))
+        .collect()
+}
+
+/// The rays from an eye outside to where the ship stands before the trip and after it, as far as the camera has them in view. From far away the ship is slimmer than a pixel of a small
+/// picture, and would be missed between two rays though it is in sight.
+pub fn aimed(s: &Voyage, view: View, t: f64, cam: &Camera, fine: f64) -> Vec<Seen> {
+    let (Eye::At(p), Lens::Flat(wide)) = (eye(s, view), cam.lens) else {
+        return Vec::new();
+    };
+    if view == View::Plan {
+        return Vec::new();
+    }
+    let half = libm::tan(0.5 * wide.to_radians());
+    let right = cross(&cam.look, &cam.up);
+    [0.0, s.length]
+        .iter()
+        .map(|x| unit([x - p[0], -p[1], -p[2]]))
+        .filter(|d| {
+            let on = |a: &[f64; 3]| (0..3).map(|i| a[i] * d[i]).sum::<f64>();
+            let ahead = on(&cam.look);
+            ahead > 0.0
+                && on(&right).abs() <= half * ahead
+                && on(&cam.up).abs() <= half * ahead * cam.h as f64 / cam.w as f64
         })
+        .map(|d| ray(s, view, t, &d, fine))
         .collect()
 }
 
@@ -157,6 +217,16 @@ pub struct Ping {
     /// Its way there and back, time and place, as [`Voyage::beam`] gives it.
     pub out: Vec<[f64; 2]>,
     pub echo: Vec<[f64; 2]>,
+}
+impl Ping {
+    /// Where the ship's radar puts the mirror: half way in time between the ping and its echo, and half that time away, ahead counted up. The ship's clock reads `t`, and light goes at 1 past it.
+    pub fn radar(&self, ahead: bool) -> [f64; 2] {
+        let far = 0.5 * (self.back - self.sent);
+        [
+            0.5 * (self.sent + self.back),
+            if ahead { far } else { -far },
+        ]
+    }
 }
 /// Steps of a beam in the wall, as `fine` is for [`look`].
 const BEAM: f64 = 24.0;

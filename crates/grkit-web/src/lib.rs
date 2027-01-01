@@ -29,7 +29,7 @@ use grkit_waves::noise::Dice;
 use std::cell::{OnceCell, RefCell};
 
 /// Goes up when a call changes its meaning, so that a page never uses an older module.
-pub const ABI: u32 = 2;
+pub const ABI: u32 = 3;
 
 /// The last picture of a view, whose pixels are taken over where nothing changed.
 struct Kept {
@@ -48,7 +48,7 @@ thread_local! {
     static SCENE: RefCell<Option<waves::Scene>> = const { RefCell::new(None) };
     static EARS: RefCell<Vec<Option<waves::Ear>>> = const { RefCell::new(Vec::new()) };
     static LAND: OnceCell<Vec<u8>> = const { OnceCell::new() };
-    static KEPT: RefCell<[Option<Kept>; 4]> = const { RefCell::new([None, None, None, None]) };
+    static KEPT: RefCell<[Option<Kept>; 6]> = const { RefCell::new([const { None }; 6]) };
 }
 
 fn give(numbers: impl IntoIterator<Item = f64>) -> usize {
@@ -274,12 +274,9 @@ pub extern "C" fn gr_hits(
     ) else {
         return give([]);
     };
-    let (cam, eye) = (
-        trip::camera(who, wide, w as usize, h as usize, 1),
-        trip::eye(&s, who),
-    );
+    let cam = trip::camera(who, wide, w as usize, h as usize, 1);
     give((0..cam.rays()).filter_map(|i| cam.ray(i)).flat_map(|d| {
-        let q = s.optics_until(t, eye, &d, fine, 1.0 / trip::UNSEEN);
+        let q = trip::ray(&s, who, t, &d, fine);
         [
             q.what as u32 as f64,
             q.left,
@@ -345,7 +342,7 @@ pub extern "C" fn gr_trip(v: f64, length: f64, from: f64, to: f64, n: u32) -> us
     })))
 }
 /// What a view shows at time `t`: `w × h` pixels RGBA at [`gr_pixels`], and for the ship, the origin and the destination five numbers
-/// each, as [`trip::Told`] has them. `view` counts as in [`trip::View::ALL`]. The trip's pictures are painted as the films are, `shift` counting as in
+/// each, as [`trip::Told`] has them, the ship's with the rays that are [`trip::aimed`] at it. `view` counts as in [`trip::View::ALL`]. The trip's pictures are painted as the films are, `shift` counting as in
 /// [`Shift`], and without the sky's grid where `grid` is 0.
 #[no_mangle]
 pub extern "C" fn gr_look(
@@ -375,6 +372,7 @@ pub extern "C" fn gr_look(
         grid: grid != 0,
     };
     let seen = trip::look(&s, who, t, &cam, fine);
+    let aimed = trip::aimed(&s, who, t, &cam, fine);
     KEPT.with_borrow_mut(|kept| {
         let slot = &mut kept[view as usize];
         let old = slot
@@ -396,7 +394,8 @@ pub extern "C" fn gr_look(
             [What::Ship, What::Origin, What::Destination]
                 .iter()
                 .flat_map(|&what| {
-                    let d = trip::told(&seen, what);
+                    let more = if what == What::Ship { &aimed[..] } else { &[] };
+                    let d = trip::told(&[&seen, more].concat(), what);
                     [d.share, d.left[0], d.left[1], d.left[2], d.g]
                 }),
         );
@@ -432,7 +431,7 @@ pub extern "C" fn gr_around(v: f64, length: f64, natario: u32, t: f64, n: u32, f
 }
 /// Flashes of light on the axis, `n` of them, one every `every` from the time `from` on and followed until `until`. `who` sends them: 0 the ship, towards the origin, 1 the
 /// ship, towards the destination, 2 the origin and 3 the destination, towards the ship. For each the three times of [`trip::Ping`], how many corners its way and that of its echo have, and
-/// those corners, time and place. With `ways` 0 the times alone.
+/// those corners, time and place. With `ways` 0 the times, and then only [`trip::Ping::radar`].
 #[no_mangle]
 pub extern "C" fn gr_pings(
     v: f64,
@@ -457,6 +456,8 @@ pub extern "C" fn gr_pings(
         if ways != 0 {
             all.extend([p.out.len() as f64, p.echo.len() as f64]);
             all.extend(p.out.into_iter().chain(p.echo).flatten());
+        } else {
+            all.extend(p.radar(who == 1));
         }
         all
     }))

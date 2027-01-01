@@ -56,11 +56,13 @@ vec2 ink(vec3 p) {
     r = BODY[i + 1].y + m * (p.x - BODY[i + 1].x);
   }
   if (h > r + SEAM && p.x > stern) return vec2((h > FIN[1].y - .05 ? 1.5 : 1.) * (.25 + .75 * abs(p.z * LAMP.y - p.y * LAMP.z) / h), 11000.);
-  if (p.x < stern) return h > .1 && h < .165 ? vec2(1.9, 9000.) : vec2(.06, 6000.);
+  if (p.x < stern) return h > .07 && h < .125 ? vec2(1.9, 9000.) : vec2(.06, 6000.);
   float shade = .16 + .84 * max(dot(normalize(vec3(-m, p.yz / max(h, 1e-9))), LAMP), 0.);
-  if (p.x > .5) return vec2(1.25 * shade, 3600.);
+  if (p.x > .52) return vec2(1.25 * shade, 3600.);
+  if (p.x < -.5) return vec2(.4 * shade, 6400.);
   float turn = atan(p.y, p.z) * 2. / PI, off = abs(turn - floor(turn + .5));
-  bool dark = fract((p.x + .3 * off) / .24) < .4 && p.x < .42 && p.x > -.55;
+  if (p.x > .38 && p.x < .44 && fract(3. * turn) < .6) return vec2(1.6, 5200.);
+  bool dark = fract((p.x + .3 * off) / .24) < .4 && p.x < .32;
   return vec2((dark ? .1 : 1.) * shade, 6400.);
 }
 `;
@@ -73,7 +75,7 @@ precision highp int;
 precision highp sampler2D;
 uniform vec2 corner, size, half_;    // the window on the canvas, and tan of half of what it shows
 uniform vec3 eye, look, right, up;
-uniform bool aboard, natario, grid;
+uniform bool aboard, natario, grid, plan; // plan: no light under way, but where everything is at T
 uniform float shift;                 // as gr.SHIFTS counts them
 uniform float T, v, len, inner, outer, ship, ramp, stop;
 uniform vec4 worlds[2];
@@ -260,6 +262,18 @@ Seen follow(vec3 d) {
   }
   return NONE;
 }
+/* what stands on a line along the camera's axis at the moment T: Voyage::now, and the plan of trip::ray */
+Seen now(vec3 d) {
+  vec3 x = eye - eye.y * d / d.y;
+  x.y = eye.y;
+  Seen hit = NONE, other;
+  vec3 y = x - vec3(place(T), 0., 0.);
+  float s = shipAt(T, y, -look, 1., hit);
+  if (s < 0.) hit = NONE;
+  if (world(T, x, -look, 1., s >= 0. ? s : 1e9, other)) hit = other;
+  hit.left = T;
+  return hit;
+}
 
 // --- paint
 ${SKY}vec3 ball(vec3 d, float t, float g) {
@@ -292,7 +306,9 @@ vec3 chart(Seen h, vec3 c) {
 }
 void main() {
   vec2 at = ((gl_FragCoord.xy - corner) / size * 2. - 1.) * half_;
-  Seen h = follow(normalize(look + at.x * right + at.y * up));
+  vec3 d = normalize(look + at.x * right + at.y * up);
+  Seen h = NONE;
+  if (plan) h = now(d); else h = follow(d);
   ${["vec3 c = tone(paint(h));\n  colour = vec4(shift == 2. ? chart(h, c) : c, 1.);", "colour = vec4(float(h.what), h.left, h.g, 1.);", "colour = vec4(h.dir, 1.);"][test]}
 }`;
 
@@ -301,7 +317,7 @@ export function uniforms({ v, length, natario, view, t, wide = 90, shift = "seen
   const s = gr.scene({ v, length, view, wide });
   return {
     wide: s.wide,
-    set: { eye: s.eye ?? [0, 0, 0], look: s.look, right: s.right, up: s.up, aboard: !s.eye, natario, grid, shift: gr.SHIFTS.indexOf(shift), T: t, v, len: length, inner: s.inner, outer: s.outer, ship: s.ship, ramp: s.ramp, stop: s.stop, worlds: s.worlds },
+    set: { eye: s.eye ?? [0, 0, 0], look: s.look, right: s.right, up: s.up, aboard: !s.eye, plan: view === "plan", natario, grid, shift: gr.shiftOf(view, shift), T: t, v, len: length, inner: s.inner, outer: s.outer, ship: s.ship, ramp: s.ramp, stop: s.stop, worlds: s.worlds },
   };
 }
 

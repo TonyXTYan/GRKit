@@ -32,6 +32,7 @@ GRKit	grkit-exotic/hull.rs	meet	open		cones and planes against a walk in small s
 GRKit	grkit-exotic/hull.rs	ink	unsuited		colours
 GRKit	grkit-exotic/voyage.rs	new hit	plumbing		
 GRKit	grkit-exotic/voyage.rs	stop speed place (approach) (follow) (wind)	open		the flat inside, the ray equations and the speed's law: SymPy (EXO-5), not Lean
+GRKit	grkit-exotic/voyage.rs	now	plumbing		
 GRKit	grkit-exotic/voyage.rs	beam	part	Warp.horizon	where light sent ahead comes to a stand; its steps are compared with the rays followed back
 GRKit	grkit-exotic/voyage.rs	optics optics_until hamilton aboard seen sky	unsuited		steppers for pictures, compared with each other
 GRKit	grkit-match/lib.rs	new index	plumbing		
@@ -212,8 +213,8 @@ GRKit	grkit-web/merger.rs	laid look	unsuited		a fit of data to the model, and pi
 GRKit	grkit-web/orbits.rs	hole momentum turns places	plumbing		
 GRKit	grkit-web/orbits.rs	facts newton newton_path barrier circular_speed slow_advance	open		constants of motion and textbook formulas; compared with SRKit's closed forms and quadratures, not Lean
 GRKit	grkit-web/orbits.rs	follow	unsuited		a stepper, compared with the closed form of grkit-prec
-GRKit	grkit-web/trip.rs	trip eye camera told ends around ping flash	plumbing		
-GRKit	grkit-web/trip.rs	look	unsuited		pictures, compared with Hamilton's equations
+GRKit	grkit-web/trip.rs	trip aside eye camera aimed told ends around ping flash radar	plumbing		
+GRKit	grkit-web/trip.rs	ray look	unsuited		pictures, compared with Hamilton's equations
 GRKit	grkit-web/waves.rs	moment merger drawn land	plumbing		
 GRKit	grkit-web/waves.rs	spectrum hear over_time edges stretch	open		puts grkit-waves together; compared with sums written apart in JavaScript
 GRKit	grkit-web/waves.rs	locate picture	unsuited		a search, and pictures

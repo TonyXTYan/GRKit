@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import "./page.mjs";
 import { demos, find } from "../all.js";
 import { Recorder, themes } from "../kit/draw.js";
+import { between } from "../parts/trip-chart.js";
 import * as gr from "../kit/gr.js";
 import { Run } from "../kit/run.js";
 import { Station } from "../parts/station.js";
@@ -279,7 +280,7 @@ test("trip: the clocks that each witness sees are those that straight light allo
       if (left === undefined || (left > 0 && left < stop)) continue;
       const [first, again] = [now - far(eye(end), ship(0)), now - far(eye(end), ship(length))];
       if (end === "destination" && first < 0 && again > stop) assert.match(told(run).story, /twice/);
-      else near(left, left <= 0 ? first : again, 0.82, `${end} at ${now}`); // no part of the ship is more than 0.8 from its middle
+      else near(left, left <= 0 ? first : again, 0.92, `${end} at ${now}`); // no part of the ship is more than 0.9 from its middle
     }
   }
 });
@@ -376,13 +377,20 @@ test("trip: the pings in the chart meet their mirrors and come back when a sum o
 test("trip: by the ship's radar the ends are as far away as they are before and after, and their clocks go on", () => {
   const { radar, pings, end } = start("trip", { v: 2, length: 16, show: "chart", frame: "ship", floor: "radar" }).frame;
   for (const [k, first, last] of [["origin", 5, 21], ["destination", 21, 5]]) {
-    const far = (u) => (radar.at(radar.ends[k].back, u) - u) / 2;
-    near(far(radar.from + 0.5), first, 1e-6, k);
-    near(far(end), last, 1e-6, k);
-    const { met, back } = radar.ends[k];
+    const { met, back, time, far } = radar.ends[k];
+    const side = k === "origin" ? -1 : 1;
+    near(between(radar, far, radar.from + 0.5), side * first, 1e-6, k);
+    near(between(radar, far, end), side * last, 1e-6, k);
+    // the same by the sum above: half way between the ping and its echo, and half of what it took
+    const mirror = k === "origin" ? -5 : 21;
+    for (const u of [0, 1.5, 4, 8, 12]) {
+      const back = walked(2, 16, walked(2, 16, u, mirror, side), "ship", -side, mirror);
+      near(between(radar, time, u), (u + back) / 2, 0.02, `${k} ${u}: when`);
+      near(between(radar, far, u), (side * (back - u)) / 2, 0.02, `${k} ${u}: how far`);
+    }
     for (let i = 1; i < radar.n; i++) assert.ok(met[i] >= met[i - 1] - 1e-9 && back[i] >= back[i - 1] - 1e-9);
   }
-  for (const { sent, back } of pings.ahead) if (back === back) near(radar.at(radar.ends.destination.back, sent), back, 0.05, "the chart's two ways to draw a ping");
+  for (const { sent, back } of pings.ahead) if (back === back) near(between(radar, radar.ends.destination.back, sent), back, 0.05, "the chart's two ways to draw a ping");
   assert.equal(start("trip", { frame: "ship" }).frame.radar, null);
 });
 
@@ -410,11 +418,35 @@ test("trip: one field of view for all four windows, and the grid, the rings and 
   // a ball far away covers as much more of a picture as the tangents of half the view say, squared
   const share = (fov) => gr.look({ v: 2, length: 30, view: "ahead", wide: fov, t: 0, w: 640, h: 360 }).destination.share;
   near(share(40) / share(80), (Math.tan(40 * DEGREE) / Math.tan(20 * DEGREE)) ** 2, 0.15);
-  for (const view of gr.VIEWS) near(gr.scene({ v: 2, length: 16, view, wide: 60 }).wide, Math.tan(30 * DEGREE), 1e-12);
+  for (const view of ["origin", "destination", "ahead", "astern"]) near(gr.scene({ v: 2, length: 16, view, wide: 60 }).wide, Math.tan(30 * DEGREE), 1e-12);
   const plain = start("trip", {}, 9);
   for (const params of [{ grid: "off" }, { doppler: "off" }, { doppler: "map" }, { doppler: "seen" }, { rings: "off" }]) assert.deepEqual(start("trip", params, 9).readings, plain.readings, JSON.stringify(params));
   // the ship stays in sight, however narrow the view
   for (const fov of [25, 90]) for (const t of [0, 5, 10, 20, 34]) assert.ok(start("trip", { fov, show: "origin" }, t).frame.seen.origin.ship, `${fov}° at ${t}`);
+});
+
+test("trip: from the side, a plan of where things are at one moment, and an eye there that sees them late", () => {
+  for (const [v, length] of [[2, 16], [0.8, 20], [4, 30]]) {
+    // both ends are in sight, with room to spare, whatever the field of view of the windows is
+    for (const view of ["side", "plan"]) {
+      const { eye, wide } = gr.scene({ v, length, view, wide: 30 });
+      near(eye[0], length / 2, 1e-12);
+      near(-eye[1] * wide, length / 2 + 3, 1e-9);
+    }
+    const run = start("trip", { v, length, show: "chart", side: "both", fov: 30 }, 6);
+    const { plan, side } = run.frame.seen;
+    for (const body of ["ship", "origin", "destination"]) assert.deepEqual([plan[body].first, plan[body].last, plan[body].g], [6, 6, 1], body);
+    assert.ok(side.ship.last < 0, "its light from under way is not here yet");
+    // in the plan the middle of the ship's pixels is where the ship is
+    const { w, h } = plan;
+    const own = gr.hits({ v, length, view: "plan", t: 6, w, h });
+    const at = Array.from({ length: w * h }, (_, i) => i).filter((i) => gr.WHAT[own[6 * i]] === "ship").map((i) => (((i % w) + 0.5) / w) * (length + 6) - 3);
+    near((Math.min(...at) + Math.max(...at)) / 2, run.frame.place, 0.25, "the ship");
+  }
+  // none of it changes what the windows say
+  const { readings } = start("trip", { side: "none" }, 9);
+  const more = start("trip", { side: "both" }, 9).readings;
+  for (const [k, x] of Object.entries(readings)) assert.equal(more[k], x, k);
 });
 
 test("trip: without a graphics card a picture that stands still gets finer by steps, and one that moves does not wait for that", () => {

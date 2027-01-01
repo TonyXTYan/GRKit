@@ -28,24 +28,31 @@ export function radar(v, length, end) {
   const from = -2 * (length + OFF) - 2;
   const every = (end - from) / (n - 1);
   const one = (who) => gr.echoes({ v, length, who, from, every, n, until: 1e4 });
-  const at = (list, u) => {
-    const s = Math.min(Math.max((u - from) / every, 0), n - 1.000001);
-    return list[Math.floor(s)] + (s % 1) * (list[Math.floor(s) + 1] - list[Math.floor(s)]);
-  };
   const ends = { origin: one("back"), destination: one("ahead") };
-  return { from, every, n, ends, at };
+  return { from, every, n, ends }; // numbers alone, as it may come from a worker
+}
+/** One of a radar's lists for a ping that is sent at `u`, between those that it has. */
+export function between({ from, every, n }, list, u) {
+  const s = Math.min(Math.max((u - from) / every, 0), n - 1.000001);
+  return list[Math.floor(s)] + (s % 1) * (list[Math.floor(s) + 1] - list[Math.floor(s)]);
 }
 
+/** The views from the side that are on: each a strip over the whole width, five times as wide as high or flatter. */
+export const SIDES = { none: [], plan: ["plan"], seen: ["side"], both: ["plan", "side"] };
 /** Where the chart goes in a picture, and the names over it to pick a frame from. `alone` for one without windows. */
 export function chartOf({ w, h, room, params }) {
   const small = w < 560;
   const alone = params.show === "chart";
   const bottom = h - room - (room ? 30 : 22);
-  const height = alone ? bottom - 8 : Math.min(Math.max(0.36 * (h - room), 104), 236);
+  const gap = small ? 4 : 8;
+  const count = SIDES[params.side].length;
+  const strip = count && Math.min((w - 2 * gap) / 5, (alone ? (count > 1 ? 0.27 : 0.45) : count > 1 ? 0.15 : 0.19) * (h - room));
+  const strips = count * (strip + gap); // all of them, from the top
+  const height = alone ? bottom - 8 - strips : Math.min(Math.max(0.36 * (h - room - strips), 104), 236);
   const top = bottom - height + 30;
   const left = small ? 18 : 84;
   const wide = small ? 104 : 124;
-  return { small, alone, foot: top - 30, box: { left, right: w - (small ? 12 : 24), top, bottom }, pick: { x: left + wide, y: top - 15, wide, size: small ? 11 : 12 } };
+  return { small, alone, gap, strip, strips, foot: top - 30, box: { left, right: w - (small ? 12 : 24), top, bottom }, pick: { x: left + wide, y: top - 15, wide, size: small ? 11 : 12 } };
 }
 /** The two names to pick from, side by side, and a bar under them that goes along with `ride`. As SRKit's twins have it. */
 function selector(c, theme, { x, y, wide, size }, ride, near) {
@@ -193,14 +200,14 @@ export function chart(c, state, tint) {
   const sent = (k) => (pings ? pings[k] : []);
   const mine = ["ship", "both"].includes(who) ? [["back", "origin"], ["ahead", "destination"]] : [];
   const theirs = ["ends", "both"].includes(who) ? ["origin", "destination"] : [];
-  const w = (k, u) => echo.at(echo.ends[k].back, u);
+  const w = (k, u) => between(echo, echo.ends[k].back, u);
   /** The event on an end's line by radar, for a ping sent at `u`. */
-  const met = (k, u) => [(u + w(k, u)) / 2, ((k === "origin" ? -1 : 1) * (w(k, u) - u)) / 2];
+  const met = (k, u) => [between(echo, echo.ends[k].time, u), between(echo, echo.ends[k].far, u)];
   const when = (k, t) => { // the ping that was at the end `k` when its clock read `t`
     let [lo, hi] = [echo.from, end];
     for (let i = 0; i < 40; i++) {
       const m = (lo + hi) / 2;
-      if (echo.at(echo.ends[k].met, m) < t) lo = m;
+      if (between(echo, echo.ends[k].met, m) < t) lo = m;
       else hi = m;
     }
     return (lo + hi) / 2;

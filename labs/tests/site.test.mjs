@@ -361,13 +361,14 @@ test("a time gives the same whether it is reached at once or in pieces, forwards
   }
 });
 
-for (const name of ["trip", "merger"]) test(`the ${name}'s frames survive the way from a worker`, async () => {
+for (const [name, more] of [["trip", {}], ["trip", { frame: "ship", floor: "radar", side: "both" }], ["merger", {}]]) test(`the ${name}'s frames survive the way from a worker${Object.keys(more).length ? ", with everything on" : ""}`, async () => {
+  const params = { detail: "coarse", ...more };
   const sent = [];
   const scope = { postMessage: (message, transfer) => sent.push(structuredClone(message, { transfer })) };
   serve(scope);
-  scope.onmessage({ data: { open: { name, params: { detail: "coarse" }, seed: 1 }, seek: 9 } });
+  scope.onmessage({ data: { open: { name, params, seed: 1 }, seek: 9 } });
   for (let i = 0; !sent.length && i < 400; i++) await new Promise((done) => setTimeout(done, 5));
-  const direct = new Run(find(name), { detail: "coarse" }, { seed: 1 });
+  const direct = new Run(find(name), params, { seed: 1 });
   direct.seek(9);
   assert.deepEqual(sent[0].frame, direct.frame);
 });

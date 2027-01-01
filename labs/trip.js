@@ -6,7 +6,7 @@ import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { key, lit } from "./kit/shift.js";
 import { hasCard } from "./parts/card.js";
-import { FRAMES, OFF, chart, chartOf, flashes, hand, radar } from "./parts/trip-chart.js";
+import { FRAMES, OFF, SIDES, chart, chartOf, flashes, hand, radar } from "./parts/trip-chart.js";
 import { windowsOn } from "./parts/trip-view.js";
 import { SECONDS } from "./parts/units.js";
 
@@ -19,7 +19,7 @@ const USUAL = 3;
 const TOLD = 1;
 const LONGEST = 1500; // milliseconds that a finer picture may take once nothing moves
 const LEVELS = { coarse: 1, usual: USUAL, fine: 4, finest: 6 };
-const SHOWN = { all: gr.VIEWS, origin: ["origin"], destination: ["destination"], aboard: ["ahead", "astern"], chart: [] };
+const SHOWN = { all: ["origin", "destination", "ahead", "astern"], origin: ["origin"], destination: ["destination"], aboard: ["ahead", "astern"], chart: [] };
 const TOLD_TOO = ["origin", "destination"]; // what is looked at for the chart's sake where no window shows
 
 /** How long it takes until the last light of the trip has reached the origin. */
@@ -56,13 +56,16 @@ class Trip {
     const own = p.detail === "auto";
     const top = SIZES.length - 1;
     const finer = (from) => Math.min(Math.max(from + 1, USUAL), top);
-    const bare = p.show === "chart"; // no window to draw for
+    const shown = [...SHOWN[p.show], ...SIDES[p.side]];
+    const bare = !shown.length; // no window to draw for
     const level = (this.last = bare ? TOLD : !own ? LEVELS[p.detail] : again ? finer(this.last) : hasCard() ? TOLD : this.level);
     const [w, h] = SIZES[level];
     const from = performance.now();
     const seen = {};
     const natario = p.flow === "natario";
-    for (const view of bare ? TOLD_TOO : SHOWN[p.show]) seen[view] = gr.look({ v: p.v, length: p.length, natario, view, wide: p.fov, t, w, h, shift: p.doppler, grid: p.grid === "on" });
+    const look = (view, w, h) => (seen[view] = gr.look({ v: p.v, length: p.length, natario, view, wide: p.fov, t, w, h, shift: p.doppler, grid: p.grid === "on" }));
+    for (const view of shown) SIDES.both.includes(view) ? look(view, 2 * w, Math.round(0.4 * w)) : look(view, w, h);
+    if (p.show === "chart") for (const view of TOLD_TOO) look(view, ...SIZES[TOLD]);
     const around = seen.ahead ? gr.around({ v: p.v, length: p.length, natario, t }) : null;
     const took = performance.now() - from;
     // as fine as this device can do thirty times a second or so
@@ -87,6 +90,13 @@ const one = (v) => v.toFixed(1).replace("-", "−");
 /** What a window is showing, in a few words. */
 function caption(view, { t, seen, stop, speed }) {
   const { ship, origin, destination } = seen[view];
+  if (view === "plan") return "where everything is at this moment, as nobody sees it";
+  if (view === "side") {
+    if (!ship) return "the ship is not in sight";
+    if (ship.first < 0 && ship.last - ship.first > 3) return "seen waiting, and under way as well";
+    if (ship.left <= 0) return "the ship is seen waiting";
+    return ship.left > stop ? "the ship is seen there" : `the ship's clock is seen at ${one(ship.left)}`;
+  }
   if (view === "origin") {
     if (!ship) return "the ship is not in sight";
     if (ship.left < 0) return "the ship is seen waiting";
@@ -105,6 +115,13 @@ function caption(view, { t, seen, stop, speed }) {
 }
 function story({ t, seen, stop }, p) {
   const fast = p.v > 1;
+  const aside = p.show === "chart" && p.frame === "ends" ? seen.side : null;
+  if (aside && t >= 0.5 && aside.ship) {
+    const { first, last, left } = aside.ship;
+    if (first < 0 && last - first > 3) return "From the side there are two ships now: one still waits, and the other is already out on the path. Light from the stretch between them never gets here.";
+    if (left <= 0) return `${t < stop ? "The ship is on its way" : "The ship is there"}, and the eye at the side still sees it waiting.`;
+    if (left < stop) return fast ? "The eye at the side sees the ship on its way now, long after it. The dark place that ran back from it is the bubble too, and nothing aboard can be seen there." : "The eye at the side sees the ship on its way, blue as it comes nearer and then red.";
+  }
   if (p.frame === "ship" && t >= 0.5 && t < stop && p.pings !== "none") {
     return fast
       ? "Faster than light, no ping sent on the way comes back to the ship. Those sent ahead stand still in the bubble's front wall, and the echoes of those sent back can't catch up. Both have to wait until the bubble slows down."
@@ -135,7 +152,7 @@ export default define({
   title: "A warp trip, seen by everyone",
   tab: "Warp trip",
   line: "Faster than light, a ship is there while you can still see it waiting to leave.",
-  thumb: { from: 0, to: 19.5, seconds: 9, params: { detail: "fine", show: "origin", fov: 60 } },
+  thumb: { from: 0, to: 19.5, seconds: 9, params: { detail: "fine", show: "origin", side: "none", fov: 60 } },
   backends: ["js"],
   shape: "tall",
   heavy: true,
@@ -144,6 +161,7 @@ export default define({
     v: range("Top speed", [0.5, 4, 0.1], 2, { of: "speed", text: (v) => `${v.toFixed(1)} times light` }),
     length: range("Distance", [10, 30, 1], 16, { limits: (p) => [Math.max(10, Math.ceil(2 * p.v + 3)), 30], of: "length", text: (v) => `${Math.round(v)} light-seconds` }),
     show: choice("Windows", [["all", "All four"], ["origin", "Origin"], ["destination", "Destination"], ["aboard", "Aboard"], ["chart", "None, the chart alone"]], "all"),
+    side: choice("The whole way, from the side", [["none", "Hidden"], ["plan", "Where things are"], ["seen", "As it is seen"], ["both", "Both"]], "plan", { look: true }),
     fov: range("Field of view, in every window", [25, 150, 1], 90, { look: true, text: (v) => `${Math.round(v)}°`, when: (p) => p.show !== "chart" }),
     doppler: choice("Doppler shift", [["hue", "In colour"], ["seen", "In colour and brightness"], ["map", "As a colour scale"], ["off", "Left out"]], "hue", { look: true, when: (p) => p.show !== "chart" }),
     grid: choice("Grid on the sky", [["on", "Shown"], ["off", "Hidden"]], "on", { look: true, when: (p) => p.show !== "chart" }),
@@ -162,7 +180,8 @@ export default define({
     "Twice as fast as light": { v: 2, length: 16 },
     "Slower than light": { v: 0.8, length: 16 },
     "Four times": { v: 4, length: 24 },
-    "Pings in the ship's frame": { v: 2, length: 16, show: "chart", frame: "ship", floor: "space", pings: "ship" },
+    "The whole way, from the side": { v: 4, length: 24, show: "chart", side: "both", frame: "ends" },
+    "Pings in the ship's frame": { v: 2, length: 16, show: "chart", side: "none", frame: "ship", floor: "space", pings: "ship" },
   },
   units: SECONDS,
   clock: { unit: "s", pace: (p, run) => run.pace, step: 0.25, rest: 2 },
@@ -176,14 +195,14 @@ export default define({
   pictures: {
     stage: asking(canvas(draw, {
       numbers: true,
-      label: "Four windows on one trip, from the origin, from the destination, and ahead and astern from the ship, over a chart of time and distance. Two names over the chart pick whose frame it is in, and so does the key F.",
+      label: "The whole way from the side, with the ship between the origin and the destination, then four windows on the trip, from the origin, from the destination, and ahead and astern from the ship, over a chart of time and distance. Two names over the chart pick whose frame it is in, and so does the key F.",
       hand,
       hint: "Drag along the chart to pick a time.", fits: true,
     })),
   },
   words: [
     STORY,
-    "Drag along the chart to go to any moment. Each window shows what one witness sees then, and each ball turns once in 12 seconds, so that its clock can be read from afar. The ship has a gold nose and its fins astern.",
+    "Drag along the chart to go to any moment. Each window shows what one witness sees then, and each ball turns once in 12 seconds, so that its clock can be read from afar. The ship has a gold nose and its fins astern. The strip on top is a plan of the whole way at that moment, to scale, which nobody sees: light takes time to come.",
     "Aboard, each ring is a circle of stars. On it stand its angle from the line of flight and how much the frequency of its light has changed. The dotted ring is where it would be without the bubble. Ahead, with Alcubierre's bubble, they hardly differ: this ship isn't moving through the space around it, so it doesn't crowd the stars ahead as a fast ship would.",
     "It is a toy and not a plan. The bubble's shape is written down first, and the matter that it would need is worked out from it. That matter has negative energy, and nobody knows of any.",
   ],
@@ -207,6 +226,7 @@ export default define({
         ["The ship's speed", say(speed, "speed", `${speed.toFixed(2)} times light`)],
         ["Its clock, seen from the origin", seen.origin ? clock(seen.origin.ship) ?? "not seen" : null],
         ["Its clock, seen from the destination", seen.destination ? clock(seen.destination.ship) ?? "not seen" : null],
+        ["Its clock, seen from the side", seen.side ? clock(seen.side.ship) ?? "not seen" : null],
         ["The destination's clock, from aboard", seen.ahead ? rate(seen.ahead.destination) : null],
         ["The origin's clock, from aboard", seen.astern ? rate(seen.astern.origin) : null],
         ["Light from straight ahead, aboard", from(false)],
@@ -219,29 +239,31 @@ export default define({
   },
   notes: [
     ["What is computed", "Space inside the bubble and outside it is flat. In the wall between them it flows, and light with it. For each pixel GRKit follows a ray back in time, through the wall as often as it meets it, to whatever sent it: the ship, one of the two worlds, or the sky. It also gives the time at which the light left and how much its frequency has changed. A black disc is where the bubble ran over the light and carried it along, or reddened it to nothing."],
-    ["The ship", "Its nose is gold and points the way it goes, dark arrowheads on its side point there too, and its four fins and a ring of lamps are astern. Each ray meets this shape itself, in flat space, so the bubble bends and stretches it in the windows as it does the sky, and light from its nose left a little later than light from its tail that arrives with it. From aboard it is left out: the eye is in its middle, and its hull is see-through from there."],
+    ["From the side", "Space at one moment is flat, in the bubble's wall too, so the plan is true to scale. Its two circles are the inside and the outside of the wall. \"As it is seen\" is for an eye beside the middle of the way, as far from it as half the way and 3 light-seconds more. Both are 90° wide, whatever the windows are. Above the speed of light the ship's light gets out of the bubble only at more than an angle $\\theta$ from the way ahead, with $\\cos\\theta=1/v$. So that eye sees the ship wait, and then come up somewhere out on the path, blue at first. From there the ship goes on, and an empty dark bubble runs back to the origin."],
+    ["The ship", "Its nose is gold and points the way it goes, dark arrowheads on its side point there too, and its drive, four fins and a ring of lamps are astern. Each ray meets this shape itself, in flat space, so the bubble bends and stretches it in the windows as it does the sky, and light from its nose left a little later than light from its tail that arrives with it. From aboard it is left out: the eye is in its middle, and its hull is see-through from there."],
     ["Doppler shift", "Inside the bubble light from straight ahead has $1+v$ times the frequency that it left with, and from straight behind $1-v$ times, or none comes if $v\\ge1$. \"In colour\" gives each thing the hue that its own glow would have, and keeps it as bright as at rest. What has gone into the infrared is black. An eye would see the brightness change too, by a factor of hundreds, so most of the trip would be too dark or too bright to make out. \"As a colour scale\" says how large the shift is, and \"Left out\" shows what nobody would see."],
     ["The angles aboard", "The field of view is the camera's, and is the same in every window. It is measured from side to side of a window 16 wide and 9 high, and a narrower window shows less of it. What changes on the trip is which part of the sky falls into it. An ordinary ship at $0.8\\,c$ sees at 45° from its way what lies at 102°, because it moves through the space around it. This one is at rest in the space around it. Only the wall turns the light, and Alcubierre's pushes it almost along its own way ahead: at 45° is what lies at 45.4°. Astern it turns it by up to some 30°, and Natário's wall turns it ahead too, the other way round from an ordinary ship: at 45° is what lies at 29.5° for $v=2$."],
     ["The ship's frame", "The ship floats in flat space that goes along with it, so its clock agrees with those at the ends, and its own space puts a place at $X=x-x_s(t)$. Along the axis light goes there at $\\mathrm{d}X/\\mathrm{d}t=\\pm1-v\\,(1-f)$, with $f$ from 1 inside the bubble to 0 outside. For $v>1$ light sent ahead stands still where $f=1-1/v$, and is let go when the bubble slows down. Mirrors at the two eyes' distance send the ship's pings back. Flashes that the destination sends meet the ship $1+v$ times as often as they left. By radar an event is half way between a ping and its echo. Light is straight there, but the ends are where nobody could say until the trip is over, and their clocks, written along their lines, seem to stop and to race."],
     ["What it was checked against", "A second engine, which knows only the metric and Hamilton's equations, follows the same rays. The clocks and frequencies shown here agree with it to 0.02 seconds and 1%. The graphics card follows them in single precision, for each pixel of the screen. Held against GRKit pixel by pixel, 99% of its rays agree in direction to 0.001 radians and in time to 0.01 seconds. The flashes in the chart, followed forwards, arrive when the rays followed back say that they left."],
     ["Who can steer it", "Nobody aboard. Above the speed of light no signal from the ship reaches the front of the bubble, so the whole trip has to be laid out beforehand, by others. The ship floats freely all the way, and its clock agrees with those at both ends."],
-    ["What is invented", "The sky, the balls, the ship and their colours. How the colours shift is computed, as if each surface glowed at one temperature. The bubble is 1 light-second in radius inside, with a wall half as thick, and speeds up and slows down in 2 seconds. The ship is 1.5 light-seconds long, to be seen at all."],
+    ["What is invented", "The sky, the balls, the ship and their colours. How the colours shift is computed, as if each surface glowed at one temperature. The bubble is 1 light-second in radius inside, with a wall half as thick, and speeds up and slows down in 2 seconds. The ship is 1.7 light-seconds long, to be seen at all."],
   ],
 });
 
 // --- the picture ------------------------------------------------------------------------------------------------------------------
-const NAMES = { origin: "From the origin", destination: "From the destination", ahead: "Aboard, ahead", astern: "Aboard, astern" };
+const NAMES = { origin: "From the origin", destination: "From the destination", ahead: "Aboard, ahead", astern: "Aboard, astern", plan: "From the side, now", side: "From the side, as seen" };
 function draw(c, state) {
   const { frame, params, theme, w, keep } = state;
   const views = SHOWN[params.show].filter((view) => frame.seen[view]);
-  if (!views.length) return chart(c, state, tint);
-  const { small, foot } = chartOf(state);
-  const gap = small ? 4 : 8;
-  const top = gap;
+  const sides = SIDES[params.side].filter((view) => frame.seen[view]);
+  if (!views.length && !sides.length) return chart(c, state, tint);
+  const { small, foot, gap, strip, strips } = chartOf(state);
+  const top = gap + strips;
   const across = views.length === 4 ? 2 : views.length === 2 && w > 1.3 * (foot - top) ? 2 : 1;
   const down = Math.ceil(views.length / across);
   const [cw, ch] = [(w - gap * (across + 1)) / across, (foot - top - gap * (down - 1)) / down];
   const windows = views.map((view, k) => ({ view, x: gap + (k % across) * (cw + gap), y: top + Math.floor(k / across) * (ch + gap), w: cw, h: ch }));
+  windows.unshift(...sides.map((view, k) => ({ view, x: gap, y: gap + k * (strip + gap), w: w - 2 * gap, h: strip })));
   const trip = { v: params.v, length: params.length, natario: params.flow === "natario", t: frame.t, wide: params.fov, shift: params.doppler, grid: params.grid === "on" };
   const card = params.detail === "auto" ? windowsOn(state, windows, trip) : null;
   // Without a card these are GRKit's own pixels. The view asks for them once more when nothing has moved for a moment (kit/mount.js).
@@ -269,6 +291,7 @@ function window_(c, { x, y, w, h, small }, view, frame, params, theme, keep) {
     pixels(c, { width: seen.w, height: seen.h, at: [x + (w - pw) / 2, y + (h - ph) / 2, pw, ph], keep, fill: (data) => data.set(seen.pixels) });
   }
   if (params.rings === "on" && frame.around && (view === "ahead" || view === "astern")) rings(c, { x, y, w, h, small }, view === "astern", frame.around, params.fov);
+  if (view === "plan") planned(c, { x, y, w, h, small }, frame, params);
   const text = small ? 12 : 14;
   const words = caption(view, frame);
   c.textBaseline = "top";
@@ -292,7 +315,7 @@ function window_(c, { x, y, w, h, small }, view, frame, params, theme, keep) {
     c.textAlign = "right";
     c.fillText(words, x + w - 8, y + 5);
   }
-  marked(c, { x, y: y + h - (under ? 17 : 0), w, small }, params.doppler);
+  if (view !== "plan") marked(c, { x, y: y + h - (under ? 17 : 0), w, small }, params.doppler);
   c.restore();
   c.strokeStyle = theme.line;
   c.lineWidth = 1;
@@ -304,6 +327,29 @@ const tint = (theme, who, night = false) => {
   return { origin: blue, destination: amber }[who] ?? (night ? "#f1eff6" : theme.ink);
 };
 
+/** Over the plan: the path with a mark for each light-second, and the bubble's wall round the ship. */
+function planned(c, { x, y, w, h, small }, { t, stop, place }, { v, length }) {
+  const { eye, wide, inner, outer } = gr.scene({ v, length, view: "plan" });
+  const unit = w / (-2 * eye[1] * wide); // points for a light-second
+  const [X, middle] = [(at) => x + w / 2 + (at - eye[0]) * unit, y + h / 2 + eye[2] * unit];
+  const faint = "rgb(255 255 255 / 0.3)";
+  const clear = t > 0 && t < stop ? outer : 1; // of the ship
+  for (const [a, b] of [[0, place - clear], [place + clear, length]]) if (b > a) polyline(c, [[X(a), middle], [X(b), middle]], faint, 1, [2, 3]);
+  c.font = `${small ? 10 : 11}px ${SANS}`;
+  c.textBaseline = "alphabetic";
+  c.textAlign = "center";
+  for (let k = 0; k <= length; k++) {
+    const five = k % 5 === 0;
+    if (Math.abs(k - place) > clear) polyline(c, [[X(k), middle - (five ? 4 : 2)], [X(k), middle + (five ? 4 : 2)]], faint, 1);
+    if (five && k > 1.5 && k < length - 1.5) {
+      c.fillStyle = "#b9b5c6";
+      c.fillText(k === 5 && !small ? "5 light-seconds" : String(k), X(k), y + h - (small ? 21 : 6));
+    }
+  }
+  if (!(t > 0 && t < stop)) return;
+  circle(c, X(place), middle, inner * unit, "rgb(255 255 255 / 0.55)", 1);
+  circle(c, X(place), middle, outer * unit, "rgb(255 255 255 / 0.35)", 1);
+}
 /** What is done with the shift, in the corner of a window whose bottom is at `y`, where it is not what an eye would see. */
 function marked(c, { x, y, w, small }, doppler) {
   if (doppler === "seen") return;

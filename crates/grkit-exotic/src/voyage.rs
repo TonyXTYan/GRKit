@@ -396,6 +396,28 @@ impl Voyage {
         Seen::DARK
     }
 
+    /// What stands on the straight line from `x` along the unit vector `c` at the moment `t`, whatever light is under way: a plan of the scene and nothing that an eye sees.
+    /// Space at one moment is flat, in the bubble's wall too ([`Flow`]), so such a plan is true to scale. Everything in it reads the clock `t`, its frequency is that at rest, and
+    /// where there is nothing it is dark.
+    pub fn now(&self, t: f64, x: &[f64; 3], c: &[f64; 3]) -> Seen {
+        let n = c.map(|a| -a);
+        let y = [x[0] - self.place(t), x[1], x[2]];
+        let ship = self.ship_at(t, &y, &n, 1.0);
+        let span = ship.map_or(f64::INFINITY, |s| s.0);
+        let found = self
+            .world(t, x, &n, 1.0, span)
+            .or(ship.map(|s| s.1))
+            .unwrap_or(Seen::DARK);
+        Seen {
+            left: if found.what == What::Dark {
+                found.left
+            } else {
+                t
+            },
+            ..found
+        }
+    }
+
     /// The sky alone, as the traveller sees it at time `t` at the angle `a` from the way ahead: [`optics_until`](Voyage::optics_until) with nothing beside
     /// the path. All round the axis it is the same, so this angle says all.
     pub fn sky(&self, t: f64, a: f64, n: f64, held: f64) -> Seen {
@@ -433,6 +455,35 @@ impl Voyage {
         let mut out = vec![[t, x]];
         // how long light that goes straight, at `rate` from what is at the distance `gap`, takes to it
         let reach = |gap: f64, rate: f64| (gap * rate > 0.0).then(|| gap / rate);
+        // where a step of length h from (t, r) in the bubble ends: at 1 in its inside, and by fourth order in the wall
+        let inside = |t: f64, r: f64, h: f64| self.place(t + h) + r + way * h;
+        let through = |t: f64, r: f64, h: f64| {
+            let rate = |t: f64, r: f64| way + flow(t, r) - self.speed(t);
+            let k1 = rate(t, r);
+            let k2 = rate(t + 0.5 * h, r + 0.5 * h * k1);
+            let k3 = rate(t + 0.5 * h, r + 0.5 * h * k2);
+            let k4 = rate(t + h, r + h * k3);
+            self.place(t + h) + r + h / 6.0 * (k1 + 2.0 * (k2 + k3) + k4)
+        };
+        // the part of a step from x at which it is at the place that it goes to, if that is on its way. The bubble can carry light there that was sent the other way
+        let passes = |x: f64, h: f64, at: &dyn Fn(f64) -> f64| {
+            let To::Place(p) = to else {
+                return None;
+            };
+            if !((p - x) * (p - at(h)) <= 0.0 && p != x) {
+                return None;
+            }
+            let (mut a, mut b) = (0.0, h);
+            for _ in 0..60 {
+                let m = 0.5 * (a + b);
+                if (p - x) * (p - at(m)) > 0.0 {
+                    a = m;
+                } else {
+                    b = m;
+                }
+            }
+            Some((b, p))
+        };
         while t < until {
             let here = self.place(t);
             let r = x - here;
@@ -468,9 +519,17 @@ impl Voyage {
                 // at 1 past the ship, which rides along
                 let goal = (to == To::Ship).then(|| reach(-r, way)).flatten();
                 let edge = self.inner * (1.0 + 4e-15) - way * r;
-                let h = goal.unwrap_or(edge).min(left).min(self.stop() - t);
+                let mut h = goal.unwrap_or(edge).min(left).min(self.stop() - t);
+                if matches!(to, To::Place(p) if fabs(p - x) <= (1.0 + self.v) * h) {
+                    h = h.min(h0); // it may turn round on the way
+                }
+                let at = |h: f64| inside(t, r, h);
+                if let Some((h, p)) = passes(x, h, &at) {
+                    out.push([t + h, p]);
+                    return (out, true);
+                }
+                x = at(h);
                 t += h;
-                x = self.place(t) + r + way * h;
                 out.push([t, x]);
                 if goal == Some(h) {
                     return (out, true);
@@ -478,17 +537,20 @@ impl Voyage {
                 continue;
             }
             let h = h0.min(left).min(self.stop() - t);
-            let rate = |t: f64, r: f64| way + flow(t, r) - self.speed(t);
-            let k1 = rate(t, r);
-            let k2 = rate(t + 0.5 * h, r + 0.5 * h * k1);
-            let k3 = rate(t + 0.5 * h, r + 0.5 * h * k2);
-            let k4 = rate(t + h, r + h * k3);
+            let at = |h: f64| through(t, r, h);
+            if let Some((h, p)) = passes(x, h, &at) {
+                out.push([t + h, p]);
+                return (out, true);
+            }
+            x = at(h);
             t += h;
-            x = self.place(t) + r + h / 6.0 * (k1 + 2.0 * (k2 + k3) + k4);
             let after = fabs(x - self.place(t));
             if t - out[out.len() - 1][0] >= 0.05 || after <= self.inner || after >= self.outer {
                 out.push([t, x]);
             }
+        }
+        if out[out.len() - 1][0] < t {
+            out.push([t, x]);
         }
         (out, false)
     }

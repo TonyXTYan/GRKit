@@ -256,6 +256,51 @@ fn beams_are_the_rays_on_the_axis() {
     }
 }
 
+/// To places that it passes while it is still in the bubble, in the flat inside and in the wall, and also where the bubble carries it the other way: against a sum in small steps.
+#[test]
+fn beams_stop_where_they_are_told_to() {
+    let mut met = 0;
+    for v in [0.8, 2.0, 3.0] {
+        let s = trip(v, Flow::Alcubierre);
+        for sent in [0.0, 0.7, 3.0] {
+            for way in [-1.0, 1.0] {
+                let start = s.place(sent);
+                for p in [-1.2, -0.4, 0.1, 0.9, 1.3, 2.5, 6.0].map(|x| start + x) {
+                    let until = sent + 2.5;
+                    let (ray, there) = s.beam(sent, start, way > 0.0, To::Place(p), until, 48.0);
+                    // dx/dt = ±1 + v f, by the middle of each step
+                    let rate = |t: f64, x: f64| {
+                        let q = ((1.5 - (x - s.place(t)).abs()) / 0.5).clamp(0.0, 1.0);
+                        let f = q.powi(4) * (35.0 - 84.0 * q + 70.0 * q * q - 20.0 * q.powi(3));
+                        way + s.speed(t) * f
+                    };
+                    let (mut t, mut x, dt) = (sent, start, 2e-4);
+                    let mut walk = None;
+                    while t < until && walk.is_none() {
+                        let next = x + dt * rate(t + 0.5 * dt, x + 0.5 * dt * rate(t, x));
+                        if (next - p) * (x - p) <= 0.0 {
+                            walk = Some(t);
+                        }
+                        (t, x) = (t + dt, next);
+                    }
+                    let [t, at] = ray[ray.len() - 1];
+                    assert_eq!(there, walk.is_some(), "{v} {sent} {way} {p}: {t} {walk:?}");
+                    if let Some(w) = walk {
+                        assert!(
+                            (t - w).abs() < 1e-3 && (at - p).abs() < 1e-12,
+                            "{v} {sent} {way} {p}: {t} {w}"
+                        );
+                        met += 1;
+                    } else {
+                        assert!((at - x).abs() < 2e-3, "{v} {sent} {way} {p}: {at} {x}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(met > 50, "{met}");
+}
+
 /// From the ends to the ship, against the ray that the traveller follows back.
 #[test]
 fn flashes_from_the_ends_reach_the_ship() {
