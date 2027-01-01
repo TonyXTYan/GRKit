@@ -387,6 +387,22 @@ With `units=si` orbits and the lens show their numbers in kilometres, seconds an
 | `generator` | `help` full, light or none, `pace` calm, usual or quick |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
 
+### On a TeXCast slide
+
+[TeXCast](https://github.com/TonyXTYan/TeXCast) turns LaTeX into slides, as a PDF and as a page that is alive in a browser. Every lab but the stellar collision is a component for it, called `grkit-` and its name. Save
+[`grkit-labs.js`](https://tonyxtyan.github.io/GRKit/lab/grkit-labs.js) beside your deck. It has those labs and GRKit itself, and asks for nothing else, so the deck works without a network:
+
+```latex
+\Component[in=figure,align=center,script=grkit-labs.js,width=88,height=56,
+  params={spin=0.9,distance=6,speed=0.4,time=0},
+  at={2}{time=200,duration=5}]{grkit-orbits}
+```
+
+`params` has the settings to start from, and `at={2}{…}` what is different from step 2 on. `time` makes the lab stand at a time. Without one it plays by itself, and the PDF shows a typical moment.
+**Advanced** on a lab's page has a button that copies these lines as the lab stands there. [QMKit's guide](https://github.com/TonyXTYan/QMKit/blob/main/docs/demos.md#on-a-texcast-slide) has the settings that every slide takes, and a whole deck to start from.
+
+In a PDF nothing is drawn on a graphics card. A picture of the lens or the trip takes some seconds there, and the two merging holes are coarse.
+
 ## See it on your own computer
 
 Needs Rust, Python 3 and Node 22, and nothing from npm.

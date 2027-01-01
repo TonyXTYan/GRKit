@@ -32,11 +32,12 @@ python3 -I "$root/tools/site_assets.py" place "$assets" "$out"
 # the labs: GRKit for a browser, the scripts, and a page for each
 "$root/labs/tools/build_wasm.sh"
 cp "$root/labs/grkit.wasm" "$root/LICENSE" "$out/lab/"
-cp "$root"/labs/*.js "$out/lab/" && rm "$out/lab/all.js"
+cp "$root"/labs/*.js "$out/lab/" && rm "$out"/lab/{all,slides,texcast}.js
 cp "$root"/labs/kit/*.js "$out/lab/kit/"
 cp "$root"/labs/fonts/* "$out/lab/fonts/"
 cp "$root"/labs/parts/*.js "$out/lab/parts/"
 node "$root/labs/tools/pages.mjs" "$out"
+node "$root/labs/tools/slides.mjs" "$out/lab/grkit-labs.js" # all of them as one script, for a TeXCast deck
 python3 -I "$root/tools/site_assets.py" check "$out"
 cp -R "$out"/. "$to"/
 printf 'site written to %s\n' "$to"
