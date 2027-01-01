@@ -138,7 +138,7 @@ export default define({
       label: "A black hole from above, with a ship on its orbit. Dashed circles mark the innermost stable orbit and the orbit of light.",
       hand: gentle({ down, move, up, cancel: up, key, cursor: "crosshair" }, { takes: () => true, near: onStar }),
     }),
-    chart: canvas(chart, { label: "The least energy that the ship needs at each distance, and the energy that it has." }),
+    chart: canvas(chart, { numbers: true, label: "The least energy that the ship needs at each distance, and the energy that it has." }),
   },
   words: [
     STORY,

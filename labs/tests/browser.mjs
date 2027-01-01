@@ -315,6 +315,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
       const page = await context.newPage();
       try {
         await page.addInitScript(() => Object.defineProperty(Document.prototype, "fullscreenEnabled", { get: () => false })); // as on an iPhone
+        await page.addInitScript(() => localStorage.removeItem("grkit-handled")); // the orbits above have been dragged in this browser already, so it would rightly say nothing
         await page.goto(`${base}lab/orbits/`, { waitUntil: "load" });
         const canvas = page.locator(".demo .stage canvas").first(), hint = page.locator(".qmkit-way"), back = page.getByRole("button", { name: "Start over" }), full = page.locator(".labbar .full");
         await canvas.waitFor();

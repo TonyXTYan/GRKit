@@ -332,12 +332,13 @@
 </script>
 <script>
 // A lab's thumbnail is fetched and plays only while it is on screen, over a still that stays where a browser will not play it. Someone who
-// asked their system for less motion gets the stills. The button is for everyone else, or to change that.
+// asked for less motion, on their system or in the menu, gets the stills. The button is for everyone else, or to change that.
 {
   const button = document.querySelector(".motion.all");
   const videos = document.querySelectorAll(".labs video");
   const seen = new Set();
-  let moving = document.documentElement.dataset.motion !== "less";
+  const less = () => document.documentElement.dataset.motion === "less";
+  let moving = !less();
   const follow = (video) => {
     if (moving && seen.has(video)) video.play().catch(() => {});
     else video.pause();
@@ -353,11 +354,13 @@
     video.addEventListener("playing", () => video.classList.add("on"), { once: true });
     watch.observe(video);
   }
-  button.addEventListener("click", () => {
+  const turn = () => {
     moving = !moving;
     videos.forEach(follow);
     show();
-  });
+  };
+  button.addEventListener("click", turn);
+  addEventListener("physics-kits-motion", () => { if (less() && moving) turn(); });
   show();
   button.hidden = !videos.length;
 }

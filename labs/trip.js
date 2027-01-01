@@ -150,6 +150,7 @@ export default define({
   }),
   pictures: {
     stage: asking(canvas(draw, {
+      numbers: true,
       label: "Four windows on one trip, from the origin, from the destination, and ahead and astern from the ship, over a chart of time and distance.",
       touch: (x, y, state) => {
         const { box } = chartOf(state);
