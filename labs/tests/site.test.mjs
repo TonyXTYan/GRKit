@@ -208,6 +208,17 @@ test("message: a line drawn by hand becomes the source, and its waves set off", 
   canvas().fire("pointerup", at(x, y));
   await run(3);
   assert.equal(view.readings.peak, peak);
+  assert.ok(canvas().context.words.includes("Too short: draw more"), "and it says so");
+  view.set({ source: "round" });
+  canvas().context.words.length = 0;
+  await run(3);
+  assert.ok(canvas().context.words.includes("Draw here") && !canvas().context.words.includes("Too short: draw more"), "until something else is the source");
+  view.set({ source: "own" });
+  canvas().context.words.length = 0;
+  await run(3);
+  assert.ok(!canvas().context.words.includes("Too short: draw more"), "and it does not come back with the own line");
+  view.set({ source: "round" });
+  await run(3);
   // the Earth turns by hand, and the cross on the sky moves the source
   const { yaw, longitude } = view.params;
   canvas().fire("pointerdown", at(0.72 * width, 0.12 * height));
@@ -216,6 +227,22 @@ test("message: a line drawn by hand becomes the source, and its waves set off", 
   await run(3);
   assert.equal(view.params.yaw, yaw - 14);
   assert.equal(view.params.longitude, longitude);
+});
+
+test("message and merger: their settings stand in groups, every one in one of them or under Advanced", async () => {
+  for (const [name, groups] of [["message", ["The source", "The Earth"]], ["merger", ["The holes", "Your view", "Playing"]]]) {
+    const { params } = find(name);
+    for (const [key, p] of Object.entries(params)) assert.ok(Boolean(p.group) !== Boolean(p.advanced), `${name}: ${key}`);
+    await open(name);
+    const tabs = document.querySelectorAll(".groups button");
+    assert.deepEqual(tabs.map((e) => e.textContent), groups);
+    for (const tab of tabs) {
+      tab.click();
+      const shown = document.querySelectorAll(".group").filter((e) => !e.hidden);
+      assert.equal(shown.length, 1);
+      assert.ok(shown[0].querySelectorAll("[data-param]").length > 0, `${name}: ${tab.textContent}`);
+    }
+  }
 });
 
 test("merger: other holes take over in the middle of it, as far from the peak, and nothing else moves the time", () => {
