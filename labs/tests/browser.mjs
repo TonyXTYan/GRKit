@@ -278,6 +278,37 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         });
       }
     }
+    // The button at the bottom of the front page opens every lab in turn. How fast they are here says nothing about a computer with a graphics card.
+    await visit("?speed&seconds=0.5", "speed", async (page) => {
+      await page.waitForFunction(() => globalThis.labSpeed?.done, null, { timeout: 150000 });
+      const { about, names, results } = await page.evaluate(() => globalThis.labSpeed);
+      assert.equal(names.length, all.length);
+      assert.deepEqual(results.map(({ lab }) => lab), names.map((name) => `GRKit/${name}`));
+      for (const it of results) assert.ok(!it.error && it.errors.length === 0 && it.frames > 0, JSON.stringify(it));
+      assert.ok(about.rate > 0);
+      assert.equal(await page.locator(".speedtest tbody tr").count(), results.length);
+      console.log(`    ${results.map(({ lab, fps }) => `${lab.split("/")[1]} ${fps}`).join(", ")} frames a second`);
+    });
+    // A lab whose files are slow to come has the bar until its first picture is there. On a first visit: later on the worker that keeps the site for reading offline has the files already.
+    await visit("", "loading", async () => {
+      const first = await browser.newContext({ ...options, colorScheme: "dark", serviceWorkers: "block" });
+      try {
+        const page = await first.newPage(), waiting = [];
+        let slow = true;
+        await page.route(/\/lab\/(kit|parts)\//, async (route) => { if (slow) await new Promise((go) => waiting.push(go)); await route.continue(); });
+        await page.goto(`${base}lab/orbits/`, { waitUntil: "commit" }); // the page is not whole before its scripts are here
+        const bar = page.locator(".lab-loading");
+        await bar.waitFor();
+        assert.match(await bar.innerText(), /….*(files are here|Starting the lab)/s);
+        if (name === "chromium") await page.screenshot({ path: join(shots, `loading-bar-${screen}-${name}.png`) }); // WebKit takes no picture of a page that is still coming
+        slow = false;
+        for (const go of waiting) go();
+        await page.locator(".demo canvas").first().waitFor();
+        await bar.waitFor({ state: "detached" });
+      } finally {
+        await first.close();
+      }
+    });
     // The circle under a frame opens its switches, and each does what it says.
     await visit("embed/orbits/", "embed-switches", async (page) => {
       const menu = page.locator(".switches"), pick = (row, words) => menu.locator("fieldset", { has: page.locator("legend", { hasText: row }) }).locator("label", { hasText: words }).click();
