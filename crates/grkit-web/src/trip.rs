@@ -2,8 +2,8 @@
 //!
 //! The scene is the one of the film on the site: a bubble of radius 1 inside and 1.5 outside, a ship in it, a world
 //! beside each end of the path, and at each end an eye 5 beyond it, 2.5 to the side and 0.5 above. The ship is not the film's ball of radius 0.4
-//! but has a bow and a stern ([`Hull::Rocket`]), and is more than twice as long. From the side there is one more eye, far enough away to have the whole path in view, and a plan of
-//! the scene at one moment, framed as that eye has it.
+//! but has a bow and a stern ([`Hull::Rocket`]), and is more than twice as long. From the side two more have the whole path in view: one that looks 90° wide, and one
+//! farther off whose picture is made of the light that passes the path at one moment, so that the time which the light takes to it drops out.
 
 use grkit_exotic::camera::{cross, unit, Camera, Lens};
 use grkit_exotic::hull::Hull;
@@ -19,8 +19,8 @@ pub enum View {
     Astern,
     /// An eye beside the middle of the path.
     Side,
-    /// No eye: where everything is at that moment, [`Voyage::now`].
-    Plan,
+    /// One farther off, which sees in each direction the light that is at the path at that moment: [`ray`].
+    Now,
 }
 impl View {
     pub const ALL: [View; 6] = [
@@ -29,7 +29,7 @@ impl View {
         View::Ahead,
         View::Astern,
         View::Side,
-        View::Plan,
+        View::Now,
     ];
 }
 
@@ -60,32 +60,48 @@ pub fn trip(v: f64, length: f64, flow: Flow) -> Option<Voyage> {
 const SPARE: f64 = 3.0;
 /// How far above the path they are centred: below it, where the worlds reach further.
 const LOW: f64 = -0.25;
-/// How far from the path the eye at its side stands. It looks 90° wide, so this is also half of what it has in view there.
-pub fn aside(s: &Voyage) -> f64 {
-    0.5 * s.length + SPARE
+/// How much of the light's frequency 1/(1 − v cos θ) the eye that takes the light's time off is let in for: it stands so far off that v cos θ stays below this for a ship on the path. Above 1
+/// no light of the ship would get out of the bubble towards it.
+const STEEP: f64 = 0.7;
+/// How far from the path an eye at its side stands. One that looks 90° wide has as much of the path in view each way.
+pub fn aside(s: &Voyage, view: View) -> f64 {
+    let (half, ship) = (0.5 * s.length + SPARE, 0.5 * s.length);
+    if view == View::Now {
+        let cos = STEEP / s.v;
+        let near = if cos < 1.0 {
+            ship * libm::sqrt(1.0 - cos * cos) / cos
+        } else {
+            0.0
+        };
+        near.max(half)
+    } else {
+        half
+    }
 }
 
 pub fn eye(s: &Voyage, view: View) -> Eye {
     match view {
         View::Origin => Eye::At([-OFF[0], -OFF[1], OFF[2]]),
         View::Destination => Eye::At([s.length + OFF[0], -OFF[1], OFF[2]]),
-        View::Side | View::Plan => Eye::At([0.5 * s.length, -aside(s), LOW]),
+        View::Side | View::Now => Eye::At([0.5 * s.length, -aside(s, view), LOW]),
         View::Ahead | View::Astern => Eye::Traveller,
     }
 }
 /// Its camera, `w` by `h` pixels with `ss²` rays each, and `wide` degrees from side to side. The two outside look at the whole scene. Narrower
-/// than 75° they turn towards the ship's path, which then is all that fits. The views from the side are always 90° wide, so that they hold the whole path.
-pub fn camera(view: View, wide: f64, w: usize, h: usize, ss: usize) -> Camera {
+/// than 75° they turn towards the ship's path, which then is all that fits. The views from the side are always as wide as the whole path needs.
+pub fn camera(s: &Voyage, view: View, wide: f64, w: usize, h: usize, ss: usize) -> Camera {
     let side = 0.30 + 0.12 * ((wide - 40.0) / 35.0).clamp(0.0, 1.0);
     let look = match view {
         View::Origin => [1.0, side, -0.08],
         View::Destination => [-1.0, side, -0.08],
         View::Ahead => [1.0, 0.0, 0.0],
         View::Astern => [-1.0, 0.0, 0.0],
-        View::Side | View::Plan => [0.0, 1.0, 0.0],
+        View::Side | View::Now => [0.0, 1.0, 0.0],
     };
     let wide = match view {
-        View::Side | View::Plan => 90.0,
+        View::Side | View::Now => {
+            2.0 * libm::atan((0.5 * s.length + SPARE) / aside(s, view)).to_degrees()
+        }
         _ => wide,
     };
     let look = unit(look);
@@ -105,18 +121,15 @@ pub const UNSEEN: f64 = 1e-9;
 /// Angles in the table of the views from aboard.
 const ROWS: usize = 721;
 
-/// What one ray of a view's camera, in the direction `d`, meets at time `t`. Those of the plan are all parallel, and a pixel shows the place on the path that it has for the eye
-/// beside it.
+/// What one ray of a view's camera, in the direction `d`, meets at time `t`. For [`View::Now`] that is the time at which the ray's light passes the path, if nothing bends it: it gets to
+/// the eye later, by as much as the way takes.
 pub fn ray(s: &Voyage, view: View, t: f64, d: &[f64; 3], fine: f64) -> Seen {
-    let eye = eye(s, view);
-    match (view, eye) {
-        (View::Plan, Eye::At(p)) => {
-            let far = aside(s) / d[1];
-            let from = [p[0] + far * d[0], p[1], p[2] + far * d[2]];
-            s.now(t, &from, &[0.0, 1.0, 0.0])
-        }
-        _ => s.optics_until(t, eye, d, fine, 1.0 / UNSEEN),
-    }
+    let late = if view == View::Now {
+        aside(s, view) / d[1]
+    } else {
+        0.0
+    };
+    s.optics_until(t + late, eye(s, view), d, fine, 1.0 / UNSEEN)
 }
 /// What each ray of the camera meets at time `t`, by ray optics with steps `1/fine` of the wall.
 pub fn look(s: &Voyage, view: View, t: f64, cam: &Camera, fine: f64) -> Vec<Seen> {
@@ -137,9 +150,6 @@ pub fn aimed(s: &Voyage, view: View, t: f64, cam: &Camera, fine: f64) -> Vec<See
     let (Eye::At(p), Lens::Flat(wide)) = (eye(s, view), cam.lens) else {
         return Vec::new();
     };
-    if view == View::Plan {
-        return Vec::new();
-    }
     let half = libm::tan(0.5 * wide.to_radians());
     let right = cross(&cam.look, &cam.up);
     [0.0, s.length]

@@ -13,12 +13,13 @@ export const FINE = 8;
 const F = (x) => (Number.isInteger(x) ? `${x}.` : String(x));
 /** The ship of grkit-exotic's hull.rs in GLSL: where a ray first meets it, and its ink. The outline comes from GRKit, in units of the ball that it fits into. */
 function shape() {
-  const { profile, fin, lamp } = gr.hull();
+  const { profile, fin, lamp, roll } = gr.hull();
   const n = profile.length;
   const pairs = (list) => `vec2[${list.length}](${list.map((p) => `vec2(${p.map(F).join(", ")})`).join(", ")})`;
   const size = Math.hypot(...lamp);
   return `const vec2 BODY[${n}] = ${pairs(profile)}, FIN[4] = ${pairs(fin)};
 const vec3 LAMP = vec3(${lamp.map((x) => F(x / size)).join(", ")});
+const vec2 ROLL = vec2(${roll.map(F).join(", ")}); // of the stars and the clouds about the path, not of the grid
 const float SEAM = 3e-3, HALF = .70710678;
 /* how far along to the hull from a point of the ball round it, or -1 */
 float meet(vec3 y, vec3 c) {
@@ -75,7 +76,7 @@ precision highp int;
 precision highp sampler2D;
 uniform vec2 corner, size, half_;    // the window on the canvas, and tan of half of what it shows
 uniform vec3 eye, look, right, up;
-uniform bool aboard, natario, grid, plan; // plan: no light under way, but where everything is at T
+uniform bool aboard, natario, grid, late; // late: T is when the light passes the path, and it gets here later: trip::ray
 uniform float shift;                 // as gr.SHIFTS counts them
 uniform float T, v, len, inner, outer, ship, ramp, stop;
 uniform vec4 worlds[2];
@@ -206,8 +207,8 @@ bool wall(inout float t, inout vec3 x, inout vec3 p) {
   return false;
 }
 Seen follow(vec3 d) {
-  float t = T;
-  vec3 x = aboard ? vec3(0.) : eye - vec3(place(T), 0., 0.), p = -d;
+  float t = late ? T - eye.y / d.y : T;
+  vec3 x = aboard ? vec3(0.) : eye - vec3(place(t), 0., 0.), p = -d;
   Seen hit;
   for (int i = 0; i < 40; i++) {
     float size = length(p);
@@ -262,18 +263,6 @@ Seen follow(vec3 d) {
   }
   return NONE;
 }
-/* what stands on a line along the camera's axis at the moment T: Voyage::now, and the plan of trip::ray */
-Seen now(vec3 d) {
-  vec3 x = eye - eye.y * d / d.y;
-  x.y = eye.y;
-  Seen hit = NONE, other;
-  vec3 y = x - vec3(place(T), 0., 0.);
-  float s = shipAt(T, y, -look, 1., hit);
-  if (s < 0.) hit = NONE;
-  if (world(T, x, -look, 1., s >= 0. ? s : 1e9, other)) hit = other;
-  hit.left = T;
-  return hit;
-}
 
 // --- paint
 ${SKY}vec3 ball(vec3 d, float t, float g) {
@@ -284,7 +273,10 @@ vec3 paint(Seen h) {
   if (h.what == DARK || h.g < 1e-3) return vec3(0.);
   float g = shift > 1.5 ? 1. : h.g;
   even = shift == 1.;
-  if (h.what == SKY) return sky(h.dir, g, grid ? 1. : 0.);
+  if (h.what == SKY) {
+    vec3 d = vec3(h.dir.x, ROLL.x * h.dir.y + ROLL.y * h.dir.z, ROLL.x * h.dir.z - ROLL.y * h.dir.y);
+    return sky(d, g, 0.) + (grid ? glow(.1 * lines(h.dir, 15., .16), 14000., g) : vec3(0.));
+  }
   if (h.what == SHIP) {
     vec2 on = ink(h.dir);
     return glow(on.x, on.y, g);
@@ -306,9 +298,7 @@ vec3 chart(Seen h, vec3 c) {
 }
 void main() {
   vec2 at = ((gl_FragCoord.xy - corner) / size * 2. - 1.) * half_;
-  vec3 d = normalize(look + at.x * right + at.y * up);
-  Seen h = NONE;
-  if (plan) h = now(d); else h = follow(d);
+  Seen h = follow(normalize(look + at.x * right + at.y * up));
   ${["vec3 c = tone(paint(h));\n  colour = vec4(shift == 2. ? chart(h, c) : c, 1.);", "colour = vec4(float(h.what), h.left, h.g, 1.);", "colour = vec4(h.dir, 1.);"][test]}
 }`;
 
@@ -317,7 +307,7 @@ export function uniforms({ v, length, natario, view, t, wide = 90, shift = "seen
   const s = gr.scene({ v, length, view, wide });
   return {
     wide: s.wide,
-    set: { eye: s.eye ?? [0, 0, 0], look: s.look, right: s.right, up: s.up, aboard: !s.eye, plan: view === "plan", natario, grid, shift: gr.shiftOf(view, shift), T: t, v, len: length, inner: s.inner, outer: s.outer, ship: s.ship, ramp: s.ramp, stop: s.stop, worlds: s.worlds },
+    set: { eye: s.eye ?? [0, 0, 0], look: s.look, right: s.right, up: s.up, aboard: !s.eye, late: view === "now", natario, grid, shift: gr.SHIFTS.indexOf(shift), T: t, v, len: length, inner: s.inner, outer: s.outer, ship: s.ship, ramp: s.ramp, stop: s.stop, worlds: s.worlds },
   };
 }
 

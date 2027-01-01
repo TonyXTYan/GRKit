@@ -38,7 +38,7 @@ export function between({ from, every, n }, list, u) {
 }
 
 /** The views from the side that are on: each a strip over the whole width, five times as wide as high or flatter. */
-export const SIDES = { none: [], plan: ["plan"], seen: ["side"], both: ["plan", "side"] };
+export const SIDES = { none: [], now: ["now"], seen: ["side"], both: ["now", "side"] };
 /** Where the chart goes in a picture, and the names over it to pick a frame from. `alone` for one without windows. */
 export function chartOf({ w, h, room, params }) {
   const small = w < 560;

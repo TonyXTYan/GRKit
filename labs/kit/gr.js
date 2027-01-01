@@ -86,8 +86,8 @@ export const beta = (r, theta) => x.gr_beta(r, theta);
 export const path = (r, theta, far, n = 60) => out(x.gr_path(r, theta, far, n));
 
 // --- the trip: crates/grkit-web/src/trip.rs. c = 1, and the bubble's inside has the radius 1 ----------------------------------------------
-/** The four windows, then the eye beside the path, and a plan of where everything is, framed alike. Those two are always 90° wide. */
-export const VIEWS = ["origin", "destination", "ahead", "astern", "side", "plan"];
+/** The four windows, then two eyes beside the path that have all of it in view: one, and one farther off that sees the light which passes the path at the moment asked for. Those two have a width of their own. */
+export const VIEWS = ["origin", "destination", "ahead", "astern", "side", "now"];
 /** `{ stop, place, speed }`: when it is over, and where the ship is and how fast at `n` times from `from` to `to`. Null if there is no such trip. */
 export function trip(v, length, from, to, n) {
   const all = out(x.gr_trip(v, length, from, to, n));
@@ -96,11 +96,9 @@ export function trip(v, length, from, to, n) {
 }
 /** What becomes of the change in frequency in a picture of the trip: as it is seen, its hue alone, a colour that stands for it, or nothing. */
 export const SHIFTS = ["seen", "hue", "map", "off"];
-/** The same for one of VIEWS, by its number: a plan has no light under way, and so no shift. */
-export const shiftOf = (view, shift) => SHIFTS.indexOf(view === "plan" ? "off" : shift);
 /** What one of VIEWS shows at `t`, `wide` degrees from side to side: its pixels, and for each body how much of the view it takes, when its light left, and its frequency. */
 export function look({ v, length, natario = false, view, wide = 90, t, w, h, fine = 8, shift = "seen", grid = true }) {
-  const all = out(x.gr_look(v, length, Number(natario), VIEWS.indexOf(view), wide, t, w, h, fine, shiftOf(view, shift), Number(grid)));
+  const all = out(x.gr_look(v, length, Number(natario), VIEWS.indexOf(view), wide, t, w, h, fine, SHIFTS.indexOf(shift), Number(grid)));
   const pixels = new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * w * h).slice();
   const body = (k) => (all[5 * k] ? { share: all[5 * k], first: all[5 * k + 1], left: all[5 * k + 2], last: all[5 * k + 3], g: all[5 * k + 4] } : null);
   return { w, h, pixels, ship: body(0), origin: body(1), destination: body(2) };
@@ -112,11 +110,11 @@ export function scene({ v, length, view, wide = 90 }) {
   const [inner, outer, ship, ramp, stop] = n.slice(21);
   return { eye: Number.isNaN(n[0]) ? null : three(0), look: three(3), right: three(6), up: three(9), wide: n[12], worlds: [[...n.slice(13, 17)], [...n.slice(17, 21)]], inner, outer, ship, ramp, stop };
 }
-/** The ship's outline for a shader, in units of the ball that it fits into: corners of its body from the bow to the stern, of a fin, and the lamp that it is shaded for. */
+/** The ship's outline for a shader, in units of the ball that it fits into: corners of its body from the bow to the stern, of a fin, and the lamp that it is shaded for; and the cosine and sine of the sky's roll about the path. */
 export function hull() {
   const [n, ...all] = out(x.gr_hull());
   const pairs = Array.from({ length: n + 4 }, (_, i) => [all[2 * i], all[2 * i + 1]]);
-  return { profile: pairs.slice(0, n), fin: pairs.slice(n), lamp: all.slice(-3) };
+  return { profile: pairs.slice(0, n), fin: pairs.slice(n), lamp: all.slice(-5, -2), roll: all.slice(-2) };
 }
 /** Where the sky is that the traveller sees at each of `n` angles from the way ahead, evenly from 0 to π: `from`, its own angle from there, and `g`. NaN where no light comes from. */
 export function around({ v, length, natario = false, t, n = 181, fine = 8 }) {

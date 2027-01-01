@@ -396,28 +396,6 @@ impl Voyage {
         Seen::DARK
     }
 
-    /// What stands on the straight line from `x` along the unit vector `c` at the moment `t`, whatever light is under way: a plan of the scene and nothing that an eye sees.
-    /// Space at one moment is flat, in the bubble's wall too ([`Flow`]), so such a plan is true to scale. Everything in it reads the clock `t`, its frequency is that at rest, and
-    /// where there is nothing it is dark.
-    pub fn now(&self, t: f64, x: &[f64; 3], c: &[f64; 3]) -> Seen {
-        let n = c.map(|a| -a);
-        let y = [x[0] - self.place(t), x[1], x[2]];
-        let ship = self.ship_at(t, &y, &n, 1.0);
-        let span = ship.map_or(f64::INFINITY, |s| s.0);
-        let found = self
-            .world(t, x, &n, 1.0, span)
-            .or(ship.map(|s| s.1))
-            .unwrap_or(Seen::DARK);
-        Seen {
-            left: if found.what == What::Dark {
-                found.left
-            } else {
-                t
-            },
-            ..found
-        }
-    }
-
     /// The sky alone, as the traveller sees it at time `t` at the angle `a` from the way ahead: [`optics_until`](Voyage::optics_until) with nothing beside
     /// the path. All round the axis it is the same, so this angle says all.
     pub fn sky(&self, t: f64, a: f64, n: f64, held: f64) -> Seen {

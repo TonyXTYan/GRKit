@@ -19,7 +19,7 @@ pub mod waves;
 
 use grkit_exotic::camera::{cross, Lens};
 use grkit_exotic::hull::{FIN, LAMP, PROFILE};
-use grkit_exotic::paint::{Ink, Palette, Shift};
+use grkit_exotic::paint::{Ink, Palette, Shift, ROLL};
 use grkit_exotic::voyage::{Eye, Seen, Voyage, What};
 use grkit_methods::coalescence::{Came, Coalescence, BLEND};
 use grkit_warp::Flow;
@@ -237,7 +237,7 @@ pub extern "C" fn gr_scene(v: f64, length: f64, view: u32, wide: f64) -> usize {
         Eye::At(p) => p,
         Eye::Traveller => [f64::NAN; 3],
     };
-    let cam = trip::camera(who, wide, 16, 9, 1);
+    let cam = trip::camera(&s, who, wide, 16, 9, 1);
     let Lens::Flat(fov) = cam.lens else {
         return give([]);
     };
@@ -274,7 +274,7 @@ pub extern "C" fn gr_hits(
     ) else {
         return give([]);
     };
-    let cam = trip::camera(who, wide, w as usize, h as usize, 1);
+    let cam = trip::camera(&s, who, wide, w as usize, h as usize, 1);
     give((0..cam.rays()).filter_map(|i| cam.ray(i)).flat_map(|d| {
         let q = trip::ray(&s, who, t, &d, fine);
         [
@@ -365,11 +365,12 @@ pub extern "C" fn gr_look(
         return give([]);
     };
     let size = (w as usize, h as usize);
-    let cam = trip::camera(who, wide, size.0, size.1, 1);
+    let cam = trip::camera(&s, who, wide, size.0, size.1, 1);
     let ink = Ink {
         hull: s.hull,
         shift: [Shift::Seen, Shift::Hue, Shift::Map, Shift::Off][(shift as usize).min(3)],
         grid: grid != 0,
+        rolled: true,
     };
     let seen = trip::look(&s, who, t, &cam, fine);
     let aimed = trip::aimed(&s, who, t, &cam, fine);
@@ -410,7 +411,7 @@ pub extern "C" fn gr_look(
 }
 
 /// The ship's outline for a shader: how many corners the body has, two numbers for each from the bow to the stern, the four corners of a fin, and the
-/// place of the lamp that it is shaded for.
+/// place of the lamp that it is shaded for, and cosine and sine of the sky's roll about the path.
 #[no_mangle]
 pub extern "C" fn gr_hull() -> usize {
     give(
@@ -418,7 +419,8 @@ pub extern "C" fn gr_hull() -> usize {
             .into_iter()
             .chain(PROFILE.into_iter().flatten())
             .chain(FIN.into_iter().flatten())
-            .chain(LAMP),
+            .chain(LAMP)
+            .chain(ROLL),
     )
 }
 /// The sky round the ship, as [`trip::around`] has it: two numbers for each of `n` angles.

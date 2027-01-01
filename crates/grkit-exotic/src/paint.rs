@@ -37,6 +37,8 @@ pub struct Ink {
     pub shift: Shift,
     /// Draw the sky's grid. The balls keep their lines, which tell the time.
     pub grid: bool,
+    /// Roll the stars and the clouds about the x axis until the band of clouds lies along it, for an eye beside it. The grid stays where it is.
+    pub rolled: bool,
 }
 impl Default for Ink {
     fn default() -> Self {
@@ -44,9 +46,14 @@ impl Default for Ink {
             hull: Hull::Ball,
             shift: Shift::Seen,
             grid: true,
+            rolled: false,
         }
     }
 }
+/// What the clouds' band lies round.
+const AXIS: [f64; 3] = [0.35, 0.5, 0.8];
+/// Cosine and sine of the roll of [`Ink::rolled`]: it takes the y out of [`AXIS`].
+pub const ROLL: [f64; 2] = [0.847_998_304_005_087_9, 0.529_998_940_003_179_9];
 
 /// What everything is painted with.
 pub struct Palette {
@@ -173,16 +180,17 @@ impl Palette {
 
     /// Our sky: the kit's stars, a cloudy band, and a blue grid every 15°.
     pub fn sky(&self, d: &[f64; 3], g: f64) -> Rgb {
-        self.heaven(d, g, false, true)
+        self.heaven(d, d, g, false, true)
     }
-    fn heaven(&self, d: &[f64; 3], g: f64, even: bool, grid: bool) -> Rgb {
+    /// `d` is the direction in the sky, and `net` in its grid.
+    fn heaven(&self, d: &[f64; 3], net: &[f64; 3], g: f64, even: bool, grid: bool) -> Rgb {
         let shade = if even { Shade::Hue } else { Shade::Blackbody };
         let s = self.stars.colour_shaded(*d, g, shade, &self.bb);
         let [lum, t] = self.clouds(d);
         let b = self.shone(lum, t, g, even);
         let mut c = [s[0] * 1.6 + b[0], s[1] * 1.6 + b[1], s[2] * 1.6 + b[2]];
         if self.grid && grid {
-            let l = self.shone(0.10 * lines(d, 15.0, 0.16), 14000.0, g, even);
+            let l = self.shone(0.10 * lines(net, 15.0, 0.16), 14000.0, g, even);
             for i in 0..3 {
                 c[i] += l[i];
             }
@@ -192,7 +200,7 @@ impl Palette {
 
     /// The clouds of [`sky`](Palette::sky) at rest: luminance and temperature.
     pub fn clouds(&self, d: &[f64; 3]) -> [f64; 2] {
-        let axis = unit([0.35, 0.5, 0.8]);
+        let axis = unit(AXIS);
         let h = dot(d, &axis);
         let n = cloud(d, 3.0);
         let band = exp(-(h / 0.24) * (h / 0.24)) * n * n * n * 0.62 + 0.002;
@@ -308,7 +316,16 @@ impl Palette {
             What::Dark => [0.0; 3],
             // at a thousandth of its frequency the hottest star shines at 30 K
             _ if h.g < 1e-3 => [0.0; 3],
-            What::Sky => self.heaven(&h.dir, g, even, ink.grid),
+            What::Sky => {
+                let [x, y, z] = h.dir;
+                let [c, s] = ROLL;
+                let d = if ink.rolled {
+                    [x, c * y + s * z, c * z - s * y]
+                } else {
+                    h.dir
+                };
+                self.heaven(&d, &h.dir, g, even, ink.grid)
+            }
             What::Ship => self.hull(ink.hull, &h.dir, g, even),
             What::Origin => self.ball(&turned(), 9500.0, g, even),
             What::Destination => self.ball(&turned(), 3600.0, g, even),
