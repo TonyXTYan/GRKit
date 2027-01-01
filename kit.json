@@ -10,7 +10,7 @@
   {"n": 407, "what": "identities checked in SymPy", "at": "blob/main/oracle/cas/README.md"},
   {"n": 21, "what": "checks repeated in Wolfram", "at": "blob/main/oracle/cas/README.md"}
  ],
- "featured": ["lens", "merger", "orbits", "message"],
+ "featured": ["lens", "merger", "stellar", "message"],
  "pictures": {"*": "media/labs/*"},
  "areas": {
   "Orbits and energy": "What stays in orbit, what falls in, and what a spinning hole gives up.",
