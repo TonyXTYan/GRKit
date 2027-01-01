@@ -18,9 +18,10 @@ import { asFile, fromFile } from "../kit/share.js";
 import { serve } from "../kit/worker.js";
 import { still, stillTime } from "../kit/still.js";
 import { html, plain } from "../kit/tex.js";
-import { settle as settled } from "../kit/define.js";
-import { GUIDE, cards, embed, page, reading, write } from "../tools/pages.mjs";
+import { defaults, settle as settled } from "../kit/define.js";
+import { GUIDE, cards, embed, explanation, page, reading, write } from "../tools/pages.mjs";
 import { version } from "../tools/pages/dates.mjs";
+import { bounded, settings } from "../tools/pages/explained.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
 import { kept } from "../tools/pages/kept.mjs";
 import { changed } from "../tools/pages/take.mjs";
@@ -341,10 +342,21 @@ test("two labs side by side leave nothing behind", async () => {
 test("what Lean has proved about a lab is linked from its page, and nothing is promised where there is none", () => {
   for (const demo of demos) {
     const { lean } = reading(demo);
-    const [bar] = /<div class="head labbar">.*?<\/div>/s.exec(read(`lab/${demo.name}/index.html`));
+    const [bar, next] = ["", "explained/"].map((it) => /<div class="head labbar">.*?<\/div>/s.exec(read(`lab/${demo.name}/${it}index.html`))[0]);
     assert.doesNotMatch(bar, /\bLean\b/, "it is told once, under the lab");
-    assert.ok(bar.includes(`#${GUIDE[demo.name]}"`), "the bar leads to the documentation");
+    assert.ok(bar.includes('class="read" href="explained/"') && next.includes(`#${GUIDE[demo.name]}"`), "the bar leads to what explains it, and from there to the documentation");
     for (const { to } of lean) assert.match(to, /^https:\/\/github\.com\/TonyXTYan\/(GRKit\/blob\/main\/lean\/GRKitChecks\/\w+\.lean#L\d+|SRKit\/blob\/main\/lean\/SRKitChecks\/\w+\.lean)$/);
+  }
+});
+
+test("every lab has a page that explains it, with each of its notes once, what it leaves out and every setting", () => {
+  for (const demo of demos) {
+    assert.ok(bounded(demo), `${demo.name}: give it \`leavesOut\`, or a note on what is left out`);
+    const [main] = /<main[^]*<\/main>/.exec(explanation(demo));
+    const heads = [...main.matchAll(/<h3>(.*?)<\/h3>/g)].map(([, it]) => it).filter((it) => it !== "Under Advanced");
+    assert.deepEqual([...heads].sort(), demo.notes.map(([title]) => html(title)).sort(), demo.name);
+    assert.equal(main.split("<dt>").length - 1, settings(demo, defaults(demo)).length + [.../<section class="read-more"[^]*/.exec(main)[0].matchAll(/<dt>/g)].length, demo.name);
+    assert.doesNotMatch(main.replace(/<[^>]+>/g, " "), /undefined|NaN|\[object|\$|Symbol\(/, demo.name);
   }
 });
 
@@ -366,7 +378,7 @@ test("every page leads to its part of the documentation, and to what it needs", 
       assert.ok(headings.includes(anchor), `docs/labs.md has no heading for #${anchor}`);
       assert.ok(html.includes(`https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md#${anchor}"`));
     }
-    for (const file of [`lab/${name}/index.html`, `embed/${name}/index.html`]) {
+    for (const file of [`lab/${name}/index.html`, `lab/${name}/explained/index.html`, `embed/${name}/index.html`]) {
       const from = dirname(join(out, file));
       for (const [, at] of read(file).matchAll(/(?:href|src)="([^"#:]+)[#"]/g)) {
         const to = join(from, at.split("?")[0]);
@@ -387,7 +399,7 @@ test("the front page has a card for each lab, and still has all that it had", ()
 });
 
 test("they are labs, in everything that a visitor reads", async () => {
-  const pages = ["index.html", "lab/stellar/index.html", "lab/stellar/merger/index.html", ...demos.flatMap((d) => [`lab/${d.name}/index.html`, `embed/${d.name}/index.html`])];
+  const pages = ["index.html", "lab/stellar/index.html", "lab/stellar/merger/index.html", ...demos.flatMap((d) => [`lab/${d.name}/index.html`, `lab/${d.name}/explained/index.html`, `embed/${d.name}/index.html`])];
   for (const file of pages) {
     const html = read(file); // of the front page its own part: further down it speaks of another project's demo
     const part = file === "index.html" ? /<div class="labs" id="labs"[\s\S]*?<\/section>/.exec(html)[0] : html;

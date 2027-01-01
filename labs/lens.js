@@ -121,6 +121,7 @@ export default define({
       ],
     };
   },
+  leavesOut: "The hole's spin, hot gas round it, and any motion of your own. Stars show their first two images alone, without those from light that goes round the hole more often.",
   notes: [
     ["What is computed", "The hole does not spin, and you hover at rest at the distance that is set. Seen from there, a ray depends on one angle only: how far from the middle of the hole you look. GRKit's closed form, one elliptic integral, says where on the sky that ray came from. A table of 1,024 of them makes the picture, and the shader looks each pixel up in it."],
     ["How exact it is", "Between its rows the table is right to 0.0001 radians. The graphics card then works in single precision. Both together move nothing in the picture by more than a thirtieth of a pixel, measured pixel by pixel against the closed form on a software renderer. The documentation has the figures."],

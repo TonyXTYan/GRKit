@@ -310,6 +310,17 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         await first.close();
       }
     });
+    // The page that explains a lab: it is words alone, fits the screen, and the lab and the documentation are one press away.
+    await visit("lab/message/", "explained", async (page) => {
+      await page.locator(".labbar .read").click();
+      await page.locator("main.explained h1").waitFor();
+      assert.match(page.url(), /lab\/message\/explained\/$/);
+      assert.ok(await page.getByRole("heading", { name: "What it leaves out, and where it stops" }).isVisible());
+      assert.match(await page.locator(".labbar .read").getAttribute("href"), /docs\/labs\.md#/);
+      await page.screenshot({ path: join(shots, `explained-${screen}-${name}.png`), fullPage: true });
+      await page.locator(".labbar .all").click();
+      await page.locator(".demo .stage canvas").first().waitFor();
+    });
     // What the page does for hands: a hint until one has done something, a way back, and the picture over the whole window where the browser gives no full screen.
     await visit("", "hands", async () => {
       const page = await context.newPage();

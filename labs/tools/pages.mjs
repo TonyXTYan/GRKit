@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { demos } from "../all.js";
+import { defaults } from "../kit/define.js";
 import { DEFAULT } from "../kit/style.js";
 import { html } from "../kit/tex.js";
 import { still } from "../kit/still.js";
@@ -14,6 +15,7 @@ import { stellar, write as writeStellar } from "../stellar/site.mjs";
 import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, circle, fonts, sheet } from "./look.mjs";
+import { explained, explainedBar } from "./pages/explained.mjs";
 import { abstract, bar, barScript, checks, cited, css as shared, dress, dressed, finder, foot, list, look, offline, proved, readMore, related, worker } from "./pages/parts.mjs";
 import { changes, version } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
@@ -54,18 +56,12 @@ export const reading = ({ name, title }) => ({
 export const page = (demo, out) => `${head({ title: `${demo.title} · GRKit labs`, description: demo.line, style: "../style.css", more: `${dressed()}\n${fonts()}` })}<body data-demo="${demo.name}">
 
 <a class="skip" href="#demo">Skip to the lab</a>
-${bar({ kit: "GRKit", home: "../../", read: reading(demo), look })}
+${bar({ kit: "GRKit", home: "../../", read: { ...reading(demo), explained: true }, look })}
 
 <main id="demo" tabindex="-1">
 <section class="demo"></section>
 ${failed(demo.title)}
-${readMore(reading(demo))}
-<section class="notes">
-<h2>What is computed, and what is drawn</h2>
-<div class="columns">
-${demo.notes.map(([title, text]) => `<div><h3>${safe(title)}</h3><p>${html(text)}</p></div>`).join("\n")}
-</div>
-</section>
+${readMore({ ...reading(demo), explained: true })}
 </main>
 ${related({ kit: "GRKit", name: demo.name, card: (name) => cardOf(name, out, "../../") })}
 ${foot({ kit: "GRKit", links: [[DOCS, "Documentation"], CODE] })}
@@ -74,6 +70,18 @@ ${foot({ kit: "GRKit", links: [[DOCS, "Documentation"], CODE] })}
 ${barScript()}
 ${offline("../../")}
 <script type="module" src="../main.js" ${FAILED}></script>
+</body>
+</html>
+`;
+/** The page that explains a lab, lab/<name>/explained/: what the lab declares about itself, and no script of its own. */
+export const explanation = (demo) => `${head({ title: `${demo.title}, explained · GRKit labs`, description: `What ${demo.title} shows, how it is worked out, and what it leaves out.`, style: "../../style.css", more: `${dressed()}\n${fonts()}` })}<body>
+
+<a class="skip" href="#explained">Skip to the words</a>
+${explainedBar({ title: demo.title, read: reading(demo), look })}
+
+${explained({ demo, start: defaults(demo), line: safe(demo.line), html, read: reading(demo) })}
+${foot({ kit: "GRKit", links: [[DOCS, "Documentation"], CODE] })}
+${offline("../../../")}
 </body>
 </html>
 `;
@@ -134,6 +142,7 @@ export function write(out) {
   });
   for (const demo of demos) {
     const own = (at) => [`${demo.name}.js`].map((file) => at + file);
+    put(`lab/${demo.name}/explained/index.html`, explanation(demo));
     put(`lab/${demo.name}/index.html`, ahead(page(demo, out).replace("</head>", `<meta name="offline" content="../grkit.wasm?v=${mark}">\n</head>`), join(out, "lab", demo.name), own("../")));
     put(`embed/${demo.name}/index.html`, ahead(embed(demo), join(out, "embed", demo.name), own("../../lab/")));
     if (!existsSync(join(out, `media/labs/${demo.name}.webp`))) {
