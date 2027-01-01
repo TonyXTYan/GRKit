@@ -16,7 +16,7 @@ import { ahead } from "./ahead.mjs";
 import { fresh } from "./fresh.mjs";
 import { asked, circle, fonts, sheet } from "./look.mjs";
 import { explained, explainedBar } from "./pages/explained.mjs";
-import { abstract, bar, barScript, checks, cited, css as shared, dress, dressed, finder, foot, list, look, offline, proved, readMore, related, worker } from "./pages/parts.mjs";
+import { abstract, bar, barScript, checks, cited, css as shared, dress, dressed, FAILED, failed, finder, foot, list, look, offline, proved, readMore, related, worker } from "./pages/parts.mjs";
 import { changes, version } from "./pages/dates.mjs";
 import { from, proofs } from "./proofs.mjs";
 
@@ -28,10 +28,6 @@ export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", t
 export const cards = [...demos, stellar];
 
 const safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-/** What a page says if its lab does not come or does not start, hidden until then: main.js shows it, and so does `FAILED`, because main.js itself may be
- *  what is missing. */
-const failed = (title) => `<p class="use failed" role="alert" hidden>${safe(title)} did not load. Reload the page to try again. It needs WebAssembly, which every browser since 2017 has.</p>`;
-const FAILED = `onerror="document.querySelector('.failed').hidden = false"`;
 
 const head = ({ title, description, style, more = "" }) => `<!DOCTYPE html>
 <html lang="en" ${dress("GRKit")}>
