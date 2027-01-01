@@ -91,13 +91,34 @@ const HANDS = {
     assert.doesNotMatch(await words(page), new RegExp(before.replace(/[.*+?^$()|[\]\\]/g, "\\$&")), "another throw, another orbit");
     await page.waitForTimeout(2500);
   },
-  async lens(page) {
+  async lens(page, title) {
     await drag(page, [0.25, 0.3], [0.5, 0.47]);
     const off = await row(page, "From the hole to the galaxy");
     assert.ok(parseFloat(off.match(/([\d.]+)°/)[1]) < 6, off);
     await page.getByRole("button", { name: "Line it up" }).click();
     await page.waitForTimeout(600);
     assert.match(await words(page), /Einstein's ring/);
+    const find = page.getByRole("button", { name: "Find two images", exact: true });
+    await find.focus();
+    await find.press("Enter");
+    const sky = page.locator(".demo .stage > .qmkit-picture canvas");
+    const rays = page.locator(".demo .stage .linked-chart canvas");
+    const [a, b] = await Promise.all([sky.boundingBox(), rays.boundingBox()]);
+    assert.ok(a && b && a.height >= 180 && b.height >= 100, "both pictures have room for the experiment");
+    assert.ok(a.y + a.height <= b.y + 2 && b.y - (a.y + a.height) < 6, "rays are immediately below the sky");
+    const layout = await page.evaluate(() => ({
+      width: innerWidth, clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
+      stageHeight: document.querySelector(".demo .stage").getBoundingClientRect().height,
+      sideHeight: document.querySelector(".demo .beside").getBoundingClientRect().height,
+    }));
+    assert.ok(layout.scrollWidth <= layout.clientWidth + 1, "no horizontal page overflow");
+    if (layout.width >= 1000) assert.ok(layout.sideHeight <= layout.stageHeight + 2, "wide controls do not leave an empty column");
+    assert.equal(await page.locator(".demo .beside .chart").count(), 0, "only one ray diagram");
+    await page.getByLabel("Image 2 · far side").check();
+    await page.waitForTimeout(400);
+    assert.match(await row(page, "Tracing"), /Image 2 · far side/);
+    assert.match(await row(page, "Selected ray arrives at"), /°/);
+    await page.screenshot({ path: join(shots, `lens-trace-${title}.png`), fullPage: true });
   },
   async trip(page) {
     const pause = page.getByRole("button", { name: "Pause", exact: true });
@@ -266,7 +287,8 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|did not load/);
       });
       if (screen === "phone") {
-        await visit(`embed/${lab}/?caption=on&theme=light`, `embed-${lab}`, async (page) => {
+        const embedded = `embed/${lab}/?caption=on&theme=light${lab === "lens" ? "&controls=on&ray=second" : ""}`;
+        await visit(embedded, `embed-${lab}`, async (page) => {
           await page.locator("canvas").first().waitFor();
           await page.waitForTimeout(2500);
           // a lens has a dark sky on any paper; the others stay light round their pictures
@@ -275,6 +297,7 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
             return [...it.getContext("2d").getImageData(it.width - 3, it.height - 3, 1, 1).data];
           });
           assert.ok(lab === "lens" || a === 0 || r + g + b > 600, `the paper is ${[r, g, b, a]} on a light page`);
+          if (lab === "lens") assert.equal(await page.getByLabel("Image 2 · far side").isChecked(), true, "an embed opens on the image named by its address");
         });
       }
     }

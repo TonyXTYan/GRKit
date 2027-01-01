@@ -40,6 +40,8 @@ const CHANGES = {
   "kit/film.js": [['import { settle } from "./define.js";\n', `import { settle } from "./define.js";\n${name("./brand.js")}`], ["`qmkit-${demo.name}", "`${NAME}-${demo.name}", "all"]],
   "kit/saving.js": [['import { SPEEDS, form, part } from "./advanced.js";\n', `import { SPEEDS, form, part } from "./advanced.js";\n${name("./brand.js")}`], ["`qmkit-${demo.name}", "`${NAME}-${demo.name}", "all"]],
   "page.js": [
+    // A local lab may keep its existing chart next to the stage rather than in the controls.
+    ["  const column = panel(view, side, { heading: \"h1\", column: true });\n", "  const column = panel(view, side, { heading: \"h1\", column: true });\n  // A chart that is part of the experiment stays with its main picture, even when controls pop out.\n  // Move the existing picture, not a second View: its readings, colour and frame are the same.\n  if (demo.linkedChart) {\n    const chart = column.querySelector(\".chart\");\n    if (chart) {\n      chart.classList.add(\"linked-chart\");\n      stage.classList.add(\"with-chart\");\n      stage.append(chart);\n    }\n  }\n"],
     // no lab here colours by a phase, so the menu needs no choice of a wheel for it
     ['import { turnTo } from "./kit/colour.js";\n', ""],
     ["  globalThis.labWheel = true; // the menu then has a choice of two wheels of phases\n" +
