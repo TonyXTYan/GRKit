@@ -147,6 +147,13 @@ export function write(out) {
     }
   }
   put("index.html", front);
+  // the folder of the labs leads to the list of them, as in the other kits
+  put("lab/index.html", `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>GRKit labs</title><link rel="canonical" href="../#labs"><meta http-equiv="refresh" content="0;url=../#labs"></head>
+<body><p>The labs are on <a href="../#labs">the front page</a>.</p></body>
+</html>
+`);
   fresh(join(out, "lab"), [join(out, "index.html"), ...demos.map(({ name }) => join(out, "embed", name, "index.html"))]);
   writeStellar(out, { docs: reading(stellar).docs, cite: reading(stellar).cite, card: (name) => cardOf(name, out, "../../") }); // after fresh(): its files have marks of their own
 }
