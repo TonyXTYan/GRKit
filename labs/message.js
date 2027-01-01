@@ -227,6 +227,7 @@ export default define({
       ],
     };
   },
+  leavesOut: "The weight of whatever moves the masses, their pull on each other, and every correction that grows with $v/c$. The signal keeps its pitch on the way, as if the universe didn't grow, which is no longer true from about a billion light-years on.",
   notes: [
     ["The source", "It is hypothetical. A mass follows the line, and an equal one its mirror image, so that the middle stays where it is: a mass by itself cannot be moved about, because whatever pushes it recoils. What moves them is left open. It would have to be stiff, and anything stiff enough weighs at least $(v/c)^2$ of the masses, 1% at a tenth of the speed of light. That weight and the pull of the masses on each other are left out, and near the middle the two go through each other."],
     ["From the line to the wave", "The wave is Einstein's quadrupole formula: it goes by the second derivative in time of the products of the coordinates, $x^2 - y^2$ and $2xy$. It misses terms of the order of $v/c$, so at 0.1 it is good to about 10%, and at 0.3 it is only a sketch. The wave cannot tell a line from its mirror image. A mass that goes round once makes two waves."],
