@@ -2,7 +2,7 @@
 // and behind it phenom_d.rs and coalescence.rs of the crate grkit-methods.
 
 import { STORY, choice, define, range } from "./kit/define.js";
-import { SANS, disc, pixels, polyline } from "./kit/draw.js";
+import { SANS, Recorder, disc, pixels, polyline } from "./kit/draw.js";
 import * as gr from "./kit/gr.js";
 import { gentle } from "./kit/gentle.js";
 import { canvas } from "./kit/pictures.js";
@@ -305,7 +305,7 @@ function wrapped(paragraphs, wide, font) {
   const key = `${wide} ${font} ${paragraphs.length}`;
   const had = wrapped.had.get(key);
   if (had) return had;
-  const c = (wrapped.on ??= typeof OffscreenCanvas === "undefined" ? document.createElement("canvas").getContext("2d") : new OffscreenCanvas(1, 1).getContext("2d"));
+  const c = (wrapped.on ??= typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(1, 1).getContext("2d") : typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : new Recorder("")); // the last for a slide's PDF, which no page draws
   c.font = font;
   const lines = [];
   for (const text of paragraphs) {
