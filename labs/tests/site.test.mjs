@@ -213,6 +213,12 @@ test("message: a line drawn by hand becomes the source, and its waves set off", 
   canvas().context.words.length = 0;
   await run(3);
   assert.ok(canvas().context.words.includes("Draw here") && !canvas().context.words.includes("Too short: draw more"), "until something else is the source");
+  view.set({ source: "own" });
+  canvas().context.words.length = 0;
+  await run(3);
+  assert.ok(!canvas().context.words.includes("Too short: draw more"), "and it does not come back with the own line");
+  view.set({ source: "round" });
+  await run(3);
   // the Earth turns by hand, and the cross on the sky moves the source
   const { yaw, longitude } = view.params;
   canvas().fire("pointerdown", at(0.72 * width, 0.12 * height));

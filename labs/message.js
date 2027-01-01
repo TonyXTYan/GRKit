@@ -356,7 +356,8 @@ function draw(c, state) {
     frame.more = true; // asked for once more when nothing has moved for a moment (kit/mount.js)
     void again;
   }
-  board(c, lay, frame, params, theme, keep.hand?.kind === "draw" ? keep.hand.points : null, keep.short === params.source);
+  if (keep.short !== params.source) keep.short = null; // another source has been picked since
+  board(c, lay, frame, params, theme, keep.hand?.kind === "draw" ? keep.hand.points : null, Boolean(keep.short));
   if (frame.wave) earth(c, lay, state, all, hues);
   if (frame.wave) lines(c, lay, frame, params, theme, hues, all);
 }
