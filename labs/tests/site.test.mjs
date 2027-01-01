@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { clock, frames, heard, observers, parse, run, settle } from "./page.mjs";
 import { demos, find } from "../all.js";
 import { Run } from "../kit/run.js";
+import { themes } from "../kit/draw.js";
 import { read as readAddress } from "../kit/given.js";
 import { asLink } from "../kit/advanced.js";
 import { asFile, fromFile } from "../kit/share.js";
@@ -132,6 +133,85 @@ test("lens: the hole follows the hand, and stays where it is let go", async () =
   button("Line it up").click();
   await run(4);
   assert.match(words(), /Einstein's ring/);
+});
+
+test("lens: choosing either image traces its own arrival and path", async () => {
+  await open("lens");
+  button("Come close").click();
+  view.set({ marks: "off", sky: "grid", ray: "second" });
+  await run(3);
+  canvas().context.words.length = 0;
+  button("Two images").click();
+  await run(4);
+  assert.equal(view.params.distance, 40);
+  assert.match(words(), /Tracing[\s\S]*Image 1 · near side/);
+  assert.match(words(), /Selected ray arrives at/);
+  const first = view.readings.first;
+  assert.ok(canvas().context.words.includes("1") && canvas().context.words.includes("2"), "both images fit after the close-up");
+  assert.equal(canvas().context.globalAlpha, 1, "small stars must not dim the labels");
+  const state = { keep: { images: [[100, 50], [300, 100]] }, w: 400, h: 300, frame: view.shown.frame };
+  find("lens").pictures.stage.hand.down({ x: 301, y: 100 }, state, view);
+  await run(4);
+  assert.equal(view.playing, false);
+  assert.equal(view.params.x, 7);
+  assert.equal(view.params.y, 2.5);
+  assert.match(words(), /Tracing[\s\S]*Image 2 · far side/);
+  assert.notEqual(view.readings.second, first);
+  assert.ok(canvas(1).context.words.some((text) => text.includes("TRACING · IMAGE 2")));
+  const link = asLink(view);
+  assert.equal(readAddress(find("lens"), `?${link}`).options.params.ray, "second");
+  // The numbered badge is outside the ring. Clicking it must not move the lens.
+  find("lens").pictures.stage.hand.down({ x: 116, y: 38 }, state, view);
+  await run(3);
+  assert.equal(view.params.ray, "first");
+  assert.deepEqual([view.params.x, view.params.y], [7, 2.5]);
+  // The touch radius overlaps both images: the nearest centre wins, not the first in an array.
+  const hand = find("lens").pictures.stage.hand;
+  const overlapping = { ...state, keep: { images: [[100, 50], [120, 50]] } };
+  const tap = (x, y) => {
+    const at = { x, y, touch: true };
+    hand.down(at, overlapping, view);
+    hand.up(at, overlapping, view);
+  };
+  tap(118, 50);
+  await run(3);
+  assert.equal(view.params.ray, "second");
+  // The numbered badge has priority over an overlapping expanded target.
+  tap(116, 38);
+  await run(3);
+  assert.equal(view.params.ray, "first");
+  assert.deepEqual([view.params.x, view.params.y], [7, 2.5]);
+  assert.equal(view.playing, false);
+  const redraw = (params) => {
+    const c = canvas().context, strokes = [];
+    const previous = c.stroke;
+    c.stroke = () => strokes.push(c.lineWidth);
+    c.words.length = 0;
+    const keep = { images: [[100, 50], [120, 50]] };
+    try {
+      find("lens").pictures.stage.still(c, { frame: view.shown.frame, params, w: 400, h: 300, ratio: 1, theme: themes.dark, keep, still: false });
+    } finally {
+      c.stroke = previous;
+    }
+    return { strokes, keep, labels: [...c.words] };
+  };
+  view.set({ light: "straight" });
+  await run(3);
+  assert.match(words(), /Choose bent light to follow an image/);
+  const straight = redraw(view.params);
+  assert.deepEqual(straight.strokes, [1.5, 1.5], "unlensed source cross remains");
+  assert.equal(straight.keep.images, null, "straight mode has no image hit targets");
+  assert.ok(!straight.labels.includes("1") && !straight.labels.includes("2"));
+  assert.deepEqual(redraw({ ...view.params, marks: "off" }).strokes, []);
+  assert.deepEqual(redraw({ ...view.params, sky: "grid" }).strokes, []);
+  button("Line it up").click();
+  await run(3);
+  assert.match(words(), /A ray around the ring/);
+  const aligned = find("lens").tell(view.shown.frame, view.params);
+  assert.equal(aligned.rows.find(([name]) => name === "Selected ray arrives at")[1], null);
+  assert.equal(redraw(view.params).keep.images, null);
+  assert.equal(find("lens").params.distance.of, "length");
+  assert.ok(find("lens").units, "SI unit support is preserved");
 });
 
 test("trip: the chart takes it to any moment, and only a press on the chart does", async () => {
