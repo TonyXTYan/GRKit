@@ -188,6 +188,7 @@ export default define({
   readings: ({ t, now, heard, wave }) => ({ t, now: now ?? null, peak: wave?.peak ?? null, ...(heard ? Object.fromEntries(Object.entries(heard).map(([k, e]) => [gr.EARS[k], e.ratio])) : {}) }),
   pictures: {
     stage: asking(canvas(draw, {
+      hint: "Draw a line for a mass to follow.",
       label: "On the left a line that a mass follows, with its mirror image. On the right the Earth, with gravitational waves passing through it, detectors on it, and the sky as a ball round it. Below, what each detector records over time.",
       hand: gentle({ down, move, up, cancel: up, key, cursor: "crosshair" }, { takes: (at, state) => !holds(at, state) }),
       dense: 2,
