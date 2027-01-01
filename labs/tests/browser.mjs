@@ -10,6 +10,7 @@ import { createRequire } from "node:module";
 import { extname, join, resolve } from "node:path";
 import { demos } from "../all.js";
 import { cards as all } from "../tools/pages.mjs";
+import { reach } from "../tools/pages/reach.mjs";
 
 const { abs } = Math;
 
@@ -279,6 +280,13 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         console.log(`    ${lab}: ${frames.toFixed(0)} frames a second on this machine${card}`);
         await HANDS[lab](page, `${lab}-${screen}-${name}`);
         assert.doesNotMatch(await page.locator("body").innerText(), /NaN|undefined|did not load/);
+        // The Tab key comes to all that a hand can press. WebKit leaves out links and buttons unless somebody asks for them in its settings, so this is for Chromium.
+        if (name === "chromium" && screen === "desktop") {
+          const pause = page.getByRole("button", { name: "Pause", exact: true }).first();
+          if (await pause.isVisible()) await pause.click(); // a lab that plays leaves a computer without a graphics card little time for keys
+          const left = await reach(page);
+          assert.deepEqual(left, [], `the Tab key never comes to ${left.join(", ")}`);
+        }
       });
       if (screen === "phone") {
         await visit(`embed/${lab}/?caption=on&theme=light`, `embed-${lab}`, async (page) => {
