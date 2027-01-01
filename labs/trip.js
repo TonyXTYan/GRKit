@@ -6,6 +6,7 @@ import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { hasCard } from "./parts/card.js";
 import { windowsOn } from "./parts/trip-view.js";
+import { SECONDS } from "./parts/units.js";
 
 await gr.load();
 
@@ -123,8 +124,8 @@ export default define({
   heavy: true,
   limit: 1000,
   params: {
-    v: range("Top speed", [0.5, 4, 0.1], 2, { text: (v) => `${v.toFixed(1)} times light` }),
-    length: range("Distance", [10, 30, 1], 16, { limits: (p) => [Math.max(10, Math.ceil(2 * p.v + 3)), 30], text: (v) => `${Math.round(v)} light-seconds` }),
+    v: range("Top speed", [0.5, 4, 0.1], 2, { of: "speed", text: (v) => `${v.toFixed(1)} times light` }),
+    length: range("Distance", [10, 30, 1], 16, { limits: (p) => [Math.max(10, Math.ceil(2 * p.v + 3)), 30], of: "length", text: (v) => `${Math.round(v)} light-seconds` }),
     show: choice("Windows", [["all", "All four"], ["origin", "Origin"], ["destination", "Destination"], ["aboard", "Aboard"]], "all"),
     detail: choice("Who draws the windows", [["auto", "Graphics card"], ["coarse", "GRKit, coarse"], ["usual", "GRKit, usual"], ["fine", "GRKit, fine"], ["finest", "GRKit, finest"]], "auto", {
       advanced: true, note: "Every pixel is a ray of light followed back through the bubble. The graphics card does that in single precision, for each pixel of the screen. GRKit does it in double precision and with fewer pixels, and also where there is no card to use.",
@@ -138,6 +139,7 @@ export default define({
     "Slower than light": { v: 0.8, length: 16 },
     "Four times": { v: 4, length: 24 },
   },
+  units: SECONDS,
   clock: { unit: "s", pace: (p, run) => run.pace, step: 0.25, rest: 2 },
   scrub: { step: 0.05, label: "Time", text: (t) => `t = ${one(t)}` },
   still: (p) => p.length / p.v + RAMP + 4.4,
@@ -162,18 +164,18 @@ export default define({
     "Drag along the chart to go to any moment. Each window shows what one witness sees then, and each ball turns once in 12 seconds, so that its clock can be read from afar.",
     "It is a toy and not a plan. The bubble's shape is written down first, and the matter that it would need is worked out from it. That matter has negative energy, and nobody knows of any.",
   ],
-  tell(frame, p) {
+  tell(frame, p, say) {
     const { t, seen, stop, speed } = frame;
     const clock = (it) => (it ? one(it.left) : null);
     const rate = (it) => (it && it.g > 0.005 ? `${one(it.left)}, running at ${it.g.toFixed(2)}` : "not seen");
     const light = p.length;
     return {
       story: story(frame, p),
-      figure: [one(stop), `seconds for ${Math.round(light)} light-seconds`],
+      figure: [one(stop), `seconds for ${say(light, "length", `${Math.round(light)} light-seconds`)}`],
       key: "All clocks were set together, and read $t$ whenever they are at hand. What differs is when their light arrives.",
       rows: [
         ["Time now, $t$", one(t)],
-        ["The ship's speed", `${speed.toFixed(2)} times light`],
+        ["The ship's speed", say(speed, "speed", `${speed.toFixed(2)} times light`)],
         ["Its clock, seen from the origin", seen.origin ? clock(seen.origin.ship) ?? "not seen" : null],
         ["Its clock, seen from the destination", seen.destination ? clock(seen.destination.ship) ?? "not seen" : null],
         ["The destination's clock, from aboard", seen.ahead ? rate(seen.ahead.destination) : null],

@@ -10,6 +10,7 @@ import { Recorder, themes } from "../kit/draw.js";
 import * as gr from "../kit/gr.js";
 import { Run } from "../kit/run.js";
 import { Station } from "../parts/station.js";
+import { Units } from "../kit/units.js";
 
 const DEGREE = Math.PI / 180;
 const start = (name, params = {}, t = 0) => {
@@ -66,7 +67,7 @@ test("orbits: the rosette's turn, its ends and its time are those of the textboo
     near(readings.advance, it.advance, 1e-7);
     near(readings.period, it.period, 1e-6 * it.period);
     near(numbers(told(run).figure[0])[0], it.advance / DEGREE, 0.051, "the figure");
-    const [closest, farthest] = numbers(row(run, "Closest and farthest"));
+    const [closest, , farthest] = numbers(row(run, "Closest and farthest")); // between them stands the 2 of GM/c²
     near(closest, it.near, 0.0051);
     near(farthest, it.far, 0.0051);
     // Einstein's 6π/p, with p from the two ends of the orbit
@@ -173,9 +174,29 @@ test("orbits: dropped from rest it falls along a cycloid, and by a faraway clock
 
 test("orbits: times and lengths for a hole of so many Suns", () => {
   const [km, seconds] = [1.476625, 4.925491e-6]; // GM☉/c² and GM☉/c³
-  const run = start("orbits", { hole: "sgr" });
+  const run = start("orbits", {});
   near(numbers(row(run, "For a hole of"))[0], (run.readings.period * 4.3e6 * seconds) / 3600, 0.051);
-  near(numbers(row(start("orbits", { hole: "ten", distance: 20, speed: 0.9 }), "For a hole of")).at(-1), 10 * km, 0.5);
+  const { demo, frame, params } = start("orbits", { distance: 20, speed: 0.9 });
+  const said = (scale) => Object.fromEntries(demo.tell(frame, params, new Units(demo, { system: "si", scale }).say).rows.filter(([, it]) => it));
+  assert.equal(said("ten")["Distance now"], `${Math.round(200 * km)} km`);
+  assert.equal(said("sgr")["Distance now"], `${((20 * 4.3e6 * km) / 1e8).toFixed(2)} × 10⁸ km`);
+  assert.equal(said("ten")["For a hole of 4.3 million Suns"], undefined, "the numbers are for the hole that was picked");
+  const { length, time, speed } = demo.units.scales[1].in.si;
+  near(length.by, 10 * km, 1e-4);
+  near(time.by, 10 * seconds, 1e-9);
+  near(length.by / time.by, speed.by, 1e-6, "light goes a GM/c² in a GM/c³");
+});
+
+test("in SI a lab says the same with other words", () => {
+  for (const [name, params] of [["orbits", {}], ["orbits", { speed: 0 }], ["orbits", { distance: 12, speed: 1 / Math.sqrt(10) }], ["orbits", { speed: 0.9 }], ["lens", {}], ["trip", {}]]) {
+    const { demo, frame, params: p } = start(name, params);
+    for (const { id } of demo.units.scales) {
+      const units = new Units(demo, { system: "si", scale: id });
+      const { figure, rows } = demo.tell(frame, p, units.say);
+      const set = Object.entries(demo.params).filter(([, it]) => it.of).map(([key, it]) => units.text(it, p[key], p));
+      for (const text of [...figure, ...rows.map(([, it]) => it), ...set]) if (text) assert.doesNotMatch(text, /GM|\\,c\$|light-second|times light|NaN|undefined/, `${name}, ${id}`);
+    }
+  }
 });
 
 // --- the lens. With b = r sin θ/√(1 − 2/r), light goes by (du/dφ)² = 1/b² − u² + 2u³, and turns where that is 0
