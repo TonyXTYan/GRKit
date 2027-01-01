@@ -221,6 +221,7 @@ export default define({
   readings: ({ t, now }) => ({ t, ...now }),
   pictures: {
     stage: asking(canvas(draw, {
+      hint: "Drag the sky to see the two holes from another side.",
       label: "What an eye near two black holes would see: the stars behind them bent round two black discs. Beside it the orbit from above, and below it the gravitational wave over time.",
       hand: gentle({ down, move, up, cancel: up, key, cursor: "grab" }, { takes: () => true }),
       fits: true,

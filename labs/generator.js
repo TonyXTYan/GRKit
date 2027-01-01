@@ -121,6 +121,7 @@ export default define({
   again: { label: "New game", act: "begin", play: true },
   pictures: {
     stage: canvas(draw, {
+      hint: "Press to begin, and again to split the capsule as it falls.",
       label: "A spinning black hole from above, inside a ring of a hundred lamps. Arrow keys aim a capsule. The space bar throws it, and splits it on its way down.",
       hand: gentle({ ...hand, cursor: "pointer" }, { takes: (p, { frame }) => !frame.playing || (frame.phase === "over" && frame.wait) }),
     }),

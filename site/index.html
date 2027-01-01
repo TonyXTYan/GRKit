@@ -290,8 +290,8 @@
   const film = document.querySelector("#intro video"), [button, hands] = document.querySelectorAll("#intro button");
   const all = document.querySelector(".motion.all"); // the button beside the name holds for the film too, so the film has none of its own while that one shows
   const moving = () => all.textContent.startsWith("Pause");
-  const less = matchMedia("(prefers-reduced-motion: reduce)");
-  let wanted = !less.matches, seen = false, rounds = 0;
+  const less = () => document.documentElement.dataset.motion === "less"; // as the device says, or as the visitor chose in the menu
+  let wanted = !less(), seen = false, rounds = 0;
   const show = () => { button.textContent = wanted ? "Pause" : film.ended ? "Play again" : "Play"; };
   const follow = () => {
     if (wanted && seen) film.play().catch((e) => { if (e.name === "NotAllowedError") { wanted = false; show(); } });
@@ -303,7 +303,7 @@
   // A press on the film is a press on that button, unless the film alone rests: then it plays once more.
   film.addEventListener("click", () => { if (!all.hidden && !(moving() && !wanted)) all.click(); else turn(); });
   button.addEventListener("click", turn);
-  less.addEventListener("change", () => { if (less.matches) { wanted = false; follow(); } });
+  addEventListener("physics-kits-motion", () => { if (less()) { wanted = false; follow(); } });
   new IntersectionObserver(([it]) => { seen = it.isIntersecting; follow(); }, { threshold: 0.25 }).observe(film);
   all.addEventListener("click", () => setTimeout(() => { wanted = moving(); rounds = 0; follow(); }));
   hands.hidden = false;
@@ -332,12 +332,13 @@
 </script>
 <script>
 // A lab's thumbnail is fetched and plays only while it is on screen, over a still that stays where a browser will not play it. Someone who
-// asked their system for less motion gets the stills. The button is for everyone else, or to change that.
+// asked for less motion, on their system or in the menu, gets the stills. The button is for everyone else, or to change that.
 {
   const button = document.querySelector(".motion.all");
   const videos = document.querySelectorAll(".labs video");
   const seen = new Set();
-  let moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const less = () => document.documentElement.dataset.motion === "less";
+  let moving = !less();
   const follow = (video) => {
     if (moving && seen.has(video)) video.play().catch(() => {});
     else video.pause();
@@ -353,11 +354,13 @@
     video.addEventListener("playing", () => video.classList.add("on"), { once: true });
     watch.observe(video);
   }
-  button.addEventListener("click", () => {
+  const turn = () => {
     moving = !moving;
     videos.forEach(follow);
     show();
-  });
+  };
+  button.addEventListener("click", turn);
+  addEventListener("physics-kits-motion", () => { if (less() && moving) turn(); });
   show();
   button.hidden = !videos.length;
 }

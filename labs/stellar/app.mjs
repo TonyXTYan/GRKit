@@ -57,7 +57,7 @@ let seed=4509;
 const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const stars=Array.from({length:160},()=>[random(),random(),random()]);
 let selected,state,time=0,playing=false,raf=0,prev=0,generation=0;
-matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',e=>{if(e.matches)run(false);});
+addEventListener('physics-kits-motion',({detail})=>{if(detail==='less')run(false);});
 
 function run(on){
   playing=!!(on&&state);play.textContent=playing?'Pause':'Play';play.setAttribute('aria-pressed',String(playing));

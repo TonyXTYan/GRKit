@@ -89,6 +89,7 @@ export default define({
   }),
   pictures: {
     stage: canvas(draw, {
+      hint: "Drag the hole across the sky.",
       label: "The sky with a black hole in front of it: a black disc, and round it the stars and galaxies bent into arcs and rings.",
       hand: gentle({ down, move, up, cancel: up, key, cursor: "grab" }, { takes: () => true, near: onHole }), dense: 2,
     }),

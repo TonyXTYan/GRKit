@@ -112,6 +112,7 @@ const HANDS = {
     const now = await row(page, "Time now");
     assert.ok(parseFloat(now.match(/([\d.]+)$/)[1]) > 8, now);
     // one clock: the time that the panel gives is the time that it stays at
+    await page.locator(".demo details.advanced summary").click();
     const stay = await page.getByLabel("The time to stay at").inputValue();
     assert.ok(Math.abs(parseFloat(stay) - parseFloat(now.match(/([\d.]+)$/)[1])) < 0.11, `${stay} and ${now}`);
     await page.waitForTimeout(1500);
@@ -307,6 +308,63 @@ for (const name of ["chromium", "webkit"].filter((it) => !only || it === only)) 
         await bar.waitFor({ state: "detached" });
       } finally {
         await first.close();
+      }
+    });
+    // What the page does for hands: a hint until one has done something, a way back, and the picture over the whole window where the browser gives no full screen.
+    await visit("", "hands", async () => {
+      const page = await context.newPage();
+      try {
+        await page.addInitScript(() => Object.defineProperty(Document.prototype, "fullscreenEnabled", { get: () => false })); // as on an iPhone
+        await page.addInitScript(() => localStorage.removeItem("grkit-handled")); // the orbits above have been dragged in this browser already, so it would rightly say nothing
+        await page.goto(`${base}lab/orbits/`, { waitUntil: "load" });
+        const canvas = page.locator(".demo .stage canvas").first(), hint = page.locator(".qmkit-way"), back = page.getByRole("button", { name: "Start over" }), full = page.locator(".labbar .full");
+        await canvas.waitFor();
+        await hint.waitFor();
+        assert.match(await hint.innerText(), /^Drag the ship/);
+        // It is put there with the first picture, which takes a tenth of a second on a computer without a graphics card.
+        let over, buttons;
+        for (let i = 0; i < 20; i++) {
+          [over, buttons] = [await hint.boundingBox(), await page.locator(".qmkit-buttons").last().boundingBox()];
+          if (over.y + over.height <= buttons.y + 1) break;
+          await page.waitForTimeout(100);
+        }
+        assert.ok(over.y + over.height <= buttons.y + 1, `it stands over the buttons and covers none: ${JSON.stringify([over, buttons])}`);
+        assert.equal(await back.isVisible(), false);
+        await page.screenshot({ path: join(shots, `hint-${screen}-${name}.png`) });
+        await drag(page, [0.8, 0.45], [0.8, 0.33]);
+        await hint.waitFor({ state: "detached" });
+        assert.ok(await back.isVisible());
+        await back.click();
+        assert.equal(await back.isVisible(), false);
+        const more = page.locator(".demo .step").last();
+        if (await more.count()) assert.ok((await more.boundingBox()).width >= (screen === "phone" ? 40 : 24));
+        await full.click();
+        const fills = () => page.evaluate(() => {
+          const { left, top, width, height } = document.querySelector(".demo .stage").getBoundingClientRect(), bar = document.querySelector(".labbar");
+          return { stage: [left, top, width, height].map(Math.round), window: [0, 0, innerWidth, innerHeight], foot: document.querySelector("footer.kits").offsetHeight, bar: Math.round(bar.getBoundingClientRect().width), seen: getComputedStyle(bar).opacity };
+        });
+        await page.waitForTimeout(600);
+        let now = await fills();
+        assert.ok(now.stage.every((v, i) => Math.abs(v - now.window[i]) <= 1), `the picture fills the window: ${JSON.stringify(now)}`);
+        assert.ok(now.foot === 0 && now.bar < 160 && now.seen === "1", JSON.stringify(now));
+        await page.screenshot({ path: join(shots, `filled-${screen}-${name}.png`) });
+        await page.waitForTimeout(3600);
+        now = await fills();
+        assert.equal(now.seen, "0", "the buttons go");
+        await page.mouse.move(40, 200);
+        await page.mouse.move(60, 220);
+        await page.waitForTimeout(500);
+        assert.equal((await fills()).seen, "1", "and come back");
+        await page.locator(".labbar .side").click();
+        await page.waitForTimeout(300);
+        now = await fills();
+        assert.ok(now.foot > 0 && await page.locator(".demo .beside").isVisible(), "the settings are back, and the page with them");
+        await page.locator(".labbar .look").click();
+        await page.locator('.view [data-row="motion"] label', { hasText: "Less" }).click();
+        assert.ok(await page.getByRole("button", { name: "Play", exact: true }).first().isVisible(), "less motion, and the lab rests");
+        await page.locator('.view [data-row="motion"] label', { hasText: "System" }).click();
+      } finally {
+        await page.close();
       }
     });
     // The circle under a frame opens its switches, and each does what it says.
