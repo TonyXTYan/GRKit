@@ -1,6 +1,7 @@
 //! Two black holes that merge, for the lab: `grkit-methods`' [`Coalescence`], what of its signal reaches an observer, and pictures of it.
 
 use grkit_methods::coalescence::{Came, Coalescence, Eye, FARTHEST};
+use grkit_methods::gas::Gas;
 use std::f64::consts::PI;
 
 /// From where to where the eye may hover, in units of the total mass from the middle: further in there is no room beside the holes as they begin.
@@ -156,7 +157,16 @@ pub fn eye(c: &Coalescence, t: f64, tilt: f64, turn: f64, far: f64) -> Eye {
     c.eye(far, tilt, turn, Coalescence::arrives(t, far))
 }
 /// What each pixel of a picture `w` by `h` ends on, row by row from the top. The lesser side is `2 half` wide at the distance 1.
-pub fn look(c: &Coalescence, eye: &Eye, w: usize, h: usize, half: f64, fine: f64) -> Vec<Came> {
+/// With `gas` that is in the way too.
+pub fn look(
+    c: &Coalescence,
+    eye: &Eye,
+    w: usize,
+    h: usize,
+    half: f64,
+    fine: f64,
+    gas: Option<&Gas>,
+) -> Vec<Came> {
     let by = 2.0 * half / w.min(h) as f64;
     (0..w * h)
         .map(|i| {
@@ -165,7 +175,11 @@ pub fn look(c: &Coalescence, eye: &Eye, w: usize, h: usize, half: f64, fine: f64
             let d: [f64; 3] =
                 core::array::from_fn(|k| eye.axes[0][k] + x * eye.axes[1][k] + y * eye.axes[2][k]);
             let l = libm::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-            c.trace(eye, &d.map(|v| v / l), fine)
+            let n = d.map(|v| v / l);
+            match gas {
+                Some(gas) => c.trace_gas(eye, &n, fine, gas),
+                None => c.trace(eye, &n, fine),
+            }
         })
         .collect()
 }

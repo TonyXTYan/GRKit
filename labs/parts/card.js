@@ -4,24 +4,20 @@
 
 import * as gr from "../kit/gr.js";
 import { VERTEX, program } from "./lens-view.js";
+import { BLACK, HEAT, TONE, heat } from "./light.js";
+
+export { HEAT, TONE };
 
 export const CLOUDS = [1024, 512]; // pixels of the map of the sky
 export const SLICE = 32; // rows of it that are worked out at once
 export const STARS = 128; // stars in a row of their texture
-export const HEAT = { from: 100, to: 1e6, n: 1024 }; // K, for the table of blackbodies
 export const MOVING = 14; // milliseconds that a picture may take while things move
 export const RESTING = 25; // and a strip of one that stands still
 const SETTLED = 150; // milliseconds without a change after which it counts as standing still
 
 /** GLSL for the light of the sky from a direction, its frequency changed by `g`. It needs the four samplers of SAMPLERS. */
 export const SAMPLERS = "uniform sampler2D clouds, cells, stars, heat;";
-export const SKY = `/* linear sRGB over its luminance, and ln of that */
-vec4 black(float t) {
-  float u = clamp(log(t / ${HEAT.from.toFixed(1)}) / ${Math.log(HEAT.to / HEAT.from)}, 0., 1.) * ${(HEAT.n - 1).toFixed(1)};
-  int i = min(int(u), ${HEAT.n - 2});
-  return mix(texelFetch(heat, ivec2(i, 0), 0), texelFetch(heat, ivec2(i + 1, 0), 0), u - float(i));
-}
-vec3 glow(float lum, float t, float g) {
+export const SKY = `${BLACK}vec3 glow(float lum, float t, float g) {
   vec4 seen = black(g * t);
   return g * t < ${HEAT.from.toFixed(1)} ? vec3(0.) : lum * exp(seen.w - black(t).w) * seen.rgb;
 }
@@ -57,16 +53,6 @@ vec3 sky(vec3 d, float g) {
   return c;
 }
 `;
-/** GLSL from light to what a screen shows. */
-export const TONE = `vec3 tone(vec3 c) {
-  float y = max(dot(c, vec3(.2126, .7152, .0722)), 1e-9), light = log(1. + 6. * y) / log(361.);
-  vec3 q = max(c / y * light, 0.);
-  float top = max(q.r, max(q.g, q.b)), full = min(light, 1.);
-  if (top > 1.) q = clamp(full + (q - full) * clamp((full - 1.) / (full - top - 1e-6), 0., 1.), 0., 1.);
-  return mix(12.92 * q, 1.055 * pow(max(q, 1e-9), vec3(1. / 2.4)) - .055, step(.0031308, q));
-}
-`;
-
 /** Whether this thread has a card at all, so that nobody works out pixels that nobody needs. */
 export const hasCard = () => (hasCard.is ??= (() => {
   try {
@@ -222,7 +208,7 @@ export function stock(rows = CLOUDS[1]) {
     clouds: { w: CLOUDS[0], h: rows, parts: 4, data: clouds(0, rows) },
     cells: { w: 180, h: 90, parts: 2, data: cells },
     stars: { w: STARS, h: height, parts: 4, data: stars },
-    heat: { w: HEAT.n, h: 1, parts: 4, data: Float32Array.from(gr.blackbody(HEAT.from, HEAT.to, HEAT.n)) },
+    heat: { w: HEAT.n, h: 1, parts: 4, data: heat() },
   };
 }
 /** The stars for a shader: for each cell of 2° by 2° where its stars begin and how many they are, and the stars, brightness and temperature in one number. */

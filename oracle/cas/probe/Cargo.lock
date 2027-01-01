@@ -181,6 +181,7 @@ dependencies = [
  "grkit-metric",
  "grkit-num",
  "grkit-prec",
+ "grkit-render",
  "grkit-schwarzschild",
  "grkit-warp",
  "grkit-waves",

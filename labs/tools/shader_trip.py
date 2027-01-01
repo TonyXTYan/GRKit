@@ -30,9 +30,8 @@ for scene in told["scenes"]:
     for program, corner in zip(programs, corners):
         for name, value in scene.items():
             if name in program:  # a compiler leaves out what a test does not use
-                if name == "worlds":
-                    value = [tuple(w) for w in value]
-                program[name] = tuple(value) if isinstance(value, list) and name != "worlds" else value
+                many = isinstance(value, list) and isinstance(value[0], list)
+                program[name] = [tuple(w) for w in value] if many else tuple(value) if isinstance(value, list) else value
         corner.render(moderngl.TRIANGLES, vertices=3)
         pixels.append(np.frombuffer(target.read(components=4, dtype="f4"), dtype="f4").reshape(-1, 4)[:, :3])
     sys.stdout.buffer.write(np.concatenate(pixels, axis=1).tobytes())

@@ -23,6 +23,7 @@
 //! `g⁻¹ = η − U(K⁻¹ + V)⁻¹Uᵀ`, and the gradient of `S` is written out below. [`Coalescence::flow`] takes about a hundredth of the
 //! arithmetic of a derivative of all ten components, and agrees with it to rounding (`tests/coalescence.rs`).
 
+use crate::gas::{Gas, Lit, CLOSE};
 use crate::method::{Evaluation, Kind, Method, MethodInfo};
 use crate::phenom_d::{PhenomD, Signal};
 use crate::pn::TaylorT4;
@@ -351,6 +352,45 @@ pub enum Came {
     Sky(V3),
     /// Out of a hole's edge, that is from nowhere: black.
     Hole,
+    /// Gas that was in its way, for a ray that looks for it ([`Coalescence::trace_gas`]).
+    Gas(Lit),
+}
+
+/// A ray at one moment: where it is, its momentum, and the rates of both by the time.
+#[derive(Clone, Copy)]
+struct Ray {
+    t: f64,
+    x: V3,
+    p: V3,
+    dx: V3,
+    dp: V3,
+}
+impl Ray {
+    /// Where between itself and `end` it goes through the plane of the orbit: time, place and momentum, by the cubic through both ends with both rates.
+    fn through(&self, end: &Ray) -> (f64, V3, V3) {
+        let h = end.t - self.t;
+        let cube = |a: f64, b: f64, da: f64, db: f64| {
+            let (d, p, q) = (b - a, h * da, h * db);
+            [a, p, 3.0 * d - 2.0 * p - q, p + q - 2.0 * d]
+        };
+        let at = |c: &[f64; 4], s: f64| c[0] + s * (c[1] + s * (c[2] + s * c[3]));
+        let z = cube(self.x[2], end.x[2], self.dx[2], end.dx[2]);
+        let mut s = self.x[2] / (self.x[2] - end.x[2]);
+        for _ in 0..4 {
+            let slope = z[1] + s * (2.0 * z[2] + s * 3.0 * z[3]);
+            let next = s - at(&z, s) / slope;
+            if !(0.0..=1.0).contains(&next) {
+                break;
+            }
+            s = next;
+        }
+        let of = |a: &V3, b: &V3, da: &V3, db: &V3| -> V3 {
+            core::array::from_fn(|i| at(&cube(a[i], b[i], da[i], db[i]), s))
+        };
+        let x = of(&self.x, &end.x, &self.dx, &end.dx);
+        let p = of(&self.p, &end.p, &self.dp, &end.dp);
+        (self.t + s * h, [x[0], x[1], 0.0], p)
+    }
 }
 
 impl Coalescence {
@@ -407,6 +447,35 @@ impl Coalescence {
     /// Follows the light that arrives at `eye` from the direction `n` (in its own axes x, y, z, a unit vector) back to where it came
     /// from, by steps of fourth order, each `fine` times the distance to the nearer hole.
     pub fn trace(&self, eye: &Eye, n: &V3, fine: f64) -> Came {
+        self.follow(eye, n, fine, None)
+    }
+    /// The same with [`Gas`] in the way. It lets no light through, so a ray ends at the first that it meets.
+    pub fn trace_gas(&self, eye: &Eye, n: &V3, fine: f64, gas: &Gas) -> Came {
+        self.follow(eye, n, fine, Some(gas))
+    }
+    /// The gas that a ray of momentum `p` meets at `x` in the plane of the orbit at the time `t`, with its shift. `p` has to be as large as at an eye that
+    /// sees the ray at the frequency 1.
+    fn lit(&self, gas: &Gas, t: f64, x: &V3, p: &V3) -> Option<Lit> {
+        let two = self.two(t);
+        let (which, r, phi, v) = gas.at(&two, [x[0], x[1]])?;
+        // the clock of something with the velocity v, and the frequency that it has for the ray: −p·u
+        let slow = (0..2).fold(1.0 - v[0] * v[0] - v[1] * v[1], |s, k| {
+            let it = Term::new(&two, k, x);
+            let l = it.l0 + it.l[0] * v[0] + it.l[1] * v[1];
+            s - it.f * l * l
+        });
+        let (_, _, pt) = flow(&two, x, p);
+        let g = -libm::sqrt(slow) / (pt + p[0] * v[0] + p[1] * v[1]);
+        (g > 0.0).then_some(Lit {
+            which,
+            r,
+            phi,
+            t,
+            g,
+        })
+    }
+    fn follow(&self, eye: &Eye, n: &V3, fine: f64, gas: Option<&Gas>) -> Came {
+        let mut large = 1.0; // by how much p has been made smaller
         let mut x = eye.at;
         let mut p: V3 = core::array::from_fn(|i| {
             eye.lower[0][i]
@@ -448,12 +517,36 @@ impl Coalescence {
             let end = self.two(t + h);
             let (y, q) = go(h, &d3, &k3);
             let (d4, k4, _) = flow(&end, &y, &q);
+            let from = Ray {
+                t,
+                x,
+                p,
+                dx: d1,
+                dp: k1,
+            };
             for i in 0..3 {
                 x[i] += h / 6.0 * (d1[i] + 2.0 * (d2[i] + d3[i]) + d4[i]);
                 p[i] += h / 6.0 * (k1[i] + 2.0 * (k2[i] + k3[i]) + k4[i]);
             }
-            // only the direction of p counts, and near a horizon its size runs away
+            if let (Some(gas), true) = (gas, from.x[2] * x[2] < 0.0) {
+                let (dx, dp, _) = flow(&end, &x, &p);
+                let (t, x, p) = from.through(&Ray {
+                    t: t + h,
+                    x,
+                    p,
+                    dx,
+                    dp,
+                });
+                let off = [x[0] - eye.at[0], x[1] - eye.at[1], eye.at[2]];
+                if dot(&off, &off) > CLOSE * CLOSE {
+                    if let Some(it) = self.lit(gas, t, &x, &p.map(|v| large * v)) {
+                        return Came::Gas(it);
+                    }
+                }
+            }
+            // only the direction of p counts for the way, and near a horizon its size runs away
             let size = 1.0 / libm::sqrt(dot(&p, &p));
+            large /= size;
             p = p.map(|v| v * size);
             t += h;
             two = end;

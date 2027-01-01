@@ -3,7 +3,7 @@
 [tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has seven labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
-The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (430 KB, 200 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
+The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (450 KB, 210 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
 relativity stands in a lab's own file, but for the [stellar collision](#stellar-collision), which came with code of its own. The layout, the player, the panels and the saving of films are [QMKit](https://github.com/TonyXTYan/QMKit)'s, copied from one commit
 that `labs/qmkit.json` names, with a checksum for each file and the few changes written out in `labs/tools/from_qmkit.mjs`.
 
@@ -51,7 +51,7 @@ no further, because no real hole is expected to look like the formulas there. A 
 
 ## A black hole lens
 
-Drag a hole over an invented sky. `crates/grkit-web/src/lens.rs`, and `labs/parts/lens-view.js` for the pixels.
+Drag a hole with gas round it over an invented sky. `crates/grkit-web/src/lens.rs` and `gas.rs`, and `labs/parts/lens-view.js` and `gas.js` for the pixels.
 
 **One function is enough.** The hole does not spin and the eye hovers at rest at r, so a ray stays in the plane of the eye, the hole and the way it looks. Seen at the angle θ from the middle
 of the hole, it left the sky at the angle
@@ -91,6 +91,39 @@ processor draws the same picture in double precision, coarser.
 
 The worst pixels touch the edge of the disc, less than 0.0001 rad from it, where the whole sky is squeezed into a thousandth of a pixel. No picture is right there at any precision, because one pixel holds many skies. Measured on Mesa's software
 renderer. That a graphics card does as well is inferred, not tested: WebGL lets its logarithm be a little less exact.
+
+### The gas
+
+A thin disc that lets no light through, from the last stable orbit at 6 GM/c² out to 12, or 8 to 24 by choice. It can be left out.
+
+**Where a ray meets it.** The ray stays in one plane through the eye and the hole, and that cuts the disc's plane in a line through the hole. So it can meet the disc only when it has turned through $\phi_0$, $\phi_0+\pi$ and $\phi_0+2\pi$, where
+
+```math
+\tan\phi_0=\frac{\mathbf n\cdot\mathbf h}{\mathbf n\cdot\mathbf a},\qquad \frac{d^2u}{d\phi^2}=3u^2-u,\qquad u=\frac1r,
+```
+
+$\mathbf n$ being the disc's axis, $\mathbf h$ the direction of the hole and $\mathbf a$ the direction across it in which one looks. Light from the far side has turned through less than a half turn when it comes over the top of the hole: that is the arch. The second crossing shows the underside, below
+the hole, and the third a line at the edge of the black disc. The ways of all rays are laid down once for a distance in a table of $u\sin\theta$, 1,024 rows by θ and 768 columns by φ, by the Taylor series of the equation. The shader reads it at most three times for a pixel.
+
+**Shift and light.** Gas on a circular orbit has $u^t=(1-3/r)^{-1/2}$ and $\Omega=r^{-3/2}$, so with the light's angular momentum λ about the axis, over its energy,
+
+```math
+g=\frac{\nu_{\mathrm{seen}}}{\nu_{\mathrm{sent}}}=\sqrt{\frac{1-3/r}{1-2/r_{\mathrm{eye}}}}\;\frac1{1-\Omega\lambda},\qquad T\propto F^{1/4},\qquad I\propto(gT)^4,
+```
+
+F being the flux of an evenly fed disc (Novikov and Thorne, in the closed form of Page and Thorne; `grkit-render`). By Liouville's theorem a black body of temperature T is seen as one of gT, and that gives the colour. The brightness is that of light of all colours together. By visible light
+alone gas half as hot would be less than a hundredth as bright, and the picture would be left black there.
+
+| Claim | Check |
+|---|---|
+| the ways, row by row | `grkit-schwarzschild`'s closed form for the angle between two radii: 1e-14 in 1/r, less close to the shadow's edge (`crates/grkit-web/tests/gas.rs`) |
+| crossings out of the table, all three orders | GRKit's closed form for discs of spinning holes (`kerr::disc::Path`) at no spin, 16,000 crossings from 8 to 120 GM/c²: radius within 3e-4 GM/c² for half, 2.4e-3 for 99%, 1.1e-2 at worst (there) |
+| shift | the same library's two four-velocities: 8e-4 from 8 GM/c², 9e-5 from 15 on (there) |
+| the shader | light followed by Runge and Kutta's rule in JavaScript, four views, 9,000 pixels each: radius within 1.6e-3 GM/c² and shift within 4.2e-5 for 99%, none on the wrong side of an edge (`labs/tools/check_shader.mjs`) |
+| gas seen from straight above, and the bluest and reddest from the side | a quadrature, and $g$ for light along the orbit (`labs/tests/numbers.test.mjs`) |
+
+**Invented** are how hot the gas is, and with it the colours, and the clumps. Real gas there would shine in the ultraviolet or in X-rays. Each clump goes round at the speed for its own radius, 12 GM/c³ in a second of the lab's, and all are shown where they are at one moment, as if
+their light took equally long to the eye. The steady light of the disc does not depend on that. The disc has no thickness, and gas that falls in from its inner edge is left out. [The first-person flight](https://tonyxtyan.github.io/demo_GRKit_first_person/) has thick gas from a simulation round a spinning hole instead.
 
 **Limits.** No spin, and an eye at rest. The sky and its colours are invented, and are drawn as without the hole: at rest at r everything would be raised in frequency by $1/\sqrt{1-2/r}$, 2.6% at 40 GM/c². Images beyond the second
 are in the picture of the galaxies and clouds, but not among the stars.
@@ -147,6 +180,7 @@ Two holes from their last rounds to the one that is left: what an eye near them 
 | the sky, holes more than 10 GM/c² apart | the fields of two holes added up: approximate, off by an eighth of the curvature at 10 GM/c² |
 | the sky, closer than that and until 30 GM/c³ after the peak | the same, joined by hand: an illustration, and no solution of Einstein's equations |
 | the sky after that | Kerr's solution, exact |
+| where there is gas | orbits round each hole as if it were alone, and published rules for how far tides and the gap reach: a picture, [below](#gas-round-two-holes) |
 | the dotted wave | data: SXS:BBH:0180 and SXS:BBH:0305, thinned out, CC BY 4.0 ([attribution](../crates/grkit-methods/data/sxs/ATTRIBUTION.md)) |
 
 **Why it chirps.** The orbit loses the energy that the waves carry off. With the chirp mass $\mathcal M=(m_1m_2)^{3/5}/(m_1+m_2)^{1/5}$, at leading order
@@ -227,6 +261,39 @@ The first two are the shipped runs, compared over a longer stretch by `tests/phe
 | 10% | 1.6e-5 | 7.6e-5 | 7.0e-5 | none |
 
 The 30% and 10% were tried at two of the five times. In colour 99% of the pixels are within 6 of 255. `labs/tests/browser.mjs` has Chromium draw one still sky by WebGPU and by WebGL 2 on its software renderer and compares the two. The rest of 1%, close to a disc's edge where neighbouring rays part, is not bounded by this. Both are Mesa's software renderer, and that a real card does as well is inferred. How many pictures a second a real card makes has not been measured.
+
+### Gas round two holes
+
+**There is probably none.** Pairs of some tens of Suns are expected to have lost their gas long before they merge ([Zhang et al. 2016](https://arxiv.org/abs/1604.02537) argue it for GW150914), and the lab says in the picture that its gas is added. It may be there for the pairs of some million Suns that LISA is to
+hear. In units of GM/c² those look the same. `crates/grkit-methods/src/gas.rs`; `gas: none` leaves it out.
+
+**Where gas can go round.** Three flat discs in the plane of the orbit, which let no light through:
+
+- **One round each hole**, from that hole's last stable orbit to where the other one's tides tear gas away. That is taken as 0.9 of the Roche lobe (Frank, King and Raine), with Eggleton's formula for the lobe, q being the hole's mass over the other's and d the distance between them:
+
+```math
+\frac{r_{\mathrm{out}}}{d}=0.9\,\frac{0.49\,q^{2/3}}{0.6\,q^{2/3}+\ln(1+q^{1/3})}.
+```
+
+  As d shrinks so does the disc, until the edge reaches the last stable orbit and nothing can go round any more. For equal holes without spin that is at d = 8.8 GM/c². In simulations with gas in full general relativity these discs go at about 8.7
+  ([Paschalidis et al. 2021](https://arxiv.org/abs/2102.06712)). With spins of 0.8 along the orbit they last to 4.3, and against it only to 12.4.
+- **A ring round both**, outside a gap twice as wide as the holes are apart, as simulations find it ([Noble et al. 2012](https://arxiv.org/abs/1204.1073)). Its edge stays where it was when the lab begins. Gas drifts inwards in a time of about $r^{3/2}/(1.5\,\alpha\,(H/r)^2)$, which is 80,000 GM/c³ at r = 25 GM/c² for
+  α = 0.1 and a disc a tenth as thick as it is wide, and the holes fall together in 1,400. So the last hole has no gas near it, and the ring is left behind. A thinner disc would have been left behind further out, and not be in the picture at all. That the ring ends at twice its inner radius is only the picture's.
+
+**Motion and light.** Gas goes round its own hole at $\Omega=\sqrt m/(r^{3/2}+a\sqrt m)$ and is carried along with it, the two velocities added as in special relativity. The shift is $g=(p\cdot u_{\mathrm{eye}})/(p\cdot u_{\mathrm{gas}})$ with both four-velocities in the metric of both holes, at the
+time when the light set out. What comes through the ring is shared between the holes by their masses, so the disc of a hole of mass m has the flux $f(r/m)/m$, f being Novikov and Thorne's for its spin, and the ring has $3/(8\pi r^3)$, the same law far from any inner edge.
+
+**Method.** A ray that goes through the plane of the orbit in a step is brought back onto it by the cubic through both ends of the step. If there is gas at that place and time the ray ends there. With WebGPU gas is never read off between rays, and nor is sky close by, so a moving picture takes between a third and four fifths of a ray a pixel instead of a quarter to a third.
+
+| Claim | Check |
+|---|---|
+| crossing and shift in the metric of both holes | the general integrator with all ten components and two whole four-velocities, two binaries at four times, 2,816 rays: radius within 7e-5 GM/c² for half and 4.4e-3 for 95%, shift 2e-6 and 3.2e-5, and no ray ends elsewhere (`crates/grkit-web/tests/gas.rs`) |
+| the same round one spinning hole | a ring put round the last hole for the test, against the closed form for Kerr discs, 7,200 rays of which 3,309 end on it: radius 2.7e-6 and, for 99%, 3.6e-5, shift 1.8e-7 and 2.1e-6, none elsewhere (there) |
+| the WebGL 2 shader, nine views | GRKit in double precision: worst view 0.04 GM/c² in radius and 1.9e-4 in shift for 99%, none on another end (`labs/tools/check_merger_shader.mjs`) |
+| WebGPU, nine other views | the same: 7.7e-3 GM/c² and 4.6e-5 for 99% of 7,578 pixels on gas, at most 0.02% on another end, with the net as without (`labs/tools/check_merger_gpu.mjs`) |
+| which hole still has gas | the formulas written apart (`labs/tests/numbers.test.mjs`) |
+
+**Left out:** streams from the ring to the holes, gas that plunges, thickness, heat from the tides and at the gap's edge, the pull of the other hole on a small disc's orbits, and the kick and the lost mass at the merger. Invented are how hot the gas is, so its colours, and its clumps.
 
 **Limits.** The orbit is a circle and the spins stand upright on it, so nothing wobbles. The sliders stop at spins of 85% and at ten to one: the model is meant for up to 18, but its one pair of modes says less and less there. Because of that the power is too low by about a quarter at ten to one, while the mass that is sent out in all comes
 from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, $GM\omega/c^3=2/6^{3/2}$, to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
@@ -380,9 +447,9 @@ With `units=si` orbits and the lens show their numbers in kilometres, seconds an
 | lab | settings |
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees) |
-| `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
+| `lens` | `distance` 8 to 120, `light` bent or straight, `gas` disc or none, `tilt` 0 to 90 (degrees from straight above the disc), `wide` 8 to 24 (how far the disc reaches, GM/c²), `hot` 3000 to 15000 (K), `shift` on or off, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
 | `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
-| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `near` 20 to 120 (how far the eye is, GM/c²), `wide` 8 to 100 (how wide its view is, degrees), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `ride` hover or round, `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `steps` long, usual or short, `detail` as for the trip, or `webgl` for the graphics card without WebGPU. Its `time` is in milliseconds on the Earth from the beginning |
+| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `gas` discs or none, `hot` 3000 to 15000 (K) and `shift` on or off for its light, `near` 20 to 120 (how far the eye is, GM/c²), `wide` 8 to 100 (how wide its view is, degrees), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `ride` hover or round, `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `steps` long, usual or short, `detail` as for the trip, or `webgl` for the graphics card without WebGPU. Its `time` is in milliseconds on the Earth from the beginning |
 | `message` | `source` spiral, round, shake, sos or GW170814, `lasts` 0.05 to 100000 (seconds), `fastest` 0.01 to 0.3 (of light), `suns` 0.1 to 1000000, `distance` 1000 to 1e10 (light-years), `detectors` any of H, L, V, K and I (LISA) joined by `+`, `noise` on or off, `sample` 1 to 99 (which noise), `ground` ripples, usual or still, `longitude` and `latitude` (of the source), `smooth` 0.003 to 0.05, `yaw` and `pitch` (of the view). Its `time` goes from 0 to 1 |
 | `generator` | `help` full, light or none, `pace` calm, usual or quick |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |
@@ -418,7 +485,7 @@ Then open `http://localhost:8000`. The checks:
 cargo test --release -p grkit-web -p grkit-exotic -p grkit-methods -p grkit-waves
 labs/tools/build_wasm.sh && node --test labs/tests/numbers.test.mjs labs/tests/site.test.mjs
 node labs/tools/from_qmkit.mjs --sums        # QMKit's files are as they were taken
-node labs/tools/check_shader.mjs             # the lens's table above; needs moderngl and numpy
+node labs/tools/check_shader.mjs             # the lens's two tables above; needs moderngl and numpy
 node labs/tools/check_trip_shader.mjs        # the trip's
 node labs/tools/check_merger_shader.mjs      # the merger's, for WebGL 2
 WEBGPU_AT=DIR node labs/tools/check_merger_gpu.mjs     # and for WebGPU; needs the npm package webgpu in DIR and a driver for Vulkan

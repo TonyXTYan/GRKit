@@ -1,15 +1,17 @@
 // What an eye sees round a black hole, from GRKit's table of where each ray came from (lens() in kit/gr.js). There is no physics in here but how a
 // table is read: for a pixel at the angle θ from the hole, the light came from β(θ) in the same plane through the eye and the hole. A graphics
 // card does that for each pixel in single precision, and where there is none the same is done here in double.
-// labs/tools/check_shader.mjs holds the card's answers against GRKit's closed form.
+// The gas round the hole is in gas.js. labs/tools/check_shader.mjs holds the card's answers against GRKit's closed form.
 
-import { DEEP, betaOf } from "../kit/gr.js";
+import * as gr from "../kit/gr.js";
+import { DISC, gasLight, meeting } from "./gas.js";
+import { HEAT, heat } from "./light.js";
 import { BAND, GALAXIES, PATCH, cross, sky } from "./sky.js";
 
 const FLOATS = `precision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\n`;
 export const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
-/** With `test` the picture is β itself, for the check. */
+/** With `test` the picture is β itself, for the check, and with "gas" it is what a ray shows of the disc. */
 export const fragment = (test = false) => `#version 300 es
 ${FLOATS}
 uniform vec2 half_;      // tan of half the view, across and up
@@ -17,6 +19,7 @@ uniform vec2 size;       // pixels
 uniform vec3 hole, side; // where the hole is, and a direction across that
 uniform float edge;      // radius of the black disc
 uniform bool straight, grid;
+uniform float close_;     // cosine of the angle from the hole within which there is gas
 uniform sampler2D table; // beta, a row for each of its values
 uniform int rows;
 uniform sampler2D band;
@@ -28,7 +31,7 @@ const float PI = 3.14159265358979;
 
 /* theta from the hole, without what acos loses near it */
 float beta(float theta) {
-  float u = max(1. - log((theta - edge) / (PI - edge)) / ${DEEP.toFixed(1)}, 0.) * float(rows - 1);
+  float u = max(1. - log((theta - edge) / (PI - edge)) / ${gr.DEEP.toFixed(1)}, 0.) * float(rows - 1);
   int i = min(int(u), rows - 2);
   float a = texelFetch(table, ivec2(i, 0), 0).r, b = texelFetch(table, ivec2(i + 1, 0), 0).r;
   return a + (b - a) * (u - float(i));
@@ -54,16 +57,29 @@ vec3 light(vec3 d) {
   }
   return c;
 }
-void main() {
-  vec2 p = (gl_FragCoord.xy / size * 2. - 1.) * half_;
+${DISC}vec4 seen(vec2 at) {
+  vec2 p = (at / size * 2. - 1.) * half_;
   vec3 d = normalize(vec3(p, 1.));
   vec3 n = cross(hole, d);
   float s = length(n), theta = atan(s, dot(hole, d));
-  if (theta <= edge) { colour = vec4(${test ? "-100., theta, 0., 1." : "0., 0., 0., 1."}); return; }
-  float b = straight ? theta : beta(theta);
-  ${test ? "colour = vec4(b, theta, 0., 1.); return;" : ""}
   vec3 across = s > 1e-6 ? cross(n / s, hole) : side;
-  colour = vec4(light(cos(b) * hole + sin(b) * across), 1.);
+  bool dark = theta <= edge;
+  float b = straight || dark ? theta : beta(theta);
+  ${test === true ? "return vec4(dark ? -100. : b, theta, 0., 1.);" : ""}
+  if (gas) {
+    vec4 it = meets(d, across, theta, dark ? 100. : PI - b);
+    ${test === "gas" ? "return it;" : ""}
+    if (it.x > 0.) return vec4(gasLight(it.w - 2. * floor(it.w * .5), it.y, it.z), 1.);
+  }
+  return dark ? vec4(0., 0., 0., 1.) : vec4(light(cos(b) * hole + sin(b) * across), 1.);
+}
+void main() {
+  ${test ? "colour = seen(gl_FragCoord.xy); return;" : ""}
+  // four rays for a pixel where there is gas, whose edges are sharp
+  vec3 d = normalize(vec3((gl_FragCoord.xy / size * 2. - 1.) * half_, 1.));
+  if (gas && dot(d, hole) > close_) {
+    colour = .25 * (seen(gl_FragCoord.xy + vec2(-.125, -.375)) + seen(gl_FragCoord.xy + vec2(.375, -.125)) + seen(gl_FragCoord.xy + vec2(.125, .375)) + seen(gl_FragCoord.xy + vec2(-.375, .125)));
+  } else colour = seen(gl_FragCoord.xy);
 }`;
 
 export function program(gl, vertex, fragment) {
@@ -125,14 +141,42 @@ class Card {
     gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, PATCH, PATCH, GALAXIES.length, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(patches.buffer));
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, wrap, gl.CLAMP_TO_EDGE);
-    ["table", "band", "patches"].forEach((name, k) => gl.uniform1i(this.where(name), k));
+    // the tables of the gas: laid down when they are first asked for
+    this.more = Object.fromEntries(["ways", "disc", "heat"].map((name, k) => [name, { unit: 3 + k, texture: gl.createTexture() }]));
+    this.lay("heat", HEAT.n, 1, gl.RGBA32F, gl.RGBA, heat());
+    ["table", "band", "patches", "ways", "disc", "heat"].forEach((name, k) => gl.uniform1i(this.where(name), k));
     for (const [name, key] of [["at", "at"], ["right", "right"], ["up", "up"]]) gl.uniform3fv(this.where(`${name}[0]`), GALAXIES.flatMap((g) => g[key]));
     gl.uniform1fv(this.where("span[0]"), GALAXIES.map((g) => g.half));
   }
-  draw(width, height, { lens, hole, side, half, edge, straight, grid }) {
+  /** One of those tables, `w` by `h`. */
+  lay(name, w, h, inside, format, data) {
+    const { gl } = this;
+    const { unit, texture } = this.more[name];
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, inside, w, h, 0, format, gl.FLOAT, data);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  }
+  /** What the gas needs: `null` for none. */
+  #gas(disc) {
+    const { gl } = this;
+    gl.uniform1i(this.where("gas"), Number(Boolean(disc)));
+    if (!disc) return;
+    const { ways, rows } = disc;
+    if (this.ways !== ways) this.lay("ways", gr.WAYS.columns, 2 * gr.WAYS.rows, gl.R32F, gl.RED, (this.ways = ways));
+    if (this.rows !== rows) this.lay("disc", gr.WAYS.disc, 1, gl.RGB32F, gl.RGB, (this.rows = rows));
+    for (const name of ["axis", "zero"]) gl.uniform3f(this.where(name), ...disc[name]);
+    for (const name of ["from", "to", "reach", "hot"]) gl.uniform1f(this.where(name), disc[name]);
+    gl.uniform1f(this.where("far"), disc.r);
+    gl.uniform1f(this.where("close_"), within(disc));
+    gl.uniform1i(this.where("shifted"), Number(disc.shifted));
+    gl.uniform4fv(this.where("clumps[0]"), disc.clumps);
+  }
+  draw(width, height, { lens, hole, side, half, edge, straight, grid, disc }) {
     const { gl, canvas } = this;
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     gl.viewport(0, 0, width, height);
+    this.#gas(disc);
     if (this.beta !== lens.beta) tableOn(gl, this.table, (this.beta = lens.beta));
     gl.uniform1i(this.where("rows"), lens.beta.length);
     gl.uniform2f(this.where("half_"), ...half);
@@ -147,26 +191,39 @@ class Card {
   }
 }
 
+/** Cosine of the widest angle from the hole at which its gas is seen. Light bends, so a little more than without that. */
+const within = ({ r, to }) => (to + 4 < r ? Math.cos(Math.asin((to + 4) / r)) : -1);
 const mod1 = (v) => v - Math.floor(v);
 /** The same picture made here, RGBA from the top row down. */
-function paint(out, width, height, { lens, hole, side, half, edge, straight, grid }) {
+function paint(out, width, height, { lens, hole, side, half, edge, straight, grid, disc, fine = false }) {
   const { band, patches } = sky();
+  const meets = disc && meeting(disc, { hole, edge, straight });
+  const seen = (x, y) => {
+    const [px, py] = [((2 * x) / width - 1) * half[0], (1 - (2 * y) / height) * half[1]];
+    const k = 1 / Math.sqrt(px * px + py * py + 1);
+    const d = [px * k, py * k, k];
+    const n = cross(hole, d);
+    const s = Math.hypot(n[0], n[1], n[2]);
+    const theta = Math.atan2(s, hole[0] * d[0] + hole[1] * d[1] + hole[2] * d[2]);
+    const across = s > 1e-9 ? cross([n[0] / s, n[1] / s, n[2] / s], hole) : side;
+    const b = theta <= edge ? -100 : straight ? theta : gr.betaOf(lens, theta);
+    const gas = meets && meets(d, across, theta, Math.PI - b);
+    if (gas) return gasLight(gas[3], gas[1], gas[2], disc).map((v) => 255 * v);
+    if (theta <= edge) return [0, 0, 0];
+    const [cb, sb] = [Math.cos(b), Math.sin(b)];
+    const v = [cb * hole[0] + sb * across[0], cb * hole[1] + sb * across[1], cb * hole[2] + sb * across[2]];
+    return grid ? lines(v) : light(v, band, patches);
+  };
+  // the card takes four rays for a pixel where there is gas, and so does a picture that is made once
+  const close = meets && fine ? within(disc) : 2;
   for (let j = 0, q = 0; j < height; j++) {
     for (let i = 0; i < width; i++, q += 4) {
       const [px, py] = [((2 * (i + 0.5)) / width - 1) * half[0], (1 - (2 * (j + 0.5)) / height) * half[1]];
-      const k = 1 / Math.sqrt(px * px + py * py + 1);
-      const d = [px * k, py * k, k];
-      const n = cross(hole, d);
-      const s = Math.hypot(n[0], n[1], n[2]);
-      const theta = Math.atan2(s, hole[0] * d[0] + hole[1] * d[1] + hole[2] * d[2]);
-      let c = [0, 0, 0];
-      if (theta > edge) {
-        const b = straight ? theta : betaOf(lens, theta);
-        const across = s > 1e-9 ? cross([n[0] / s, n[1] / s, n[2] / s], hole) : side;
-        const [cb, sb] = [Math.cos(b), Math.sin(b)];
-        const v = [cb * hole[0] + sb * across[0], cb * hole[1] + sb * across[1], cb * hole[2] + sb * across[2]];
-        c = grid ? lines(v) : light(v, band, patches);
-      }
+      let c;
+      if ((px * hole[0] + py * hole[1] + hole[2]) / Math.sqrt(px * px + py * py + 1) > close) {
+        const four = [[0.375, 0.125], [0.875, 0.375], [0.625, 0.875], [0.125, 0.625]].map(([a, b]) => seen(i + a, j + b));
+        c = [0, 1, 2].map((m) => (four[0][m] + four[1][m] + four[2][m] + four[3][m]) / 4);
+      } else c = seen(i + 0.5, j + 0.5);
       out[q] = c[0];
       out[q + 1] = c[1];
       out[q + 2] = c[2];
@@ -223,7 +280,7 @@ export function putSky(c, scene, { w, h, ratio, still, keep, pixels, dense = 1.5
   }
   const k = Math.min(still ? 1.6 : 0.75, Math.sqrt((still ? 6e5 : 9e4) / (w * h)));
   const [width, height] = [Math.round(w * k), Math.round(h * k)];
-  pixels(c, { width, height, at: [0, 0, w, h], keep, fill: (data) => paint(data, width, height, scene) });
+  pixels(c, { width, height, at: [0, 0, w, h], keep, fill: (data) => paint(data, width, height, { ...scene, fine: still }) });
   return "processor";
 }
 export { paint };

@@ -5,6 +5,7 @@
 
 import * as gr from "../kit/gr.js";
 import { SAMPLERS, SKY, TONE, drawn } from "./card.js";
+import { CLOSE, CLUMPED, GLOW } from "./gas.js";
 
 const ROW = 1024; // samples of the way in a row of its texture
 /** Steps of a ray as a share of the way to the nearer hole, as `fine` is for gr.mergerLook. */
@@ -12,7 +13,8 @@ export const STEPS = { long: 0.3, usual: 0.2, short: 0.1 };
 /** The shape of GRKit's own pictures, which fill a window: the window's lesser side is the view's as long as its shape lies between a square and this. */
 export const SHAPE = 1.5;
 
-/** `test`: 1 gives out the direction in which a ray left, or zeros for a hole, instead of a colour. */
+const { CLUMPS } = gr.GAS;
+/** `test`: 1 gives out the direction in which a ray left, or zeros for a hole, or for gas its radius, shift and clumps, instead of a colour, and 2 gives out which of these it was. */
 export const fragment = (test = 0) => `#version 300 es
 precision highp float;
 precision highp int;
@@ -24,6 +26,12 @@ uniform vec3 left;                   // the same of the one that is left
 uniform float fine;                  // STEPS
 uniform float share, span, base, frac_, step_; // how far they have joined at the eye's time, and where that is in the way
 uniform sampler2D way;
+uniform bool gas, shifted;           // gas.rs of grkit-methods: small discs round both holes, and a ring round all
+uniform vec2 inner, outer, ring;     // the discs' inner edges, the outer ones over the separation, and both of the ring's
+uniform vec3 low;                    // where the tables of the temperature begin
+uniform float hot;
+uniform sampler2D warm;
+uniform vec4 clumps[${3 * CLUMPS}];
 ${SAMPLERS}
 out vec4 colour;
 const float PI = 3.14159265358979, SKY = 150., OLDEST = 260., HANGS = 60.;
@@ -99,8 +107,56 @@ void flow(Two h, vec3 x, vec3 p, out vec3 dx, out vec3 dp) {
   dx = u / u0;
   dp = (pull(s, u0, u) + pull(t, u0, u)) / u0;
 }
-/* where the light came from that arrives from the direction d of the eye's; false for out of a hole */
-bool follow(vec3 d, out vec3 from) {
+${CLUMPED}/* the gas at x in the plane of the orbit, a time s after the eye's: which, or -1, its radius and azimuth, and how fast it goes */
+int among(Two h, vec3 x, out vec2 place, out vec3 v) {
+  float apart = length(h.at[1] - h.at[0]);
+  for (int k = 0; k < 2; k++) {
+    vec2 u = h.v[k], d = x.xy - h.at[k];
+    float gamma = inversesqrt(1. - dot(u, u)), root = sqrt(h.m[k]);
+    vec2 own = d + gamma * gamma / (gamma + 1.) * dot(u, d) * u;
+    float r = sqrt(max(dot(own, own) - h.a[k] * h.a[k], 0.));
+    if (r < inner[k] || r > outer[k] * apart) continue;
+    vec2 w = root / (r * sqrt(r) + h.a[k] * root) * vec2(-own.y, own.x);
+    float along = dot(u, w);
+    v = vec3((w / gamma + (1. + gamma / (gamma + 1.) * along) * u) / (1. + along), 0.);
+    place = vec2(r, atan(own.y, own.x));
+    return k;
+  }
+  float r = length(x.xy);
+  if (r < ring.x || r > ring.y) return -1;
+  v = vec3(-x.y, x.x, 0.) / (r * sqrt(r));
+  place = vec2(r, atan(x.y, x.x));
+  return 2;
+}
+/* the frequency that something with the velocity v has for light of the momentum p */
+float pitch(Two h, vec3 x, vec3 p, vec3 v) {
+  Term s = term(h.at[0], h.v[0], h.m.x, h.a.x, x), t = term(h.at[1], h.v[1], h.m.y, h.a.y, x);
+  float c = dot(s.l, t.l) - s.l0 * t.l0, ff = s.f * t.f, d = 1. / (1. - c * c * ff);
+  float fa = s.f * d, fb = t.f * d, fc = c * ff * d, pa = dot(s.l, p), pb = dot(t.l, p);
+  float qa = 1. + fa * s.l0 * s.l0 + fb * t.l0 * t.l0 - 2. * fc * s.l0 * t.l0;
+  float qb = fa * pa * s.l0 + fb * pb * t.l0 - fc * (pa * t.l0 + pb * s.l0);
+  float qc = fa * pa * pa + fb * pb * pb - 2. * fc * pa * pb - dot(p, p);
+  float pt = (qb - sqrt(qb * qb - qa * qc)) / qa, one = s.l0 + dot(s.l, v), two_ = t.l0 + dot(t.l, v);
+  return -(pt + dot(p, v)) / sqrt(1. - dot(v, v) - s.f * one * one - t.f * two_ * two_);
+}
+/* the cubic through a and b with the rates da and db, at u from 0 to 1 */
+vec3 cubic(vec3 a, vec3 b, vec3 da, vec3 db, float u) {
+  vec3 d = b - a;
+  return a + u * (da + u * (3. * d - 2. * da - db + u * (da + db - 2. * d)));
+}
+/* where between two ends of a step the ray goes through the plane */
+float through(float a, float b, float da, float db) {
+  float d = b - a, c2 = 3. * d - 2. * da - db, c3 = da + db - 2. * d, u = -a / d;
+  for (int k = 0; k < 4; k++) {
+    float next = u - (a + u * (da + u * (c2 + u * c3))) / (da + u * (2. * c2 + u * 3. * c3));
+    if (!(next >= 0. && next <= 1.)) break;
+    u = next;
+  }
+  return u;
+}
+/* where the light came from that arrives from the direction d of the eye's: 0 for out of a hole, 1 for the sky, with the direction there, and 2, 3 or 4 for gas, with its radius, shift and clumps */
+int follow(vec3 d, out vec3 from) {
+  float large = 1.;
   vec3 x = at, p = lower[0] - d.x * lower[1] - d.y * lower[2] - d.z * lower[3];
   float s = 0.;
   Two now = two(0.);
@@ -109,12 +165,12 @@ bool follow(vec3 d, out vec3 from) {
   for (int i = 0; i < 1500; i++) {
     float da = length(x - vec3(now.at[0], 0.)), db = length(x - vec3(now.at[1], 0.));
     float k = s < -far - HANGS ? 2. : 1.; // what has hung about close to a hole for long does not come away any more
-    if (da < k * now.edge.x || db < k * now.edge.y || s < -far - OLDEST) return false;
+    if (da < k * now.edge.x || db < k * now.edge.y || s < -far - OLDEST) return 0;
     vec3 x1, p1, x2, p2, x3, p3, x4, p4;
     flow(now, x, p, x1, p1);
     if (dot(x, x) > SKY * SKY && dot(x, x1) < 0.) {
       from = -normalize(x1);
-      return true;
+      return 1;
     }
     float h = -fine * min(da, db);
     Two mid = two(s + .5 * h);
@@ -122,18 +178,42 @@ bool follow(vec3 d, out vec3 from) {
     flow(mid, x + .5 * h * x2, p + .5 * h * p2, x3, p3);
     now = two(s + h);
     flow(now, x + h * x3, p + h * p3, x4, p4);
-    x += h / 6. * (x1 + 2. * (x2 + x3) + x4);
-    p = normalize(p + h / 6. * (p1 + 2. * (p2 + p3) + p4));
+    vec3 y = x + h / 6. * (x1 + 2. * (x2 + x3) + x4), q = p + h / 6. * (p1 + 2. * (p2 + p3) + p4);
+    if (gas && x.z * y.z < 0.) {
+      vec3 dy, dq, v;
+      flow(now, y, q, dy, dq);
+      float u = through(x.z, y.z, h * x1.z, h * dy.z);
+      vec3 z = vec3(cubic(x, y, h * x1, h * dy, u).xy, 0.);
+      vec2 place;
+      if (distance(z, at) > ${CLOSE}) {
+        Two then = two(s + u * h);
+        int k = among(then, z, place, v);
+        float g = k < 0 ? 0. : 1. / pitch(then, z, large * cubic(p, q, h * p1, h * dq, u), v);
+        if (g > 0.) {
+          from = vec3(place.x, g, clumped(${CLUMPS} * k, log(place.x), place.y, s + u * h));
+          return 2 + k;
+        }
+      }
+    }
+    x = y;
+    large *= length(q);
+    p = normalize(q);
     s += h;
-    if (!(dot(x, x) < 1e6 && dot(p, p) < 2.)) return false;
+    if (!(dot(x, x) < 1e6 && dot(p, p) < 2.)) return 0;
   }
-  return false;
+  return 0;
 }
-${SKY}${TONE}void main() {
+${SKY}${TONE}${GLOW}/* the squared temperature of one of the three at the radius r */
+float warmth(int k, float r) {
+  float from = k == 2 ? ring.x : inner[k], u = clamp((sqrt(from / r) - low[k]) / (1. - low[k]), 0., 1.) * ${(gr.WARM - 1).toFixed(1)};
+  int i = min(int(u), ${gr.WARM - 2});
+  return mix(texelFetch(warm, ivec2(i, k), 0).r, texelFetch(warm, ivec2(i + 1, k), 0).r, u - float(i));
+}
+void main() {
   vec2 q = ((gl_FragCoord.xy - corner) / size * 2. - 1.) * half_;
   vec3 from;
-  bool open = follow(normalize(ahead + q.x * right + q.y * up), from);
-  ${["colour = vec4(open ? tone(sky(from, 1.)) : vec3(0.), 1.);", "colour = vec4(from, 1.);"][test]}
+  int what = follow(normalize(ahead + q.x * right + q.y * up), from);
+  ${["colour = vec4(what == 0 ? vec3(0.) : what == 1 ? tone(sky(from, 1.)) : gasLight(warmth(what - 2, from.x), from.y, from.z), 1.);", "colour = vec4(from, 1.);", "colour = vec4(vec3(what), 1.);"][test]}
 }`;
 
 /** The holes' way as a texture. */
@@ -145,7 +225,7 @@ export function wayOf() {
   return { from, step, count: rows.length / 4, w: ROW, h, data };
 }
 /** The uniforms of a view `w` by `h` on `{ binary, t, tilt, turn, far, half, fine }`, `t` being the moment of the binary's signal: what the lab and the check both set. */
-export function uniforms({ binary, half, fine, ...eye }, { w, h }, way) {
+export function uniforms({ binary, half, fine, gas = null, ...eye }, { w, h }, way) {
   gr.merger(binary);
   const s = gr.mergerScene(eye);
   const u = (s.t - way.from) / way.step;
@@ -153,7 +233,18 @@ export function uniforms({ binary, half, fine, ...eye }, { w, h }, way) {
   const span = s.blend[1] - s.blend[0];
   const unit = Math.max(w / SHAPE, h);
   const { at, ahead, right, up, lower, m, a, edge, left } = s;
-  return { half: [(half * w) / unit, (half * h) / unit], set: { fine, at, ahead, right, up, lower, m, a, edge, left, share: (s.t - s.blend[0]) / span, span, base, frac_: u - base, step_: way.step } };
+  return { half: [(half * w) / unit, (half * h) / unit], set: { fine, at, ahead, right, up, lower, m, a, edge, left, share: (s.t - s.blend[0]) / span, span, base, frac_: u - base, step_: way.step, ...gasAt(gas, s.t) } };
+}
+
+/** What a shader is told of the gas of the binary that is there, `gas` being null or `{ hot, shifted }`, when the eye's time is `t`. */
+function gasAt(gas, t) {
+  if (!gas) return { gas: false };
+  const { inner, share, ring, low, clumps } = gr.mergerGas();
+  const turned = Array.from({ length: clumps.length / 4 }, (_, k) => {
+    const [l, turn, round, bright] = clumps.subarray(4 * k, 4 * k + 4);
+    return [l, (turn + round * t) % (2 * Math.PI), round, bright];
+  });
+  return { gas: true, shifted: gas.shifted, hot: gas.hot, inner, outer: share, ring, low, clumps: turned };
 }
 
 let last = null;
@@ -178,7 +269,14 @@ const MERGER = {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, it.w, it.h, 0, gl.RGBA, gl.FLOAT, it.data);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
     gl.uniform1i(card.where("way"), unit);
-    laid = { ...it, data: null, card, key, texture };
+    gl.activeTexture(gl.TEXTURE0 + unit + 1);
+    if (laid?.card === card) gl.deleteTexture(laid.warm);
+    const warm = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, warm);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, gr.WARM, 3, 0, gl.RED, gl.FLOAT, gr.mergerGas().tables);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    gl.uniform1i(card.where("warm"), unit + 1);
+    laid = { warm, ...it, data: null, card, key, texture };
   },
   uniforms: (scene, window) => uniforms(scene, window, laid),
 };

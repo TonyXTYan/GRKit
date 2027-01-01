@@ -1,6 +1,6 @@
 //! GRKit in a browser, for the labs on the site (`labs/`).
 //!
-//! [`orbits`], [`lens`], [`trip`], [`merger`], [`generator`] and [`waves`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
+//! [`orbits`], [`lens`], [`gas`], [`trip`], [`merger`], [`generator`] and [`waves`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
 //! JavaScript: a plain C ABI without generated glue, as SRKit's is. Numbers go in as `f64`, and what comes back is the return value or
 //! lies in a buffer: numbers at [`gr_out`], pixels at [`gr_pixels`]. Lists go in at [`gr_in`]. All three move when they grow, so their addresses are asked for after
 //! each call. The module imports nothing. `labs/kit/gr.js` is the other side.
@@ -10,6 +10,7 @@
 // `!(x > 0)` deliberately catches NaN, and a call from JavaScript has as many arguments as it has numbers.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 
+pub mod gas;
 pub mod generator;
 pub mod lens;
 pub mod merger;
@@ -21,6 +22,7 @@ use grkit_exotic::camera::{cross, Lens};
 use grkit_exotic::paint::Palette;
 use grkit_exotic::voyage::{Eye, Seen, Voyage, What};
 use grkit_methods::coalescence::{Came, Coalescence, BLEND};
+use grkit_methods::gas::Lit;
 use grkit_warp::Flow;
 use grkit_waves::earth::{axes, direction, RADIUS};
 use grkit_waves::locate::{crossings, piece};
@@ -28,7 +30,7 @@ use grkit_waves::noise::Dice;
 use std::cell::{OnceCell, RefCell};
 
 /// Goes up when a call changes its meaning, so that a page never uses an older module.
-pub const ABI: u32 = 1;
+pub const ABI: u32 = 2;
 
 /// The last picture of a view, whose pixels are taken over where nothing changed.
 struct Kept {
@@ -390,6 +392,31 @@ pub extern "C" fn gr_look(
     })
 }
 
+/// [`lens::Eye::ways`] of `2n` rows of `m` numbers, for the gas round the hole.
+#[no_mangle]
+pub extern "C" fn gr_lens_ways(r: f64, n: u32, m: u32) -> usize {
+    match lens::Eye::new(r) {
+        None => give([]),
+        Some(e) => give(e.ways(n as usize, m as usize)),
+    }
+}
+/// The gas round the hole of the lens out to the radius `to`: its inner edge, then `n` rows of [`gas::round_one`], three numbers each, then its
+/// [clumps](gas::clumps), four numbers each.
+#[no_mangle]
+pub extern "C" fn gr_lens_gas(r: f64, to: f64, n: u32) -> usize {
+    let from = grkit_render::shift::isco(0.0);
+    if !(r > 3.0 && to > from) {
+        return give([]);
+    }
+    let round = |r: f64| 1.0 / (r * libm::sqrt(r));
+    give(
+        [from]
+            .into_iter()
+            .chain(gas::round_one(r, to, n as usize).concat())
+            .chain(gas::clumps(5, from, to, round).concat()),
+    )
+}
+
 // --- the merger -----------------------------------------------------------------------------------------------------------
 
 /// Works out a binary, and keeps it for the calls below: mass ratio, 1 or more, the spins of the heavier and the lighter hole, and how many
@@ -516,16 +543,57 @@ pub extern "C" fn gr_merger_rays(
 ) -> usize {
     kept(|c| {
         let eye = merger::eye(c, t, tilt, turn, far);
-        merger::look(c, &eye, w as usize, h as usize, half, fine)
+        merger::look(c, &eye, w as usize, h as usize, half, fine, None)
             .into_iter()
             .flat_map(|it| match it {
                 Came::Sky(d) => d,
-                Came::Hole => [0.0; 3],
+                _ => [0.0; 3],
             })
             .collect::<Vec<_>>()
     })
 }
-/// The same as a picture: `w × h` pixels RGBA at [`gr_pixels`]. Gives 1, or 0 without a binary.
+/// The gas of the binary, for a shader: the inner edges of both small discs, their outer ones as shares of the separation, both edges of the ring, and for all three
+/// the [ends of their tables](gas::Painted::low); then those tables, `n` numbers each, and then their clumps, four numbers each, whose azimuths are those at the time 0.
+#[no_mangle]
+pub extern "C" fn gr_merger_gas(n: u32) -> usize {
+    kept(|c| {
+        let it = gas::Painted::new(c);
+        [it.gas.inner, it.gas.share, it.gas.ring]
+            .concat()
+            .into_iter()
+            .chain(it.low)
+            .chain((0..3).flat_map(|k| it.table(k, n as usize)))
+            .chain(it.clumps.iter().flatten().flatten().copied())
+            .collect::<Vec<_>>()
+    })
+}
+/// As [`gr_merger_rays`] with the gas in the way: four numbers for each ray. The first is 0 for a hole, 1 for the sky and 2, 3 or 4 for gas, and the others are the direction, or for gas the
+/// radius, the shift `g`, and how bright its clumps make it.
+#[no_mangle]
+pub extern "C" fn gr_merger_gas_rays(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+) -> usize {
+    kept(|c| {
+        let (eye, it) = (merger::eye(c, t, tilt, turn, far), gas::Painted::new(c));
+        merger::look(c, &eye, w as usize, h as usize, half, fine, Some(&it.gas))
+            .into_iter()
+            .flat_map(|ray| match ray {
+                Came::Sky([x, y, z]) => [1.0, x, y, z],
+                Came::Hole => [0.0; 4],
+                Came::Gas(l) => [2.0 + l.which as f64, l.r, l.g, it.clumped(&l)],
+            })
+            .collect::<Vec<_>>()
+    })
+}
+/// The same as a picture: `w × h` pixels RGBA at [`gr_pixels`]. `hot` is the temperature of the hottest gas at the beginning, or 0 for none, `bright` how bright it is shown,
+/// as `1 − e^(−bright)`, and with `shifted` its light is shifted. Gives 1, or 0 without a binary.
 #[no_mangle]
 pub extern "C" fn gr_merger_look(
     t: f64,
@@ -536,19 +604,45 @@ pub extern "C" fn gr_merger_look(
     w: u32,
     h: u32,
     fine: f64,
+    hot: f64,
+    bright: f64,
+    shifted: u32,
 ) -> usize {
     MERGER.with_borrow(|k| {
         let Some((_, c)) = k else { return 0 };
         let eye = merger::eye(c, t, tilt, turn, far);
-        let rays = merger::look(c, &eye, w as usize, h as usize, half, fine);
+        let it = (hot > 0.0).then(|| gas::Painted::new(c));
+        let given = it.as_ref().map(|it| &it.gas);
+        let rays = merger::look(c, &eye, w as usize, h as usize, half, fine, given);
         PALETTE.with(|p| {
             let p = p.get_or_init(Palette::default);
+            let black = p.stock().1;
+            let glow = |it: &gas::Painted, l: &Lit| {
+                // the brightness is that of light of all colours, (gT)⁴, and the colour a black body's of gT
+                let share =
+                    libm::sqrt(it.warmth(l.which, l.r)) * if shifted != 0 { l.g } else { 1.0 };
+                if hot * share < 100.0 {
+                    return [0; 3];
+                }
+                let seen = black.rgby(hot * share);
+                let k = bright * it.clumped(l) * share.powi(4) / seen[3];
+                [0, 1, 2].map(|m| {
+                    let v = 1.0 - libm::exp(-k * seen[m].max(0.0));
+                    let v = if v <= 0.003_130_8 {
+                        12.92 * v
+                    } else {
+                        1.055 * libm::pow(v, 1.0 / 2.4) - 0.055
+                    };
+                    (255.0 * v + 0.5) as u8
+                })
+            };
             PIXELS.with_borrow_mut(|px| {
                 px.clear();
-                px.extend(rays.iter().flat_map(|it| {
-                    let [r, g, b] = match it {
-                        Came::Sky(d) => p.tone(p.sky(d, 1.0)),
-                        Came::Hole => [0; 3],
+                px.extend(rays.iter().flat_map(|ray| {
+                    let [r, g, b] = match (ray, &it) {
+                        (Came::Sky(d), _) => p.tone(p.sky(d, 1.0)),
+                        (Came::Gas(l), Some(it)) => glow(it, l),
+                        _ => [0; 3],
                     };
                     [r, g, b, 255]
                 }));

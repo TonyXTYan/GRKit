@@ -8,6 +8,7 @@ import "./page.mjs";
 import { demos, find } from "../all.js";
 import { Recorder, themes } from "../kit/draw.js";
 import * as gr from "../kit/gr.js";
+import { gasLight, meeting } from "../parts/gas.js";
 import { Run } from "../kit/run.js";
 import { Station } from "../parts/station.js";
 import { Units } from "../kit/units.js";
@@ -335,6 +336,70 @@ test("trip: without a graphics card a picture that stands still gets finer by st
   assert.ok(Math.abs(run.frame.seen.origin.ship.left - clock) < 0.2);
 });
 
+// --- the gas of the lens. Straight above, every ray meets the disc after a quarter of a turn, and gas that goes round in a plane across the line of sight is only slowed
+test("lens: gas is seen where the light that comes from it really arrives, and shifted by its speed and by gravity", () => {
+  /** The radius of the ray seen at θ when it has turned by φ: the integral of dφ = du/√(1/b² − u² + 2u³) turned round by halving. Only for rays that still come in. */
+  const inwards = (r, theta, phi) => {
+    const b = (r * Math.sin(theta)) / Math.sqrt(1 - 2 / r);
+    const turned = (to) => {
+      const n = 4000;
+      let sum = 0;
+      for (let i = 0; i < n; i++) {
+        const u = 1 / r + ((i + 0.5) * (to - 1 / r)) / n;
+        sum += 1 / Math.sqrt(1 / (b * b) - u * u * (1 - 2 * u));
+      }
+      return (sum * (to - 1 / r)) / n;
+    };
+    let [lo, hi] = [1 / r, 0.3];
+    for (let i = 0; i < 50; i++) {
+      const m = (lo + hi) / 2;
+      if (turned(m) < phi) lo = m;
+      else hi = m;
+    }
+    return 2 / (lo + hi);
+  };
+  for (const distance of [12, 40, 100]) {
+    const run = start("lens", { distance, x: 0, y: 0, drift: "off", tilt: 0, wide: 20 });
+    const { gas, hole, lens } = run.frame;
+    const meets = meeting(gas, { hole, edge: lens.edge, straight: false });
+    // just inside the shadow's edge, where the ray falls in past the disc
+    const theta = 0.985 * lens.edge;
+    const r = inwards(distance, theta, Math.PI / 2);
+    const [x, y] = [Math.sin(theta), Math.cos(theta)];
+    if (r >= 6) near(meets([x, 0, y], [1, 0, 0], theta, 100)[0], r, 2e-3, `seen from ${distance}`);
+    // and further out, by rays that turn back later than that
+    let seen = 0;
+    for (let k = 1; k < 60; k++) {
+      const at = lens.edge * (1 + k / 20);
+      const it = meets([Math.sin(at), 0, Math.cos(at)], [1, 0, 0], at, Math.PI - gr.beta(distance, at));
+      if (!it) continue;
+      seen++;
+      near(it[1], Math.sqrt((1 - 3 / it[0]) / (1 - 2 / distance)), 2e-5, "no part of its speed is towards the eye");
+    }
+    assert.ok(seen > 10, `${seen} rays on the disc`);
+  }
+  // from the side: no light comes bluer than from gas that flies straight at the eye, and some comes nearly as blue
+  const side = start("lens", { distance: 40, x: 0, y: 0, drift: "off", tilt: 88 });
+  const [low, high] = numbers(row(side, "The gas's light"));
+  const g = (r, sign) => Math.sqrt((1 - 3 / r) / (1 - 2 / 40)) / (1 - (sign * r ** -0.5) / Math.sqrt(1 - 2 / r));
+  const most = Math.max(...Array.from({ length: 61 }, (_, k) => g(6 + k / 10, 1)));
+  assert.ok(high <= most + 0.005 && high > most - 0.04, `${high} against ${most}`);
+  assert.ok(low >= g(6, -1) - 0.005 && low < g(6, -1) + 0.04, `${low} against ${g(6, -1)}`);
+  assert.equal(row(start("lens", { gas: "none" }), "The gas's light"), null);
+  assert.equal(start("lens", { gas: "none" }).frame.gas, null);
+});
+
+test("gas glows as a black body does: sixteen times less at half the temperature, and redder", () => {
+  const gas = { hot: 5000, shifted: true };
+  const light = (...all) => gasLight(...all, gas).map((v) => -Math.log(1 - (v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)));
+  const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const [full, half] = [light(1, 1, 0.3), light(1, 0.5, 0.3)];
+  near(lum(full) / lum(half), 16, 0.4);
+  assert.ok(half[0] / half[2] > 2 * (full[0] / full[2]), "redder");
+  // Wien and Planck: the same shift does the same to the temperature, which comes squared
+  light(0.25, 1, 0.3).forEach((v, k) => near(v, half[k], 1e-9));
+});
+
 // --- the merger. A Sun's mass is 4.925491 µs, and x = (πMf)^(2/3) for a wave of frequency f from a total mass M, M measured where the frequency is
 const SUN = 4.925491025e-6;
 const pn = (run) => {
@@ -451,6 +516,33 @@ test("merger: the simulation shows only beside masses and spins like its own, an
   assert.match(row(start("merger", { heavy: 30, light: 30, spin: 0, other: 0 }), "Against"), /^SXS:BBH:0180: 99\.9\d\d% alike$/);
   assert.equal(row(start("merger", {}), "Against"), null);
   assert.equal(row(start("merger", { heavy: 30, light: 30, check: "off" }), "Against"), null);
+});
+
+test("merger: a hole keeps its gas while there is a stable orbit within the tides' reach", () => {
+  // Eggleton's lobe, and the last stable orbit of Bardeen, Press and Teukolsky
+  const lobe = (q) => (0.49 * q ** (2 / 3)) / (0.6 * q ** (2 / 3) + Math.log(1 + q ** (1 / 3)));
+  const last = (chi) => {
+    const z1 = 1 + Math.cbrt(1 - chi * chi) * (Math.cbrt(1 + chi) + Math.cbrt(1 - chi));
+    const z2 = Math.sqrt(3 * chi * chi + z1 * z1);
+    return 3 + z2 - Math.sign(chi) * Math.sqrt((3 - z1) * (3 + z1 + 2 * z2));
+  };
+  for (const [heavy, light, spin, other] of [[30, 30, 0, 0], [40, 20, 0.8, -0.3], [50, 10, -0.5, 0.5]]) {
+    const run = start("merger", { heavy, light, spin, other, rounds: 12 });
+    const at = (k, n = 200) => (run.seek((-run.frame.start * k) / n), run.frame.now.apart);
+    const gone = [(last(spin) * heavy) / (0.9 * lobe(heavy / light)), (last(other) * light) / (0.9 * lobe(light / heavy))].map((v) => v / (heavy + light));
+    for (let k = 0; k < 200; k += 3) {
+      const apart = at(k);
+      const [one, two] = gone.map((v) => apart > v);
+      const says = row(run, "Gas still");
+      assert.match(says, one && two ? /^both/ : one ? /^the heavier/ : two ? /^the lighter/ : /^the wide ring only/, `${apart} apart, and gone at ${gone}`);
+    }
+  }
+  const run = start("merger", { rounds: 8 });
+  const first = run.frame.now.apart;
+  near(gr.mergerGas().ring[0], 2 * first, 1e-9, "the gap");
+  run.seek(-run.frame.start + 40);
+  assert.match(row(run, "Gas still"), /^only the wide ring/);
+  assert.equal(row(start("merger", { gas: "none" }), "Gas still"), null);
 });
 
 test("merger: the lighter hole stays within what the model holds for", () => {

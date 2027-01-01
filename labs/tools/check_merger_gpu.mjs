@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import * as gr from "../kit/gr.js";
 import { stock } from "../parts/card.js";
+import { BRIGHT } from "../parts/gas.js";
 import { Card, Tracer, gpu } from "../parts/merger-gpu.js";
 import { STEPS, uniforms, wayFor } from "../parts/merger-view.js";
 
@@ -53,6 +54,7 @@ async function rays(scene, w, h, how) {
   return { light, share: own / (w * h) };
 }
 const angle = (a, b) => 2 * Math.asin(Math.min(Math.hypot(...a.map((v, k) => v - b[k])) / 2, 1));
+const pool = { every: [[], [], []], net: [[], [], []] }; // of all views with gas, because in some only a few pixels lie on it
 const at = (list, s) => (list.length ? list.sort((a, b) => a - b)[Math.min(Math.floor(s * list.length), list.length - 1)] : 0);
 
 /** The rays of GRKit against those of a picture that is `by` times as large. */
@@ -122,6 +124,59 @@ for (const [n, binary] of pairs.entries()) {
 for (const [name, { every, net, share, paint }] of Object.entries(worst)) {
   const say = ([a, b, c]) => `${(100 * a).toFixed(2)}% on another end, ${b.toExponential(1)} rad for half of the pixels, ${c.toExponential(1)} rad for 99%`;
   console.log(`worst with ${name} steps: ${say(every)}; with the net ${say(net)}, for ${Math.min(...share).toFixed(2)} to ${Math.max(...share).toFixed(2)} rays a pixel, and ${paint} of 255 in colour for 99%`);
+}
+// --- with gas round the holes: which of it each ray meets, where, with what shift, and painted
+console.log("\nwith gas                                                     every pixel: 99% on gas within               with the net");
+console.log("mass ratio, spins      when         eye, view   on gas   other end  radius   shift    clumps     other end  radius   shift      rays a pixel, colour");
+{
+  const gas = { hot: 5000, shifted: true, bright: BRIGHT };
+  const gassy = [{ ratio: 1, chi: [0, 0], rounds: 20 }, { ratio: 1.5, chi: [0.8, 0.5], rounds: 8 }, { ratio: 4, chi: [-0.4, 0.8], rounds: 14 }];
+  for (const [n, binary] of gassy.entries()) {
+    const it = gr.merger(binary);
+    for (const [when, t, eye, tilt] of [["start", it.start + 10, { far: 40, half: 0.34 }, 1.2], ["300 M before", -300, { far: 25, half: 0.5 }, 0.6], ["40 M after", 40, { far: 115, half: 0.36 }, 1.42]]) {
+      const scene = { binary, t, tilt, turn: 1.1 * n, ...eye, fine: STEPS.usual, gas };
+      const own = gr.mergerGasRays(scene, ...FEW, STEPS.usual / 3);
+      const pixels = gr.mergerLook(scene, ...FEW, STEPS.usual / 3);
+      const held = (light, by, all) => {
+        const [w, h] = FEW;
+        const lists = [[], [], []];
+        let other = 0;
+        for (let j = 0; j < h; j++) {
+          for (let i = 0; i < w; i++) {
+            const a = 4 * (j * w + i);
+            const b = 4 * ((by * j + (by - 1) / 2) * w * by + by * i + (by - 1) / 2);
+            if (own[a] !== Math.floor(light[b + 3])) other++;
+            else if (own[a] > 1) [light[b] - own[a + 1], light[b + 1] / own[a + 2] - 1, light[b + 2] - own[a + 3]].forEach((v, k) => lists[k].push(Math.abs(v)));
+          }
+        }
+        lists.forEach((list, k) => all[k].push(...list));
+        return { other: other / (w * h), on: lists[0].length / (w * h), off: lists.map((list) => at(list, 0.99)) };
+      };
+      const whole = held((await rays(scene, ...FEW, { every: true })).light, 1, pool.every);
+      const [w, h] = FEW.map((v) => MANY * v);
+      const { light, share } = await rays(scene, w, h, {});
+      const net = held(light, MANY, pool.net);
+      const picture = await tracer.picture(uniforms(scene, { w, h }, wayFor(binary)), w, h);
+      const paints = [];
+      for (let j = 0; j < FEW[1]; j++) {
+        for (let i = 0; i < FEW[0]; i++) {
+          const b = 4 * ((MANY * j + (MANY - 1) / 2) * w + MANY * i + (MANY - 1) / 2);
+          paints.push(Math.max(...[0, 1, 2].map((m) => Math.abs(pixels[4 * (j * FEW[0] + i) + m] - picture.pixels[b + m]))));
+        }
+      }
+      const paint = at(paints, 0.98); // an edge of gas is sharp, and falls on either side of a pixel's middle
+      for (const { other, off } of [whole, net]) if (other > 0.004 || off[1] > 2e-3) bad++;
+      if (paint > 12) bad++;
+      if (shown) writeFileSync(join(shown, `gas-${n}-${when.replaceAll(" ", "-")}.ppm`), Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from(picture.pixels.filter((_, i) => i % 4 < 3))]));
+      const say = ({ other, off }, all) => `${(100 * other).toFixed(2)}%  ${off.slice(0, all ? 3 : 2).map((v) => v.toExponential(1)).join("  ")}`;
+      console.log(`${binary.ratio.toFixed(2).padEnd(6)}${binary.chi.map((v) => v.toFixed(2)).join(" ").padEnd(13)} ${when.padEnd(12)} ${String(eye.far).padEnd(4)} ${eye.half.toFixed(2)}   ${(100 * whole.on).toFixed(0).padStart(3)}%     ${say(whole, true).padEnd(38)}  ${say(net).padEnd(30)}  ${share.toFixed(2)}  ${paint}`);
+    }
+  }
+  for (const [name, lists] of Object.entries(pool)) {
+    const off = lists.map((list) => at(list, 0.99));
+    console.log(`${name === "net" ? "with the net" : "every pixel"}: 99% of ${lists[0].length} pixels on gas within ${off[0].toExponential(1)} GM/c², ${off[1].toExponential(1)} in shift and ${off[2].toExponential(1)} in clumps`);
+    if (off[0] > 0.03 || off[1] > 3e-4 || off[2] > 0.02) bad++;
+  }
 }
 // A lab that is taken down while a picture is on its way gives back its buffers, asks for nothing any more, and leaves the others be.
 {
