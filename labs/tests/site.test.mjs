@@ -425,6 +425,12 @@ test("the front page has a card for each lab, and still has all that it had", ()
   for (const anchor of ["merger", "labs"]) assert.ok(html.includes(`id="${anchor}"`), anchor);
 });
 
+test("the folder of the labs leads to the list of them on the front page", () => {
+  const html = readFileSync(join(out, "lab/index.html"), "utf8");
+  for (const way of [/<meta http-equiv="refresh" content="0;url=([^"]+)"/, /<a href="([^"]+)"/]) assert.equal(way.exec(html)[1], "../#labs");
+  assert.match(readFileSync(join(out, "index.html"), "utf8"), / id="labs"/);
+});
+
 test("they are labs, in everything that a visitor reads", async () => {
   const pages = ["index.html", "lab/stellar/index.html", "lab/stellar/merger/index.html", ...demos.flatMap((d) => [`lab/${d.name}/index.html`, `lab/${d.name}/explained/index.html`, `embed/${d.name}/index.html`])];
   for (const file of pages) {
