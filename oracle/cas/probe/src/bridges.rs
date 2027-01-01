@@ -1,5 +1,7 @@
 //! `bridge.*`: the public functions of `grkit-bridges`.
 
+use grkit_bridges::diagrams;
+use grkit_bridges::kruskal::Region;
 use grkit_bridges::{kruskal, radial, wormhole, BlackBounce, CompactThroat, Cycloid, Kruskal};
 use grkit_metric::{EllisWormhole, StaticSpherical};
 
@@ -53,6 +55,45 @@ pub fn call(name: &str, kind: &str, a: &[f64]) -> Vec<f64> {
         }
         ("compact_energy", _) => vec![CompactThroat::new(a[0], a[1]).energy()],
         ("ellis_through", _) => vec![wormhole::ellis_through_angle(a[0], a[1])],
+        // diagram maps: crates/grkit-bridges/src/diagrams.rs
+        ("minkowski", _) => diagrams::minkowski_penrose(a[0], a[1]).to_vec(),
+        ("tortoise_s", _) => vec![diagrams::tortoise_schwarzschild(a[0], a[1])],
+        ("uv", _) => {
+            let region = match a[3] as i32 {
+                1 => Region::Exterior,
+                2 => Region::BlackHole,
+                3 => Region::OtherExterior,
+                _ => Region::WhiteHole,
+            };
+            diagrams::schwarzschild_to_uv(a[0], a[1], a[2], region).to_vec()
+        }
+        ("penrose_s", _) => {
+            let region = match a[3] as i32 {
+                1 => Region::Exterior,
+                2 => Region::BlackHole,
+                3 => Region::OtherExterior,
+                _ => Region::WhiteHole,
+            };
+            diagrams::schwarzschild_penrose(a[0], a[1], a[2], region).to_vec()
+        }
+        ("inverse", _) => {
+            let (t, r, region) = diagrams::kruskal_to_schwarzschild(a[0], a[1], a[2]);
+            let code = match region {
+                Some(Region::Exterior) => 1.0,
+                Some(Region::BlackHole) => 2.0,
+                Some(Region::OtherExterior) => 3.0,
+                Some(Region::WhiteHole) => 4.0,
+                None => 0.0,
+            };
+            vec![t, r, code]
+        }
+        ("tortoise_rn", _) => vec![diagrams::tortoise_rn(a[0], a[1], a[2])],
+        ("tortoise_k", _) => vec![diagrams::tortoise_kottler(a[0], a[1], a[2])],
+        ("kottler_h", _) => {
+            let (b, c) = diagrams::kottler_horizons(a[0], a[1]);
+            vec![b, c]
+        }
+        ("collapse", _) => diagrams::collapse_surface(a[0], a[1], a[2]).to_vec(),
         (_, "compact") => throat(name, &CompactThroat::new(a[0], a[1]), &a[2..]),
         (_, "bounce") => throat(name, &BlackBounce::new(a[0], a[1]), &a[2..]),
         (_, "ellis") => throat(name, &EllisWormhole::new(a[0]), &a[2..]),
