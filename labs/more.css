@@ -1,2 +1,6 @@
 /* What these labs add to QMKit's style sheet. */
 .column .chart { height: 130px; }
+/* Message and merger have five settings in their first group. QMKit's 96px shows one of them on a laptop, where the charts below take the rest. */
+@media (min-width: 1000px) {
+  .split:not(.apart) .grouped .group { min-height: 232px; }
+}

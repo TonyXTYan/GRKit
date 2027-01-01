@@ -55,6 +55,16 @@ async function drag(page, from, to) {
   await page.mouse.up();
   await page.waitForTimeout(400);
 }
+/** That the settings which stand in groups can be seen a few at a time, and not one by one through a slit. */
+async function roomy(page) {
+  const [seen, all] = await page.evaluate(() => {
+    const group = document.querySelector(".demo .group:not([hidden])");
+    const end = group.getBoundingClientRect().bottom + 1;
+    const rows = [...group.children].filter((it) => it.getClientRects().length);
+    return [rows.filter((it) => it.getBoundingClientRect().bottom <= end).length, rows.length];
+  });
+  assert.ok(all > 1 && seen >= Math.min(all, 3), `${seen} of ${all} settings can be seen`);
+}
 const SHARP = 90; // about 125 with every pixel of the screen, about 30 with a sixteenth of them
 /** How sharp the first window of the trip is: the steepest thousandth of the steps from one pixel to the next, of 255. A picture blown up from fewer pixels has no steep ones. */
 const steepest = (page) => page.evaluate(() => {
@@ -118,6 +128,8 @@ const HANDS = {
     await page.waitForTimeout(1500);
   },
   async merger(page) {
+    await page.locator(".demo .group").first().waitFor();
+    await roomy(page);
     await page.getByLabel("Something to try").selectOption("Beside a simulation");
     await page.waitForTimeout(1200);
     assert.match(await row(page, "Against the simulation"), /SXS:BBH:0305: 99\.99\d% alike/);
@@ -146,6 +158,8 @@ const HANDS = {
   },
   /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */
   message: async (page, title) => {
+    await page.locator(".demo .group").first().waitFor();
+    await roomy(page);
     const canvas = page.locator(".demo .stage canvas").first();
     await canvas.scrollIntoViewIfNeeded();
     const box = await canvas.boundingBox();
