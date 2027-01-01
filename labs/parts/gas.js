@@ -75,7 +75,7 @@ float way(float theta, float s, float phi) {
   vec2 both = mix(w.xz, w.yw, t.x);
   return mix(both.x, both.y, t.y) / s;
 }
-/* radius, shift and clumps of the gas that a ray shows, or zeros; gone is by how much it turns before it is away */
+/* radius, shift and azimuth of the gas that a ray shows, and its squared temperature with twice the order on top, or zeros; gone is by how much it turns before it is away */
 vec4 meets(vec3 d, vec3 across, float theta, float gone) {
   float s = sin(theta), up = dot(axis, hole), side = dot(axis, across);
   vec3 at = vec3(0.);
@@ -108,7 +108,7 @@ vec4 meets(vec3 d, vec3 across, float theta, float gone) {
   int i = clamp(int(q), 0, ${gr.WAYS.disc - 2});
   vec3 it = mix(texelFetch(disc, ivec2(i, 0), 0), texelFetch(disc, ivec2(i + 1, 0), 0), q - float(i)).xyz;
   float g = 1. / (it.y - it.z * s * dot(axis, cross(hole, across))); // both parts from GRKit
-  return vec4(r, g, clumped(0, log(r), atan(dot(at, cross(axis, zero)), dot(at, zero)), 0.), it.x + 2. * order);
+  return vec4(r, g, atan(dot(at, cross(axis, zero)), dot(at, zero)), it.x + 2. * order);
 }
 `;
 /** What the lens's disc is, for an eye at `r` and a disc out to `to`: kept by who asks, because the table takes some milliseconds. */

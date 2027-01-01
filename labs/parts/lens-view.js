@@ -57,29 +57,47 @@ vec3 light(vec3 d) {
   }
   return c;
 }
-${DISC}vec4 seen(vec2 at) {
-  vec2 p = (at / size * 2. - 1.) * half_;
-  vec3 d = normalize(vec3(p, 1.));
+${DISC}/* one ray: whether it ends in the hole, which way it came from, and the gas that it met */
+bool follow(vec2 at, bool near, out vec3 from, out vec4 met) {
+  vec3 d = normalize(vec3((at / size * 2. - 1.) * half_, 1.));
   vec3 n = cross(hole, d);
   float s = length(n), theta = atan(s, dot(hole, d));
   vec3 across = s > 1e-6 ? cross(n / s, hole) : side;
   bool dark = theta <= edge;
   float b = straight || dark ? theta : beta(theta);
-  ${test === true ? "return vec4(dark ? -100. : b, theta, 0., 1.);" : ""}
-  if (gas) {
-    vec4 it = meets(d, across, theta, dark ? 100. : PI - b);
-    ${test === "gas" ? "return it;" : ""}
-    if (it.x > 0.) return vec4(gasLight(it.w - 2. * floor(it.w * .5), it.y, it.z), 1.);
-  }
-  return dark ? vec4(0., 0., 0., 1.) : vec4(light(cos(b) * hole + sin(b) * across), 1.);
+  met = near ? meets(d, across, theta, dark ? 100. : PI - b) : vec4(0.);
+  from = ${test === true ? "vec3(dark ? -100. : b, theta, 0.)" : "cos(b) * hole + sin(b) * across"};
+  return dark;
 }
 void main() {
-  ${test ? "colour = seen(gl_FragCoord.xy); return;" : ""}
-  // four rays for a pixel where there is gas, whose edges are sharp
+  vec3 from;
+  vec4 met;
+  ${test ? `follow(gl_FragCoord.xy, gas, from, met); colour = ${test === true ? "vec4(from, 1.)" : "met"}; return;` : ""}
   vec3 d = normalize(vec3((gl_FragCoord.xy / size * 2. - 1.) * half_, 1.));
-  if (gas && dot(d, hole) > close_) {
-    colour = .25 * (seen(gl_FragCoord.xy + vec2(-.125, -.375)) + seen(gl_FragCoord.xy + vec2(.375, -.125)) + seen(gl_FragCoord.xy + vec2(.125, .375)) + seen(gl_FragCoord.xy + vec2(-.375, .125)));
-  } else colour = seen(gl_FragCoord.xy);
+  if (!gas || dot(d, hole) <= close_) {
+    bool dark = follow(gl_FragCoord.xy, false, from, met);
+    colour = vec4(dark ? vec3(0.) : light(from), 1.);
+    return;
+  }
+  // near the gas, whose edges are sharp, four rays for a pixel; its light and that of the sky are worked out once
+  vec2 off[4] = vec2[4](vec2(-.125, -.375), vec2(.375, -.125), vec2(.125, .375), vec2(-.375, .125));
+  float open = 0., hit = 0.;
+  vec3 sky;
+  vec4 it = vec4(0.);
+  for (int k = 0; k < 4; k++) {
+    bool dark = follow(gl_FragCoord.xy + off[k], true, from, met);
+    if (met.x > 0.) {
+      hit++;
+      it = vec4(met.x, it.y + met.y, met.z, it.w + met.w - 2. * floor(met.w * .5));
+    } else if (!dark) {
+      open++;
+      sky = from;
+    }
+  }
+  vec3 c = vec3(0.);
+  if (hit > 0.) c += hit * gasLight(it.w / hit, it.y / hit, clumped(0, log(it.x), it.z, 0.));
+  if (open > 0.) c += open * light(sky);
+  colour = vec4(.25 * c, 1.);
 }`;
 
 export function program(gl, vertex, fragment) {
