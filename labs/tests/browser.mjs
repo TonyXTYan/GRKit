@@ -118,7 +118,7 @@ const HANDS = {
     await page.waitForTimeout(1500);
   },
   async merger(page) {
-    await page.getByRole("button", { name: "Beside a simulation" }).click();
+    await page.getByLabel("Something to try").selectOption("Beside a simulation");
     await page.waitForTimeout(1200);
     assert.match(await row(page, "Against the simulation"), /SXS:BBH:0305: 99\.99\d% alike/);
     const pause = page.getByRole("button", { name: "Pause", exact: true });
@@ -159,7 +159,7 @@ const HANDS = {
     await page.screenshot({ path: join(shots, `${title}-drawing.png`) });
     await page.mouse.up();
     await page.waitForTimeout(500);
-    assert.ok(await page.locator('.demo input[data-param="source"][value="own"]').first().isChecked(), "the line that was drawn is the source");
+    assert.equal(await page.locator('.demo select[data-param="source"]').first().evaluate((it) => it.selectedOptions[0].textContent), "Your drawing", "the line that was drawn is the source");
     await page.waitForTimeout(5500);
     await page.screenshot({ path: join(shots, `${title}-passing.png`) });
     await page.waitForFunction(() => /Where it came from\s+(within|cannot)/.test(document.querySelector(".demo").innerText), null, { timeout: 20000 });
@@ -167,7 +167,7 @@ const HANDS = {
     await page.screenshot({ path: join(shots, `${title}-found.png`) });
     await drag(page, [0.7, 0.2], [0.85, 0.25]);
     assert.equal(await row(page, "Livingston"), own, "the Earth turned, and the same wave");
-    await page.getByRole("button", { name: "GW170814" }).click();
+    await page.getByLabel("Something to try").selectOption("GW170814");
     await page.waitForTimeout(800);
     assert.match(await row(page, "Virgo"), /a hint, 4\.\d times the noise, 1[34]\.\d ms later/);
     console.log(`    message: the drawing at Livingston: ${own}`);
@@ -720,7 +720,7 @@ if (!only || only === "chromium") {
       await page.goto(`${base}lab/merger/`, { waitUntil: "load" });
       await page.waitForTimeout(6000);
       const before = await row(page, "Now");
-      await page.getByRole("button", { name: "GW190814" }).click();
+      await page.getByLabel("Something to try").selectOption("GW190814");
       await page.waitForTimeout(700);
       const now = await row(page, "Now");
       const ms = (text) => parseFloat(text.match(/([\d.]+) m?s before/)?.[1] ?? "0");
