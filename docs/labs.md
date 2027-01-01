@@ -363,6 +363,8 @@ Two stars of gas collide, and beside them stand a compact remnant, a tracer toy 
 
 A lab that you opened once on the site works again without a network, on a train or in a lecture hall. A button at the bottom of the front page keeps all of them on your device, in about 4 MB, but for the stellar collision, whose saved runs are 38 MB. With a network you always get the labs as they are now.
 
+The pictures, clips and scripts that your browser has fetched stay on your device too, up to 64 MB for this site, so a later visit downloads only what has changed. That holds for the runs of the stellar collision as well.
+
 ## In your own page
 
 Each lab but the stellar collision has a page without the site's header, made for a frame:
