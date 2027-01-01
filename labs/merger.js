@@ -161,8 +161,8 @@ function asking(picture) {
     },
   };
 }
-const mass = (label, [min, max], value, more) => range(label, [min, max, 0.1], value, { log: true, text: suns, ...more });
-const spin = (label, value) => range(label, [-0.85, 0.85, 0.01], value, { text: spun });
+const mass = (label, [min, max], value, more) => range(label, [min, max, 0.1], value, { group: "holes", log: true, text: suns, ...more });
+const spin = (label, value) => range(label, [-0.85, 0.85, 0.01], value, { group: "holes", text: spun });
 
 export default define({
   name: "merger",
@@ -174,21 +174,22 @@ export default define({
   shape: "tall",
   heavy: true,
   limit: 1000,
+  groups: [["holes", "The holes"], ["eye", "Your view"], ["run", "Playing"]],
   params: {
     heavy: mass("Heavier hole", [5, 150], 35.6),
     light: mass("Lighter hole", [2.5, 150], 30.6, { limits: (p) => [Math.max(2.5, p.heavy / UNEVEN), p.heavy] }),
     spin: spin("Spin of the heavier", 0),
     other: spin("Spin of the lighter", 0),
-    distance: range("Distance from the Earth", [40, 8000, 1], 440, { log: true, text: (v) => `${round(3.2615638 * v)} million light-years` }),
-    near: range("How far away you are", [...EYE, 1], 40, { log: true, text: (v, p) => (p ? `${round(v * scales(p).km)} km` : `$${Math.round(v)}\\,GM/c^2$`) }),
-    wide: range("Width of your view", [8, 100, 1], 38, { text: (v) => `${Math.round(v)}°` }),
-    tilt: range("Seen from", [0, 180, 1], 72, { text: (v) => (v < 3 ? "straight above the orbit" : v > 177 ? "straight below the orbit" : Math.abs(v - 90) < 3 ? "the side, along the orbit" : `${Math.round(v < 90 ? v : 180 - v)}° from straight ${v < 90 ? "above" : "below"}`) }),
-    play: choice("It plays", [["eased", "Slower as they speed up"], ["even", "Evenly"], ["real", "As fast as it was"]], "eased"),
-    ride: choice("Your eye", [["hover", "Hovers"], ["round", "Goes round with the holes"]], "hover"),
+    distance: range("Distance from the Earth", [40, 8000, 1], 440, { group: "holes", log: true, text: (v) => `${round(3.2615638 * v)} million light-years` }),
+    near: range("How near you hover", [...EYE, 1], 40, { group: "eye", log: true, text: (v, p) => (p ? `${round(v * scales(p).km)} km` : `$${Math.round(v)}\\,GM/c^2$`) }),
+    wide: range("Width of your view", [8, 100, 1], 38, { group: "eye", text: (v) => `${Math.round(v)}°` }),
+    tilt: range("Seen from", [0, 180, 1], 72, { group: "eye", text: (v) => (v < 3 ? "straight above the orbit" : v > 177 ? "straight below the orbit" : Math.abs(v - 90) < 3 ? "the side, along the orbit" : `${Math.round(v < 90 ? v : 180 - v)}° from straight ${v < 90 ? "above" : "below"}`) }),
+    play: choice("It plays", [["eased", "Slower as they speed up"], ["even", "Evenly"], ["real", "As fast as it was"]], "eased", { group: "run" }),
+    ride: choice("Your eye", [["hover", "Hovers"], ["round", "Goes round with the holes"]], "hover", { group: "eye" }),
     turn: range("Seen from, round the orbit", [-180, 180, 1], 20, { advanced: true, text: (v) => `${Math.round(v)}°` }),
     rounds: range("Begins", [4, 20, 1], 8, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "The holes had been going round for millions of years. The model of the signal reaches back further than this too." }),
     pitch: choice("Sound", [["raised", "Two octaves up"], ["true", "At its own pitch"]], "raised", { advanced: true, look: true, note: "The wave's own pitch is often too low for a small loudspeaker." }),
-    check: choice("Beside it, a supercomputer's run", [["on", "Shown"], ["off", "Hidden"]], "on", { look: true, when: (p) => twin(p) !== null }),
+    check: choice("Beside it, a supercomputer's run", [["on", "Shown"], ["off", "Hidden"]], "on", { group: "run", look: true, when: (p) => twin(p) !== null }),
     steps: choice("Steps of each ray", [["long", "Long"], ["usual", "Usual"], ["short", "Short"]], "usual", {
       advanced: true, note: "30%, 20% or 10% of the way to the nearer hole. They put 99% of the pixels within 0.0011, 0.0003 and 0.0001 radians of where much finer steps do.",
     }),

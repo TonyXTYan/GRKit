@@ -158,15 +158,16 @@ export default define({
     fits: (points) => Array.isArray(points) && points.length <= 1200
       && points.every((p, i) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && Math.max(Math.abs(p[1]), Math.abs(p[2])) <= 1 && p[0] >= (points[i - 1]?.[0] ?? 0)) && enough(points),
   },
+  groups: [["source", "The source"], ["earth", "The Earth"]],
   params: {
-    source: choice("The source follows", [...Object.entries(DRAWINGS).map(([k, { says }]) => [k, says]), ["own", "Your drawing"], ["GW170814", "No drawing: a real merger, GW170814"]], "spiral"),
-    lasts: range("The drawing lasts", [0.05, 1e5, 0.001], 0.15, { ...EASE, text: long, when: (p) => p.source !== "GW170814" }),
-    fastest: range("Fastest that it goes", [0.01, 0.3, 0.001], 0.1, { ...EASE, text: (v) => `${two(100 * v)}% of the speed of light`, when: (p) => p.source !== "GW170814" }),
-    suns: range("Each of the two masses", [0.1, 1e6, 0.1], 1.4, { ...EASE, text: suns, when: (p) => p.source !== "GW170814" }),
-    distance: range("Distance", [1000, 1e10, 1], 2.5e7, { ...EASE, text: (v) => (v < 1e6 ? `${two(v)} light-years` : `${two(v / 1e6)} million light-years`), when: (p) => p.source !== "GW170814" }),
-    detectors: several("Detectors", [["H", "Hanford"], ["L", "Livingston"], ["V", "Virgo"], ["K", "KAGRA"], ["I", "LISA (planned)"]], "H+L+V+I"),
-    noise: choice("Noise", [["on", "As they would record it"], ["off", "None"]], "on"),
-    ground: choice("The Earth moves", [["ripples", "As free masses would"], ["usual", "As usually drawn, all at once"], ["still", "Not at all"]], "ripples", { look: true, note: "Drawn far larger than it is. The usual picture is right only for a wave much longer than the Earth." }),
+    source: choice("The source follows", [...Object.entries(DRAWINGS).map(([k, { says }]) => [k, says]), ["own", "Your drawing"], ["GW170814", "No drawing: a real merger, GW170814"]], "spiral", { group: "source" }),
+    lasts: range("The drawing lasts", [0.05, 1e5, 0.001], 0.15, { ...EASE, group: "source", text: long, when: (p) => p.source !== "GW170814" }),
+    fastest: range("Fastest that it goes", [0.01, 0.3, 0.001], 0.1, { ...EASE, group: "source", text: (v) => `${two(100 * v)}% of the speed of light`, when: (p) => p.source !== "GW170814" }),
+    suns: range("Each of the two masses", [0.1, 1e6, 0.1], 1.4, { ...EASE, group: "source", text: suns, when: (p) => p.source !== "GW170814" }),
+    distance: range("Distance", [1000, 1e10, 1], 2.5e7, { ...EASE, group: "source", text: (v) => (v < 1e6 ? `${two(v)} light-years` : `${two(v / 1e6)} million light-years`), when: (p) => p.source !== "GW170814" }),
+    detectors: several("Detectors", [["H", "Hanford"], ["L", "Livingston"], ["V", "Virgo"], ["K", "KAGRA"], ["I", "LISA (planned)"]], "H+L+V+I", { group: "earth" }),
+    noise: choice("Noise", [["on", "As they would record it"], ["off", "None"]], "on", { group: "earth" }),
+    ground: choice("The Earth moves", [["ripples", "As free masses would"], ["usual", "As usually drawn, all at once"], ["still", "Not at all"]], "ripples", { group: "earth", look: true, note: "Drawn far larger than it is. The usual picture is right only for a wave much longer than the Earth." }),
     longitude: range("The source is over: longitude", [-180, 180, 1], -73, { advanced: true, text: (v) => `${Math.abs(Math.round(v))}°${v < 0 ? " W" : v > 0 ? " E" : ""}`, when: (p) => p.source !== "GW170814" }),
     latitude: range("Latitude", [-90, 90, 1], -40, { advanced: true, text: (v) => `${Math.abs(Math.round(v))}°${v < 0 ? " S" : v > 0 ? " N" : ""}`, when: (p) => p.source !== "GW170814" }),
     smooth: range("The line is smoothed over", [0.003, 0.05, 0.001], 0.01, { advanced: true, text: (v) => `${(100 * v).toFixed(1)}% of the time`, when: (p) => p.source !== "GW170814" && p.source !== "sos", note: "The wave goes by how sharply the masses turn. A hand trembles and a line has corners, so the line is averaged over a short time with a bell curve. The solid line is what is left." }),
@@ -196,7 +197,7 @@ export default define({
     chart: canvas(chart, { label: "How strong the wave is at each frequency, against the noise of LIGO, Virgo, KAGRA and LISA." }),
   },
   words: [
-    "Draw in the left window: press, move and let go. The faster your hand goes, the stronger the wave. Drag the Earth to turn it, or the cross on the sky to put the source elsewhere.",
+    "Draw in the left window: press, move and let go. Where your hand goes faster or turns sharply, the wave is stronger. Drag the Earth to turn it, or the cross on the sky to put the source elsewhere.",
     STORY,
     "The source is hypothetical. No known way could move two masses like that. From the waves on, all of it is what general relativity and the detectors' own noise curves say.",
   ],
@@ -281,6 +282,7 @@ function down(at, state, view) {
   const { params, keep } = state;
   const lay = layout(state, which(params).length);
   if (inside(lay.pad, at)) {
+    keep.short = null;
     keep.hand = { kind: "draw", from: performance.now(), points: [[0, ...onPad(lay.pad, at)]] };
     view.hold(true);
     return true;
@@ -322,7 +324,7 @@ function move(at, state, view) {
   }
   return true;
 }
-function up(at, { keep }, view) {
+function up(at, { keep, params }, view) {
   const { hand } = keep;
   keep.hand = null;
   if (!hand) return;
@@ -332,7 +334,7 @@ function up(at, { keep }, view) {
       view.act("draw", fewer(hand.points));
       view.set({ source: "own" });
       view.play();
-    }
+    } else keep.short = params.source; // said on the pad until the next line, or until something else is the source
   } else if (hand.kind === "time") view.hold(false);
 }
 function key(name, { params }, view) {
@@ -355,13 +357,14 @@ function draw(c, state) {
     frame.more = true; // asked for once more when nothing has moved for a moment (kit/mount.js)
     void again;
   }
-  board(c, lay, frame, params, theme, keep.hand?.kind === "draw" ? keep.hand.points : null);
+  if (keep.short !== params.source) keep.short = null; // another source has been picked since
+  board(c, lay, frame, params, theme, keep.hand?.kind === "draw" ? keep.hand.points : null, Boolean(keep.short));
   if (frame.wave) earth(c, lay, state, all, hues);
   if (frame.wave) lines(c, lay, frame, params, theme, hues, all);
 }
 
 /** The window to draw in: the line as drawn, what is left of it smoothed, its mirror image, and where both masses are. */
-function board(c, { pad: { x, y, w, h }, small }, frame, params, theme, live) {
+function board(c, { pad: { x, y, w, h }, small }, frame, params, theme, live, short) {
   c.fillStyle = theme.well;
   c.fillRect(x, y, w, h);
   c.strokeStyle = theme.rule;
@@ -387,7 +390,7 @@ function board(c, { pad: { x, y, w, h }, small }, frame, params, theme, live) {
     say("Let go to send it", [x + 7, y + text + 5], "left", theme.ink, true);
     return;
   }
-  say(small ? "Draw here" : "Draw here: the source follows", [x + 7, y + text + 5], "left", theme.ink, true);
+  say(short ? "Too short: draw more" : small ? "Draw here" : "Draw here: the source follows", [x + 7, y + text + 5], "left", theme.ink, true);
   const { wave, drawing, spec: it } = frame;
   if (it.event) {
     say("Now: GW170814,", [mx, my - 6], "center");
