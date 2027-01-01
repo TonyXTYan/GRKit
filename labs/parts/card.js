@@ -15,13 +15,15 @@ const SETTLED = 150; // milliseconds without a change after which it counts as s
 
 /** GLSL for the light of the sky from a direction, its frequency changed by `g`. It needs the four samplers of SAMPLERS. */
 export const SAMPLERS = "uniform sampler2D clouds, cells, stars, heat;";
-export const SKY = `/* linear sRGB over its luminance, and ln of that */
+export const SKY = `bool even = false; // where a shift changes the hue alone and not the brightness: BlackbodyTable::hue in shift.rs
+/* linear sRGB over its luminance, and ln of that */
 vec4 black(float t) {
   float u = clamp(log(t / ${HEAT.from.toFixed(1)}) / ${Math.log(HEAT.to / HEAT.from)}, 0., 1.) * ${(HEAT.n - 1).toFixed(1)};
   int i = min(int(u), ${HEAT.n - 2});
   return mix(texelFetch(heat, ivec2(i, 0), 0), texelFetch(heat, ivec2(i + 1, 0), 0), u - float(i));
 }
 vec3 glow(float lum, float t, float g) {
+  if (even) return lum * smoothstep(350., 1000., g * t) * black(max(g * t, 1000.)).rgb;
   vec4 seen = black(g * t);
   return g * t < ${HEAT.from.toFixed(1)} ? vec3(0.) : lum * exp(seen.w - black(t).w) * seen.rgb;
 }
@@ -35,9 +37,10 @@ float lines(vec3 d, float step_, float width) {
 }
 vec4 map(vec3 d) { return textureLod(clouds, vec2(atan(d.y, d.x) / (2. * PI) + .5, asin(clamp(d.z, -1., 1.)) / PI + .5), 0.); }
 const float STAR = ${((0.09 * Math.PI) / 180).toFixed(10)};
-vec3 sky(vec3 d, float g) {
+/* grid is 0 for a sky without its lines */
+vec3 sky(vec3 d, float g, float grid) {
   vec4 cloud = map(d);
-  vec3 c = glow(cloud.r, 1e4 * cloud.g, g) + glow(.1 * lines(d, 15., .16), 14000., g);
+  vec3 c = glow(cloud.r, 1e4 * cloud.g, g) + glow(.1 * grid * lines(d, 15., .16), 14000., g);
   float bd = asin(min(abs(dot(d, normalize(vec3(.3, .9, .35)))), 1.)) / .14;
   c += 1.6 * glow(.045 * exp(-bd * bd), 5000., g);
   // the stars of the cells of 2 degrees that this one could be lit by
@@ -56,6 +59,7 @@ vec3 sky(vec3 d, float g) {
   }
   return c;
 }
+vec3 sky(vec3 d, float g) { return sky(d, g, 1.); }
 `;
 /** GLSL from light to what a screen shows. */
 export const TONE = `vec3 tone(vec3 c) {

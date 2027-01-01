@@ -18,7 +18,8 @@ pub mod trip;
 pub mod waves;
 
 use grkit_exotic::camera::{cross, Lens};
-use grkit_exotic::paint::Palette;
+use grkit_exotic::hull::{FIN, LAMP, PROFILE};
+use grkit_exotic::paint::{Ink, Palette, Shift};
 use grkit_exotic::voyage::{Eye, Seen, Voyage, What};
 use grkit_methods::coalescence::{Came, Coalescence, BLEND};
 use grkit_warp::Flow;
@@ -28,11 +29,12 @@ use grkit_waves::noise::Dice;
 use std::cell::{OnceCell, RefCell};
 
 /// Goes up when a call changes its meaning, so that a page never uses an older module.
-pub const ABI: u32 = 1;
+pub const ABI: u32 = 2;
 
 /// The last picture of a view, whose pixels are taken over where nothing changed.
 struct Kept {
     size: (usize, usize),
+    ink: Ink,
     seen: Vec<Seen>,
     rgb: Vec<u8>,
 }
@@ -224,10 +226,10 @@ fn voyage(v: f64, length: f64, natario: u32) -> Option<Voyage> {
     };
     trip::trip(v, length, flow)
 }
-/// What a shader needs of the scene, for one view: the eye's place (not a number aboard), the camera's axes, ahead, to the right and up, tan of
+/// What a shader needs of the scene, for one view that is `wide` degrees from side to side: the eye's place (not a number aboard), the camera's axes, ahead, to the right and up, tan of
 /// half of its width, the two worlds with their radii, and the bubble's inside, outside, ship, ramp and stop: 26 numbers.
 #[no_mangle]
-pub extern "C" fn gr_scene(v: f64, length: f64, view: u32) -> usize {
+pub extern "C" fn gr_scene(v: f64, length: f64, view: u32, wide: f64) -> usize {
     let (Some(s), Some(&who)) = (voyage(v, length, 0), trip::View::ALL.get(view as usize)) else {
         return give([]);
     };
@@ -235,7 +237,7 @@ pub extern "C" fn gr_scene(v: f64, length: f64, view: u32) -> usize {
         Eye::At(p) => p,
         Eye::Traveller => [f64::NAN; 3],
     };
-    let cam = trip::camera(who, 16, 9, 1);
+    let cam = trip::camera(who, wide, 16, 9, 1);
     let Lens::Flat(fov) = cam.lens else {
         return give([]);
     };
@@ -260,6 +262,7 @@ pub extern "C" fn gr_hits(
     length: f64,
     natario: u32,
     view: u32,
+    wide: f64,
     t: f64,
     w: u32,
     h: u32,
@@ -272,7 +275,7 @@ pub extern "C" fn gr_hits(
         return give([]);
     };
     let (cam, eye) = (
-        trip::camera(who, w as usize, h as usize, 1),
+        trip::camera(who, wide, w as usize, h as usize, 1),
         trip::eye(&s, who),
     );
     give((0..cam.rays()).filter_map(|i| cam.ray(i)).flat_map(|d| {
@@ -342,17 +345,21 @@ pub extern "C" fn gr_trip(v: f64, length: f64, from: f64, to: f64, n: u32) -> us
     })))
 }
 /// What a view shows at time `t`: `w × h` pixels RGBA at [`gr_pixels`], and for the ship, the origin and the destination five numbers
-/// each, as [`trip::Told`] has them. `view` counts as in [`trip::View::ALL`]. The trip's pictures are painted as the films are.
+/// each, as [`trip::Told`] has them. `view` counts as in [`trip::View::ALL`]. The trip's pictures are painted as the films are, `shift` counting as in
+/// [`Shift`], and without the sky's grid where `grid` is 0.
 #[no_mangle]
 pub extern "C" fn gr_look(
     v: f64,
     length: f64,
     natario: u32,
     view: u32,
+    wide: f64,
     t: f64,
     w: u32,
     h: u32,
     fine: f64,
+    shift: u32,
+    grid: u32,
 ) -> usize {
     let (Some(s), Some(&who)) = (
         voyage(v, length, natario),
@@ -361,17 +368,25 @@ pub extern "C" fn gr_look(
         return give([]);
     };
     let size = (w as usize, h as usize);
-    let cam = trip::camera(who, size.0, size.1, 1);
+    let cam = trip::camera(who, wide, size.0, size.1, 1);
+    let ink = Ink {
+        hull: s.hull,
+        shift: [Shift::Seen, Shift::Hue, Shift::Map, Shift::Off][(shift as usize).min(3)],
+        grid: grid != 0,
+    };
     let seen = trip::look(&s, who, t, &cam, fine);
     KEPT.with_borrow_mut(|kept| {
         let slot = &mut kept[view as usize];
         let old = slot
             .as_ref()
-            .filter(|k| k.size == size)
+            .filter(|k| k.size == size && k.ink == ink)
             .map(|k| (&k.seen[..], &k.rgb[..]));
         let rgb = PALETTE.with(|p| {
             let p = p.get_or_init(Palette::default);
-            p.develop(&cam, &seen, |h| p.trip(h), old)
+            if ink.shift == Shift::Map {
+                return seen.iter().flat_map(|h| p.chart(h, &ink)).collect();
+            }
+            p.develop(&cam, &seen, |h| p.scene(h, &ink), old)
         });
         PIXELS.with_borrow_mut(|px| {
             px.clear();
@@ -385,9 +400,66 @@ pub extern "C" fn gr_look(
                     [d.share, d.left[0], d.left[1], d.left[2], d.g]
                 }),
         );
-        *slot = Some(Kept { size, seen, rgb });
+        *slot = Some(Kept {
+            size,
+            ink,
+            seen,
+            rgb,
+        });
         n
     })
+}
+
+/// The ship's outline for a shader: how many corners the body has, two numbers for each from the bow to the stern, the four corners of a fin, and the
+/// place of the lamp that it is shaded for.
+#[no_mangle]
+pub extern "C" fn gr_hull() -> usize {
+    give(
+        [PROFILE.len() as f64]
+            .into_iter()
+            .chain(PROFILE.into_iter().flatten())
+            .chain(FIN.into_iter().flatten())
+            .chain(LAMP),
+    )
+}
+/// The sky round the ship, as [`trip::around`] has it: two numbers for each of `n` angles.
+#[no_mangle]
+pub extern "C" fn gr_around(v: f64, length: f64, natario: u32, t: f64, n: u32, fine: f64) -> usize {
+    let Some(s) = voyage(v, length, natario) else {
+        return give([]);
+    };
+    give(trip::around(&s, t, n as usize, fine).into_iter().flatten())
+}
+/// Flashes of light on the axis, `n` of them, one every `every` from the time `from` on and followed until `until`. `who` sends them: 0 the ship, towards the origin, 1 the
+/// ship, towards the destination, 2 the origin and 3 the destination, towards the ship. For each the three times of [`trip::Ping`], how many corners its way and that of its echo have, and
+/// those corners, time and place. With `ways` 0 the times alone.
+#[no_mangle]
+pub extern "C" fn gr_pings(
+    v: f64,
+    length: f64,
+    who: u32,
+    from: f64,
+    every: f64,
+    n: u32,
+    until: f64,
+    ways: u32,
+) -> usize {
+    let Some(s) = voyage(v, length, 0) else {
+        return give([]);
+    };
+    give((0..n).flat_map(|i| {
+        let sent = from + every * i as f64;
+        let p = match who {
+            0 | 1 => trip::ping(&s, sent, who == 1, until),
+            _ => trip::flash(&s, sent, who == 3, until),
+        };
+        let mut all = vec![p.sent, p.met, p.back];
+        if ways != 0 {
+            all.extend([p.out.len() as f64, p.echo.len() as f64]);
+            all.extend(p.out.into_iter().chain(p.echo).flatten());
+        }
+        all
+    }))
 }
 
 // --- the merger -----------------------------------------------------------------------------------------------------------

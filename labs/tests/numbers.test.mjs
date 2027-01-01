@@ -279,7 +279,7 @@ test("trip: the clocks that each witness sees are those that straight light allo
       if (left === undefined || (left > 0 && left < stop)) continue;
       const [first, again] = [now - far(eye(end), ship(0)), now - far(eye(end), ship(length))];
       if (end === "destination" && first < 0 && again > stop) assert.match(told(run).story, /twice/);
-      else near(left, left <= 0 ? first : again, 0.42, `${end} at ${now}`); // the ship is a ball of radius 0.4, and its near side is seen
+      else near(left, left <= 0 ? first : again, 0.82, `${end} at ${now}`); // no part of the ship is more than 0.8 from its middle
     }
   }
 });
@@ -317,6 +317,104 @@ test("trip: the ship is at the destination while its old light still shows it wa
     }
     assert.ok(both >= 4, `seen twice for ${both / 4}`);
   }
+});
+
+// Light on the axis by a sum of its own: dx/dt = ±1 + v(t) f, with the wall's f = q⁴(35 − 84q + 70q² − 20q³), q = (1.5 − |X|)/0.5, and the speed v(10s³ − 15s⁴ + 6s⁵) up and down in 2 s
+function walked(v, length, sent, to, way, x = null) {
+  const stop = length / v + 2;
+  const speed = (t) => {
+    const s = Math.min(Math.max(Math.min(t, stop - t) / 2, 0), 1);
+    return v * s ** 3 * (10 - 15 * s + 6 * s * s);
+  };
+  const f = (r) => {
+    const q = Math.min(Math.max((1.5 - Math.abs(r)) / 0.5, 0), 1);
+    return q ** 4 * (35 - 84 * q + 70 * q * q - 20 * q ** 3);
+  };
+  const dt = 5e-4;
+  let [t, ship] = [0, 0];
+  const go = () => { // the ship's own way, by the middle of each step
+    ship += speed(t + dt / 2) * dt;
+    t += dt;
+  };
+  while (t < sent) go();
+  x ??= ship;
+  const from = Math.sign(x - ship);
+  for (;;) {
+    const a = way + speed(t) * f(x - ship);
+    const half = [x + (a * dt) / 2, ship + (speed(t + dt / 4) * dt) / 2];
+    x += (way + speed(t + dt / 2) * f(half[0] - half[1])) * dt;
+    go();
+    if (to === "ship" ? Math.sign(x - ship) !== from : way * (x - to) >= 0) return t;
+    if (t > 200) return NaN;
+  }
+}
+test("trip: the pings in the chart meet their mirrors and come back when a sum of its own says, and none does while the ship outruns light", () => {
+  for (const [v, length] of [[2, 16], [0.8, 16], [4, 24]]) {
+    const { pings, stop, end } = start("trip", { v, length, show: "chart" }).frame;
+    for (const [who, mirror, way] of [["ahead", length + 5, 1], ["back", -5, -1]]) {
+      const list = pings[who];
+      assert.ok(list.length > 10 && list[0].sent === 0);
+      for (const { sent, met, back } of list.slice(0, 7)) {
+        // light that was held in the wall comes out within a hair of a second, whenever it went in
+        const there = walked(v, length, sent, mirror, way);
+        if (there > end) assert.ok(Number.isNaN(met), `${v} ${who} ${sent}: ${met}, ${there}`);
+        else near(met, there, 0.01, `${v} ${who} ${sent} out`);
+        const again = walked(v, length, there, "ship", -way, mirror);
+        if (again < end - 0.1) near(back, again, 0.02, `${v} ${who} ${sent} back`);
+      }
+      if (v > 1) for (const { back } of list) assert.ok(!(back < stop - 1), `${v} ${who}: an echo at ${back}, before ${stop}`);
+    }
+    // flashes from the destination, met 1 + v times as often in the cruise, the ship's own counts in the panel
+    const met = pings.destination.map((it) => it.met).filter((t) => t > 4 && t < stop - 2.5);
+    for (let i = 1; i < met.length; i++) near(met[i] - met[i - 1], pings.every / (1 + v), 1e-3, "how often they come");
+  }
+  const run = start("trip", { v: 2, length: 16 }, 9);
+  assert.equal(row(run, "Pings sent ahead"), "5, 0");
+  assert.equal(row(run, "Pings sent astern"), "5, 0");
+});
+
+test("trip: by the ship's radar the ends are as far away as they are before and after, and their clocks go on", () => {
+  const { radar, pings, end } = start("trip", { v: 2, length: 16, show: "chart", frame: "ship", floor: "radar" }).frame;
+  for (const [k, first, last] of [["origin", 5, 21], ["destination", 21, 5]]) {
+    const far = (u) => (radar.at(radar.ends[k].back, u) - u) / 2;
+    near(far(radar.from + 0.5), first, 1e-6, k);
+    near(far(end), last, 1e-6, k);
+    const { met, back } = radar.ends[k];
+    for (let i = 1; i < radar.n; i++) assert.ok(met[i] >= met[i - 1] - 1e-9 && back[i] >= back[i - 1] - 1e-9);
+  }
+  for (const { sent, back } of pings.ahead) if (back === back) near(radar.at(radar.ends.destination.back, sent), back, 0.05, "the chart's two ways to draw a ping");
+  assert.equal(start("trip", { frame: "ship" }).frame.radar, null);
+});
+
+test("trip: the shift and the angles that the rings aboard are marked with", () => {
+  for (const v of [0.8, 2, 3]) {
+    const run = start("trip", { v, length: 24 }, (24 / v + 2) / 2);
+    near(run.readings.ahead_g, 1 + v, 1e-3, "from straight ahead");
+    if (v < 1) near(run.readings.astern_g, 1 - v, 1e-3, "from straight behind");
+    else assert.equal(run.readings.astern_g, null);
+  }
+  // what the words say of 45°: an ordinary ship by tan(θ/2) = √((1 + v)/(1 − v)) tan(θ′/2), and the bubbles
+  near(2 * Math.atan(3 * Math.tan(22.5 * DEGREE)) / DEGREE, 102, 0.5);
+  const seen = (params) => start("trip", params, 9).frame.around.from[45] / DEGREE;
+  near(seen({ v: 0.8 }), 45.4, 0.05);
+  near(seen({ v: 2, length: 24, flow: "natario" }), 29.5, 0.05);
+  // before the start and after the end nothing turns and nothing shifts
+  for (const t of [0, 30]) {
+    const { around } = start("trip", { v: 2 }, t).frame;
+    around.from.forEach((a, i) => near(a, i * DEGREE, 1e-12));
+    around.g.forEach((g) => near(g, 1, 1e-12));
+  }
+});
+
+test("trip: one field of view for all four windows, and the grid, the rings and the shift change no number", () => {
+  // a ball far away covers as much more of a picture as the tangents of half the view say, squared
+  const share = (fov) => gr.look({ v: 2, length: 30, view: "ahead", wide: fov, t: 0, w: 640, h: 360 }).destination.share;
+  near(share(40) / share(80), (Math.tan(40 * DEGREE) / Math.tan(20 * DEGREE)) ** 2, 0.15);
+  for (const view of gr.VIEWS) near(gr.scene({ v: 2, length: 16, view, wide: 60 }).wide, Math.tan(30 * DEGREE), 1e-12);
+  const plain = start("trip", {}, 9);
+  for (const params of [{ grid: "off" }, { doppler: "off" }, { doppler: "map" }, { doppler: "seen" }, { rings: "off" }]) assert.deepEqual(start("trip", params, 9).readings, plain.readings, JSON.stringify(params));
+  // the ship stays in sight, however narrow the view
+  for (const fov of [25, 90]) for (const t of [0, 5, 10, 20, 34]) assert.ok(start("trip", { fov, show: "origin" }, t).frame.seen.origin.ship, `${fov}° at ${t}`);
 });
 
 test("trip: without a graphics card a picture that stands still gets finer by steps, and one that moves does not wait for that", () => {

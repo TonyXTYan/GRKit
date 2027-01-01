@@ -27,6 +27,7 @@
 use crate::bubble::{drag, first, Flight};
 use crate::camera::dot;
 use crate::hit::{Fate, Hit};
+use crate::hull::Hull;
 use grkit_metric::metric::{geodesic_rhs_jet, Metric, M4};
 use grkit_metric::ode::{integrate_high_order, Options, Stop};
 use grkit_metric::real::Real;
@@ -48,8 +49,9 @@ pub struct Voyage {
     pub flow: Flow,
     pub inner: f64,
     pub outer: f64,
-    /// The ship's radius.
+    /// The radius of the ball that the ship fits into, and what it looks like.
     pub ship: f64,
+    pub hull: Hull,
     /// Distance.
     pub length: f64,
     /// Time over which the speed rises, and falls again.
@@ -77,7 +79,8 @@ pub enum What {
     Destination,
 }
 
-/// The end of a ray: what, where on it, the frequency ratio, and when the light left. For the sky the time is −∞.
+/// The end of a ray: what, where on it, the frequency ratio, and when the light left. For the sky the time is −∞. Where on the ship is the point of its
+/// hull, in units of its ball's radius.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Seen {
     pub what: What,
@@ -106,6 +109,13 @@ impl Seen {
             g: self.g,
         }
     }
+}
+
+/// Where a [`beam`](Voyage::beam) ends: at a place on the axis, or at the ship.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum To {
+    Place(f64),
+    Ship,
 }
 
 /// A light ray at one moment: time, place from the ship, momentum. The eye measures frequency 1.
@@ -219,12 +229,13 @@ impl Voyage {
             return None;
         }
         let c = n.map(|a| -a);
-        let s = first(x, &c, self.ship)?;
+        let (s, dir) = self.hull.meet(&x.map(|a| a / self.ship), &c)?;
+        let s = s * self.ship;
         Some((
             s,
             Seen {
                 what: What::Ship,
-                dir: core::array::from_fn(|i| (x[i] + c[i] * s) / self.ship),
+                dir,
                 g: 1.0 / size,
                 left: t - s,
             },
@@ -383,6 +394,103 @@ impl Voyage {
             }
         }
         Seen::DARK
+    }
+
+    /// The sky alone, as the traveller sees it at time `t` at the angle `a` from the way ahead: [`optics_until`](Voyage::optics_until) with nothing beside
+    /// the path. All round the axis it is the same, so this angle says all.
+    pub fn sky(&self, t: f64, a: f64, n: f64, held: f64) -> Seen {
+        let bare = Voyage {
+            worlds: self.worlds.map(|w| World { radius: 0.0, ..w }),
+            ..*self
+        };
+        bare.optics_until(t, Eye::Traveller, &[cos(a), sin(a), 0.0], n, held)
+    }
+
+    /// Light on the axis, forwards in time: a flash at the place `x` at time `t` that goes ahead or back, `dx/dt = β ± 1` with `β` the flow there, until it gets `to` somewhere or the time
+    /// is `until`. Gives time and place where it turns a corner and, in the wall, every 0.05, and whether it got there. Steps in the wall are `1/n` of the time in which the
+    /// fastest light crosses it. Outside the wall it goes straight. Both flows are the same on the axis.
+    pub fn beam(
+        &self,
+        t: f64,
+        x: f64,
+        ahead: bool,
+        to: To,
+        until: f64,
+        n: f64,
+    ) -> (Vec<[f64; 2]>, bool) {
+        let way = if ahead { 1.0 } else { -1.0 };
+        let wall = self.outer - self.inner;
+        let h0 = wall / (n * (1.0 + self.v));
+        let flow = |t: f64, r: f64| {
+            drag(
+                &self.bubble(self.speed(t)),
+                &[r, 0.0, 0.0],
+                &[1.0, 0.0, 0.0],
+            )
+            .1[0]
+        };
+        let (mut t, mut x) = (t, x);
+        let mut out = vec![[t, x]];
+        // how long light that goes straight, at `rate` from what is at the distance `gap`, takes to it
+        let reach = |gap: f64, rate: f64| (gap * rate > 0.0).then(|| gap / rate);
+        while t < until {
+            let here = self.place(t);
+            let r = x - here;
+            let moves = t >= 0.0 && t < self.stop();
+            let left = until - t;
+            if !moves || fabs(r) >= self.outer {
+                // straight at 1, to the mirror, to the start, or as far as it cannot have met the wall
+                let mut h = if t < 0.0 {
+                    left.min(-t)
+                } else if moves {
+                    let close = (fabs(r) - self.outer) / (1.0 + self.v);
+                    left.min(close.max(h0)).min(self.stop() - t)
+                } else {
+                    left
+                };
+                let goal = match to {
+                    To::Place(p) => reach(p - x, way),
+                    To::Ship if !moves => reach(-r, way),
+                    To::Ship => None,
+                };
+                if let Some(s) = goal.filter(|&s| s <= h) {
+                    h = s;
+                }
+                t = if t < 0.0 && h == -t { 0.0 } else { t + h };
+                x += way * h;
+                out.push([t, x]);
+                if goal == Some(h) {
+                    return (out, true);
+                }
+                continue;
+            }
+            if fabs(r) <= self.inner {
+                // at 1 past the ship, which rides along
+                let goal = (to == To::Ship).then(|| reach(-r, way)).flatten();
+                let edge = self.inner * (1.0 + 4e-15) - way * r;
+                let h = goal.unwrap_or(edge).min(left).min(self.stop() - t);
+                t += h;
+                x = self.place(t) + r + way * h;
+                out.push([t, x]);
+                if goal == Some(h) {
+                    return (out, true);
+                }
+                continue;
+            }
+            let h = h0.min(left).min(self.stop() - t);
+            let rate = |t: f64, r: f64| way + flow(t, r) - self.speed(t);
+            let k1 = rate(t, r);
+            let k2 = rate(t + 0.5 * h, r + 0.5 * h * k1);
+            let k3 = rate(t + 0.5 * h, r + 0.5 * h * k2);
+            let k4 = rate(t + h, r + h * k3);
+            t += h;
+            x = self.place(t) + r + h / 6.0 * (k1 + 2.0 * (k2 + k3) + k4);
+            let after = fabs(x - self.place(t));
+            if t - out[out.len() - 1][0] >= 0.05 || after <= self.inner || after >= self.outer {
+                out.push([t, x]);
+            }
+        }
+        (out, false)
     }
 
     /// Has a ray in the wall left it, going back? Outwards past the outer edge, inwards past the inner one, or the bubble

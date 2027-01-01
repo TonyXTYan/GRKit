@@ -9,7 +9,7 @@ fn told_by_another_engine() {
     for (v, length) in [(0.8, 16.0), (2.0, 16.0), (3.0, 24.0)] {
         let s = trip(v, length, Flow::Alcubierre).unwrap();
         for view in View::ALL {
-            let cam = camera(view, 96, 54, 1);
+            let cam = camera(view, 90.0, 96, 54, 1);
             for t in [0.5, 4.0, 9.0, 14.0, 22.0] {
                 let a = look(&s, view, t, &cam, 12.0);
                 let b: Vec<Seen> = (0..cam.rays())
@@ -48,7 +48,12 @@ fn told_by_another_engine() {
 #[test]
 fn the_cruise() {
     let s = trip(2.0, 40.0, Flow::Alcubierre).unwrap();
-    let one = |view, t, what| told(&look(&s, view, t, &camera(view, 160, 90, 1), 12.0), what);
+    let one = |view, t, what| {
+        told(
+            &look(&s, view, t, &camera(view, 90.0, 160, 90, 1), 12.0),
+            what,
+        )
+    };
     let ship = one(View::Origin, 40.0, What::Ship);
     assert!((ship.g - 1.0 / 3.0).abs() < 0.02, "{ship:?}");
     let ahead = one(View::Ahead, 8.0, What::Destination);

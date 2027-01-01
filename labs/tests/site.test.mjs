@@ -21,6 +21,7 @@ import { html, plain } from "../kit/tex.js";
 import { defaults, settle as settled } from "../kit/define.js";
 import { GUIDE, cards, embed, explanation, page, reading, write } from "../tools/pages.mjs";
 import { version } from "../tools/pages/dates.mjs";
+import { chartOf } from "../parts/trip-chart.js";
 import { bounded, settings } from "../tools/pages/explained.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
 import { kept } from "../tools/pages/kept.mjs";
@@ -137,18 +138,49 @@ test("lens: the hole follows the hand, and stays where it is let go", async () =
 
 test("trip: the chart takes it to any moment, and only a press on the chart does", async () => {
   await open("trip");
-  const before = view.t;
+  view.pause();
+  await run(2);
   const at = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1 });
-  const { height } = canvas();
-  canvas().fire("pointerdown", at(200, 0.72 * height));
-  canvas().fire("pointermove", at(220, 0.72 * height));
-  canvas().fire("pointerup", at(220, 0.72 * height));
+  const { clientWidth: w, clientHeight: h } = canvas();
+  const before = view.t;
+  canvas().fire("pointerdown", at(200, 10)); // on a window
+  canvas().fire("pointermove", at(220, 10));
+  canvas().fire("pointerup", at(220, 10));
   await run(4);
-  assert.ok(view.t > before + 5, `${view.t}`);
+  assert.equal(view.t, before);
+  const { box } = chartOf({ w, h, room: 50, params: view.params });
+  const y = (box.top + box.bottom) / 2;
+  canvas().fire("pointerdown", at(200, y));
+  canvas().fire("pointermove", at(220, y));
+  canvas().fire("pointerup", at(220, y));
+  await run(4);
+  assert.ok(Math.abs(view.t / view.end - (220 - box.left) / (box.right - box.left)) < 0.01, `${view.t}`);
   view.pause();
   await view.seek(14);
   await run(3);
   assert.match(words(), /sees the ship twice/);
+});
+
+test("trip: a press on a name over the chart, or the key F, picks its frame, and the time stays", async () => {
+  await open("trip");
+  view.pause();
+  view.set({ show: "all", frame: "ends", v: 2, length: 16, pings: "ship" });
+  await view.seek(6);
+  await run(3);
+  const { clientHeight: height } = canvas();
+  const press = (x, y) => ["pointerdown", "pointerup", "click"].forEach((type) => canvas().fire(type, { clientX: x, clientY: y, pointerId: 1, pointerType: "mouse", button: 0, buttons: 1 }));
+  assert.equal(view.params.frame, "ends");
+  const { pick } = chartOf({ w: canvas().clientWidth, h: height, room: 50, params: view.params });
+  press(pick.x + 40, pick.y);
+  await run(3);
+  assert.deepEqual([view.params.frame, view.t], ["ship", 6]);
+  assert.match(words(), /no ping sent on the way comes back/);
+  press(pick.x - 40, pick.y);
+  await run(3);
+  assert.equal(view.params.frame, "ends");
+  canvas().fire("keydown", { key: "f", preventDefault() {} });
+  await run(3);
+  assert.deepEqual([view.params.frame, view.t], ["ship", 6]);
 });
 
 test("merger: the wave takes it to any moment, the sky turns by hand, and the wave turns with it", async () => {

@@ -217,6 +217,7 @@ fn main() {
                 inner: a.num("inner", 1.0),
                 outer: a.num("outer", 1.5),
                 ship: a.num("ship", 0.4),
+                hull: Default::default(),
                 length,
                 ramp: a.num("ramp", 2.0),
                 worlds: [world(0.0), world(length)],

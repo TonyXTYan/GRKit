@@ -107,19 +107,38 @@ One trip by warp bubble from rest to rest, in four windows: from the origin, fro
   seen twice: here, and waiting at the origin. The ship is never seen to leave. The old image ends when the light arrives that the bubble had run over.
 - **From aboard**, ahead, the destination's clock runs at up to 1 + v. Astern, for v > 1, light from behind does not catch up, and the last of it fades to nothing.
 
+**The ship** has a pointed gold bow, arrowheads on its side that point forwards, four fins and a ring of lamps astern (`crates/grkit-exotic/src/hull.rs`; the shape and the ink are invented). It fits into a ball of radius 0.8 in the flat inside of the bubble, so a ray that meets it
+is straight there and the meeting is a closed form, a quadratic for each cone and a plane for the stern and for each pair of fins. What the windows show of it is bent by the wall, and each part is as old as its own light. From aboard it is left out: the eye is at its middle.
+
+**From aboard: the shift and the angles.** Inside, light from straight ahead has $1+v$ times its frequency and from straight behind $1-v$ times, or none comes for $v\ge1$. The camera's field of view is a choice, one for all four windows, and does not change on the way. What changes is which part of the sky falls into it, and
+the rings say which: each is the circle of the sky at the angle written on it from the line of flight, where the bent light brings it, and the dotted one is where it would be without the bubble. In Alcubierre's flow $\beta=vf(r)\hat x$ a ray followed back from the middle runs along the radius, and the wall's pull
+$-\nabla(\beta\cdot p)=-vp_xf'(r)\hat r$ is along it too. So ahead it changes the frequency and hardly the direction: what is seen at 45° lies at 45.4° for $v=0.8$. An ordinary ship at that speed would see there what lies at 102°, by $\tan(\theta/2)=\sqrt{(1+v)/(1-v)}\,\tan(\theta'/2)$.
+This one is at rest in the space around it. Astern, where light lingers in the wall, the directions change by up to some 30°. Natário's flow has parts across the ray and turns the sky ahead the other way from an ordinary ship, 45° to 29.5° for $v=2$.
+
+**How the shift is painted** is a choice: the hue that a blackbody would have, as bright as at rest (the usual one; below 1000 K it fades, and is black from 350 K down); hue and brightness, as an eye would have it, where a shift by 3 is a factor of hundreds and most of the trip is too dark or too bright; a colour that stands for the ratio, in the scale
+of SRKit's labs; or nothing. Each but the second says in the window that it isn't what is seen.
+
+**The chart** has time across and the axis of the flight up, for the two ends or for the ship. The ship floats in flat space that goes with it, its clock reads $t$, and its own space puts a place at $X=x-x_s(t)$. There light on the axis goes at
+
+$$\frac{\mathrm{d}X}{\mathrm{d}t}=\pm1-v\,(1-f).$$
+
+For $v>1$ a ping sent ahead comes to a stand where $f=1-1/v$ and stays there until the bubble slows down (`Warp.horizon` in `lean/`), and the echo of one sent astern, which goes at $1-v<0$ outside, falls behind. So no ping sent while the ship outruns light comes back before it has slowed below it. Mirrors stand where the eyes do along the axis, 5 beyond
+each end. Flashes that the destination sends arrive $1+v$ times as often. The chart can also be made of the ship's radar, which puts an event half way between ping and echo and half that time away. On the axis every event has one ping and one echo in the end, so this chart covers the whole trip, but
+nobody aboard can draw it before the trip is over. The ends' clocks, written along their lines, all but stand still in it for the time in which pings wait in the wall. `Voyage::beam` follows the light forwards.
+
 **Method.** Each pixel is a ray followed back through the bubble's wall, by the steps of `grkit-exotic`'s `voyage`. The graphics card does that for every pixel of the screen (`labs/parts/trip-view.js`), in single precision, with GRKit's sky, stars and colours in its textures. Where a card is slow it draws fewer pixels while the trip plays or is dragged, down to a sixteenth, and the clock is never slowed down for them. Once nothing has moved for 0.15 s it works out every pixel of the screen, strip by strip. GRKit
 follows the same rays in double precision in a worker, for a small picture of each window: the clocks in the captions and in the panel come from that one. Without WebGL 2, or when the reader asks for it under Advanced, the lab shows GRKit's own pixels. Without WebGL 2 these too are as many as the device manages while the trip plays, and get finer by steps once it stands still, as long as a step takes less than about 1.5 s. There the views from aboard use a table of 721 crossings of the wall instead of one for each pixel (`Voyage::aboard`), and go back to a
 real crossing where two rows of the table differ too much.
 
-**The shader's error.** `labs/tools/check_trip_shader.mjs` runs the lab's shader without a browser and compares 48 windows (four trips, one with Natário's bubble, four views, three times) of 240 × 135 pixels with GRKit's rays in double precision and steps four times finer. In the worst window:
+**The shader's error.** `labs/tools/check_trip_shader.mjs` runs the lab's shader without a browser and compares 60 windows with GRKit's rays in double precision and steps four times finer: four trips, one with Natário's bubble, in four views at three times, and twelve with other fields of view and other ways to paint the shift, each of 240 × 135 pixels. In the worst window:
 
 | | Alcubierre's bubble | Natário's |
 |---|---|---|
-| pixels that end on another body | none | 0.02% |
-| direction, for 99% of pixels | 6.4e-5 rad | 7.1e-4 rad |
-| time at which the light left | 1.6e-4 s | 4.8e-3 s |
-| frequency | 1.1e-4 | 6.9e-4 |
-| colour | 2.1 of 255 | 3.8 of 255 |
+| pixels that end on another body | none | 0.01% |
+| direction, for 99% of pixels | 1.0e-4 rad | 5.1e-4 rad |
+| time at which the light left | 2.6e-4 s | 9.3e-3 s |
+| frequency | 1.0e-4 | 1.8e-4 |
+| colour | 1.7 of 255 | 2.1 of 255 |
 
 As with the lens this is Mesa's software renderer, and that a real card does as well is inferred.
 
@@ -127,10 +146,14 @@ As with the lens this is Mesa's software renderer, and that a real card does as 
 |---|---|
 | clocks and frequencies in the four windows | a second engine that knows only the metric and Hamilton's equations: 0.02 s and 1% (`tests/trip.rs`) |
 | the table from aboard | the same rays without it (`grkit-exotic`'s `tests/voyage.rs`) |
-| what each end sees before and after the trip | the straight light time, within the ship's radius (`labs/tests/numbers.test.mjs`) |
+| what each end sees before and after the trip | the straight light time, within the ship's half length (`labs/tests/numbers.test.mjs`) |
 | 1/(1 + v) from behind, up to 1 + v ahead | v = 2 and 3 |
+| where a ray meets the ship | a walk along 1500 rays in steps of 0.0002, which knows only its outline (`hull.rs`) |
+| the flashes in the chart | the same light as a ray followed back, its time of leaving to 2e-4 s and its frequency to 1% (`grkit-exotic`'s `tests/voyage.rs`), and a sum of their own in JavaScript to 0.02 s |
+| no echo while the ship outruns light | v = 1.5, 2 and 4, 50 pings each way (`tests/voyage.rs`) |
+| the angles at 45° | the rays by Hamilton's equations for the metric (`tests/voyage.rs`) |
 
-**Limits.** The bubble's wall is half as thick as its inside is wide in radius, the ramps last 2 seconds, and the sky, balls and colours are invented. Nobody aboard could steer it: for v > 1 no signal from the ship reaches the front wall.
+**Limits.** The bubble's wall is half as thick as its inside is wide in radius, the ramps last 2 seconds, and the sky, balls, ship and colours are invented. The ship is 1.5 light-seconds long, to be seen at all. Nobody aboard could steer it: for v > 1 no signal from the ship reaches the front wall.
 
 ## Two black holes merge
 
@@ -381,7 +404,7 @@ With `units=si` orbits and the lens show their numbers in kilometres, seconds an
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees) |
 | `lens` | `distance` 8 to 120, `light` bent or straight, `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
-| `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination or aboard, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
+| `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination, aboard or chart, `fov` 25 to 150 (degrees, in every window), `doppler` hue, seen, map or off, `grid` and `rings` on or off, `frame` ends or ship and `floor` space or radar (the chart), `pings` ship, ends, both or none, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
 | `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `near` 20 to 120 (how far the eye is, GM/c²), `wide` 8 to 100 (how wide its view is, degrees), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `ride` hover or round, `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `steps` long, usual or short, `detail` as for the trip, or `webgl` for the graphics card without WebGPU. Its `time` is in milliseconds on the Earth from the beginning |
 | `message` | `source` spiral, round, shake, sos or GW170814, `lasts` 0.05 to 100000 (seconds), `fastest` 0.01 to 0.3 (of light), `suns` 0.1 to 1000000, `distance` 1000 to 1e10 (light-years), `detectors` any of H, L, V, K and I (LISA) joined by `+`, `noise` on or off, `sample` 1 to 99 (which noise), `ground` ripples, usual or still, `longitude` and `latitude` (of the source), `smooth` 0.003 to 0.05, `yaw` and `pitch` (of the view). Its `time` goes from 0 to 1 |
 | `generator` | `help` full, light or none, `pace` calm, usual or quick |
