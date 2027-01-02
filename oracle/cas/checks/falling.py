@@ -1,0 +1,165 @@
+"""Gas that falls round two holes: the space in which it does, each hole in the field of the other, and a body's way through it."""
+import mpmath as mp
+import sympy as sp
+
+from cas import check, kitf
+
+NES, FAL = "grkit-methods/nested.rs:", "grkit-methods/falling.rs:"
+
+
+@check("FAL-1", "A lonely hole that moves, in isotropic coordinates: lapse, shift and space from the Lorentz transformation", sympy=NES + "nested at")
+def _(t):
+    m, r, h, k = sp.symbols("m r h k", positive=True)
+    q = m / (2 * r)
+    N, P = (1 - q) / (1 + q), (1 + q)**-4
+    # at rest this is Schwarzschild's: the circumference and the proper length of dr with R = r (1 + m/2r)²
+    R = r * (1 + q)**2
+    t.zero("clock", N**2 - (1 - 2 * m / R))
+    t.zero("ruler", (1 + q)**4 - sp.diff(R, r)**2 / (1 - 2 * m / R))
+    # the inverse metric boosted in any direction. Half the rapidity's and the direction's tangents make everything rational
+    n = [(1 - k**2) / (1 + k**2), 2 * k / (1 + k**2)]
+    gam, V = (1 + h**2) / (1 - h**2), 2 * h / (1 + h**2)
+    v, g2, v2 = [V * n[0], V * n[1]], gam**2, V**2
+    t.zero("a Lorentz factor", g2 * (1 - v2) - 1)
+    L = sp.Matrix([[gam, gam * v[0], gam * v[1]]] + [[gam * v[i]] + [int(i == j) + (gam - 1) * n[i] * n[j] for j in (0, 1)] for i in (0, 1)])
+    up = L * sp.diag(-1 / N**2, P, P) * L.T
+    s = (1 - N**2 * P) / 4
+    C = 4 * g2 * s / (1 + 4 * g2 * s * v2)
+    lapse2 = N**2 * (1 - C * v2)
+    t.zero("lapse", sp.cancel(up[0, 0] + 1 / lapse2))
+    for i in range(2):
+        t.zero(f"shift {i}", sp.cancel(up[0, i + 1] * lapse2 + C * v[i]))
+        for j in range(2):
+            t.zero(f"space {i}{j}", sp.cancel(up[i + 1, j + 1] + C**2 * v[i] * v[j] / lapse2 - P * (int(i == j) - C * v[i] * v[j])))
+
+
+@check("FAL-2", "Two holes, each in the field of the other: the whole first order after Newton, in harmonic coordinates", sympy=NES + "nested at")
+def _(t):
+    e, m1, m2, d = sp.symbols("epsilon m1 m2 d", positive=True)
+    m = [m1, m2]
+    X = [sp.Matrix(sp.symbols(f"e{k}x e{k}y")) for k in (1, 2)]
+    V = [sp.Matrix(sp.symbols(f"v{k}x v{k}y")) for k in (1, 2)]
+    A = [sp.Matrix(sp.symbols(f"a{k}x a{k}y")) for k in (1, 2)]
+    R = sp.symbols("r1 r2", positive=True)
+    # masses are of second order in v/c, accelerations too, and everything is kept up to the fourth
+    cut = lambda x: sum(c * e**k for (k,), c in sp.Poly(sp.expand(x), e).terms() if k <= 4)
+    z = sp.Symbol("z")
+    small = lambda f, x: cut(sum(c * x**k for k, c in enumerate(reversed(sp.Poly(sp.series(f(z), z, 0, 5).removeO(), z).all_coeffs()))))  # f of something small
+    drag = lambda q: (1 - (1 - q)**2 / (1 + q)**6) / 4
+    dot = lambda p, q: cut(sum(a * b for a, b in zip(p, q)))
+    psi, low, slow, shift, K = 1, 1, 1, [0, 0], [[1, 0], [0, 1]]
+    for a in (0, 1):
+        b = 1 - a
+        ma, mb, va, vb = e**2 * m[a], e**2 * m[b], e * V[a], e * V[b]
+        u = mb / (2 * d)
+        over = small(lambda u: 1 / (1 + u), u)
+        w = [cut(va[i] - 4 * small(drag, u) * vb[i]) for i in (0, 1)]
+        own = [cut(w_ * small(lambda u: (1 + u)**3 / (1 - u), u)) for w_ in w]
+        v2 = dot(own, own)
+        g2 = small(lambda x: 1 / (1 - x), v2)
+        # one over the distance, whose square is r² + γ² (V·e)²
+        near = cut(small(lambda x: 1 / sp.sqrt(1 + x), cut(g2 * dot(own, X[a])**2 / R[a]**2)) / R[a])
+        s = small(drag, cut(ma * over**2 * near / 2))
+        C = cut(4 * g2 * s * small(lambda x: 1 / (1 + x), cut(4 * g2 * s * v2)))
+        psi += cut(ma * over * near / 2)
+        low -= cut(ma * (1 - u) * over**2 * near / 2)
+        slow += cut(-C * v2 + s * e**2 * A[a].dot(X[a]))
+        for i in (0, 1):
+            shift[i] -= cut(C * w[i])
+            for j in (0, 1):
+                K[i][j] -= cut(C * own[i] * own[j])
+    order = lambda x, n: sum(c * e**k for (k,), c in sp.Poly(sp.expand(x), e).terms() if k <= n)
+    lapse2 = cut(cut(low**2) * cut(small(lambda x: (1 + x)**-2, psi - 1) * slow))
+    space = cut(small(lambda x: (1 + x)**4, psi - 1))
+    # Blanchet & Faye 2001, eq. (7.2), first order after Newton. ∂²r/∂t² = (v² − (n·v)²)/r − n·a for the distance r from a hole
+    U = m1 / R[0] + m2 / R[1]
+    g00 = -1 + 2 * e**2 * U - 2 * e**4 * U**2
+    for a in (0, 1):
+        nv = V[a].dot(X[a]) / R[a]
+        g00 += e**4 * m[a] * (4 * V[a].dot(V[a]) / R[a] - nv**2 / R[a] - A[a].dot(X[a]) / R[a] - 2 * m[1 - a] / (d * R[a]))
+    # and the inverse of K is 1 up to the third order
+    t.zero("g_tt", sp.expand(-lapse2 + dot(shift, shift) - g00))
+    for i in (0, 1):
+        t.zero(f"g_t{'xy'[i]}", sp.expand(order(shift[i] * space, 3) + 4 * e**3 * sum(m[a] * V[a][i] / R[a] for a in (0, 1))))
+        for j in (0, 1):
+            t.zero(f"g_{'xy'[i]}{'xy'[j]}", sp.expand(order(space * K[i][j], 2) - (1 + 2 * e**2 * U) * sp.KroneckerDelta(i, j)))
+
+
+def metric(m, d, om, phase, x):
+    """The metric from its definition, in mpmath: each hole's own clock, ruler and drag, in the field of the other."""
+    c, s = mp.cos(phase), mp.sin(phase)
+    fade = 1 / (1 + (mp.mpf(5) / d)**4)
+    drag = lambda q: (1 - (1 - q)**2 / (1 + q)**6) / 4
+    at = [[-m[1] * d * c, -m[1] * d * s], [m[0] * d * c, m[0] * d * s]]
+    v = [[-om * p[1], om * p[0]] for p in at]
+    psi, low, slow, shift, K = mp.mpf(1), mp.mpf(1), mp.mpf(1), [0, 0], mp.eye(2)
+    for a in (0, 1):
+        b = 1 - a
+        u = m[b] / (2 * d) * fade
+        w = [v[a][i] - 4 * fade * drag(u) * v[b][i] for i in (0, 1)]
+        own = [w_ * (1 + u)**3 / (1 - u) for w_ in w]
+        v2 = own[0]**2 + own[1]**2
+        g2 = 1 / (1 - v2)
+        e = [x[0] - at[a][0], x[1] - at[a][1], x[2]]
+        far = mp.sqrt(sum(i**2 for i in e) + g2 * (own[0] * e[0] + own[1] * e[1])**2)
+        sd = drag(m[a] / (2 * (1 + u)**2 * far))
+        C = 4 * g2 * sd / (1 + 4 * g2 * sd * v2)
+        psi += m[a] / (1 + u) / (2 * far)
+        low -= m[a] * (1 - u) / (1 + u)**2 / (2 * far)
+        slow += -C * v2 - sd * om**2 * (at[a][0] * e[0] + at[a][1] * e[1])
+        for i in (0, 1):
+            shift[i] -= C * w[i]
+            for j in (0, 1):
+                K[i, j] -= C * own[i] * own[j]
+    return (low / psi)**2 * slow, shift, K / psi**4, psi**4
+
+
+@check("FAL-3", "The compiled space round two holes, and a body's motion in it by Hamilton's equations", code=NES + "nested at flow " + FAL + "jacobi isotropic")
+def _(t):
+    rows, rows2 = [], []
+    for _i in range(60):
+        m1 = t.rng.uniform(0.5, 0.9)
+        d = t.rng.uniform(4, 40)
+        pair = [m1, 1 - m1, d, d**-1.5 * t.rng.uniform(0.7, 1.0), t.rng.uniform(0, 6.28)]
+        far, phi = t.rng.uniform(1.5, 60), t.rng.uniform(0, 6.28)
+        k = t.rng.choice([0, 1, 2])  # round one of them or round both
+        at = [0, 0] if k == 2 else [x * (-pair[1] if k == 0 else pair[0]) * d for x in (float(mp.cos(pair[4])), float(mp.sin(pair[4])))]
+        x, y = at[0] + far * float(mp.cos(phi)), at[1] + far * float(mp.sin(phi))
+        rows.append(pair + [x, y, t.rng.uniform(-3, 3)])
+        rows2.append(pair + [x, y, t.rng.uniform(-1, 1), t.rng.uniform(-1, 1), pair[3]])
+    for row, got in zip(rows, kitf("falling.metric", rows)):
+        m1, m2, d, om, phase, x, y, z = map(mp.mpf, row)
+        lapse2, shift, up, p4 = metric([m1, m2], d, om, phase, [x, y, z])
+        low = up**-1
+        down = [low[i, 0] * shift[0] + low[i, 1] * shift[1] for i in (0, 1)]
+        t.near("g_tt", got[0], down[0] * shift[0] + down[1] * shift[1] - lapse2, 1e-13, 1)
+        t.near("g_zz", got[15], p4, 1e-13)
+        for i in (0, 1):
+            t.near("g_ti", got[i + 1], down[i], 1e-13, 1)
+            for j in (0, 1):
+                t.near("g_ij", got[4 * (i + 1) + j + 1], low[i, j], 1e-13, p4)
+    used = 0
+    for row, got in zip(rows2, kitf("falling.flow", rows2)):
+        m1, m2, d, om, phase, x, y, px, py, _w = map(mp.mpf, row)
+
+        def H(x, y, px, py):
+            lapse2, shift, up, _p = metric([m1, m2], d, om, phase, [x, y, mp.mpf(0)])
+            K = up[0, 0] * px**2 + 2 * up[0, 1] * px * py + up[1, 1] * py**2
+            return mp.sqrt(lapse2) * mp.sqrt(1 + K) - shift[0] * px - shift[1] * py
+        lonely = min(mp.hypot(x - f * d * mp.cos(phase), y - f * d * mp.sin(phase)) / m_ for f, m_ in ((-m2, m1), (m1, m2)))
+        if lonely < 1:  # as good as at a horizon, where nobody asks
+            continue
+        used += 1
+        q, h = [x, y, px, py], mp.mpf(10)**-12
+        part = []
+        for i in range(4):
+            moved = [[q[j] + (s * h if j == i else 0) for j in range(4)] for s in (-2, -1, 1, 2)]
+            f = [H(*p) for p in moved]
+            part.append((f[0] - 8 * f[1] + 8 * f[2] - f[3]) / (12 * h))
+        for name, a, b in (("dx", got[0], part[2]), ("dy", got[1], part[3]), ("dpx", got[2], -part[0]), ("dpy", got[3], -part[1]), ("energy", got[4], H(*q)),
+                           ("Jacobi", got[5], H(*q) - om * (x * py - y * px))):
+            t.near(name, a, b, 2e-12, max(1, abs(b)))
+    t.true("enough places", used > 40)
+    rows = [[m, m * t.rng.uniform(2.0001, 60)] for m in (1.0, 0.5, 0.2) for _ in range(20)]
+    for (m, rho), (r,) in zip(rows, kitf("falling.isotropic", rows)):
+        t.near("isotropic", r * (1 + mp.mpf(m) / (2 * mp.mpf(r)))**2, mp.mpf(rho), 1e-14)

@@ -4,8 +4,10 @@ Copyright (c) 2027 Tony Yan.
 import Mathlib.Analysis.Calculus.Deriv.Inv
 import Mathlib.Analysis.Calculus.Deriv.Mul
 import Mathlib.Analysis.Calculus.Deriv.Pow
-import Mathlib.Analysis.Calculus.FDeriv.Prod
+import Mathlib.Analysis.Calculus.Deriv.Prod
+import Mathlib.Analysis.Calculus.MeanValue
 import Mathlib.Analysis.Real.Sqrt
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Deriv
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.LinearCombination
 
@@ -40,13 +42,13 @@ noncomputable def turned (Ω : ℝ) (q : Phase) (s : ℝ) : Phase :=
 /-- How `turned` begins. -/
 lemma turned_deriv (Ω : ℝ) (q : Phase) :
     HasDerivAt (turned Ω q) (1, -(Ω * q.2.2.1), Ω * q.2.1, -(Ω * q.2.2.2.2), Ω * q.2.2.2.1) 0 := by
-  have h : HasDerivAt (fun s : ℝ => Ω * s) Ω 0 := by simpa using (hasDerivAt_id (0 : ℝ)).const_mul Ω
-  have hc : HasDerivAt (fun s => cos (Ω * s)) 0 0 := by simpa using h.cos
-  have hs : HasDerivAt (fun s => sin (Ω * s)) Ω 0 := by simpa using h.sin
-  have one (a b : ℝ) : HasDerivAt (fun s => cos (Ω * s) * a - sin (Ω * s) * b) (-(Ω * b)) 0 := by
-    simpa using (hc.mul_const a).sub (hs.mul_const b)
-  have two (a b : ℝ) : HasDerivAt (fun s => sin (Ω * s) * a + cos (Ω * s) * b) (Ω * a) 0 := by
-    simpa using (hs.mul_const a).add (hc.mul_const b)
+  have h : HasDerivAt (fun s : ℝ => Ω * s) Ω 0 := ((hasDerivAt_id (0 : ℝ)).const_mul Ω).congr_deriv (mul_one Ω)
+  have hc : HasDerivAt (fun s => cos (Ω * s)) 0 0 := h.cos.congr_deriv (by simp)
+  have hs : HasDerivAt (fun s => sin (Ω * s)) Ω 0 := h.sin.congr_deriv (by simp)
+  have one (a b : ℝ) : HasDerivAt (fun s => cos (Ω * s) * a - sin (Ω * s) * b) (-(Ω * b)) 0 :=
+    ((hc.mul_const a).sub (hs.mul_const b)).congr_deriv (by ring)
+  have two (a b : ℝ) : HasDerivAt (fun s => sin (Ω * s) * a + cos (Ω * s) * b) (Ω * a) 0 :=
+    ((hs.mul_const a).add (hc.mul_const b)).congr_deriv (by ring)
   exact ((hasDerivAt_id (0 : ℝ)).const_add q.1).prodMk
     ((one _ _).prodMk ((two _ _).prodMk ((one _ _).prodMk (two _ _))))
 
@@ -62,41 +64,39 @@ theorem jacobi_constant {H : Phase → ℝ} {Ω : ℝ} (hH : Differentiable ℝ 
     have : ((a, b, c, d, e) : Phase) = a • (1, 0, 0, 0, 0) + b • (0, 1, 0, 0, 0) + c • (0, 0, 1, 0, 0) + d • (0, 0, 0, 1, 0) + e • (0, 0, 0, 0, 1) := by
       simp
     rw [this]; simp only [map_add, map_smul, smul_eq_mul]
-  refine is_const_of_deriv_eq_zero (f := fun τ => H (q τ) - Ω * ((q τ).2.1 * (q τ).2.2.2.2 - (q τ).2.2.1 * (q τ).2.2.2.1)) ?_ ?_ τ₁ τ₂
-  all_goals
-    have key (τ : ℝ) : HasDerivAt (fun τ => H (q τ) - Ω * ((q τ).2.1 * (q τ).2.2.2.2 - (q τ).2.2.1 * (q τ).2.2.2.1)) 0 τ := by
-      -- what the symmetry says at `s = 0`
-      have at0 : turned Ω (q τ) 0 = q τ := by simp [turned]
-      have hs : HasDerivAt (fun s => H (turned Ω (q τ) s)) (fderiv ℝ H (q τ) (1, -(Ω * (q τ).2.2.1), Ω * (q τ).2.1, -(Ω * (q τ).2.2.2.2), Ω * (q τ).2.2.2.1)) 0 := by
-        have := (hH (turned Ω (q τ) 0)).hasFDerivAt.comp_hasDerivAt (0 : ℝ) (turned_deriv Ω (q τ))
-        rwa [at0] at this
-      have sym := hs.unique (by simpa only [hsym] using hasDerivAt_const (0 : ℝ) (H (q τ)))
-      have hp := hq τ
-      have h1 := (hH (q τ)).hasFDerivAt.comp_hasDerivAt τ hp
-      have hx := hp.snd.fst
-      have hy := hp.snd.snd.fst
-      have hu := hp.snd.snd.snd.fst
-      have hv := hp.snd.snd.snd.snd
-      have := h1.sub (((hx.mul hv).sub (hy.mul hu)).const_mul Ω)
-      refine this.congr_deriv ?_
-      rw [split] at sym ⊢
-      linear_combination sym
-  · exact fun τ => (key τ).differentiableAt
-  · exact fun τ => (key τ).deriv
+  have key (τ : ℝ) : HasDerivAt (fun τ => H (q τ) - Ω * ((q τ).2.1 * (q τ).2.2.2.2 - (q τ).2.2.1 * (q τ).2.2.2.1)) 0 τ := by
+    -- what the symmetry says at `s = 0`
+    have at0 : turned Ω (q τ) 0 = q τ := by simp [turned]
+    have hs := (hH (turned Ω (q τ) 0)).hasFDerivAt.comp_hasDerivAt (0 : ℝ) (turned_deriv Ω (q τ))
+    rw [at0] at hs
+    have hc : HasDerivAt (H ∘ turned Ω (q τ)) 0 0 := by
+      have : H ∘ turned Ω (q τ) = fun _ => H (q τ) := funext fun s => hsym (q τ) s
+      rw [this]; exact hasDerivAt_const _ _
+    have sym := hs.unique hc
+    have hp := (hq τ).hasFDerivAt
+    have h1 := (hH (q τ)).hasFDerivAt.comp_hasDerivAt τ (hq τ)
+    have hx : HasDerivAt (fun τ => (q τ).2.1) (fderiv ℝ H (q τ) (0, 0, 0, 1, 0)) τ := hp.snd.fst.hasDerivAt.congr_deriv (by simp)
+    have hy : HasDerivAt (fun τ => (q τ).2.2.1) (fderiv ℝ H (q τ) (0, 0, 0, 0, 1)) τ := hp.snd.snd.fst.hasDerivAt.congr_deriv (by simp)
+    have hu : HasDerivAt (fun τ => (q τ).2.2.2.1) (-fderiv ℝ H (q τ) (0, 1, 0, 0, 0)) τ := hp.snd.snd.snd.fst.hasDerivAt.congr_deriv (by simp)
+    have hv : HasDerivAt (fun τ => (q τ).2.2.2.2) (-fderiv ℝ H (q τ) (0, 0, 1, 0, 0)) τ := hp.snd.snd.snd.snd.hasDerivAt.congr_deriv (by simp)
+    refine (h1.sub (((hx.mul hv).sub (hy.mul hu)).const_mul Ω)).congr_deriv ?_
+    have s1 := split (fderiv ℝ H (q τ)) 1 (-(Ω * (q τ).2.2.1)) (Ω * (q τ).2.1) (-(Ω * (q τ).2.2.2.2)) (Ω * (q τ).2.2.2.1)
+    have s2 := split (fderiv ℝ H (q τ)) 1 (fderiv ℝ H (q τ) (0, 0, 0, 1, 0)) (fderiv ℝ H (q τ) (0, 0, 0, 0, 1))
+      (-fderiv ℝ H (q τ) (0, 1, 0, 0, 0)) (-fderiv ℝ H (q τ) (0, 0, 1, 0, 0))
+    linear_combination s2 + sym - s1
+  exact is_const_of_deriv_eq_zero (fun τ => (key τ).differentiableAt) (fun τ => (key τ).deriv) τ₁ τ₂
 
 end Jacobi
 
 /-! ### The space round the holes -/
 
 /-- `E = α √(1 + K) − β·p` solves the mass shell `g^{μν} p_μ p_ν = −1` for `p_t = −E`, where `g^{tt} = −1/α²`, `g^{ti} = β^i/α²` and `g^{ij} p_i p_j = K − (β·p)²/α²`. -/
-theorem mass_shell {α K b : ℝ} (hα : α ≠ 0) (hK : 0 ≤ 1 + K) :
-    let E := α * √(1 + K) - b
-    -(1 / α ^ 2) * (-E) ^ 2 + 2 * (b / α ^ 2) * (-E) + (K - b ^ 2 / α ^ 2) = -1 := by
-  intro E
+theorem mass_shell {α K b E : ℝ} (hα : α ≠ 0) (hK : 0 ≤ 1 + K) (hE : E = α * √(1 + K) - b) :
+    -(1 / α ^ 2 * (-E) ^ 2) + 2 * (b / α ^ 2) * (-E) + (K - b ^ 2 / α ^ 2) = -1 := by
   have h := sq_sqrt hK
-  simp only [E]
-  field_simp
-  linear_combination (-α ^ 2) * h
+  have hE2 : (E + b) ^ 2 = α ^ 2 * (1 + K) := by rw [hE]; linear_combination α ^ 2 * h
+  have hi : α ^ 2 * (1 / α ^ 2) = 1 := by field_simp
+  linear_combination (-(1 / α ^ 2)) * hE2 - (1 + K) * hi
 
 section Boost
 variable {N P γ2 s C V2 : ℝ}
@@ -110,7 +110,7 @@ theorem boosted_lapse (hN : N ≠ 0) (hγ : γ2 * (1 - V2) = 1) (hs : 4 * s = 1 
     -1 / (-P - (1 / N ^ 2 - P) * γ2) = N ^ 2 * (1 - C * V2) := by
   have h : -P - (1 / N ^ 2 - P) * γ2 = -(1 + 4 * γ2 * s * V2) / N ^ 2 := by
     field_simp
-    linear_combination (1 - N ^ 2 * P) * hγ + γ2 * V2 * hs
+    linear_combination (-(1 - N ^ 2 * P)) * hγ + γ2 * V2 * hs
   rw [h, hC]
   field_simp
   ring
@@ -120,20 +120,22 @@ theorem boosted_shift {V : ℝ} (hN : N ≠ 0) (hs : 4 * s = 1 - N ^ 2 * P) (hd 
     (hC : C = 4 * γ2 * s / (1 + 4 * γ2 * s * V2)) :
     -(1 / N ^ 2 - P) * γ2 * V * (N ^ 2 * (1 - C * V2)) = -(C * V) := by
   have h : (1 / N ^ 2 - P) * N ^ 2 = 4 * s := by field_simp; linear_combination -hs
-  rw [hC]
-  field_simp
-  field_simp at h
-  linear_combination (-1 : ℝ) * h
+  have h1 : 1 - C * V2 = 1 / (1 + 4 * γ2 * s * V2) := by rw [hC]; field_simp; ring
+  calc -(1 / N ^ 2 - P) * γ2 * V * (N ^ 2 * (1 - C * V2)) = -((1 / N ^ 2 - P) * N ^ 2) * γ2 * V * (1 - C * V2) := by ring
+    _ = -(C * V) := by rw [h, h1, hC]; ring
 
 /-- The inverse of the space part, `g^{ij} + β^i β^j/lapse² = P (δ^{ij} − C V^i V^j)`, for any two directions. -/
 theorem boosted_space {V W δ : ℝ} (hN : N ≠ 0) (hγ : γ2 * (1 - V2) = 1) (hs : 4 * s = 1 - N ^ 2 * P) (hd : 1 + 4 * γ2 * s * V2 ≠ 0)
     (hC : C = 4 * γ2 * s / (1 + 4 * γ2 * s * V2)) :
     P * δ - (1 / N ^ 2 - P) * γ2 * V * W + C * V * (C * W) / (N ^ 2 * (1 - C * V2)) = P * (δ - C * V * W) := by
   have h1 : 1 - C * V2 = 1 / (1 + 4 * γ2 * s * V2) := by rw [hC]; field_simp; ring
-  have h2 : P = (1 - 4 * s) / N ^ 2 := by field_simp; linear_combination -hs
-  rw [h1, hC, h2]
-  field_simp
-  linear_combination (-4 * s * γ2 * V * W : ℝ) * 0
+  have h2 : P = (1 - 4 * s) / N ^ 2 := by rw [eq_div_iff (pow_ne_zero 2 hN)]; linear_combination hs
+  have h3 : 1 + 4 * γ2 * s * V2 - 4 * γ2 * s = 1 - 4 * s := by linear_combination (-4 * s) * hγ
+  have h4 : C * (1 + 4 * γ2 * s * V2) = 4 * γ2 * s := by rw [hC, div_mul_cancel₀ _ hd]
+  have h5 : C * V * (C * W) / (N ^ 2 * (1 / (1 + 4 * γ2 * s * V2))) = C * (C * (1 + 4 * γ2 * s * V2)) * V * W / N ^ 2 := by
+    rw [mul_one_div, div_div_eq_mul_div]; ring
+  rw [h1, h5, h4, h2]
+  linear_combination V * W / N ^ 2 * h4 - V * W / N ^ 2 * C * h3
 
 end Boost
 
@@ -153,21 +155,18 @@ end Even
 
 /-! ### Small formulas -/
 
-/-- `drag`: the second number that it gives is the first one's derivative by `ln r`, for `q = m/2r`. -/
+/-- `drag`: the second number that it gives is the first one's derivative by `ln r`, which for `q = m/2r` is `−q d/dq`. -/
 theorem drag_deriv {q : ℝ} (hq : 1 + q ≠ 0) :
-    HasDerivAt (fun q => 1 / 4 * (1 - (1 - q) ^ 2 / (1 + q) ^ 6)) (-(-(1 / 2) * q * (1 - q) / (1 + q) ^ 6 * (1 + 3 * (1 - q) / (1 + q))) / q) q ∨ q = 0 := by
-  by_cases h0 : q = 0
-  · exact Or.inr h0
-  left
-  have a : HasDerivAt (fun q : ℝ => (1 - q) ^ 2) (-2 * (1 - q)) q := by
-    have := ((hasDerivAt_id q).const_sub 1).pow 2
-    refine this.congr_deriv ?_; simp
-  have b : HasDerivAt (fun q : ℝ => (1 + q) ^ 6) (6 * (1 + q) ^ 5) q := by
-    have := ((hasDerivAt_id q).const_add 1).pow 6
-    refine this.congr_deriv ?_; simp
-  refine (((a.div b (pow_ne_zero 6 hq)).const_sub 1).const_mul (1 / 4)).congr_deriv ?_
-  field_simp
-  ring
+    HasDerivAt (fun q => 1 / 4 * (1 - (1 - q) ^ 2 / (1 + q) ^ 6)) (1 / 2 * (1 - q) / (1 + q) ^ 6 + 3 / 2 * (1 - q) ^ 2 / (1 + q) ^ 7) q ∧
+      -q * (1 / 2 * (1 - q) / (1 + q) ^ 6 + 3 / 2 * (1 - q) ^ 2 / (1 + q) ^ 7) = -(1 / 2) * q * (1 - q) / (1 + q) ^ 6 * (1 + 3 * (1 - q) / (1 + q)) := by
+  constructor
+  · have a : HasDerivAt (fun q : ℝ => (1 - q) ^ 2) (-2 * (1 - q)) q :=
+      (((hasDerivAt_id q).const_sub 1).pow 2).congr_deriv (by norm_num [id] <;> ring)
+    have b : HasDerivAt (fun q : ℝ => (1 + q) ^ 6) (6 * (1 + q) ^ 5) q :=
+      (((hasDerivAt_id q).const_add 1).pow 6).congr_deriv (by norm_num [id] <;> ring)
+    refine (((a.div b (pow_ne_zero 6 hq)).const_sub 1).const_mul (1 / 4)).congr_deriv ?_
+    field_simp <;> ring
+  · field_simp <;> ring
 
 /-- `isotropic`: the circle of that radius round a lonely hole is `2πρ` long, `r (1 + m/2r)² = ρ`. -/
 theorem circumference {m ρ : ℝ} (hm : 0 < m) (hρ : 2 * m ≤ ρ) :

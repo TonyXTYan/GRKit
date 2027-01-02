@@ -5,6 +5,7 @@
 mod algorithms;
 mod bridges;
 mod exotic;
+mod falling;
 mod generator;
 mod more;
 mod warp;
@@ -359,6 +360,7 @@ fn call(name: &str, w: &[&str]) -> Out {
         // grkit-web, the energy generator
         n if n.starts_with("generator.") => f(&generator::call(&n[10..], &a)),
         // grkit-waves
+        n if n.starts_with("falling.") => f(&falling::call(&n[8..], &a)),
         n if n.starts_with("waves.") => f(&waves::call(&n[6..], &a)),
         // grkit-warp
         n if n.starts_with("warp.") => f(&warp::call(&n[5..], &a)),
