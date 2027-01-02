@@ -208,7 +208,7 @@ const CELLS = [256, 384, 512, 768, 1024]; // to a side
 const VIEW = [1200, 800]; // pixels of what an eye sees, once nothing moves
 const QUICK = 14; // milliseconds that a picture may take while it plays
 const SHARE = { above: 8, eye: 4 }; // and those of them that are for the gas
-const COARSE = 96; // cells for a processor, which would take a quarter of an hour for more
+const COARSE = 108; // cells for a processor, which would take a quarter of an hour for more
 const LEAST = { middle: "both", turning: false, half: 40, size: [16, 16] }; // a map that nobody sees, where it is only the counts that matter
 class Flowing {
   counted = [];
@@ -489,11 +489,11 @@ function fluid(frame, say, p) {
   const { near, begun, apart, cells, by, t, asked: to } = frame;
   if (!near) return { story: "" };
   const gone = merged(frame);
-  const left = near[0] + near[1] + near[2];
+  const left = near[0] + near[1] + near[2] + frame.out;
   const disc = (k) => (begun[k] > 1e-4 ? `${percent(near[k] / begun[k])} of what was there` : percent(near[k]));
   return {
     story: flows(frame),
-    figure: [percent(1 - left), "of all the gas is inside the holes"],
+    figure: [percent(Math.max(1 - left, 0)), "of all the gas is inside the holes"],
     key: frame.sky
       ? "How bright it is goes by the heat that friction leaves in it."
       : `${p.seen === "eye" ? "The view in 3D needs a graphics card, and this browser lends the lab none. So here is the same gas from above, on a coarse grid. " : ""}How bright it is goes by the logarithm of how much gas there is.${by === "js" && p.seen !== "eye" ? " A graphics card would show it on a finer grid, and sooner." : ""}`,
@@ -502,6 +502,7 @@ function fluid(frame, say, p) {
       ["Between the holes", gone ? "nothing: they are one" : say(apart, "length", long(apart))],
       ["Round the heavier", gone ? null : disc(0)],
       ["Round the lighter", gone ? null : disc(1)],
+      ["Gone over the grid's edge", frame.out < 5e-4 ? null : percent(frame.out)],
       ["Cells", `${cells} by ${cells}, by ${by === "webgpu" ? "the graphics card" : "the processor"}`],
       frame.each ? ["Pictures", `${Math.round(1000 / frame.each)} a second`] : null,
       frame.sky ? ["Rays of light", `${frame.sky.rays.toLocaleString("en-AU")} for this picture`] : null,

@@ -4,8 +4,8 @@ use crate::falling::{Run, Sight, REACH, RINGS, TONE};
 use grkit_methods::falling::isotropic;
 use grkit_methods::fluid::{ring_heat, Drag, Fluid, Ground, Rules};
 
-/// The grid reaches so many times the separation at the start to either side: a quarter farther than the ring.
-pub const HALF: f64 = 5.0;
+/// The grid reaches so many times the separation at the start to either side: three quarters farther than the ring, which friction spreads.
+pub const HALF: f64 = 7.0;
 /// And its cells begin to get wider outside of so many.
 pub const FINE: f64 = 0.7;
 
@@ -24,6 +24,8 @@ pub struct Look {
     pub map: Vec<u32>,
     /// The gas beside either hole, and all else that there still is, over what there was at first.
     pub near: [f64; 3],
+    /// What has left over the edge of the grid, over what there was at first.
+    pub out: f64,
     /// How much there is in each ring round the middle.
     pub rings: [f64; RINGS],
 }
@@ -150,7 +152,12 @@ impl Flow {
                 (libm::floor(4095.0 * bright + 0.5) as u32) << 20
             })
             .collect();
-        Look { map, near, rings }
+        Look {
+            map,
+            near,
+            out: f.out / self.first,
+            rings,
+        }
     }
 }
 fn all(f: &Fluid) -> f64 {

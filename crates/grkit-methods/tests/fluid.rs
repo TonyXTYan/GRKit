@@ -246,6 +246,61 @@ fn a_disc_round_one_moving_hole_stays() {
     assert!(last < 0.1);
 }
 
+/// Gas that goes round across the edge of the grid leaves there for good, and what is left and what has left are all that there was. Were it as at the edge beyond it, as much would come in again.
+#[test]
+fn nothing_comes_in_over_the_edge() {
+    let held = Held {
+        m: [1.0, 1e-9],
+        apart: 4000.0,
+        omega: 0.0,
+        since: 0.0,
+        phase: 0.0,
+    };
+    let space = Pair::Held(held).nested(0.0);
+    let ground = Ground::Holes(&space);
+    let hole = space.0[0].at;
+    let rules = Rules {
+        thick: 0.1,
+        sound: 0.0,
+        drag: Drag::Alpha(0.1),
+        drain: 0.0,
+        sink: 0.0,
+    };
+    let mut f = Fluid::new(64, 25.0, f64::INFINITY, |x, y| {
+        let e = [x - hole[0], y - hole[1]];
+        let r = e[0].hypot(e[1]);
+        if !(14.0..25.0).contains(&r) {
+            return [LEAST, 0.0, 0.0];
+        }
+        let w = r.powf(-1.5);
+        let b = space.launch([x, y], [-w * e[1], w * e[0]]);
+        [1.0, b[2], b[3]]
+    });
+    let all = |f: &Fluid| -> f64 {
+        (0..f.n * f.n)
+            .map(|k| f.cells[k][0] * f.area(k % f.n, k / f.n))
+            .sum()
+    };
+    let first = all(&f);
+    let mut last = first;
+    for _ in 0..10 {
+        for _ in 0..30 {
+            f.step(&rules, [&ground; 2], 0.4 * f.least());
+        }
+        let now = all(&f);
+        assert!(now < last + 1e-5 * first, "gas has come in");
+        assert!(
+            (now + f.out - first).abs() < 1e-4 * first,
+            "{} and {} of {first}",
+            now,
+            f.out
+        );
+        last = now;
+    }
+    println!("{:.3} of it has left", f.out / first);
+    assert!(f.out > 0.02 * first);
+}
+
 /// The set-up on which Duffell et al. 2024 (arXiv:2402.13039) ran eleven codes: two equal point masses on a circle, a ring with a gap, `H/r = 0.1`, the same viscosity everywhere. Gives after each round how the
 /// gas has turned the pair during it, all of it and what is outside of the separation at its end, in units of the gas's first density, both masses and the separation. By Newton, so light is a thousand times as fast here.
 fn pair_in_a_ring(n: usize, rounds: usize) -> Vec<[f64; 2]> {

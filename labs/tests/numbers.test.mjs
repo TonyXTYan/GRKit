@@ -1356,7 +1356,7 @@ test("gas: as a fluid it begins as the gas that falls does, keeps what it has, a
   assert.ok(Math.abs(then.t - 25) < 0.2, "a step or less from there");
   const lost = 1 - then.near.reduce((a, b) => a + b);
   assert.ok(lost > 0 && lost < 0.02, `what the holes have: ${lost}`);
-  assert.match(row(run, "Cells"), /^96 by 96, by the processor$/);
+  assert.match(row(run, "Cells"), /^108 by 108, by the processor$/);
   run.seek(0);
   assert.ok(Math.abs(run.frame.near[2] - near[2]) < 1e-12, "and back to the beginning");
 });

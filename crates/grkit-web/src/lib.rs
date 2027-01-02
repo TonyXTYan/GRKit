@@ -1045,7 +1045,7 @@ pub extern "C" fn gr_fluid_holes(t: f64, dt: f64, many: u32) -> usize {
         give((0..many).flat_map(|k| moment(&r.space(t + f64::from(k) * dt))))
     })
 }
-/// [`fluid::Flow::look`]: the gas beside either hole and elsewhere, and its rings. The map lies at [`gr_pixels`], as that of [`gr_fall_look`].
+/// [`fluid::Flow::look`]: the gas beside either hole and elsewhere, what has left over the edge, and the rings. The map lies at [`gr_pixels`], as that of [`gr_fall_look`].
 #[no_mangle]
 pub extern "C" fn gr_fluid_look(at: u32, turning: u32, half: f64, w: u32, h: u32) -> usize {
     fall(0, |r| {
@@ -1056,7 +1056,7 @@ pub extern "C" fn gr_fluid_look(at: u32, turning: u32, half: f64, w: u32, h: u32
                 p.clear();
                 p.extend(it.map.iter().flat_map(|v| v.to_le_bytes()));
             });
-            give(it.near.into_iter().chain(it.rings))
+            give(it.near.into_iter().chain([it.out]).chain(it.rings))
         })
     })
 }

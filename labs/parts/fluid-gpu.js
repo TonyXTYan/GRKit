@@ -50,7 +50,7 @@ fn place(x: vec2f) -> Place {
 fn state(p: vec2i) -> vec3f { // how much, and the momentum of a unit of it
   let q = vec2u(clamp(p, vec2i(0), vec2i(i32(ask.n) - 1)));
   let u = cells[q.y * ask.n + q.x].xyz;
-  return vec3f(u.x, u.yz / u.x);
+  return vec3f(select(${LEAST}, u.x, all(vec2i(q) == p)), u.yz / u.x); // beyond the edge there is none
 }
 fn limited(a: vec3f, b: vec3f) -> vec3f {
   let least = min(min(1.5 * abs(a), 1.5 * abs(b)), .5 * abs(a + b));
@@ -102,9 +102,13 @@ fn across(g: Place) -> Place { return Place(g.lapse, g.shift.yx, g.up.zyx, g.c2,
   let pull = flow(0, vec4f(x, o.yz)).zw;
   let u = vec3f(o.x, o.x * o.yz);
   let change = (west - east) / (face(p.x + 1) - face(p.x)) + (south - north) / (face(p.y + 1) - face(p.y)) + vec3f(0., o.x * pull);
+  // what has left over the edge here, in place of a fourth number
+  let last = i32(ask.n) - 1;
+  let gone = (select(0., east.x, p.x == last) - select(0., west.x, p.x == 0)) / (face(p.x + 1) - face(p.x)) + (select(0., north.x, p.y == last) - select(0., south.x, p.y == 0)) / (face(p.y + 1) - face(p.y));
+  let left = mix(cells[k].w + ask.dt * gone, next[k].w, ask.keep);
   var out = mix(u + ask.dt * change, next[k].xyz, ask.keep);
   if (!(out.x >= ${LEAST})) { out = ${LEAST} * vec3f(1., o.yz); }
-  next[k] = vec4f(out, 0.);
+  next[k] = vec4f(out, left);
 }
 fn edge(i: i32) -> f32 { return mid(clamp(i, 0, i32(ask.n) - 1)); }
 /* how much gas, its momentum for a unit of mass, and what friction heats that by: Fluid::heat */
@@ -169,6 +173,7 @@ fn back(y: vec2f) -> vec2f {
   atomicAdd(&counts[select(select(2u, 1u, other < ask.beside.y), 0u, one < ask.beside.x)], gas);
   let ring = ${float(gr.FALL.rings / Math.log(gr.FALL.reach[1] / gr.FALL.reach[0]))} * log(length(p) / ${float(gr.FALL.reach[0])});
   if (ring >= 0. && ring < ${float(gr.FALL.rings)}) { atomicAdd(&counts[3 + u32(ring)], gas); }
+  atomicAdd(&counts[${3 + gr.FALL.rings}], u32(cells[id.y * ask.n + id.x].w * wide.x * wide.y * ask.portions + .5));
 }
 fn cell(x: f32) -> vec2f { // the cell whose middle it has passed, and how far it is on to the next one
   var low = 0;
@@ -287,7 +292,7 @@ const APART = 0.25; // M, over which places are compared for a speed
 const FILM = { most: 768, layers: 18, hold: 60 }; // points to a side at most, pictures, and M that they reach further back than light needs to come across the gas
 
 const STAGES = 128; // that go to the card at once: two to a step
-const COUNTS = 3 + gr.FALL.rings;
+const COUNTS = 4 + gr.FALL.rings; // the last is what has left over the edge
 /** The fluid that `gr.fluid(n, …)` gives for the run that gr.fall() was asked for last. */
 export class Fluid {
   static async make(device) {
@@ -510,7 +515,7 @@ export class Fluid {
     back.unmap();
     const { rings, reach: [low, high] } = gr.FALL;
     const wide = (high / low) ** (1 / rings);
-    return { near: gas.slice(0, 3).map((v) => v / this.first), rings: [gas.slice(3).map((v, i) => v / (Math.PI * (low * wide ** i) ** 2 * (wide * wide - 1)))], map, w, h };
+    return { near: gas.slice(0, 3).map((v) => v / this.first), out: gas.at(-1) / this.first, rings: [gas.slice(3, -1).map((v, i) => v / (Math.PI * (low * wide ** i) ** 2 * (wide * wide - 1)))], map, w, h };
   }
   clear() {
     this.#drop();

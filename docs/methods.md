@@ -436,7 +436,7 @@ last terms every bit of gas is on a geodesic:
 in Newton's mechanics. That leaves out corrections of the order of the potential, a fifth at 6 M, to forces that are themselves h² of the pull.
 
 **Method.** Finite volumes. States at the faces by limited slopes; the two outer waves between them (Harten, Lax and van Leer 1983); Heun's rule in time. Cells are finest round the holes, and grow as a hyperbolic sine. Gas is taken out where
-$\sum m/r\ge1/2.5$, which for one hole is section 13's 2.5 m and joins the two into one when the holes meet.
+$\sum m/r\ge1/2.5$, which for one hole is section 13's 2.5 m and joins the two into one when the holes meet. Beyond the grid there is no gas: what friction drives over its edge is counted and does not come back.
 
 **Proved** (`lean/GRKitChecks/Fluid.lean`): a row of cells changes only by what goes through its ends (`kept`); the flow through a face is the gas's own between like states and upwind where all waves go one way (`hll_consistent`, `hll_upwind`); no state at a
 face has less than no gas (`limited_between`). **Derived** with SymPy (`FAL-4`): far from light's speed this is the usual thin disc, with its balance and its drift. That the steps converge is measured, not proved.
@@ -448,6 +448,7 @@ face has less than no gas (`limited_between`). **Derived** with SymPy (`FAL-4`):
 | Riemann's shock tube, density ten to one, against the solution in closed form (`Fluid.tube_shock`, `tube_speeds`) | 0.0062, 0.0031, 0.0015 of the gas misplaced with 64, 128, 256 cells |
 | Lynden-Bell and Pringle's ring, which viscosity spreads | with 256 cells each way 3.6% off, while the ring itself changed by 40% |
 | a disc round one hole that moves | 6% and 2% of it elsewhere after two rounds, with 100 and 200 cells each way |
+| gas that goes round across the edge of the grid | none comes in, and what is left and what has left are all that there was, to 1e-4 |
 | the torque on a pair of equal masses in a ring of gas, against the eleven codes of [Duffell et al. 2024](https://arxiv.org/abs/2402.13039) | after one round −0.0070 (theirs −0.0072 ± 0.0001), from the eighth to the tenth −0.0047 (theirs −0.0046 ± 0.0001; an ignored test, some minutes) |
 | the same on a graphics card in single precision, cell by cell up to 80 M (`labs/tools/check_fluid_gpu.mjs`) | 1.6e-6 of the gas and of its momentum |
 
