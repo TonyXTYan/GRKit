@@ -82,7 +82,8 @@ fn across(g: Place) -> Place { return Place(g.lapse, g.shift.yx, g.up.zyx, g.c2,
   let k = id.y * ask.n + id.x;
   let x = vec2f(mid(p.x), mid(p.y));
   let wide = max(face(p.x + 1) - face(p.x), face(p.y + 1) - face(p.y)); // a hole takes up one cell at least
-  if (!(far(0, 0, x) > max(${float(0.5 * gr.FALL.lost)} * ask.holes[0].m, wide)) || !(far(0, 1, x) > max(${float(0.5 * gr.FALL.lost)} * ask.holes[1].m, wide))) {
+  let near = vec2f(far(0, 0, x), far(0, 1, x));
+  if (!(min(near.x, near.y) > wide) || !(ask.holes[0].m / near.x + ask.holes[1].m / near.y < ${float(2 / gr.FALL.lost)})) {
     next[k] = vec4f(${LEAST}, 0., 0., 0.);
     return;
   }
@@ -236,6 +237,10 @@ fn cell(x: f32) -> vec2f {
   }
   return vec2f(f32(low), clamp((x - places[low + 2].y) / (places[low + 3].y - places[low + 2].y), 0., 1.));
 }
+fn spline(t: f32) -> vec4f {
+  let u = 1. - t;
+  return vec4f(u * u * u, 3. * t * t * t - 6. * t * t + 4., 3. * u * u * u - 6. * u * u + 4., t * t * t) / 6.;
+}
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (any(vec2f(id.xy) >= vec2f(ask.size))) { return; }
   let own = ask.fine * sinh(ask.wide * ((vec2f(id.xy) + .5) / ask.size * 2. - 1.));
@@ -245,12 +250,16 @@ fn cell(x: f32) -> vec2f {
   if (any(abs(x) >= vec2f(places[ask.n + 2].x))) { return; }
   let i = cell(x.x);
   let j = cell(x.y);
-  let k = u32(j.x) * ask.n + u32(i.x);
-  // what goes with the gas is that of most of it
+  // from 4 by 4 cells by cubic splines, or a stream that runs across the cells would look ribbed. What goes with the gas is that of most of it
+  let on_x = spline(i.y);
+  let on_y = spline(j.y);
   var sum = vec4f(0.);
-  for (var c = 0u; c < 4u; c++) {
-    let it = cells[k + (c & 1u) + (c >> 1u) * ask.n];
-    sum += select(1. - i.y, i.y, (c & 1u) == 1u) * select(1. - j.y, j.y, c > 1u) * it.x * vec4f(1., it.yzw);
+  for (var b = 0; b < 4; b++) {
+    for (var a = 0; a < 4; a++) {
+      let at = clamp(vec2i(i32(i.x), i32(j.x)) + vec2i(a, b) - 1, vec2i(0), vec2i(i32(ask.n) - 1));
+      let it = cells[u32(at.y) * ask.n + u32(at.x)];
+      sum += on_x[a] * on_y[b] * it.x * vec4f(1., it.yzw);
+    }
   }
   if (!(sum.x > ${float(2 * gr.FLUID.least)})) { return; }
   let gas = sum / vec4f(1., sum.xxx);

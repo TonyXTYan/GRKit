@@ -300,7 +300,8 @@ class Flowing {
         await device.queue.onSubmittedWorkDone();
       } while (left && performance.now() - from < most);
     }
-    const at = eye ? Math.min(this.t, Math.max(on.t - ahead, 0)) : on.t;
+    if (eye && on.shows(...needs(this.t))) left = 0;
+    const at = !eye ? on.t : left ? Math.min(this.t, Math.max(on.t - ahead, 0)) : this.t;
     if (this.playing && left) this.t = Math.max(at, Math.min(this.t, this.was ?? 0)); // the clock goes on from where the gas is
     this.was = this.t;
     const it = await on.look(sightOf(p, "webgpu"));
@@ -507,7 +508,7 @@ export default define({
   words: [
     STORY,
     "Each hole pulls at the other one's gas. The discs themselves hardly notice each other: even a well-fed one weighs less than a hundred-millionth of its hole.",
-    "Gas that only falls has no pressure, so its streams pass through each other where real ones collide and heat up. Under The gas you can let it push and rub. Pairs of some tens of Suns, like the ones whose waves have been heard, probably have no gas left at all. Pairs of millions of Suns in the middle of galaxies may.",
+    "Gas that only falls has no pressure, so its streams pass through each other where real ones collide and heat up. Under The gas you can let it push and rub, and then see it in 3D by its own light. Pairs of some tens of Suns, like the ones whose waves have been heard, probably have no gas left at all. Pairs of millions of Suns in the middle of galaxies may.",
   ],
   tell(frame, p, say) {
     const { where, apart, facts, count, by } = frame;
@@ -546,7 +547,11 @@ export default define({
     ["Gas that pushes and rubs", "The same gas as a fluid, on a grid whose cells are finest round the holes. What leaves a cell enters the next one. Its momentum changes as that of a falling body does, and by pressure and friction besides. The temperature is not worked out but given: everywhere the gas is as high as you set it, a tenth of its distance from the nearer hole at first, as if all heat from shocks left at once. Friction is Shakura and Sunyaev's. It is a flat picture of something that has a height."],
     ["Why the small discs drain", "There is little room for them: inwards the last stable orbit, outwards the tides. In that strip the tides drive spiral shocks, which take the gas its angular momentum. Two thirds are gone after 300 $GM/c^3$, two thirds of a round, with 256, 384 and 512 cells alike. After that each hole has what the streams bring. A thinner and cooler disc would last longer."],
     ["What the fluid was checked against", "Riemann's shock tube and Lynden-Bell and Pringle's spreading ring, both in closed form, and a disc round one hole that has to stay as it is. For the pair, eleven codes that were run on one set-up by Duffell and others in 2024: after one round the gas outside turns the pair by $-0.0070$ where they have $-0.0072\\pm0.0001$, and from the eighth round to the tenth by $-0.0047$ where they have $-0.0046\\pm0.0001$."],
-    ["What is left out", "Of gas that only falls: pressure, heat and friction, and so shocks, and the slow drift by which real gas feeds the holes. Of the fluid: its height, its own heat and light. Of both: magnetic fields and the holes' spins. That gas may be tilted against the orbit. And the picture shows where everything is at one moment: light would bring news of the far side later than of the near one."],
+    ["The light of the gas", "Friction takes the gas its motion and leaves heat, $\\tfrac12\\nu\\sigma_{ij}\\sigma_{ij}$ for each unit of its mass and of time, which goes out as light at once. So where a stream is sheared it shines, and how hot it is follows from $T^4\\propto$ that heat. Where there is little gas it is hotter than a black body that gives out as much, because it lets light through. Heat that shocks leave besides is not counted."],
+    ["The view in 3D", "For every point of the picture a ray of light is followed back past both holes, as in the lab where they merge. The gas lies about their orbit in a layer as high as the fluid has it. Along the ray each bit of it gives out the light of a black body and swallows as much as it has to for that, $dI/d\\tau=S-I$. A film of the gas is kept, so that each part is seen as it was when its light set out: what is near is up to a third of a round further on than what is far. The shift $g$ of the light comes from the speed of the gas and from the gravity of both holes. It makes the gas look $g$ times as hot and $g^4$ times as bright. Each of these effects can be taken away."],
+    ["Two spaces", "The gas moves in the space described above. Light is followed through the one of the lab where two holes merge, their two fields added up, because only that is known off the plane as well. Both put the holes in the same places, to $0.02\\,GM/c^2$ at the beginning, and agree round each hole where the other one is far."],
+    ["What the view was checked against", "Shifts of gas that goes as in the other lab agree with GRKit's own in double precision to 0.2% for half of the rays and to 3% for nine in ten. With straight light the delay is that of the way itself to $1\\,GM/c^3$. However deep the gas is, from above it is as bright as the heat says, to 0.3%."],
+    ["What is left out", "Of gas that only falls: pressure, heat and friction, and so shocks, and the slow drift by which real gas feeds the holes. Of the fluid: what happens in its height, and that its own heat and light push it. Of both: magnetic fields and the holes' spins, and that gas may be tilted against the orbit. The picture from above shows where everything is at one moment, which nobody could see."],
   ],
 });
 

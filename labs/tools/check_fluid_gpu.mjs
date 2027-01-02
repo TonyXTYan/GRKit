@@ -65,6 +65,16 @@ for (const [name, asked, n, times] of [
     say(off / all < 0.01 && near < 1e-3 && rings < 0.02, `${name}, after ${card.t.toFixed(0)} M: maps differ by ${((100 * off) / all).toFixed(2)}% of the gas, shares by ${near.toExponential(1)}, rings by ${rings.toExponential(1)}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
   }
 }
+// through the merger and after it: one hole is left, and what comes in goes on falling into it
+{
+  const { from, long } = gr.fall({ ratio: 1, rounds: 6, lobe: 0.9, ring: [1.2, 4] }, true);
+  card.begin(64, 0.1, 0.1);
+  while (card.go(long)) await device.queue.onSubmittedWorkDone();
+  const its = await read(card.gas[0], 16 * 64 * 64);
+  let most = 0;
+  for (let k = 0; k < 64 * 64; k++) if (!(its[4 * k] <= 1e-4)) most = Math.max(most, Math.hypot(its[4 * k + 1], its[4 * k + 2]) / its[4 * k] || Infinity);
+  say(most < 20, `${(long + from).toFixed(0)} M after the peak no gas has run away: none has more than ${most.toFixed(1)} times its mass of momentum`);
+}
 // back to a state that was kept, and on again: the same as before
 const sight = { middle: "both", turning: false, half: 30, size: [96, 64] };
 const before = (await card.look(sight)).map;
