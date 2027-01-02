@@ -65,8 +65,10 @@ export async function makeHydro(asked = {}) {
     if (!entry) throw Error('Unknown scenario ' + key);
     if (!replays.has(key)) {
       const dir = new URL(entry.dir + '/', RUNS);
+      // On the site each file has a mark of its content in its address, from site.mjs, so a visitor fetches a run once.
+      const at = name => new URL(entry.marks?.[name] ? `${name}?c=${entry.marks[name]}` : name, dir);
       status('Loading ' + entry.title + '…');
-      replays.set(key, loadReplay({fetchJSON: name => getJSON(new URL(name, dir)), fetchBytes: name => getBytes(new URL(name, dir)),
+      replays.set(key, loadReplay({fetchJSON: name => getJSON(at(name)), fetchBytes: name => getBytes(at(name)),
         onProgress: f => status('Loading ' + entry.title + ' · ' + Math.round(100 * f) + '%')}).catch(e => { replays.delete(key); throw e; }));
     }
     const r = await replays.get(key);

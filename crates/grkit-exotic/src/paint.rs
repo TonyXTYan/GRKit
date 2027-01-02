@@ -4,6 +4,7 @@
 
 use crate::camera::{dot, unit, Camera};
 use crate::hit::{Fate, Hit};
+use crate::hull::Hull;
 use crate::voyage::{Seen, What};
 use grkit_render::fan::Sky;
 use grkit_render::shift::{BlackbodyTable, Shade};
@@ -15,6 +16,44 @@ pub type Rgb = [f64; 3];
 
 /// How long the worlds of a voyage take to turn once. Ink, not matter: nothing on them moves.
 pub const TURN: f64 = 12.0;
+
+/// What becomes of the frequency ratio `g` in a picture of a [`voyage`](crate::voyage). Only the first is what an eye would see.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Shift {
+    /// Hue and brightness change as for a blackbody.
+    #[default]
+    Seen,
+    /// The hue alone: everything is as bright as at rest, until what it sends has gone into the infrared.
+    Hue,
+    /// Colour stands for `g`, blue for up and red for down, and its lightness for how bright the thing is at rest. [`Palette::chart`].
+    Map,
+    /// Left out, as if all light arrived as it left.
+    Off,
+}
+/// How a picture of a [`voyage`](crate::voyage) is painted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ink {
+    pub hull: Hull,
+    pub shift: Shift,
+    /// The sky's grid: 0 for none, 1 for a line every 15°, 2 for fainter ones every 5° as well. The balls keep their lines, which tell the time.
+    pub grid: u8,
+    /// Roll the stars and the clouds about the x axis until the band of clouds lies along it, for an eye beside it. The grid stays where it is.
+    pub rolled: bool,
+}
+impl Default for Ink {
+    fn default() -> Self {
+        Ink {
+            hull: Hull::Ball,
+            shift: Shift::Seen,
+            grid: 1,
+            rolled: false,
+        }
+    }
+}
+/// What the clouds' band lies round.
+const AXIS: [f64; 3] = [0.35, 0.5, 0.8];
+/// Cosine and sine of the roll of [`Ink::rolled`]: it takes the y out of [`AXIS`].
+pub const ROLL: [f64; 2] = [0.847_998_304_005_087_9, 0.529_998_940_003_179_9];
 
 /// What everything is painted with.
 pub struct Palette {
@@ -97,6 +136,32 @@ fn lines(d: &[f64; 3], step: f64, width: f64) -> f64 {
     near(off(lat)).max(mer)
 }
 
+/// An OKLCH colour as 8-bit sRGB; the hue in degrees.
+fn oklch(light: f64, chroma: f64, hue: f64) -> [u8; 3] {
+    let (s, c) = libm::sincos(hue.to_radians());
+    let (a, b) = (chroma * c, chroma * s);
+    let [l, m, s] = [
+        light + 0.3963377774 * a + 0.2158037573 * b,
+        light - 0.1055613458 * a - 0.0638541728 * b,
+        light - 0.0894841775 * a - 1.291485548 * b,
+    ]
+    .map(|v| v * v * v);
+    [
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+    ]
+    .map(|v| {
+        let v = v.clamp(0.0, 1.0);
+        let s = if v <= 0.003_130_8 {
+            12.92 * v
+        } else {
+            1.055 * libm::pow(v, 1.0 / 2.4) - 0.055
+        };
+        (255.0 * s + 0.5) as u8
+    })
+}
+
 impl Palette {
     /// Light of temperature `t` and luminance `lum` at rest, seen at `g`.
     fn glow(&self, lum: f64, t: f64, g: f64) -> Rgb {
@@ -105,14 +170,31 @@ impl Palette {
         [k * seen[0], k * seen[1], k * seen[2]]
     }
 
+    /// [`glow`](Palette::glow), or with `even` its [`hue`](BlackbodyTable::hue) at the luminance `lum`.
+    fn shone(&self, lum: f64, t: f64, g: f64, even: bool) -> Rgb {
+        if !even {
+            return self.glow(lum, t, g);
+        }
+        self.bb.hue(g * t).map(|c| lum * c)
+    }
+
     /// Our sky: the kit's stars, a cloudy band, and a blue grid every 15°.
     pub fn sky(&self, d: &[f64; 3], g: f64) -> Rgb {
-        let s = self.stars.colour_shaded(*d, g, Shade::Blackbody, &self.bb);
+        self.heaven(d, d, g, false, 1)
+    }
+    /// `d` is the direction in the sky, and `net` in its grid.
+    fn heaven(&self, d: &[f64; 3], net: &[f64; 3], g: f64, even: bool, grid: u8) -> Rgb {
+        let shade = if even { Shade::Hue } else { Shade::Blackbody };
+        let s = self.stars.colour_shaded(*d, g, shade, &self.bb);
         let [lum, t] = self.clouds(d);
-        let b = self.glow(lum, t, g);
+        let b = self.shone(lum, t, g, even);
         let mut c = [s[0] * 1.6 + b[0], s[1] * 1.6 + b[1], s[2] * 1.6 + b[2]];
-        if self.grid {
-            let l = self.glow(0.10 * lines(d, 15.0, 0.16), 14000.0, g);
+        if self.grid && grid > 0 {
+            let mut near = lines(net, 15.0, 0.16);
+            if grid > 1 {
+                near = near.max(0.45 * lines(net, 5.0, 0.11));
+            }
+            let l = self.shone(0.10 * near, 14000.0, g, even);
             for i in 0..3 {
                 c[i] += l[i];
             }
@@ -122,7 +204,7 @@ impl Palette {
 
     /// The clouds of [`sky`](Palette::sky) at rest: luminance and temperature.
     pub fn clouds(&self, d: &[f64; 3]) -> [f64; 2] {
-        let axis = unit([0.35, 0.5, 0.8]);
+        let axis = unit(AXIS);
         let h = dot(d, &axis);
         let n = cloud(d, 3.0);
         let band = exp(-(h / 0.24) * (h / 0.24)) * n * n * n * 0.62 + 0.002;
@@ -160,23 +242,31 @@ impl Palette {
     /// The dust, or the ball: one temperature, mottled, with darker lines every 15° and every 45° a wide one, so that the
     /// far side and its repeats can be told from the near side.
     pub fn surface(&self, d: &[f64; 3], g: f64) -> Rgb {
-        self.ball(d, self.dust, g)
+        self.ball(d, self.dust, g, false)
     }
     /// How bright a ball is at a place on it, before its lines are drawn.
     pub fn mottle(&self, d: &[f64; 3]) -> f64 {
         (0.55 + 0.9 * (cloud(d, 5.0) - 0.45)).clamp(0.1, 1.0)
     }
-    fn ball(&self, d: &[f64; 3], t: f64, g: f64) -> Rgb {
+    fn ball(&self, d: &[f64; 3], t: f64, g: f64, even: bool) -> Rgb {
         let mut k = self.mottle(d);
         if self.grid {
             k *= 1.0 - 0.7 * lines(d, 15.0, 0.55);
             k *= 1.0 - 0.8 * lines(d, 45.0, 1.1);
         }
-        self.glow(k, t, g)
+        self.shone(k, t, g, even)
     }
 
     /// The ship: a lit ball, banded across its axis of flight, its bow (+x) gold and its stern dark blue.
     pub fn ship(&self, d: &[f64; 3], g: f64) -> Rgb {
+        self.hull(Hull::Ball, d, g, false)
+    }
+    /// The ship of either shape.
+    fn hull(&self, hull: Hull, d: &[f64; 3], g: f64, even: bool) -> Rgb {
+        if hull == Hull::Rocket {
+            let [lum, t] = Hull::ink(d);
+            return self.shone(lum, t, g, even);
+        }
         let lat = asin(d[0].clamp(-1.0, 1.0)).to_degrees();
         let band = sin(lat.to_radians() * 9.0) > 0.0;
         let t = if lat > 0.0 {
@@ -191,7 +281,7 @@ impl Palette {
         } else {
             0.22
         };
-        self.glow(k, t, g)
+        self.shone(k, t, g, even)
     }
 
     /// The colour of a hit; `ship` says whether a [`Fate::Surface`] is a hull.
@@ -208,6 +298,15 @@ impl Palette {
     /// What a ray of a [`voyage`](crate::voyage) meets. The worlds are the ball again, the origin bluish and the destination
     /// reddish, and the ink on them turns once in [`TURN`]: a clock that is read from afar.
     pub fn trip(&self, h: &Seen) -> Rgb {
+        self.scene(h, &Ink::default())
+    }
+    /// [`trip`](Palette::trip) in another ink. [`Shift::Map`] is not one of light, so here it is as at rest: [`chart`](Palette::chart) makes it.
+    pub fn scene(&self, h: &Seen, ink: &Ink) -> Rgb {
+        let even = ink.shift == Shift::Hue;
+        let g = match ink.shift {
+            Shift::Seen | Shift::Hue => h.g,
+            Shift::Map | Shift::Off => 1.0,
+        };
         let turned = || {
             let a = -core::f64::consts::TAU * h.left / TURN;
             let (s, c) = (sin(a), cos(a));
@@ -221,11 +320,33 @@ impl Palette {
             What::Dark => [0.0; 3],
             // at a thousandth of its frequency the hottest star shines at 30 K
             _ if h.g < 1e-3 => [0.0; 3],
-            What::Sky => self.sky(&h.dir, h.g),
-            What::Ship => self.ship(&h.dir, h.g),
-            What::Origin => self.ball(&turned(), 9500.0, h.g),
-            What::Destination => self.ball(&turned(), 3600.0, h.g),
+            What::Sky => {
+                let [x, y, z] = h.dir;
+                let [c, s] = ROLL;
+                let d = if ink.rolled {
+                    [x, c * y + s * z, c * z - s * y]
+                } else {
+                    h.dir
+                };
+                self.heaven(&d, &h.dir, g, even, ink.grid)
+            }
+            What::Ship => self.hull(ink.hull, &h.dir, g, even),
+            What::Origin => self.ball(&turned(), 9500.0, g, even),
+            What::Destination => self.ball(&turned(), 3600.0, g, even),
         }
+    }
+    /// The colour for [`Shift::Map`]: full at a quarter and at four times the frequency, in the hues that the kits' labs use for it. It is a scale and no light,
+    /// and what was not seen at all stays black.
+    pub fn chart(&self, h: &Seen, ink: &Ink) -> [u8; 3] {
+        if h.what == What::Dark || h.g < 1e-3 {
+            return [0; 3];
+        }
+        let c = self.tone(self.scene(h, ink));
+        let y = (0.2126 * c[0] as f64 + 0.7152 * c[1] as f64 + 0.0722 * c[2] as f64) / 255.0;
+        let x = (0.5 * libm::log2(h.g)).clamp(-1.0, 1.0);
+        let light = 0.26 + 0.6 * y;
+        let chroma = 0.17 * libm::pow(fabs(x), 0.55) * (4.0 * light * (1.15 - light)).min(1.0);
+        oklch(light, chroma, if x > 0.0 { 255.0 } else { 28.0 })
     }
 
     /// Eight-bit sRGB. The brightness goes through `L → ln(1 + kL)/ln(1 + 60k)`, since a shift by 3 is a factor of a

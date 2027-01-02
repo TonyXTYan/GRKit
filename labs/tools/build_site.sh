@@ -39,5 +39,6 @@ cp "$root"/labs/parts/*.js "$out/lab/parts/"
 node "$root/labs/tools/pages.mjs" "$out"
 node "$root/labs/tools/slides.mjs" "$out/lab/grkit-labs.js" # all of them as one script, for a TeXCast deck
 python3 -I "$root/tools/site_assets.py" check "$out"
+node "$root/labs/tools/pages/lasting.mjs" "$out" # the last step: every picture, clip and font has an address that changes only with it, so a visitor fetches it once
 cp -R "$out"/. "$to"/
 printf 'site written to %s\n' "$to"

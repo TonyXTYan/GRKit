@@ -27,10 +27,13 @@ GRKit	grkit-exotic/hole.rs	ray*3 batch	unsuited		steppers for pictures, and wrap
 GRKit	grkit-exotic/outburst.rs	new	plumbing		
 GRKit	grkit-exotic/outburst.rs	surface first_light u_at t_at widest (lit)	open		SymPy (EXO-3), not Lean
 GRKit	grkit-exotic/outburst.rs	ray*2 table	unsuited		steps and a table for a clip
-GRKit	grkit-exotic/paint.rs	clouds mottle stock sky other_sky surface ship trip colour tone picture repaint develop ppm (ball)	unsuited		colours
+GRKit	grkit-exotic/paint.rs	clouds mottle stock sky other_sky surface ship trip scene chart colour tone picture repaint develop ppm (ball)	unsuited		colours
+GRKit	grkit-exotic/hull.rs	meet	open		cones and planes against a walk in small steps
+GRKit	grkit-exotic/hull.rs	ink	unsuited		colours
 GRKit	grkit-exotic/voyage.rs	new hit	plumbing		
 GRKit	grkit-exotic/voyage.rs	stop speed place (approach) (follow) (wind)	open		the flat inside, the ray equations and the speed's law: SymPy (EXO-5), not Lean
-GRKit	grkit-exotic/voyage.rs	optics optics_until hamilton aboard seen	unsuited		steppers for pictures, compared with each other
+GRKit	grkit-exotic/voyage.rs	beam	part	Warp.horizon	where light sent ahead comes to a stand; its steps are compared with the rays followed back
+GRKit	grkit-exotic/voyage.rs	optics optics_until hamilton aboard seen sky	unsuited		steppers for pictures, compared with each other
 GRKit	grkit-match/lib.rs	new index	plumbing		
 GRKit	grkit-match/lib.rs	impact_parameter turning_radius sweep_from_turning sweep_between time_from_turning time_between deflection capture_impact_parameter born_bend	proved	patch_turning patch_sweep patch_time patch_deflection born_bend	SRKit's gravity patch, not GR; over the reals
 GRKit	grkit-match/lib.rs	sweep_from_turning_by_quadrature	proved	Gaps.sweep_quadrature Gaps.sweep_argument	the integral is the closed form; quadrature error by its own estimate
@@ -155,7 +158,7 @@ GRKit	grkit-render/shift.rs	minus_gtt at zamo static_at energy_per_e*2 v_zamo g_
 GRKit	grkit-render/shift.rs	pixel g emitter	proved	srkit:aberrate_eq srkit:dopplerFactor_eq frequency srkit:kepler_omega srkit:kepler_norm	over the reals
 GRKit	grkit-render/shift.rs	page_thorne	proved	flux_roots flux_bracket flux_integrand omega_slope flux	over the reals
 GRKit	grkit-render/shift.rs	temperature	plumbing		
-GRKit	grkit-render/shift.rs	cie_xyz planck_lambda xyz_to_linear_srgb	unsuited		colour fits and standards
+GRKit	grkit-render/shift.rs	cie_xyz planck_lambda xyz_to_linear_srgb hue	unsuited		colour fits and standards
 GRKit	grkit-render/sling.rs	ship_path build frame	unsuited		image loop
 GRKit	grkit-render/table.rs	exact_sweep build far_dir locate	unsuited		table, error measured
 GRKit	grkit-schwarzschild/lib.rs	new m	plumbing		
@@ -215,8 +218,8 @@ GRKit	grkit-web/merger.rs	laid look through	unsuited		a fit of data to the model
 GRKit	grkit-web/orbits.rs	hole momentum turns places	plumbing		
 GRKit	grkit-web/orbits.rs	facts newton newton_path barrier circular_speed slow_advance	open		constants of motion and textbook formulas; compared with SRKit's closed forms and quadratures, not Lean
 GRKit	grkit-web/orbits.rs	follow	unsuited		a stepper, compared with the closed form of grkit-prec
-GRKit	grkit-web/trip.rs	trip eye camera told	plumbing		
-GRKit	grkit-web/trip.rs	look	unsuited		pictures, compared with Hamilton's equations
+GRKit	grkit-web/trip.rs	trip aside eye camera aimed told ends around ping flash radar	plumbing		
+GRKit	grkit-web/trip.rs	ray look	unsuited		pictures, compared with Hamilton's equations
 GRKit	grkit-web/waves.rs	moment merger drawn land	plumbing		
 GRKit	grkit-web/waves.rs	spectrum hear over_time edges stretch	open		puts grkit-waves together; compared with sums written apart in JavaScript
 GRKit	grkit-web/waves.rs	locate picture	unsuited		a search, and pictures

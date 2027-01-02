@@ -100,6 +100,7 @@ fn main() {
         inner: 1.0,
         outer: 1.5,
         ship: 0.4,
+        hull: Default::default(),
         length: 16.0,
         ramp: 2.0,
         worlds: [w; 2],

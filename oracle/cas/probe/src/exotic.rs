@@ -59,6 +59,7 @@ pub fn call(name: &str, a: &[f64]) -> Vec<f64> {
                 inner: 1.0,
                 outer: 1.5,
                 ship: 0.4,
+                hull: Default::default(),
                 length: a[1],
                 ramp: a[2],
                 worlds: [w; 2],

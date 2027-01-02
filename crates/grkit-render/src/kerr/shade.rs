@@ -109,6 +109,10 @@ impl<'a> Shaded<'a> {
                                 [c[0] * g4, c[1] * g4, c[2] * g4, 0.0]
                             }
                             Shade::Blackbody => self.bb.rgby(g * t),
+                            Shade::Hue => {
+                                let (y, c) = (self.bb.rgby(t)[3], self.bb.hue(g * t));
+                                [y * c[0], y * c[1], y * c[2], 0.0]
+                            }
                         };
                         return Sample {
                             rgb: [k * c[0], k * c[1], k * c[2]],

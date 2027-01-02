@@ -67,15 +67,15 @@ async function roomy(page) {
   assert.ok(all > 1 && seen >= Math.min(all, 3), `${seen} of ${all} settings can be seen`);
 }
 const SHARP = 90; // about 125 with every pixel of the screen, about 30 with a sixteenth of them
-/** How sharp the first window of the trip is: the steepest thousandth of the steps from one pixel to the next, of 255. A picture blown up from fewer pixels has no steep ones. */
-const steepest = (page) => page.evaluate(() => {
+/** How sharp the first of the trip's four windows is, which is under the strip from the side, or the merger's sky, from `top` on: the steepest thousandth of the steps from one pixel to the next, of 255. A picture blown up from fewer pixels has no steep ones. */
+const steepest = (page, top = 0.26) => page.evaluate((top) => {
   const it = document.querySelector("canvas");
-  const [w, h] = [Math.floor(it.width * 0.44), Math.floor(it.height * 0.15)];
-  const { data } = it.getContext("2d").getImageData(Math.floor(it.width * 0.02), Math.floor(it.height * 0.06), w, h);
+  const [w, h] = [Math.floor(it.width * 0.44), Math.floor(it.height * 0.12)];
+  const { data } = it.getContext("2d").getImageData(Math.floor(it.width * 0.02), Math.floor(it.height * top), w, h);
   const steps = [];
   for (let j = 0; j < h; j++) for (let i = 1; i < w; i++) steps.push(Math.abs(data[4 * (j * w + i) + 1] - data[4 * (j * w + i - 1) + 1]));
   return steps.sort((a, b) => b - a)[Math.floor(steps.length / 1000)];
-});
+}, top);
 /** Waits until the picture has been the same for a second, or for `quiet` ms, and gives how long that took. */
 async function rests(page, quiet = 1000) {
   const from = Date.now();
@@ -686,10 +686,11 @@ if (!only || only === "chromium") {
       await page.goto(`${base}lab/${lab}/`, { waitUntil: "load" });
       await page.waitForTimeout(6000);
       assert.equal(await page.evaluate(() => document.createElement("canvas").getContext("webgl2")), null);
-      const moving = await steepest(page);
+      const top = lab === "trip" ? 0.26 : 0.06;
+      const moving = await steepest(page, top);
       await page.getByRole("button", { name: "Pause", exact: true }).first().click();
       const took = await rests(page, 4000);
-      const still = await steepest(page);
+      const still = await steepest(page, top);
       console.log(`    ${lab}: the steepest steps are ${moving} of 255 while it plays and ${still} once paused, which took ${took.toFixed(1)} s`);
       await page.screenshot({ path: join(shots, `${lab}-without-webgl.png`) });
       assert.ok(still > 1.5 * moving, `a paused picture is finer: ${still} after ${moving}`);

@@ -456,6 +456,15 @@ impl BlackbodyTable {
         BlackbodyTable { lt0, dlt, rows }
     }
 
+    /// The hue of a blackbody at `t` K: linear sRGB of luminance 1. Below 1000 K, where hardly any of it is visible, it stays the red of that and fades, and it is
+    /// black from 350 K down.
+    pub fn hue(&self, t: f64) -> [f64; 3] {
+        let c = self.rgby(t.max(1000.0));
+        let s = ((t - 350.0) / 650.0).clamp(0.0, 1.0);
+        let k = s * s * (3.0 - 2.0 * s) / c[3];
+        [k * c[0], k * c[1], k * c[2]]
+    }
+
     /// Linear sRGB and luminance `Y` of a blackbody at `t` K (zero below the table, clamped above).
     pub fn rgby(&self, t: f64) -> [f64; 4] {
         if t.is_nan() || t <= 0.0 {
@@ -493,4 +502,6 @@ pub enum Shade {
     Bolometric,
     /// blackbody seen at `gT`: hue and visible-band luminance both shift
     Blackbody,
+    /// the [`hue`](BlackbodyTable::hue) of a blackbody at `gT`, as bright as at rest (for comparison)
+    Hue,
 }
