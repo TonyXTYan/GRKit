@@ -274,6 +274,32 @@ impl Nested {
         });
         (out, lapse * energy - shift[0] * px - shift[1] * py)
     }
+    /// What turns a body's momentum into its speed, `v = lapse·up·p/√(1 + p·up·p) − shift`: the lapse, the shift, and `up`, the inverse of the space part, by its parts xx, xy and yy.
+    #[inline]
+    pub fn turns(&self, x: f64, y: f64) -> (f64, [f64; 2], [f64; 3]) {
+        let (mut psi, mut low, mut slow) = (1.0, 1.0, 1.0);
+        let (mut shift, mut up) = ([0.0; 2], [1.0, 0.0, 1.0]);
+        for h in &self.0 {
+            let e = [x - h.at[0], y - h.at[1]];
+            let ve = h.own[0] * e[0] + h.own[1] * e[1];
+            let over = 1.0 / libm::sqrt(e[0] * e[0] + e[1] * e[1] + h.gamma * ve * ve);
+            psi += h.half * over;
+            low -= h.lapse * over;
+            let (s, _) = drag(0.5 * h.m * h.long.recip() * over);
+            let v2 = 1.0 - 1.0 / h.gamma;
+            let c = 4.0 * h.gamma * s / (1.0 + 4.0 * h.gamma * s * v2);
+            slow -= c * v2 - s * h.turn * (h.at[0] * e[0] + h.at[1] * e[1]);
+            shift = [shift[0] - c * h.shift[0], shift[1] - c * h.shift[1]];
+            up = [
+                up[0] - c * h.own[0] * h.own[0],
+                up[1] - c * h.own[0] * h.own[1],
+                up[2] - c * h.own[1] * h.own[1],
+            ];
+        }
+        let one = 1.0 / psi;
+        let i4 = one * one * one * one;
+        (low * one * libm::sqrt(slow), shift, up.map(|u| i4 * u))
+    }
     /// The body at `x` that goes with the coordinate velocity `u`. NaN if nothing can go like that.
     pub fn launch(&self, x: [f64; 2], u: [f64; 2]) -> Body {
         let g = self.at(&[x[0], x[1], 0.0]);
@@ -337,7 +363,7 @@ impl Nested {
 impl One {
     /// How far a place is from the hole in the isotropic coordinates in which that is at rest, and the hole's mass.
     #[inline]
-    fn far(&self, x: f64, y: f64) -> (f64, f64) {
+    pub fn far(&self, x: f64, y: f64) -> (f64, f64) {
         let e = [x - self.at[0], y - self.at[1]];
         let ve = self.own[0] * e[0] + self.own[1] * e[1];
         (

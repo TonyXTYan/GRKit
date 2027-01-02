@@ -32,6 +32,7 @@
 pub mod binary;
 pub mod coalescence;
 pub mod falling;
+pub mod fluid;
 pub mod gas;
 pub mod json;
 pub mod lens;
