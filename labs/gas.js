@@ -223,8 +223,8 @@ class Flowing {
   /** A card that is asked how fast it is, and gets as many cells as it can take through all of it in time. Null where there is none. */
   async #find() {
     const it = await device();
-    if (!it) return (this.without = true);
-    const on = await Fluid.make(it);
+    const on = it && (await Fluid.make(it).catch((e) => console.warn(`The graphics card does not do this. ${e.message}`)));
+    if (!on) return (this.without = true);
     on.calm = this.asked.held ? Infinity : CALM;
     const { thick, alpha, cells } = this.p;
     let n = Number(cells);
@@ -284,6 +284,12 @@ class Flowing {
     if (gr.fallFacts() !== this.facts) this.facts = gr.fall(this.asked, true);
     const { on, p } = this;
     const eye = p.seen === "eye";
+    if (eye) this.light ??= await Light.make(on.device).catch((e) => void console.warn(`The graphics card does not do this. ${e.message}`));
+    if (eye && !this.light) {
+      this.without = true;
+      this.spare.seek(this.t);
+      return this.spare.pending;
+    }
     on.watch(eye ? 1.02 * this.facts.ring[1] : 0);
     const device = on.device;
     const most = this.rest ? RESTING : 24;
@@ -315,8 +321,7 @@ class Flowing {
   }
   /** What the eye sees at `t`. While things move in as many pixels as there is time for, and then with a ray for each of all of them, strip by strip. */
   async #see(t, left) {
-    const { on, p, asked } = this;
-    const light = (this.light ??= await Light.make(on.device));
+    const { on, p, asked, light } = this;
     const key = JSON.stringify([t, eyeOf(p), lookOf(p), on.film.first, on.film.newest]);
     const draw = (w, h, how) => light.picture(on, asked, t, eyeOf(p), lookOf(p), w, h, how);
     const still = this.rest && !left && !this.playing;
@@ -393,6 +398,7 @@ const merged = ({ from, t, held }) => !held && from + t > 0;
 /** What is left of each small disc beside its own hole. */
 const own = ({ where }) => [where[0][0], where[1][1]];
 
+const NEEDS = "Gas that pushes and rubs, and the view in 3D, need a graphics card, and this browser lends the lab none. So here is gas that only falls, from above.";
 /** The same of a fluid. */
 function flows(frame) {
   const { t, near, apart, first, held, facts } = frame;
@@ -406,6 +412,7 @@ function flows(frame) {
 }
 function story(frame) {
   if (frame.fluid) return flows(frame);
+  if (frame.without) return NEEDS;
   const { t, where, apart, first, held, facts } = frame;
   if (!where) return "";
   const left = Math.max(...own(frame));
@@ -547,10 +554,10 @@ export default define({
     ["Gas that pushes and rubs", "The same gas as a fluid, on a grid whose cells are finest round the holes. What leaves a cell enters the next one. Its momentum changes as that of a falling body does, and by pressure and friction besides. The temperature is not worked out but given: everywhere the gas is as high as you set it, a tenth of its distance from the nearer hole at first, as if all heat from shocks left at once. Friction is Shakura and Sunyaev's. It is a flat picture of something that has a height."],
     ["Why the small discs drain", "There is little room for them: inwards the last stable orbit, outwards the tides. In that strip the tides drive spiral shocks, which rob the gas of its angular momentum. Two thirds are gone after 300 $GM/c^3$, two thirds of a round, with 256, 384 and 512 cells alike. After that each hole has what the streams bring. A thinner and cooler disc would last longer."],
     ["What the fluid was checked against", "Riemann's shock tube and Lynden-Bell and Pringle's spreading ring, both in closed form, and a disc round one hole that has to stay as it is. For the pair, eleven codes that were run on one set-up by Duffell and others in 2024: after one round the gas outside turns the pair by $-0.0070$ where they have $-0.0072\\pm0.0001$, and from the eighth round to the tenth by $-0.0047$ where they have $-0.0046\\pm0.0001$."],
-    ["The light of the gas", "Friction takes the gas its motion and leaves heat, $\\tfrac12\\nu\\sigma_{ij}\\sigma_{ij}$ for each unit of its mass and of time, which goes out as light at once. So where a stream is sheared it shines, and how hot it is follows from $T^4\\propto$ that heat. Where there is little gas it is hotter than a black body that gives out as much, because it lets light through. Heat that shocks leave besides is not counted."],
+    ["The light of the gas", "Friction takes motion from the gas and leaves heat, $\\tfrac12\\nu\\sigma_{ij}\\sigma_{ij}$ for each unit of its mass and of time, which goes out as light at once. So where a stream is sheared it shines, and how hot it is follows from $T^4\\propto$ that heat. Where there is little gas it is hotter than a black body that gives out as much, because it lets light through. Heat that shocks leave besides is not counted."],
     ["The view in 3D", "For every point of the picture a ray of light is followed back past both holes, as in the lab where they merge. The gas lies about their orbit in a layer as high as the fluid has it. Along the ray each bit of it gives out the light of a black body and swallows as much as it has to for that, $dI/d\\tau=S-I$. A film of the gas is kept, so that each part is seen as it was when its light set out: what is near is up to a third of a round further on than what is far. The shift $g$ of the light comes from the speed of the gas and from the gravity of both holes. It makes the gas look $g$ times as hot and $g^4$ times as bright. Each of these effects can be taken away."],
     ["Two spaces", "The gas moves in the space described above. Light is followed through the one of the lab where two holes merge, their two fields added up, because only that is known off the plane as well. Both put the holes in the same places, to $0.02\\,GM/c^2$ at the beginning, and agree round each hole where the other one is far."],
-    ["What the view was checked against", "Shifts of gas that goes as in the other lab agree with GRKit's own in double precision to 0.2% for half of the rays, to 0.4% for nine in ten and to 1.2% at worst. Most of that is the height of the layer: in one half as high it is about half. Left out are one ray in sixty that grazes an edge of some gas, which is sharp there and not in the film. With straight light the delay is that of the way itself to $1\\,GM/c^3$. However deep the gas is, from above it is as bright as the heat says, to 0.3%."],
+    ["What the view was checked against", "Shifts of gas that goes as in the other lab agree with GRKit's own in double precision to 0.2% for half of the rays, to 0.4% for nine in ten and to 1.2% at worst. Most of that is the height of the layer: in one half as high it is about half. Left out is one ray in sixty, which grazes an edge of some gas: that is sharp there and not in the film, and the worst such ray, from near the edge of the orbit's plane, is off by half. With straight light the delay is that of the way itself to $1\\,GM/c^3$. However deep the gas is, from above it is as bright as the heat says, to 0.3%."],
     ["What is left out", "Of gas that only falls: pressure, heat and friction, and so shocks, and the slow drift by which real gas feeds the holes. Of the fluid: what happens in its height, and that its own heat and light push it. Of both: magnetic fields and the holes' spins, and that gas may be tilted against the orbit. The picture from above shows where everything is at one moment, which nobody could see."],
   ],
 });

@@ -58,6 +58,8 @@ GRKit	grkit-methods/falling.rs	circling	open		circles of a lonely hole, moved al
 GRKit	grkit-methods/falling.rs	new*2 moments area which body	plumbing		
 GRKit	grkit-methods/falling.rs	gas	open		discs whose speed balances the pull and the pressure: in SymPy far from light's speed (FAL-4), not Lean
 GRKit	grkit-methods/fluid.rs	step	part	Fluid.kept Fluid.hll_consistent Fluid.hll_upwind Fluid.limited_between Fluid.tube_shock Fluid.tube_speeds	that it keeps mass, that its flow through a face is the gas's own, and that no face has less than no gas; that it converges to the equations is measured against the shock tube's closed form, the ring of Lynden-Bell and Pringle and eleven codes
+GRKit	grkit-methods/fluid.rs	heat	part	Fluid.heat Fluid.slab Fluid.slab_bright	that ½ σσ is σ₁₁² + σ₁₂² and not negative, and that a layer of any depth with that heat for its source is as bright as it; that it is what friction takes from the motion is SymPy's (FAL-5); the slopes are compared with a ring's closed form and with the work that friction does
+GRKit	grkit-methods/fluid.rs	ring_heat	open		9/4 ν ω²: SymPy (FAL-5), not Lean
 GRKit	grkit-methods/fluid.rs	new place area least	plumbing		
 GRKit	grkit-methods/gas.rs	roche	unsuited		Eggleton's fit, compared with his table
 GRKit	grkit-methods/gas.rs	new sized gone above at	open		last stable orbits, a share of the separation, and Kepler's law with a boost; shifts compared with the closed form for Kerr discs and with the general integrator
@@ -217,7 +219,7 @@ GRKit	grkit-waves/wave.rs	new*2 to samples early	plumbing
 GRKit	grkit-waves/wave.rs	at*2 total mean pair moves from_middle between from_middle_long share	open		distances between free masses from the metric: SymPy (WAV-1), not Lean
 GRKit	grkit-web/falling.rs	look finish frame packed	unsuited		bodies counted into a picture, compared with the graphics card's
 GRKit	grkit-web/falling.rs	new beside space block apart add go	plumbing		
-GRKit	grkit-web/fluid.rs	new places go	plumbing		
+GRKit	grkit-web/fluid.rs	new places go hottest heat	plumbing		
 GRKit	grkit-web/fluid.rs	look	unsuited		cells read into a picture and added up, compared with the graphics card's
 GRKit	grkit-web/gas.rs	round_one warmth	open		√(1 − 3/r) and the flux of Page and Thorne, from grkit-render; compared with its Kerr camera
 GRKit	grkit-web/gas.rs	gather	open		one step of the equation of transfer with an even source; sums compared with the general integrator, which solves it beside the ray

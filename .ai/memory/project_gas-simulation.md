@@ -1,7 +1,7 @@
 # Gas round two black holes, computed
 
 - **Date:** 2 Jan 2027
-- **Status:** gas that only falls, and a fluid with pressure and friction: both built, in review. A picture by the gas's own light is next.
+- **Status:** gas that only falls, and a fluid with pressure and friction: both built, in review. A view in 3D by the gas's own light, through the merger lab's rays: built, in review (Tony, 2 Jan 2027: "can we have a 3d view too? how about all the doppler, brightness, lensing etc effects?").
 
 **Asked:** "shall we add a numerical option for the binary merger where the accresction disks pull each other too? let's plan about the numerical diffculties, if it's computationally intensive, we should spin this off into a new lab" (Tony, 2 Jan 2027).
 

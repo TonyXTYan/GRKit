@@ -451,6 +451,10 @@ face has less than no gas (`limited_between`). **Derived** with SymPy (`FAL-4`):
 | the torque on a pair of equal masses in a ring of gas, against the eleven codes of [Duffell et al. 2024](https://arxiv.org/abs/2402.13039) | after one round −0.0070 (theirs −0.0072 ± 0.0001), from the eighth to the tenth −0.0047 (theirs −0.0046 ± 0.0001; an ignored test, some minutes) |
 | the same on a graphics card in single precision, cell by cell up to 80 M (`labs/tools/check_fluid_gpu.mjs`) | 1.6e-6 of the gas and of its momentum |
 
+**Its light.** Friction heats a unit of mass by $q=\tfrac12\nu\sigma_{ij}\sigma_{ij}=\nu(\sigma_{11}^2+\sigma_{12}^2)\ge0$ (`Fluid::heat`; round a lonely hole $\tfrac94\nu\omega^2$), which is what it takes from the motion (`FAL-5`), and that is taken to go
+out as light at once. A layer of the depth τ with the even source $S=qD/(1-e^{-\tau})$ solves $dI/d\tau=S-I$ and is as bright as its heat whatever τ is (`Fluid.slab`, `slab_bright`). Heat that shocks leave besides is not counted. Tested: a ring against $\tfrac94\nu\omega^2$, and a patch of flow
+against the work that friction does on it (`tests/fluid.rs`). Where this light goes is in [labs.md](labs.md#the-view-in-3d).
+
 **Inferred, not tested:** that a flat fluid with a given warmth shows what gas with a height does. At the edge of a small disc H is not small beside the distance over which the tide changes.
 
 ## 15. Next steps (not started)
