@@ -7,16 +7,16 @@
 import * as gr from "../kit/gr.js";
 import { CLOUDS, HEAT, MOVING, RESTING, SLICE, STARS, clouds, stock } from "./card.js";
 import { BRIGHT, CLOSE } from "./gas.js";
-import { COLUMN, DEPTH, EDGE, ENDS, LEANS, MAPS, PAIR, SIGMAS, TWIST } from "./haze.js";
+import { COLUMN, EDGE, ENDS, LEANS, MAPS, PAIR, SIGMAS, TWIST } from "./haze.js";
 import { uniforms, wayFor } from "./merger-view.js";
 
 const NET = 4; // pixels between rays of the net
 const SMOOTH = 1e-3; // radians by which four neighbours of the net may miss a parabola: the cubic misses the ray by far less
-const EVEN = 0.03; // and by which what they gather in thick gas may miss one, the light of the hottest gas being 1
+const EVEN = 0.03; // and by which what they gather in thick gas may miss one, the light of the hottest gas being 1 and shown as bright as usual
 const FIRST = 0.4; // of the screen's pixels each way, until it is known how fast the card is
 
 const NEAR = 1.25; // times the outer edge of some gas: a ray that goes through the plane of the orbit no further out than this is followed for itself
-const { CLUMPS, WIDTH, SHORT, LEAN, BASE } = gr.GAS;
+const { CLUMPS, WIDTH, SHORT, LEAN } = gr.GAS;
 const ROWS = gr.WARM / 4; // of a table of the temperature, four numbers each
 
 const HEAD = `struct Told {
@@ -31,7 +31,8 @@ const GAS = `struct Gas {
   edges: vec4f, // inner edges of the small discs, and the outer ones over the separation
   ring: vec4f,  // both edges of the ring, the temperature of the hottest gas, and 1 if its light is shifted
   low: vec4f,   // where the tables begin, and 1 if there is any gas, or 2 for an eye close to its plane
-  high: vec4f,  // the scale height of the gas over its radius, or 0 for flat gas
+  high: vec4f,  // the scale height of the gas over its radius, or 0 for flat gas, its optical depth, what there is between its clumps, and how bright it is shown
+  tint: vec4f,  // the colour of its light, below 0 for that of its temperature
   clumps: array<vec4f, ${3 * CLUMPS}>,
   warm: array<vec4f, ${3 * ROWS}>,
 }
@@ -203,7 +204,7 @@ fn dense(k: i32, phi: f32, v: f32) -> f32 {
   return mix(mix(fields[row + i], fields[row + b], u), mix(fields[row + ${MAPS.w} + i], fields[row + ${MAPS.w} + b], u), y - f32(j));
 }
 fn clumped(first: i32, l: f32, phi: f32, s: f32) -> f32 {
-  var sum = f32(${BASE});
+  var sum = G.high.z;
   for (var k = first; k < first + ${CLUMPS}; k++) {
     let c = G.clumps[k];
     let d = l - c.x;
@@ -257,7 +258,7 @@ fn gather(mid: Two, s: f32, h: f32, large: f32, x: vec3f, y: vec3f, dx: vec3f, d
     // where that is on its map, which is for the time when light had to set out from the middle
     let row = (log(r / inner) + ${EDGE} + ${LEANS} * rises) / (${2 * EDGE} - 2. * log(G.low[k]));
     let clumps = dense(k, it.phi + ${TWIST} * rises - it.omega * (back + u * h), row);
-    let depth = ${DEPTH / COLUMN / PAIR.parts} * much * clumps * (exp(-.5 * height * height) - ${ENDS}) * abs(h) * nu / (light.goes * high * r);
+    let depth = G.high.y * ${1 / COLUMN / PAIR.parts} * much * clumps * (exp(-.5 * height * height) - ${ENDS}) * abs(h) * nu / (light.goes * high * r);
     let through_ = exp(-depth);
     let t = sqrt(warmth(k, r)) / select(1., large * nu, G.ring.w > .5);
     let given = haze.z * (1. - through_) * t * t * t * t;
@@ -377,7 +378,7 @@ fn third(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> f32 { return length((d - a -
   for (var k = 0u; k < 4u; k++) { off = max(off, max(third(at[4u * k], at[4u * k + 1u], at[4u * k + 2u], at[4u * k + 3u]), third(at[k], at[k + 4u], at[k + 8u], at[k + 12u]))); }
   var uneven = 0.;
   if (thick) { for (var k = 0u; k < 4u; k++) { uneven = max(uneven, max(third(gas[4u * k], gas[4u * k + 1u], gas[4u * k + 2u], gas[4u * k + 3u]), third(gas[k], gas[k + 4u], gas[k + 8u], gas[k + 12u]))); } }
-  let smooth_ = ((open > .5 && off < ${SMOOTH}) || dark > .5) && uneven < ${EVEN};
+  let smooth_ = ((open > .5 && off < ${SMOOTH}) || dark > .5) && uneven * G.high.w < ${EVEN * BRIGHT};
   for (var j = 0u; j < ${NET}u; j++) {
     let y = cube(f32(j) / ${NET}.);
     for (var i = 0u; i < ${NET}u; i++) {
@@ -484,18 +485,20 @@ fn tone(c: vec3f) -> vec3f {
   if (top > 1.) { q = clamp(full + (q - full) * clamp((full - 1.) / (full - top - 1e-6), 0., 1.), vec3f(0.), vec3f(1.)); }
   return select(12.92 * q, 1.055 * pow(max(q, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, q >= vec3f(.0031308));
 }
+/* the colour of gas that is seen as hot as t, over its brightness */
+fn shines(t: f32) -> vec3f { return select(G.tint.rgb, max(black(t).rgb, vec3f(0.)), G.tint.r < 0.); }
 /* the light of gas of the kind k at the radius r, as GLOW in gas.js has it */
 fn gas(k: i32, r: f32, g: f32, clump: f32) -> vec3f {
   let t = G.ring.z * sqrt(warmth(k, r)) * select(1., g, G.ring.w > .5);
   if (t < ${HEAT.from}.) { return vec3f(0.); }
   let all = t / G.ring.z;
-  let c = 1. - exp(-f32(${BRIGHT}) * clump * pow(all, 4.) * max(black(t).rgb, vec3f(0.)));
+  let c = 1. - exp(-G.high.w * clump * pow(all, 4.) * shines(t));
   return select(12.92 * c, 1.055 * pow(max(c, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, c >= vec3f(.0031308));
 }
 /* light gathered in gas over what there is behind it, as OVER in haze.js has it */
 fn over(it: vec3f, behind: vec3f) -> vec3f {
   let line = select(behind / 12.92, pow((behind + .055) / 1.055, vec3f(2.4)), behind >= vec3f(.04045));
-  let c = 1. - exp(-f32(${BRIGHT}) * it.x * max(black(G.ring.z * it.y / max(it.x, 1e-9)).rgb, vec3f(0.))) * (1. - it.z * line);
+  let c = 1. - exp(-G.high.w * it.x * shines(G.ring.z * it.y / max(it.x, 1e-9))) * (1. - it.z * line);
   return select(12.92 * c, 1.055 * pow(max(c, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, c >= vec3f(.0031308));
 }
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -521,13 +524,13 @@ export function told({ half, set: s }, w, h, from = 0, rows = h) {
 }
 
 /** The numbers of Gas. */
-function gasOf({ set: s }) {
-  const all = new Float32Array(16 + 4 * (3 * CLUMPS + 3 * ROWS));
+function gasOf({ tables, set: s }) {
+  const all = new Float32Array(20 + 4 * (3 * CLUMPS + 3 * ROWS));
   if (!s.gas) return all;
   // an eye so close to the plane sees the gas as a line, which a net of rays would miss
   const flat = !s.high && Math.abs(s.at[2]) < 0.12 * Math.hypot(...s.at);
-  all.set([...s.inner, ...s.outer, ...s.ring, s.hot, Number(s.shifted), ...s.low, flat ? 2 : 1, s.high, 0, 0, 0, ...s.clumps.flat()]);
-  all.set(gr.mergerGas().tables, 16 + 12 * CLUMPS);
+  all.set([...s.inner, ...s.outer, ...s.ring, s.hot, Number(s.shifted), ...s.low, flat ? 2 : 1, s.high, s.deep, s.between, s.bright, ...s.tint, 0, ...s.clumps.flat()]);
+  all.set(tables, 20 + 12 * CLUMPS);
   return all;
 }
 

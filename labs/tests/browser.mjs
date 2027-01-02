@@ -106,26 +106,37 @@ const HANDS = {
     await drag(page, [0.25, 0.3], [0.5, 0.47]);
     const off = await row(page, "From the hole to the galaxy");
     assert.ok(parseFloat(off.match(/([\d.]+)°/)[1]) < 6, off);
-    await page.getByRole("button", { name: "Line it up" }).click();
+    await roomy(page);
+    const preset = page.getByLabel("Something to try");
+    await preset.selectOption("Line it up");
     await page.waitForTimeout(600);
     assert.match(await words(page), /Einstein's ring/);
     // the gas is there once it is asked for, glowing, and gone again
     const light = () => page.evaluate(() => {
       const it = document.querySelector("canvas");
       const { data } = it.getContext("2d").getImageData(0, 0, it.width, it.height);
-      let sum = 0;
-      for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
-      return sum / (data.length / 4);
+      const sums = [0, 0, 0];
+      for (let i = 0; i < data.length; i++) if (i % 4 < 3) sums[i % 4] += data[i] / (data.length / 4);
+      return sums;
     });
-    const dark = await light();
+    const all = ([r, g, b]) => r + g + b;
+    const dark = all(await light());
     for (const name of ["With gas round it", "A thin disc from its side"]) {
-      await page.getByRole("button", { name, exact: true }).click();
+      await preset.selectOption(name);
       await page.waitForTimeout(700);
-      const lit = await light();
+      const lit = all(await light());
       console.log(`    lens: ${name}: ${lit.toFixed(1)} of 765 on average, and ${dark.toFixed(1)} without`);
       assert.ok(lit > dark + 1, `${name}: ${lit} against ${dark}`);
       assert.match(await row(page, "The gas's light"), /times its frequency/);
     }
+    // and what the tab for it sets shows: it is white to yellow by its heat, and then painted
+    await page.getByRole("tab", { name: "The gas" }).click();
+    const [warm, , cold] = await light();
+    await page.locator(".demo .group:not([hidden]) label").filter({ hasText: /^Blue$/ }).click();
+    await page.waitForTimeout(700);
+    const [red, , blue] = await light();
+    console.log(`    lens: blue over red is ${(cold / warm).toFixed(2)} by heat, and ${(blue / red).toFixed(2)} painted blue`);
+    assert.ok(blue / red > 1.3 * (cold / warm), `${blue} and ${red}`);
   },
   async trip(page) {
     const pause = page.getByRole("button", { name: "Pause", exact: true });

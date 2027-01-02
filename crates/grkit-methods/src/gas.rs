@@ -80,6 +80,10 @@ pub struct Lit {
 impl Gas {
     /// The gas of a binary from its [`start`](Coalescence::start) on.
     pub fn new(c: &Coalescence) -> Gas {
+        Gas::sized(c, 1.0, WIDE)
+    }
+    /// The same with small discs that fill only the share `room` of what the tides leave them, and a ring that ends at `wide` times its inner edge.
+    pub fn sized(c: &Coalescence, room: f64, wide: f64) -> Gas {
         let m = &c.model;
         let last =
             |m: f64, chi: f64| KerrNewman::kerr(m, libm::fabs(chi) * m).isco_kerr(chi >= 0.0);
@@ -87,8 +91,8 @@ impl Gas {
         let gap = GAP * libm::hypot(x, y);
         Gas {
             inner: [last(m.m1, m.chi1), last(m.m2, m.chi2)],
-            share: [TIDES * roche(m.m1 / m.m2), TIDES * roche(m.m2 / m.m1)],
-            ring: [gap, WIDE * gap],
+            share: [m.m1 / m.m2, m.m2 / m.m1].map(|q| room * TIDES * roche(q)),
+            ring: [gap, wide * gap],
         }
     }
     /// The separation at which the small disc round hole `k` is gone.

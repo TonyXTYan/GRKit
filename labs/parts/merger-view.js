@@ -5,8 +5,8 @@
 
 import * as gr from "../kit/gr.js";
 import { SAMPLERS, SKY, TONE, drawn } from "./card.js";
-import { CLOSE, CLUMPED, GLOW } from "./gas.js";
-import { COLUMN, DEPTH, EDGE, ENDS, LEANS, MAPS, OVER, PAIR, SIGMAS, TWIST, mapsAt } from "./haze.js";
+import { CLOSE, CLUMPED, GLOW, LOOK, SHINES } from "./gas.js";
+import { COLUMN, EDGE, ENDS, LEANS, MAPS, OVER, PAIR, SIGMAS, TWIST, mapsAt } from "./haze.js";
 
 const ROW = 1024; // samples of the way in a row of its texture
 /** Steps of a ray as a share of the way to the nearer hole, as `fine` is for gr.mergerLook. */
@@ -30,7 +30,7 @@ uniform float share, span, base, frac_, step_; // how far they have joined at th
 uniform sampler2D way;
 uniform bool gas, shifted;           // gas.rs of grkit-methods: small discs round both holes, and a ring round all
 uniform vec2 inner, outer, ring;     // the discs' inner edges, the outer ones over the separation, and both of the ring's
-uniform float high;                  // the scale height of the gas over its radius, or 0 for flat gas
+uniform float high, deep;            // the scale height of the gas over its radius, or 0 for flat gas, and its optical depth
 uniform sampler2D fields;            // mapsAt
 uniform vec3 low;                    // where the tables of the temperature begin
 uniform float hot;
@@ -193,7 +193,7 @@ void gather(inout vec3 it, Two mid, float s, float h, float large, vec3 x, vec3 
     // where that is on its map, which is for the time when light had to set out from the middle
     float row = (log(r / from) + ${float(EDGE)} + ${float(LEANS)} * rises) / (${float(2 * EDGE)} - 2. * log(low[k]));
     float dense = textureLod(fields, vec2((place.y + ${float(TWIST)} * rises - place.z * (back + u * h)) * ${float(1 / (2 * Math.PI))}, (float(k) + clamp(row, ${0.5 / MAPS.h}, ${1 - 0.5 / MAPS.h})) / 3.), 0.).r;
-    float depth = ${float(DEPTH / COLUMN / PAIR.parts)} * much * dense * (exp(-.5 * height * height) - ${float(ENDS)}) * abs(h) * nu / (light.goes * high * r);
+    float depth = deep * ${float(1 / COLUMN / PAIR.parts)} * much * dense * (exp(-.5 * height * height) - ${float(ENDS)}) * abs(h) * nu / (light.goes * high * r);
     float let_ = exp(-depth), t = sqrt(max(warmth(k, r), 0.)) / (shifted ? large * nu : 1.), given = it.z * (1. - let_) * t * t * t * t;
     it = vec3(it.xy + given * vec2(1., t), it.z * let_);
   }
@@ -269,7 +269,7 @@ int follow(vec3 d, out vec3 from, out vec3 haze) {
   }
   return 0;
 }
-${SKY}${TONE}${GLOW}${OVER}void main() {
+${SKY}${TONE}${SHINES}${GLOW}${OVER}void main() {
   vec2 q = ((gl_FragCoord.xy - corner) / size * 2. - 1.) * half_;
   vec3 from, haze;
   int what = follow(normalize(ahead + q.x * right + q.y * up), from, haze);
@@ -294,19 +294,20 @@ export function uniforms({ binary, half, fine, gas = null, ...eye }, { w, h }, w
   const unit = Math.max(w / SHAPE, h);
   const { at, ahead, right, up, lower, m, a, edge, left } = s;
   // the maps of thick gas are for the time when light had to set out from the middle
-  const fields = gas?.high ? mapsAt(gr.mergerGas(), s.t - Math.hypot(...s.at)) : null;
-  return { fields, half: [(half * w) / unit, (half * h) / unit], set: { fine, at, ahead, right, up, lower, m, a, edge, left, share: (s.t - s.blend[0]) / span, span, base, frac_: u - base, step_: way.step, ...gasAt(gas, s.t) } };
+  const fields = gas?.high ? mapsAt(gr.mergerGas(gas), s.t - Math.hypot(...s.at), gr.between(gas.clumpy ?? 1)) : null;
+  return { fields, tables: gas && gr.mergerGas(gas).tables, half: [(half * w) / unit, (half * h) / unit], set: { fine, at, ahead, right, up, lower, m, a, edge, left, share: (s.t - s.blend[0]) / span, span, base, frac_: u - base, step_: way.step, ...gasAt(gas, s.t) } };
 }
 
-/** What a shader is told of the gas of the binary that is there, `gas` being null or `{ hot, shifted, high }`, when the eye's time is `t`. */
+/** What a shader is told of the gas of the binary that is there, `gas` being null or `{ hot, shifted, high }` with what there is of LOOK in gas.js and of CHOSEN in gr.js, when the eye's time is `t`. */
 function gasAt(gas, t) {
   if (!gas) return { gas: false };
-  const { inner, share, ring, low, clumps } = gr.mergerGas();
+  const { inner, share, ring, low, clumps } = gr.mergerGas(gas);
+  const { bright, tint, depth, clumpy } = { ...LOOK, ...gas };
   const turned = Array.from({ length: clumps.length / 4 }, (_, k) => {
     const [l, turn, round, bright] = clumps.subarray(4 * k, 4 * k + 4);
     return [l, (turn + round * t) % (2 * Math.PI), round, bright];
   });
-  return { gas: true, shifted: gas.shifted, hot: gas.hot, high: gas.high ?? 0, inner, outer: share, ring, low, clumps: turned };
+  return { gas: true, shifted: gas.shifted, hot: gas.hot, high: gas.high ?? 0, deep: depth, bright, tint: tint ?? [-1, 0, 0], between: gr.between(clumpy), inner, outer: share, ring, low, clumps: turned };
 }
 
 let last = null;
@@ -319,9 +320,18 @@ export function wayFor(binary) {
 let laid = null; // the way that is on the card
 const MERGER = {
   source: fragment(),
-  before(card, { binary }, unit) {
+  before(card, { binary, gas }, unit) {
     const { key } = gr.merger(binary);
-    if (laid?.card === card && laid.key === key) return;
+    const { key: warmth, tables } = gr.mergerGas(gas);
+    if (laid?.card === card && laid.key === key) {
+      if (laid.warmth === warmth) return;
+      const { gl } = card;
+      gl.activeTexture(gl.TEXTURE0 + unit + 1);
+      gl.bindTexture(gl.TEXTURE_2D, laid.warm);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gr.WARM, 3, gl.RED, gl.FLOAT, tables);
+      laid.warmth = warmth;
+      return;
+    }
     const { gl } = card;
     const it = wayFor(binary);
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -335,7 +345,7 @@ const MERGER = {
     if (laid?.card === card) gl.deleteTexture(laid.warm);
     const warm = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, warm);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, gr.WARM, 3, 0, gl.RED, gl.FLOAT, gr.mergerGas().tables);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, gr.WARM, 3, 0, gl.RED, gl.FLOAT, tables);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
     gl.uniform1i(card.where("warm"), unit + 1);
     gl.activeTexture(gl.TEXTURE0 + unit + 2);
@@ -346,7 +356,7 @@ const MERGER = {
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.uniform1i(card.where("fields"), unit + 2);
-    laid = { warm, fields, unit: unit + 2, ...it, data: null, card, key, texture };
+    laid = { warm, warmth, fields, unit: unit + 2, ...it, data: null, card, key, texture };
   },
   uniforms(scene, window) {
     const it = uniforms(scene, window, laid);

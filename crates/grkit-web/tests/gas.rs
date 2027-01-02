@@ -8,7 +8,9 @@ use grkit_render::kerr::disc::Path;
 use grkit_render::kerr::ray::{Hole, Station};
 use grkit_render::shift::{g_stationary, isco, keplerian, Camera, Frame, KerrPoint, Stationary};
 use grkit_schwarzschild::Schwarzschild;
-use grkit_web::gas::{clumped, clumps, round_one, Painted, BASE, CLUMPY, DEPTH};
+use grkit_web::gas::{
+    between, clumped, clumps, round_one, Chosen, Painted, BASE, CLUMPY, DEPTH, SMOOTH,
+};
 use grkit_web::lens::{self, DEEP_WAY, ROUND};
 use grkit_web::merger;
 use std::f64::consts::PI;
@@ -111,7 +113,7 @@ fn the_lens_s_disc_is_the_kit_s() {
     for far in [8.0, 15.0, 40.0, 120.0] {
         let e = lens::Eye::new(far).unwrap();
         let table = e.ways(ROWS, COLUMNS);
-        let rows = round_one(far, to, n);
+        let rows = round_one(far, 6.0, to, n);
         let (mut off, mut shift, mut orders) = (vec![], 0.0f64, [0; 3]);
         while off.len() < 4000 {
             // an eye above the disc, `tilt` from its axis; `across` is where the ray goes past the hole
@@ -644,4 +646,110 @@ fn how_it_glows() {
     assert!((once - BASE - bright).abs() < 1e-12);
     assert!((clumped(&some[9..10], l.exp(), phi, 2.0 * PI / omega) - once).abs() < 1e-9);
     assert!((omega * l.exp().powf(1.5) - 1.0).abs() < 1e-12);
+}
+
+/// What the labs let one choose of the gas, and that it is the usual gas as long as nobody does.
+#[test]
+fn gas_as_it_is_chosen() {
+    // a disc that begins further out is the same one with its inner part gone, lit against the hottest gas that is left
+    let (far, to) = (40.0, 30.0);
+    let (all, cut) = (round_one(far, 6.0, to, 400), round_one(far, 12.0, to, 400));
+    let at = |rows: &[[f64; 4]], from: f64, r: f64| {
+        let low = libm::sqrt(from / to);
+        let u = (libm::sqrt(from / r) - low) / (1.0 - low) * 399.0;
+        let i = (u as usize).min(398);
+        [0, 1, 2, 3].map(|k| rows[i][k] + (rows[i + 1][k] - rows[i][k]) * (u - i as f64))
+    };
+    let top = at(&all, 6.0, 12.0)[0];
+    for r in [12.5, 15.0, 20.0, 29.0] {
+        let (one, other) = (at(&all, 6.0, r), at(&cut, 12.0, r));
+        assert!((one[0] / top / other[0] - 1.0).abs() < 1e-4);
+        assert!((1..4).all(|k| (one[k] / other[k] - 1.0).abs() < 1e-3));
+    }
+    assert!(
+        (cut[399][0] - 1.0).abs() < 1e-9,
+        "the hottest gas is at its inner edge"
+    );
+
+    let c = Coalescence::new(2.0, 0.3, 0.0, 8.0, 80.0).unwrap();
+    let usual = Painted::new(&c);
+    let same = Painted::as_chosen(&c, Chosen::USUAL);
+    assert_eq!((usual.gas, usual.low), (same.gas, same.low));
+    assert_eq!(usual.clumps, same.clumps);
+    assert!((between(1.0) - BASE).abs() < 1e-15 && between(0.0) == SMOOTH);
+    // half of the room, a wider ring, and never more room than the tides leave
+    let other = Painted::as_chosen(
+        &c,
+        Chosen {
+            room: 0.5,
+            wide: 3.0,
+            ..Chosen::USUAL
+        },
+    );
+    for k in 0..2 {
+        assert!((other.gas.share[k] / usual.gas.share[k] - 0.5).abs() < 1e-12);
+        assert_eq!(other.gas.inner[k], usual.gas.inner[k]);
+    }
+    assert_eq!(other.gas.ring[0], usual.gas.ring[0]);
+    assert!((other.gas.ring[1] / other.gas.ring[0] - 3.0).abs() < 1e-12);
+    // only the ring: nothing near the holes, and the ring is the hottest gas there is
+    let two = c.two(c.start);
+    let beside = [two.at[0][0] + 1.3 * usual.gas.inner[0], two.at[0][1], 0.0];
+    let out = [0.0, 1.5 * usual.gas.ring[0], 0.0];
+    let ring = Painted::as_chosen(
+        &c,
+        Chosen {
+            there: [false, true],
+            ..Chosen::USUAL
+        },
+    );
+    let small = Painted::as_chosen(
+        &c,
+        Chosen {
+            there: [true, false],
+            ..Chosen::USUAL
+        },
+    );
+    let met = |it: &Painted, x| it.gas.at(&two, x).map(|g| g.0);
+    assert_eq!((met(&usual, beside), met(&usual, out)), (Some(0), Some(2)));
+    assert_eq!((met(&ring, beside), met(&ring, out)), (None, Some(2)));
+    assert_eq!((met(&small, beside), met(&small, out)), (Some(0), None));
+    assert!((ring.warmth(2, ring.gas.ring[0]) - 1.0).abs() < 1e-12);
+    assert_eq!(
+        small.warmth(0, 3.0 * small.gas.inner[0]),
+        usual.warmth(0, 3.0 * small.gas.inner[0])
+    );
+    // smooth gas is as bright everywhere, and gas twice as dense swallows twice as much
+    let smooth = Painted::as_chosen(
+        &c,
+        Chosen {
+            clumpy: 0.0,
+            ..Chosen::USUAL
+        },
+    );
+    let dense = Painted::as_chosen(
+        &c,
+        Chosen {
+            clumpy: 0.0,
+            depth: 2.0 * DEPTH,
+            ..Chosen::USUAL
+        },
+    );
+    let r = 1.3 * usual.gas.ring[0];
+    let passes = |it: &Painted, phi: f64| {
+        let lit = Lit {
+            which: 2,
+            r,
+            phi,
+            rise: 0.02,
+            outer: it.gas.ring[1],
+            t: 0.0,
+            g: 0.9,
+        };
+        let mut sum = [0.0, 0.0, 1.0];
+        it.gather(&lit, 0.3, 0.1, true, &mut sum);
+        -libm::log(sum[2])
+    };
+    assert!((passes(&smooth, 0.3) / passes(&smooth, 2.0) - 1.0).abs() < 1e-12);
+    assert!((passes(&dense, 0.3) / passes(&smooth, 0.3) - 2.0).abs() < 1e-12);
 }

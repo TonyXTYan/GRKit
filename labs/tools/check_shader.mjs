@@ -88,10 +88,12 @@ function crossing(r0, theta, first, gone, [from, to]) {
 }
 console.log("\nthe gas: distance, seen from   radius, GM/c², 99% of pixels within   shift, 99% within   pixels on the wrong side of an edge");
 let loose = 0;
-for (const [r, tilt, to] of [[10, 1.1, 12], [40, 1.36, 12], [40, 0.4, 20], [110, 1.5, 24]]) {
+/** What the shader is told of how the gas looks. */
+const look = ({ bright, tint, between }) => ({ bright, tint: tint ?? [-1, 0, 0], between });
+for (const [r, tilt, to, inner = 6, roll = 0] of [[10, 1.1, 12], [40, 1.36, 12], [40, 0.4, 20], [110, 1.5, 24], [45, 1.9, 40, 12, 0.6]]) {
   const hole = unit([0.12, -0.05, 1]);
   const lens = gr.lens(r);
-  const disc = discAt(discOf(r, to), { tilt, time: 30, hot: 5000, shifted: true });
+  const disc = discAt(discOf(r, inner, to), { tilt, roll, time: 30, hot: 5000, shifted: true });
   const wide = Math.min(1, 34 / r); // of the lab's view, so that the gas fills the picture
   const half = HALF.map((v) => v * wide);
   const [w, h] = [600, 375];
@@ -99,7 +101,7 @@ for (const [r, tilt, to] of [[10, 1.1, 12], [40, 1.36, 12], [40, 0.4, 20], [110,
   const clumps = Array.from({ length: disc.clumps.length / 4 }, (_, k) => [...disc.clumps.subarray(4 * k, 4 * k + 4)]);
   const given = {
     edge: lens.edge, beta: [...lens.beta], hole,
-    set: { gas: true, shifted: true, axis: disc.axis, zero: disc.zero, from: disc.from, to, far: r, hot: disc.hot, clumps },
+    set: { gas: true, shifted: true, axis: disc.axis, zero: disc.zero, from: disc.from, to, far: r, hot: disc.hot, clumps, ...look(disc) },
     more: {
       ways: { w: gr.WAYS.columns, h: 2 * gr.WAYS.rows, parts: 1, data: text(disc.ways) },
       disc: { w: gr.WAYS.disc, h: 1, parts: 4, data: text(disc.rows) },
@@ -142,7 +144,7 @@ for (const [r, tilt, to] of [[10, 1.1, 12], [40, 1.36, 12], [40, 0.4, 20], [110,
   if (!(row[0] < 6e-3 && row[1] < 1e-3 && row[2] < 2e-3)) loose++;
 }
 // --- gas with a thickness: the same steps along the ray, and with them the equation of transfer, the gas's own frequency from u·u = −1 above the plane, and every clump for itself and off no map
-function gathers(r0, theta, edge, gone, { axis, zero, from, to, rows, clumps, high }, hole, across) {
+function gathers(r0, theta, edge, gone, { axis, zero, from, to, rows, clumps, high, depth: deep, between }, hole, across) {
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const third = cross(axis, zero);
   const b = (r0 * Math.sin(theta)) / Math.sqrt(1 - 2 / r0);
@@ -170,9 +172,10 @@ function gathers(r0, theta, edge, gone, { axis, zero, from, to, rows, clumps, hi
       if (Math.abs(z) < 3 && Math.hypot(r - r0 * Math.cos(at), r0 * Math.sin(at)) > 0.1) {
         const omega = r ** -1.5;
         const pitch = (1 - omega * l) / Math.sqrt(1 - 2 / r - (1 - rise * rise) * r * r * omega * omega);
-        const dense = clumped(clumps, Math.log(r) + 0.5 * rise, Math.atan2(dot(p, third), dot(p, zero)) + 1.5 * rise) ** 1.5;
-        const much = soft(from, 1.35 * from, r) * (1 - soft(0.3 * to, to, r)) ** 2 * dense * (Math.exp((-z * z) / 2) - Math.exp(-4.5));
-        const depth = (((much / (2.4332069102536407 * high * r)) * pitch * r * r) / b) * s;
+        const dense = clumped(clumps, Math.log(r) + 0.5 * rise, Math.atan2(dot(p, third), dot(p, zero)) + 1.5 * rise, between) ** 1.5;
+        const wide = to - from; // what is thinned out towards the edges is no more than a share of a narrow disc
+        const much = soft(from, from + Math.min(0.35 * from, 0.4 * wide), r) * (1 - soft(to - Math.min(0.7 * to, 1.05 * wide), to, r)) ** 2 * dense * (Math.exp((-z * z) / 2) - Math.exp(-4.5));
+        const depth = (((deep * much) / (2.4332069102536407 * high * r) * pitch * r * r) / b) * s;
         const t = warmth(r) / (pitch * Math.sqrt(1 - 2 / r0));
         const given = through * (1 - Math.exp(-depth)) * t ** 4;
         [light, warm, through] = [light + given, warm + given * t, through * Math.exp(-depth)];
@@ -187,17 +190,18 @@ function gathers(r0, theta, edge, gone, { axis, zero, from, to, rows, clumps, hi
 }
 console.log("\nthe gas with a thickness, of the pixels on it half and 99% within");
 console.log("distance, seen from, height    the card: light, through                  the processor, 8 times as many samples: light, through");
-for (const [r, tilt, to, high] of [[9, 1.45, 18, 0.15], [30, 1.36, 18, 0.15], [30, 0.5, 18, 0.35], [110, 1.5, 24, 0.05]]) {
+// the last three are as somebody may set them: a wide and dense ring that leans, a narrow and smooth one from below, and faint gas with clumps that stand out
+for (const [r, tilt, to, high, inner = 6, roll = 0, set = {}] of [[9, 1.45, 18, 0.15], [30, 1.36, 18, 0.15], [30, 0.5, 18, 0.35], [110, 1.5, 24, 0.05], [45, 1.31, 32, 0.08, 10, 0.44, { depth: 5 }], [30, 1.9, 13, 0.2, 10, 0, { clumpy: 0 }], [60, 1.4, 40, 0.25, 6, -2, { depth: 0.2, clumpy: 2 }]]) {
   const hole = unit([0.12, -0.05, 1]);
   const lens = gr.lens(r);
-  const disc = thick(discAt(discOf(r, to), { tilt, time: 30, hot: 5000, shifted: true }), high);
+  const disc = thick(discAt(discOf(r, inner, to), { tilt, roll, time: 30, hot: 5000, shifted: true, ...set }), high);
   const half = HALF.map((v) => v * Math.min(1, 34 / r));
   const [w, h] = [300, 188];
   const text = (it) => Buffer.from(Float32Array.from(it).buffer).toString("base64");
   const clumps = Array.from({ length: disc.clumps.length / 4 }, (_, k) => [...disc.clumps.subarray(4 * k, 4 * k + 4)]);
   const given = {
     edge: lens.edge, beta: [...lens.beta], hole,
-    set: { gas: true, shifted: true, axis: disc.axis, zero: disc.zero, from: disc.from, to, far: r, hot: disc.hot, clumps, high },
+    set: { gas: true, shifted: true, axis: disc.axis, zero: disc.zero, from: disc.from, to, far: r, hot: disc.hot, clumps, high, deep: disc.depth, ...look(disc) },
     more: {
       ways: { w: gr.WAYS.columns, h: 2 * gr.WAYS.rows, parts: 1, data: text(disc.ways) },
       disc: { w: gr.WAYS.disc, h: 1, parts: 4, data: text(disc.rows) },
