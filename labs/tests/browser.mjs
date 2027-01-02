@@ -213,7 +213,7 @@ const HANDS = {
     // in 3D by a card, and where there is none by GRKit itself
     await page.getByLabel("Something to try").selectOption("In 3D, by its own light");
     await page.locator(".demo dl div").filter({ hasText: "Rays of light" }).first().waitFor();
-    assert.match(await row(page, "Rays of light"), /^[\d,]+ for/);
+    assert.match(await row(page, "Rays of light"), /^Rays of light [\d,]+ for/); // a row is its title and what it says
     console.log(`    gas: ${bodies}; ${fluid}`);
   },
   /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */
