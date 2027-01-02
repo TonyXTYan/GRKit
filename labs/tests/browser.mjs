@@ -119,7 +119,7 @@ const HANDS = {
     });
     const dark = await light();
     for (const name of ["With gas round it", "A thin disc from its side"]) {
-      await page.getByLabel("Something to try").selectOption(name);
+      await page.getByRole("button", { name, exact: true }).click();
       await page.waitForTimeout(700);
       const lit = await light();
       console.log(`    lens: ${name}: ${lit.toFixed(1)} of 765 on average, and ${dark.toFixed(1)} without`);
@@ -714,8 +714,9 @@ if (!only || only === "chromium") {
     page.on("console", (m) => m.type() === "error" && trouble.push(m.text()));
     /** Which of the two draws, as the lab's own module has it. */
     const by = () => page.evaluate(async () => {
-      const { name } = performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js"));
-      const { gpu } = await import(name);
+      const module = performance.getEntriesByType("resource").find((it) => it.name.includes("merger-gpu.js"));
+      if (!module) return { card: false, why: null }; // it is still on its way
+      const { gpu } = await import(module.name);
       const card = gpu.why() ? null : gpu.last;
       return card ? { card: true, rays: card.rays, share: card.share } : { card: false, why: gpu.why() };
     });
