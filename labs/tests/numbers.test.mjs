@@ -461,7 +461,8 @@ test("trip: from the side, one picture by the light that passes the way now, and
   for (const [k, x] of Object.entries(readings)) assert.equal(more[k], x, k);
 });
 
-test("trip: a setting that is changed on the way makes the same picture as one that was there from the start", () => {
+test("trip: a setting that is changed on the way makes the same picture as one that was there from the start", (t) => {
+  t.mock.method(performance, "now", () => 0); // how fine a picture is that is left to the lab depends on how long the last one took, and that on what else this machine does
   const { params } = find("trip");
   // with the long lists as a sum of theirs, or a difference would be put into words pixel by pixel
   const brief = (frame) => JSON.stringify(frame, (_, x) => (ArrayBuffer.isView(x) ? `${x.length}: ${createHash("sha1").update(new Uint8Array(x.buffer, x.byteOffset, x.byteLength)).digest("hex")}` : x));
