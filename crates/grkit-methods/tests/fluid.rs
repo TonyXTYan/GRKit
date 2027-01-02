@@ -246,10 +246,9 @@ fn a_disc_round_one_moving_hole_stays() {
     assert!(last < 0.1);
 }
 
-/// The set-up on which Duffell et al. 2024 (arXiv:2402.13039) ran eleven codes: two equal point masses on a circle, a ring with a gap, `H/r = 0.1`, the same viscosity everywhere. After one round all of them have the gas
-/// outside of the separation turn the pair by −7.2e-3, give or take 1e-4, in units of the gas's first density, both masses and the separation. By Newton, so light is a thousand times as fast here.
-#[test]
-fn a_pair_s_gas_pulls_back_at_it_as_in_eleven_other_codes() {
+/// The set-up on which Duffell et al. 2024 (arXiv:2402.13039) ran eleven codes: two equal point masses on a circle, a ring with a gap, `H/r = 0.1`, the same viscosity everywhere. Gives after each round how the
+/// gas has turned the pair during it, all of it and what is outside of the separation at its end, in units of the gas's first density, both masses and the separation. By Newton, so light is a thousand times as fast here.
+fn pair_in_a_ring(n: usize, rounds: usize) -> Vec<[f64; 2]> {
     use std::f64::consts::TAU;
     let eps = 1e-3;
     let soft = 0.05;
@@ -267,43 +266,70 @@ fn a_pair_s_gas_pulls_back_at_it_as_in_eleven_other_codes() {
             [0.5 * eps * eps, -0.5 * c, -0.5 * s],
         ]
     };
-    let start = |x: f64, y: f64| {
+    let mut f = Fluid::new(n, 14.0, 3.0, |x: f64, y: f64| {
         let r = x.hypot(y);
         let gap = (1.0 - 1e-5) * (-(2.5 / r).powi(12)).exp() + 1e-5;
         let d = gap * (1.0 - 1.0 / (1.0 + (-2.0 * (r - 10.0)).exp()));
         let w = ((0.99 / r.powi(3)).powi(-2) + 1.0).powf(-0.25);
         let out = 1e-4 * y * (-(r / 3.5).powi(6)).exp();
         [d, eps * (-w * y + out * x / r), eps * (w * x + out * y / r)]
-    };
-    let mut last = Vec::new();
-    for n in [96usize, 192] {
-        let mut f = Fluid::new(n, 14.0, 3.0, start);
-        let steps = (TAU / (0.1 * f.least())).ceil() as usize;
-        let dt = TAU / steps as f64;
-        for k in 0..steps {
-            let [a, b] = [0, 1].map(|i| Ground::Newton {
-                points: points((k + i) as f64 * dt),
-                soft,
-            });
-            f.step(&rules, [&a, &b], dt / eps);
-        }
-        let holes = points(TAU);
-        let mut torque = 0.0;
+    });
+    let steps = (TAU / (0.1 * f.least())).ceil() as usize;
+    let dt = TAU / steps as f64;
+    let torque = |f: &Fluid, t: f64| {
+        let (mut all, mut outside) = (0.0, 0.0);
         for k in 0..n * n {
             let [x, y] = f.place(k % n, k / n);
-            if x.hypot(y) < 1.0 {
-                continue;
-            }
-            for [_, a, b] in holes {
+            for [_, a, b] in points(t) {
                 let by = 0.5
                     * f.cells[k][0]
                     * f.area(k % n, k / n)
                     * ((x - a).powi(2) + (y - b).powi(2) + soft * soft).powf(-1.5);
-                torque += by * (a * (y - b) - b * (x - a));
+                all += by * (a * (y - b) - b * (x - a));
+                if x.hypot(y) > 1.0 {
+                    outside += by * (a * (y - b) - b * (x - a));
+                }
             }
         }
-        println!("{n} cells, {steps} steps: {torque:.5}");
-        last.push(torque);
+        [all, outside]
+    };
+    (0..rounds)
+        .map(|_| {
+            let mut mean = 0.0;
+            for k in 0..steps {
+                let [a, b] = [0, 1].map(|i| Ground::Newton {
+                    points: points((k + i) as f64 * dt),
+                    soft,
+                });
+                f.step(&rules, [&a, &b], dt / eps);
+                if k % 8 == 0 {
+                    mean += torque(&f, (k + 1) as f64 * dt)[0] / steps.div_ceil(8) as f64;
+                }
+            }
+            [mean, torque(&f, TAU)[1]]
+        })
+        .collect()
+}
+/// After one round all codes have −7.2e-3, give or take 1e-4, by the gas outside of the separation.
+#[test]
+fn a_pair_s_gas_pulls_back_at_it_as_in_eleven_other_codes() {
+    let [few, more] = [96, 192].map(|n| pair_in_a_ring(n, 1)[0][1]);
+    println!("96 cells: {few:.5}, 192 cells: {more:.5}");
+    assert!((few + 7.2e-3).abs() < 5e-4 && (more + 7.2e-3).abs() < 3e-4);
+}
+/// And on the average from the eighth to the tenth −4.6e-3, give or take 1e-4. Takes some minutes: `cargo test --release -p grkit-methods --test fluid -- --ignored --nocapture`.
+#[test]
+#[ignore = "takes minutes"]
+fn and_ten_rounds_later() {
+    for n in [128, 192] {
+        let all = pair_in_a_ring(n, 10);
+        println!(
+            "{n} cells: {:?}",
+            all.iter()
+                .map(|t| (t[0] * 1e5).round() / 1e5)
+                .collect::<Vec<_>>()
+        );
+        let mean = 0.5 * (all[8][0] + all[9][0]);
+        assert!((mean + 4.6e-3).abs() < 4e-4, "{mean}");
     }
-    assert!((last[1] + 7.2e-3).abs() < 4e-4, "{last:?}");
 }
