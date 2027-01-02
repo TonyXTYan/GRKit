@@ -193,7 +193,8 @@ fn cell(x: f32) -> vec2f { // the cell whose middle it has passed, and how far i
   let h = .05;
   let a = back(y + vec2f(h, 0.)) - x;
   let b = back(y + vec2f(0., h)) - x;
-  let smaller = max(abs(a.x * b.y - a.y * b.x) / (h * h), 1e-3);
+  let found = distance(x + moved(x), y) < ${float(gr.FLUID.found)}; // nothing is drawn inside a hole
+  let smaller = select(1e-3, max(abs(a.x * b.y - a.y * b.x) / (h * h), 1e-3), found);
   var out = 0u;
   let edge = places[ask.n + 2].x;
   if (all(abs(x) < vec2f(edge))) {
@@ -274,7 +275,7 @@ fn spline(t: f32) -> vec4f {
   let h = .05;
   let a = back(y + vec2f(h, 0.)) - x;
   let b = back(y + vec2f(0., h)) - x;
-  let smaller = max(abs(a.x * b.y - a.y * b.x) / (h * h), 1e-3);
+  let smaller = select(1e-3, max(abs(a.x * b.y - a.y * b.x) / (h * h), 1e-3), distance(drawn(1, x), y) < ${float(gr.FLUID.found)}); // nothing is drawn inside a hole
   // how fast it goes where it is drawn
   let on = .5 * ask.apart * flow(1, vec4f(x, gas.yz)).xy;
   var v = (drawn(2, x + on) - drawn(0, x - on)) / ask.apart;

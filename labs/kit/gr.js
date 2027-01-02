@@ -322,8 +322,8 @@ export function fallFrame(t, { middle, turning }) {
 }
 
 // --- the same gas with pressure and viscosity: crates/grkit-web/src/fluid.rs, round the holes of the last `fall()` --------------------------------
-/** The same as in fluid.rs and nested.rs of grkit-methods: the least gas in a cell, and how often a drawn place is traced back. */
-export const FLUID = { least: 1e-6, undraw: 8 };
+/** The same as in fluid.rs and nested.rs of grkit-methods: the least gas in a cell, how often a drawn place is traced back, and how near that has to come. */
+export const FLUID = { least: 1e-6, undraw: 8, found: 0.05 };
 /** The gas at the beginning on `n` by `n` cells: how high it is over its radius, and Shakura and Sunyaev's α. Gives `{ n, least, first, hot, places }`: the width of the narrowest cell, how much gas there is, what friction heats gas by at the heavier hole's last stable orbit, and where cells begin and have their middles. */
 export function fluid(n, thick, alpha) {
   const all = out(x.gr_fluid(n, thick, alpha));

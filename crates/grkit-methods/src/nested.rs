@@ -43,6 +43,8 @@ pub const LOST: f64 = 2.618_033_988_749_895;
 
 /// So often [`Nested::undrawn`] comes nearer.
 pub const UNDRAW: usize = 8;
+/// So near, M, it has to have come, or the place is inside a hole, where nothing is drawn.
+pub const FOUND: f64 = 0.05;
 
 /// Two holes on their way.
 #[derive(Clone, Debug)]
@@ -360,7 +362,7 @@ impl Nested {
         }
         let z = self.drawn(x);
         let left = libm::hypot(y[0] - z[0], y[1] - z[1]);
-        (x, if left < 0.05 { self.stretch(x) } else { 1e3 })
+        (x, if left < FOUND { self.stretch(x) } else { 1e3 })
     }
     /// How much larger a small area at `x` is [`drawn`](Nested::drawn): the determinant of its derivatives, at least a thousandth.
     fn stretch(&self, x: [f64; 2]) -> f64 {
