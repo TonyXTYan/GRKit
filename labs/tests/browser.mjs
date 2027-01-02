@@ -189,7 +189,7 @@ const HANDS = {
   /** Lets the holes go round for a while, comes closer to one of them, and holds them apart. */
   async gas(page) {
     await page.locator('.demo input[data-param="half"]').first().waitFor({ state: "attached" });
-    if (await page.locator(".demo .group").count()) await roomy(page); // it has too few settings for groups of them
+    if (await page.locator(".demo .group").count()) await roomy(page);
     await page.waitForTimeout(1500);
     const far = async () => parseFloat((await row(page, "Between the holes")).match(/([\d.]+)/)[1]);
     assert.ok((await far()) > 10 && (await far()) < 20, `${await far()} GM/c² between them`);
