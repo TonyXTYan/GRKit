@@ -322,11 +322,11 @@ export const fluidCells = () => out(x.gr_fluid_cells());
 /** `steps` steps of `dt` by GRKit itself. Gives the time at which it then is. */
 export const fluidGo = (dt, steps) => x.gr_fluid_go(dt, steps);
 export const fluidHoles = (t, dt, many) => out(x.gr_fluid_holes(t, dt, many));
-/** What that shows: `near` has the gas beside either hole and elsewhere over what there was, and the rest is as `fallLook` has it. */
+/** What that shows: `near` has the gas beside either hole and elsewhere over what there was, `out` what has left over the edge of the grid, and the rest is as `fallLook` has it. */
 export function fluidLook({ middle, turning, half, size: [w, h] }) {
   const all = out(x.gr_fluid_look(MIDDLES.indexOf(middle), Number(turning), half, w, h));
   const at = x.gr_pixels();
-  return { near: [...all.slice(0, 3)], rings: [[...all.slice(3)]], map: new Uint32Array(x.memory.buffer.slice(at, at + 4 * w * h)), w, h };
+  return { near: [...all.slice(0, 3)], out: all[3], rings: [[...all.slice(4)]], map: new Uint32Array(x.memory.buffer.slice(at, at + 4 * w * h)), w, h };
 }
 
 // --- the energy generator: crates/grkit-web/src/generator.rs. Lengths in GM/c² of the hole now, energies in mc² of the capsule -----------

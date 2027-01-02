@@ -14,7 +14,8 @@
 //! **The temperature is given** and not computed: `c² = h² Σ m/r`, so that the disc round each hole, and round both, is `h` times as high as wide. Heat from shocks is thought to leave at once. **Viscosity** is `ν = α c H`
 //! (Shakura and Sunyaev 1973), with the height `H = c/ω` and `ω² = Σ m/r³`.
 //!
-//! **Method.** Finite volumes: what leaves a cell enters the next one, so mass is kept to rounding. States at the faces by limited slopes, waves between them by the two outer ones (Harten, Lax and
+//! **Method.** Finite volumes: what leaves a cell enters the next one, so mass is kept to rounding. Round two holes there is nothing beyond the grid: gas may leave over its edge, which is counted in
+//! [`Fluid::out`], and none comes in. States at the faces by limited slopes, waves between them by the two outer ones (Harten, Lax and
 //! van Leer), the momentum along a face carried by the gas that goes through it, and Heun's rule of second order in time.
 
 use crate::nested::{Nested, LOST};
@@ -213,7 +214,7 @@ fn turned([d, p, q]: State) -> State {
     [d, q, p]
 }
 
-/// Gas on a grid of `n` by `n` cells. Beyond its edge everything is as at the edge.
+/// Gas on a grid of `n` by `n` cells. Beyond its edge there is none round two holes, and for [`Ground::Newton`], where others have gas without an end, everything is as at the edge.
 #[derive(Clone, Debug)]
 pub struct Fluid {
     /// Cells to a side.
@@ -222,6 +223,8 @@ pub struct Fluid {
     pub faces: Vec<f64>,
     /// `[D, D pₓ, D p_y]`, by rows from below.
     pub cells: Vec<State>,
+    /// How much gas has left over the edge.
+    pub out: f64,
     next: Vec<State>,
 }
 impl Fluid {
@@ -242,6 +245,7 @@ impl Fluid {
             n,
             faces,
             cells: Vec::with_capacity(n * n),
+            out: 0.0,
             next: vec![[0.0; 3]; n * n],
         };
         for k in 0..n * n {
@@ -291,12 +295,16 @@ impl Fluid {
         #[cfg(target_arch = "wasm32")]
         let parts = 1;
         let rows = n.div_ceil(parts);
-        let work = |first: usize, out: &mut [State]| {
+        let empty = matches!(ground, Ground::Holes(_));
+        // gives what leaves over the edge in a unit of time
+        let work = |first: usize, out: &mut [State]| -> f64 {
             let at = |i: isize, j: isize| -> State {
                 let c = |i: isize| i.clamp(0, n as isize - 1) as usize;
                 let [d, p, q] = cells[c(j) * n + c(i)];
-                [d, p / d, q / d]
+                let beyond = empty && (c(i) as isize != i || c(j) as isize != j);
+                [if beyond { LEAST } else { d }, p / d, q / d]
             };
+            let mut lost = 0.0;
             // through the upper face of each cell of a row
             let above = |j: isize| -> Vec<State> {
                 let y = faces[(j + 1) as usize];
@@ -337,8 +345,18 @@ impl Fluid {
                     through(line, &place, [side(1), side(2)], mid(i + 1) - mid(i))
                 };
                 let mut left = right(-1);
+                lost -= left[0] * high;
                 for (i, out) in row.iter_mut().enumerate() {
                     let next = right(i as isize);
+                    if i + 1 == n {
+                        lost += next[0] * high;
+                    }
+                    if j == 0 {
+                        lost -= below[i][0] * (faces[i + 1] - faces[i]);
+                    }
+                    if j + 1 == n as isize {
+                        lost += over[i][0] * (faces[i + 1] - faces[i]);
+                    }
                     let u = cells[j as usize * n + i];
                     let x = mid(i as isize);
                     let p = [u[1] / u[0], u[2] / u[0]];
@@ -365,14 +383,23 @@ impl Fluid {
                 }
                 below = over;
             }
+            lost
         };
         #[cfg(not(target_arch = "wasm32"))]
-        std::thread::scope(|s| {
-            for (k, out) in self.next.chunks_mut(rows * n).enumerate() {
-                s.spawn(move || work(k * rows, out));
-            }
+        let lost: f64 = std::thread::scope(|s| {
+            let parts: Vec<_> = self
+                .next
+                .chunks_mut(rows * n)
+                .enumerate()
+                .map(|(k, out)| s.spawn(move || work(k * rows, out)))
+                .collect();
+            parts
+                .into_iter()
+                .map(|p| p.join().unwrap_or(f64::NAN))
+                .sum()
         });
         #[cfg(target_arch = "wasm32")]
-        work(0, &mut self.next[..rows * n]);
+        let lost = work(0, &mut self.next[..rows * n]);
+        self.out += 0.5 * dt * lost; // half from either stage, as for the cells
     }
 }

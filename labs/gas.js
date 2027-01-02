@@ -195,7 +195,7 @@ function through(work, value) {
 // --- gas with pressure: the same start on a grid, in parts/fluid-gpu.js. It has to go through every moment in turn, so the clock waits for it -----
 const CELLS = [256, 384, 512, 768, 1024]; // to a side
 const WHOLE = 90; // seconds that a card may take for all of it
-const COARSE = 96; // cells for a processor, which would take a quarter of an hour for more
+const COARSE = 108; // cells for a processor, which would take a quarter of an hour for more
 class Flowing {
   t = 0;
   shown = null;
@@ -366,17 +366,18 @@ function fluid(frame, say) {
   const { near, begun, apart, cells, by, t, asked: to } = frame;
   if (!near) return { story: "" };
   const gone = merged(frame);
-  const left = near[0] + near[1] + near[2];
+  const left = near[0] + near[1] + near[2] + frame.out;
   const disc = (k) => (begun[k] > 1e-4 ? `${percent(near[k] / begun[k])} of what was there` : percent(near[k]));
   return {
     story: flows(frame),
-    figure: [percent(1 - left), "of all the gas is inside the holes"],
+    figure: [percent(Math.max(1 - left, 0)), "of all the gas is inside the holes"],
     key: `How bright it is goes by the logarithm of how much gas there is.${by === "js" ? " A graphics card would show it on a finer grid, and sooner." : ""}`,
     rows: [
       to - t > 5 ? ["The gas has come to", `$${Math.round(t)}$ of $${Math.round(to)}\\,GM/c^3$`] : null,
       ["Between the holes", gone ? "nothing: they are one" : say(apart, "length", long(apart))],
       ["Round the heavier", gone ? null : disc(0)],
       ["Round the lighter", gone ? null : disc(1)],
+      ["Gone over the grid's edge", frame.out < 5e-4 ? null : percent(frame.out)],
       ["Cells", `${cells} by ${cells}, by ${by === "webgpu" ? "the graphics card" : "the processor"}`],
     ].filter(Boolean),
   };
