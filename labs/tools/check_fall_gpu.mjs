@@ -54,7 +54,7 @@ globalThis.WorkerGlobalScope = class {};
 const { Run } = await import("../kit/run.js");
 const { default: gas } = await import("../gas.js");
 (await import("../kit/known.js")).know(gas);
-const view = (ratio) => new Run(gas, { ratio, many: "few" }, { seed: 1 });
+const view = (ratio) => new Run(gas, { gas: "falls", ratio, many: "few" }, { seed: 1 });
 const shown = async (run) => {
   for (let i = 0; i < 20; i++) {
     run.seek(300);
