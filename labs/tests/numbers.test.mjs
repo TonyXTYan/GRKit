@@ -1299,6 +1299,19 @@ test("gas: it begins even, where the page says, and none of it gets lost", () =>
   for (const t of [400, 2500]) for (const shares of gasAt({}, t).frame.where) near(shares.reduce((a, b) => a + b), 1, 1e-9, "every body is somewhere");
 });
 
+test("gas: on a slow computer a picture that stands still says that more is to come, until all of it is there", (t) => {
+  // a clock on which every look at it takes longer than a picture may while it plays
+  let now = 0;
+  t.mock.method(performance, "now", () => (now += 20));
+  const run = gasAt({ many: "some" }, 4);
+  assert.ok(run.frame.more, "the first picture has only a few, and says so");
+  const few = run.frame.count;
+  for (let i = 0; i < 200 && run.frame.more; i++) run.seek(4);
+  assert.ok(!run.frame.more && run.frame.count > few, `${few} bodies, then ${run.frame.count}`);
+  const { holes, one } = run.frame;
+  for (const { m, dark, stable } of holes) assert.deepEqual([dark, stable].map((v) => +(v / m).toFixed(12)), [2, 6], "where no light comes out, and where no circle is stable");
+  near(one, 2, 1e-12, "and what they become");
+});
 test("gas: the holes fall together in the time that they take by their waves, and wear the small discs down", () => {
   const first = gasAt({}, 0);
   const { apart, from } = first.frame;

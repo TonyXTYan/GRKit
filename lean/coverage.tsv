@@ -52,6 +52,7 @@ GRKit	grkit-methods/coalescence.rs	flow	open		light by coordinate time with p_t 
 GRKit	grkit-methods/coalescence.rs	trace trace_gas trace_through	unsuited		a stepper through an approximate metric, compared with the general integrator
 GRKit	grkit-methods/falling.rs	jacobi	proved	Falling.jacobi_constant	that a body keeps it round two holes held on a circle; the steps that follow the body are measured by it
 GRKit	grkit-methods/falling.rs	isotropic	proved	Falling.circumference	
+GRKit	grkit-methods/falling.rs	edges	open		2m and 6m, of a lonely hole without spin; the discs that start there are compared with them
 GRKit	grkit-methods/falling.rs	carry	unsuited		a stepper (Runge and Kutta), measured by Jacobi's constant and against closed-form orbits
 GRKit	grkit-methods/falling.rs	circling	open		circles of a lonely hole, moved along, and the quadrupole of two; compared with the closed form
 GRKit	grkit-methods/falling.rs	new*2 moments area which body	plumbing		
