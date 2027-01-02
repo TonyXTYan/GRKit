@@ -1,7 +1,7 @@
 //! A trip from rest to rest: two engines, the eternal bubble, and what must hold on the axis.
 use grkit_exotic::bubble::{optics, Flight};
 use grkit_exotic::hit::{compare, Fate, Hit};
-use grkit_exotic::voyage::{Eye, Seen, Voyage, What, World};
+use grkit_exotic::voyage::{Eye, Seen, To, Voyage, What, World};
 use grkit_warp::Flow;
 use rayon::prelude::*;
 
@@ -16,6 +16,7 @@ fn trip(v: f64, flow: Flow) -> Voyage {
         inner: 1.0,
         outer: 1.5,
         ship: 0.4,
+        hull: Default::default(),
         length: 20.0,
         ramp: 2.0,
         worlds: [w(0.0), w(20.0)],
@@ -214,5 +215,178 @@ fn the_table_from_aboard() {
                 "{flow:?} {v} {t}: {q:?}"
             );
         }
+    }
+}
+
+/// Light on the axis followed forwards arrives when the ray followed back from there says that it left, and as often as its frequency says.
+#[test]
+fn beams_are_the_rays_on_the_axis() {
+    for v in [0.8, 2.0, 3.0] {
+        for flow in [Flow::Alcubierre, Flow::Natario] {
+            let s = trip(v, flow);
+            for (x, ahead) in [(-5.0, false), (25.0, true)] {
+                let way = if ahead { -1.0 } else { 1.0 };
+                let arrives = |sent: f64, n: f64| {
+                    let (way, there) = s.beam(sent, s.place(sent), ahead, To::Place(x), 200.0, n);
+                    assert!(there);
+                    let [t, at] = way[way.len() - 1];
+                    assert!((at - x).abs() < 1e-9);
+                    t
+                };
+                let mut held = 0;
+                for k in 0..60 {
+                    let sent = -3.0 + (s.stop() + 6.0) * k as f64 / 59.0;
+                    let t = arrives(sent, 48.0);
+                    assert!((t - arrives(sent, 96.0)).abs() < 2e-6, "{v} {sent}");
+                    let h = s.optics(t, Eye::At([x, 0.0, 0.0]), &[way, 0.0, 0.0], 192.0);
+                    assert!(h.what == What::Ship);
+                    // it left the hull, 0.4 from the middle, 0.4 later. Light that was held comes out in a heap, and there only its time of arrival can be told
+                    if h.g < 1e4 {
+                        assert!((h.left - 0.4 - sent).abs() < 2e-4, "{v} {sent} {h:?}");
+                        let e = 1e-3;
+                        let rate = 2.0 * e / (arrives(sent + e, 96.0) - arrives(sent - e, 96.0));
+                        assert!((rate / h.g - 1.0).abs() < 1e-2, "{v} {sent}: {rate} {h:?}");
+                    } else {
+                        held += 1;
+                    }
+                }
+                assert_eq!(held > 10, ahead && v > 1.0, "{v} {ahead} {held}");
+            }
+        }
+    }
+}
+
+/// To places that it passes while it is still in the bubble, in the flat inside and in the wall, and also where the bubble carries it the other way: against a sum in small steps.
+#[test]
+fn beams_stop_where_they_are_told_to() {
+    let mut met = 0;
+    for v in [0.8, 2.0, 3.0] {
+        let s = trip(v, Flow::Alcubierre);
+        for sent in [0.0, 0.7, 3.0] {
+            for way in [-1.0, 1.0] {
+                let start = s.place(sent);
+                for p in [-1.2, -0.4, 0.1, 0.9, 1.3, 2.5, 6.0].map(|x| start + x) {
+                    let until = sent + 2.5;
+                    let (ray, there) = s.beam(sent, start, way > 0.0, To::Place(p), until, 48.0);
+                    // dx/dt = ±1 + v f, by the middle of each step
+                    let rate = |t: f64, x: f64| {
+                        let q = ((1.5 - (x - s.place(t)).abs()) / 0.5).clamp(0.0, 1.0);
+                        let f = q.powi(4) * (35.0 - 84.0 * q + 70.0 * q * q - 20.0 * q.powi(3));
+                        way + s.speed(t) * f
+                    };
+                    let (mut t, mut x, dt) = (sent, start, 2e-4);
+                    let mut walk = None;
+                    while t < until && walk.is_none() {
+                        let next = x + dt * rate(t + 0.5 * dt, x + 0.5 * dt * rate(t, x));
+                        if (next - p) * (x - p) <= 0.0 {
+                            walk = Some(t);
+                        }
+                        (t, x) = (t + dt, next);
+                    }
+                    let [t, at] = ray[ray.len() - 1];
+                    assert_eq!(there, walk.is_some(), "{v} {sent} {way} {p}: {t} {walk:?}");
+                    if let Some(w) = walk {
+                        assert!(
+                            (t - w).abs() < 1e-3 && (at - p).abs() < 1e-12,
+                            "{v} {sent} {way} {p}: {t} {w}"
+                        );
+                        met += 1;
+                    } else {
+                        assert!((at - x).abs() < 2e-3, "{v} {sent} {way} {p}: {at} {x}");
+                    }
+                }
+            }
+        }
+    }
+    assert!(met > 50, "{met}");
+}
+
+/// From the ends to the ship, against the ray that the traveller follows back.
+#[test]
+fn flashes_from_the_ends_reach_the_ship() {
+    for v in [0.8, 2.0] {
+        let s = trip(v, Flow::Alcubierre);
+        for (x, ahead) in [(-5.0, true), (25.0, false)] {
+            for k in 0..40 {
+                let sent = -10.0 + 30.0 * k as f64 / 39.0;
+                let (way, there) = s.beam(sent, x, ahead, To::Ship, 300.0, 96.0);
+                assert!(there);
+                let [t, at] = way[way.len() - 1];
+                assert!((at - s.place(t)).abs() < 1e-9);
+                let d = if ahead { -1.0 } else { 1.0 };
+                // a world as small as a point, where the flash was
+                let mut lamp = s;
+                lamp.worlds[0] = World {
+                    at: [x, 0.0, 0.0],
+                    radius: 1e-3,
+                };
+                let h = lamp.optics(t, Eye::Traveller, &[d, 0.0, 0.0], 192.0);
+                if h.what == What::Origin {
+                    assert!((h.left - sent).abs() < 2e-3, "{v} {sent} {h:?}");
+                } else {
+                    // from behind, faster than light: it came only after the stop, and was let through then
+                    assert!(h.what == What::Dark || h.g < 1e-9, "{v} {sent} {h:?}");
+                }
+            }
+        }
+    }
+}
+
+/// Faster than light no ping sent on the way comes back before the bubble slows down again.
+#[test]
+fn no_echo_under_way() {
+    let echo = |s: &Voyage, sent: f64, ahead: bool| {
+        let x = if ahead { s.length + 5.0 } else { -5.0 };
+        let out = s.beam(sent, s.place(sent), ahead, To::Place(x), 1e3, 48.0);
+        assert!(out.1);
+        let back = s.beam(out.0[out.0.len() - 1][0], x, !ahead, To::Ship, 1e3, 48.0);
+        assert!(back.1);
+        back.0[back.0.len() - 1][0]
+    };
+    for v in [1.5, 2.0, 4.0] {
+        let s = trip(v, Flow::Alcubierre);
+        // when the speed is that of light, on the way up, and mirrored on the way down
+        let (mut a, mut b) = (0.0, s.ramp);
+        for _ in 0..60 {
+            let m = 0.5 * (a + b);
+            if s.speed(m) < 1.0 {
+                a = m
+            } else {
+                b = m
+            }
+        }
+        for ahead in [true, false] {
+            for k in 0..50 {
+                let sent = a + (s.stop() - 2.0 * a) * k as f64 / 49.0;
+                assert!(echo(&s, sent, ahead) > s.stop() - a, "{v} {sent} {ahead}");
+            }
+        }
+        // but one sent ahead before the start does, and its echoes come 1 + v times as often
+        let (one, two) = (echo(&s, -40.0, true), echo(&s, -39.9, true));
+        assert!(two < s.stop() && one > s.ramp, "{one} {two}");
+        assert!((0.1 / (two - one) - 1.0 - v).abs() < 1e-2);
+    }
+    let mut slow = trip(0.8, Flow::Alcubierre);
+    slow.length = 80.0;
+    assert!(echo(&slow, 10.0, true) < slow.stop() - slow.ramp);
+}
+
+/// The angles at which the sky is seen from aboard: what the lab marks. In the middle of a cruise, straight ahead by 1 + v.
+#[test]
+fn the_sky_all_round() {
+    for flow in [Flow::Alcubierre, Flow::Natario] {
+        let s = trip(2.0, flow);
+        let h = s.sky(6.0, 0.0, 48.0, 1e9);
+        assert!((h.g - 3.0).abs() < 1e-6, "{h:?}");
+        let turned = s.sky(6.0, 0.7, 48.0, 1e9).dir[0].acos();
+        let by_metric = s
+            .hamilton(
+                6.0,
+                Eye::Traveller,
+                &[0.7f64.cos(), 0.0, 0.7f64.sin()],
+                1e-11,
+            )
+            .0;
+        assert!((turned - by_metric.dir[0].acos()).abs() < 1e-6);
     }
 }

@@ -11,6 +11,7 @@ The white hole is an exact solution, idealised: no collapse makes one, and what 
 | `bubble` | the passenger's view, and a bubble going by: ray optics in lanes, the metric in four dimensions, a table, a 128-bit reference |
 | `voyage` | one trip from rest to rest, seen from the origin, from the destination and from aboard: ray optics, and the time-dependent metric in four dimensions |
 | `hit` | what a ray meets, and `compare` |
+| `hull` | the shape of that trip's ship, a ball or one with a bow and a stern, and where a straight ray meets it |
 | `camera`, `paint` | viewing directions; invented skies, blackbody shift, tone |
 
 Every engine turns a direction into a `Hit { fate, dir, g }`, so they are compared before any colour. The same rays in WGSL: `grkit-render-gpu`, `exotic-gpu`.

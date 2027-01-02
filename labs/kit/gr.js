@@ -1,7 +1,7 @@
 // GRKit for the labs: the library's own Rust, compiled for a browser (crates/grkit-web). No physics is written down here or in a lab, only
 // what to ask for. `await load()` once, before anything else, in a page, a worker or Node alike: open.js gets a lab's file, and that file waits for it.
 
-const ABI = 1;
+const ABI = 3;
 const VERSION = ""; // of the module: labs/tools/build_site.sh puts its mark here, so that no page uses a kept file of another version
 let x = null; // what the module exports
 
@@ -86,30 +86,67 @@ export const beta = (r, theta) => x.gr_beta(r, theta);
 export const path = (r, theta, far, n = 60) => out(x.gr_path(r, theta, far, n));
 
 // --- the trip: crates/grkit-web/src/trip.rs. c = 1, and the bubble's inside has the radius 1 ----------------------------------------------
-export const VIEWS = ["origin", "destination", "ahead", "astern"];
+/** The four windows, then two eyes beside the path that have all of it in view: one, and one farther off that sees the light which passes the path at the moment asked for. Those two have a width of their own. */
+export const VIEWS = ["origin", "destination", "ahead", "astern", "side", "now"];
 /** `{ stop, place, speed }`: when it is over, and where the ship is and how fast at `n` times from `from` to `to`. Null if there is no such trip. */
 export function trip(v, length, from, to, n) {
   const all = out(x.gr_trip(v, length, from, to, n));
   if (!all.length) return null;
   return { stop: all[0], from, to, place: Float64Array.from({ length: n }, (_, i) => all[1 + 2 * i]), speed: Float64Array.from({ length: n }, (_, i) => all[2 + 2 * i]) };
 }
-/** What one of VIEWS shows at `t`: its pixels, and for each body how much of the view it takes, when its light left, and its frequency. */
-export function look({ v, length, natario = false, view, t, w, h, fine = 8 }) {
-  const all = out(x.gr_look(v, length, Number(natario), VIEWS.indexOf(view), t, w, h, fine));
+/** What becomes of the change in frequency in a picture of the trip: as it is seen, its hue alone, a colour that stands for it, or nothing. */
+export const SHIFTS = ["seen", "hue", "map", "off"];
+/** The grid on the sky: none, a line every 15°, or fainter ones every 5° as well. */
+export const GRIDS = ["off", "on", "fine"];
+/** What one of VIEWS shows at `t`, `wide` degrees from side to side: its pixels, and for each body how much of the view it takes, when its light left, and its frequency. */
+export function look({ v, length, natario = false, view, wide = 90, t, w, h, fine = 8, shift = "seen", grid = "on" }) {
+  const all = out(x.gr_look(v, length, Number(natario), VIEWS.indexOf(view), wide, t, w, h, fine, SHIFTS.indexOf(shift), GRIDS.indexOf(grid)));
   const pixels = new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * w * h).slice();
   const body = (k) => (all[5 * k] ? { share: all[5 * k], first: all[5 * k + 1], left: all[5 * k + 2], last: all[5 * k + 3], g: all[5 * k + 4] } : null);
   return { w, h, pixels, ship: body(0), origin: body(1), destination: body(2) };
 }
 /** The scene of one view for a shader, as numbers and lists of three. `eye` is null aboard. */
-export function scene({ v, length, view }) {
-  const n = out(x.gr_scene(v, length, VIEWS.indexOf(view)));
+export function scene({ v, length, view, wide = 90 }) {
+  const n = out(x.gr_scene(v, length, VIEWS.indexOf(view), wide));
   const three = (k) => [n[k], n[k + 1], n[k + 2]];
   const [inner, outer, ship, ramp, stop] = n.slice(21);
   return { eye: Number.isNaN(n[0]) ? null : three(0), look: three(3), right: three(6), up: three(9), wide: n[12], worlds: [[...n.slice(13, 17)], [...n.slice(17, 21)]], inner, outer, ship, ramp, stop };
 }
+/** The ship's outline for a shader, in units of the ball that it fits into: corners of its body from the bow to the stern, of a fin, and the lamp that it is shaded for; and the cosine and sine of the sky's roll about the path. */
+export function hull() {
+  const [n, ...all] = out(x.gr_hull());
+  const pairs = Array.from({ length: n + 4 }, (_, i) => [all[2 * i], all[2 * i + 1]]);
+  return { profile: pairs.slice(0, n), fin: pairs.slice(n), lamp: all.slice(-5, -2), roll: all.slice(-2) };
+}
+/** Where the sky is that the traveller sees at each of `n` angles from the way ahead, evenly from 0 to π: `from`, its own angle from there, and `g`. NaN where no light comes from. */
+export function around({ v, length, natario = false, t, n = 181, fine = 8 }) {
+  const all = out(x.gr_around(v, length, Number(natario), t, n, fine));
+  return { from: Float64Array.from({ length: n }, (_, i) => all[2 * i]), g: Float64Array.from({ length: n }, (_, i) => all[2 * i + 1]) };
+}
+/**
+ * `n` flashes of light on the axis, one every `every` from the time `from` on, followed until `until`. `who` sends them: "back" the ship to the origin and "ahead" to the destination, where mirrors
+ * send them back to it, or "origin" or "destination" to the ship. Each is { sent, met, back, out, echo }: three times, NaN for what has not happened, and its ways, time and place in turn.
+ */
+export function pings({ v, length, who, from, every, n, until }) {
+  const all = out(x.gr_pings(v, length, ["back", "ahead", "origin", "destination"].indexOf(who), from, every, n, until, 1));
+  const list = [];
+  const way = (at, k) => Float64Array.from(all.slice(at, at + 2 * k));
+  for (let i = 0; i < all.length;) {
+    const [sent, met, back, a, b] = all.slice(i, i + 5);
+    list.push({ sent, met, back, out: way(i + 5, a), echo: way(i + 5 + 2 * a, b) });
+    i += 5 + 2 * (a + b);
+  }
+  return list;
+}
+/** The same flashes' times alone, and for the ship's own where its radar puts the mirror: `time` and `far`, ahead counted up. A list of each. */
+export function echoes({ v, length, who, from, every, n, until }) {
+  const all = out(x.gr_pings(v, length, ["back", "ahead", "origin", "destination"].indexOf(who), from, every, n, until, 0));
+  const column = (k) => Float64Array.from({ length: n }, (_, i) => all[5 * i + k]);
+  return { sent: column(0), met: column(1), back: column(2), time: column(3), far: column(4) };
+}
 export const WHAT = ["dark", "sky", "ship", "origin", "destination"];
 /** What each pixel of a view ends on, for the check of the shader: six numbers for each, see gr_hits in crates/grkit-web/src/lib.rs. */
-export const hits = ({ v, length, natario = false, view, t, w, h, fine = 8 }) => out(x.gr_hits(v, length, Number(natario), VIEWS.indexOf(view), t, w, h, fine));
+export const hits = ({ v, length, natario = false, view, wide = 90, t, w, h, fine = 8 }) => out(x.gr_hits(v, length, Number(natario), VIEWS.indexOf(view), wide, t, w, h, fine));
 /** What the trip is painted with: rows of a map of clouds, the stars, and the colours of blackbodies. */
 export const clouds = (w, h, row, rows) => out(x.gr_clouds(w, h, row, rows));
 export const stars = () => out(x.gr_stars());

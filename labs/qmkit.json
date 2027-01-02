@@ -21,7 +21,7 @@
   "kit/advanced.js": {
    "from": "demos/kit/advanced.js",
    "changed": true,
-   "sha256": "4bec60a65b5cbb79d13189bc5c6e0e1a34a35e64ca39a83ff3547632ddfd3a84"
+   "sha256": "cf9f6f23c660d56fa9ac13dcc0d273c6bf2dd80a3fe7dfa48ea03241484d3475"
   },
   "kit/axes.js": {
    "from": "demos/kit/axes.js",
@@ -75,8 +75,8 @@
   },
   "kit/given.js": {
    "from": "demos/kit/given.js",
-   "changed": false,
-   "sha256": "119b642706d04892b139f1dd98667720f4d9786e7d7ea891cb4d141e6fbca632"
+   "changed": true,
+   "sha256": "acaad796197073c4585d55c0002baf20afdf0f78c851abf607215fb602254cda"
   },
   "kit/glow.js": {
    "from": "demos/kit/glow.js",
@@ -231,7 +231,7 @@
   "embed.js": {
    "from": "demos/embed.js",
    "changed": true,
-   "sha256": "2a8d7bda0618e8e4095fa22753cd825e499fa8c323690a1d3b4ec1450e4d14d0"
+   "sha256": "917c4c7b2ef8115744df0d0e0e52f670cf2a66ce343c27617d2c1d220903ddbd"
   },
   "apart.js": {
    "from": "demos/apart.js",
@@ -266,7 +266,7 @@
   "texcast.js": {
    "from": "demos/texcast.js",
    "changed": true,
-   "sha256": "fd5509b38b65ccb9f33a32c70ecfa9dd55e7f15540976c45d238446b6d4fc581"
+   "sha256": "7353a683edf56d78bb86a319a0fd21c36f76b2b388b9d2d5d4442832e53b551f"
   },
   "tools/thumbs.mjs": {
    "from": "tools/thumbs.mjs",

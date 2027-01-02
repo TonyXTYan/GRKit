@@ -24,6 +24,7 @@ pub mod bubble;
 pub mod camera;
 pub mod hit;
 pub mod hole;
+pub mod hull;
 pub mod outburst;
 pub mod paint;
 pub mod voyage;

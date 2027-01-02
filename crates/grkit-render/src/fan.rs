@@ -131,7 +131,7 @@ impl Sky {
                 let g4 = (g * g) * (g * g);
                 return [c[0] * g4, c[1] * g4, c[2] * g4];
             }
-            Shade::Blackbody => {}
+            Shade::Blackbody | Shade::Hue => {}
         }
         let lat = libm::asin(v[2].clamp(-1.0, 1.0));
         let lon = libm::atan2(v[1], v[0]);
@@ -139,6 +139,13 @@ impl Sky {
         let lo = (lon / SB).floor() as i64;
         let mut out = [0.0f64; 3];
         let mut add = |lum: f64, t: f64| {
+            if shade == Shade::Hue {
+                let hue = bb.hue(g * t);
+                for i in 0..3 {
+                    out[i] += lum * hue[i];
+                }
+                return;
+            }
             let rest = bb.rgby(t);
             let seen = bb.rgby(g * t);
             if rest[3] > 0.0 {
