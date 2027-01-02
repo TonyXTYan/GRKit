@@ -5,6 +5,7 @@ import Mathlib.Algebra.BigOperators.Intervals
 import Mathlib.Algebra.Order.Group.MinMax
 import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Analysis.SpecialFunctions.ExpDeriv
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Linarith
@@ -18,6 +19,7 @@ What makes the method trustworthy whatever pulls at the gas:
 * `kept`: what leaves a cell enters the next one, so the sum over a row changes only by what goes through its two ends;
 * `hll_consistent`, `hll_upwind`: the flow through a face is the gas's own where both sides are alike, and is that of one side alone where all waves go the other way;
 * `limited_between`: the state at a face lies between those of the two cells, so the amount of gas there is never negative;
+* `heat`: what friction heats by is never negative; `slab`, `slab_bright`: a layer of gas that gives out that heat is as bright as the heat, however deep it is;
 * `tube_speeds`, `tube_shock`: the solution in closed form that the shock tube in `tests/fluid.rs` is held against.
 
 That the steps converge to the solution of the equations is no theorem here: the tests measure it.
@@ -95,5 +97,24 @@ theorem tube_speeds (s : ℝ) :
   have h : D ≠ 0 := (Real.exp_pos _).ne'
   have h' : -D / D = -1 := by rw [neg_div, div_self h]
   exact ⟨by ring, by rw [h']; ring⟩
+
+/-- **Heat.** `½ σᵢⱼσᵢⱼ` of a symmetric `σ` in the plane whose trace is nothing, with `a = σ₁₁ = −σ₂₂` and `b = σ₁₂`, and that it is never negative: friction does not cool. -/
+theorem heat (ν a b : ℝ) (hν : 0 ≤ ν) :
+    ν / 2 * (a * a + b * b + b * b + -a * -a) = ν * (a ^ 2 + b ^ 2) ∧ 0 ≤ ν * (a ^ 2 + b ^ 2) :=
+  ⟨by ring, mul_nonneg hν (by positivity)⟩
+
+/-- **Light through a layer.** With an even source `S` the brightness `I = S (1 − e^{−τ})` solves `dI/dτ = S − I`, and it begins with nothing. -/
+theorem slab (S τ : ℝ) :
+    HasDerivAt (fun x : ℝ => S * (1 - Real.exp (-x))) (S - S * (1 - Real.exp (-τ))) τ ∧ S * (1 - Real.exp (-0)) = 0 := by
+  have h : HasDerivAt (fun x : ℝ => Real.exp (-x)) (Real.exp (-τ) * -1) τ := ((hasDerivAt_id τ).neg).exp
+  have g := (h.const_sub 1).const_mul S
+  refine ⟨?_, by simp⟩
+  convert g using 1
+  ring
+
+/-- And with the source `q / (1 − e^{−τ})` the whole layer is as bright as its heat `q`, whatever its depth `τ` is. -/
+theorem slab_bright {q τ : ℝ} (h : 0 < τ) : q / (1 - Real.exp (-τ)) * (1 - Real.exp (-τ)) = q := by
+  have e : Real.exp (-τ) < 1 := Real.exp_lt_one (by linarith)
+  exact div_mul_cancel₀ q (by linarith [e] : (0 : ℝ) < 1 - Real.exp (-τ)).ne'
 
 end GRKitChecks.Fluid

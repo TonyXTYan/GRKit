@@ -191,3 +191,26 @@ def _(t):
         left = mp.diff(lambda T: ring(mp.mpf(rr), T), TT)
         right = mp.diff(lambda r: mp.sqrt(r) * mp.diff(lambda q: ring(q, mp.mpf(TT)) * mp.sqrt(q), r), rr) / (4 * mp.mpf(rr))
         t.near("the ring", left, right, 1e-12)
+
+
+@check("FAL-5", "What friction takes from the motion of a fluid is its heat, and a layer of it that gives that out is as bright as the heat", sympy=" ".join(FLU + n for n in ("heat", "ring_heat")))
+def _(t):
+    x, y, r, nu, m, D, q, T = sp.symbols("x y r nu m D q T", positive=True)
+    X = (x, y)
+    p = [sp.Function("p1")(x, y), sp.Function("p2")(x, y)]
+    d = sp.diff(p[0], x) + sp.diff(p[1], y)
+    s = sp.Matrix(2, 2, lambda i, j: sp.diff(p[j], X[i]) + sp.diff(p[i], X[j]) - (d if i == j else 0))
+    # the work of the force ∂_i(ν D σ_ij) on the gas is what goes out at the edge, less the heat ½ ν D σ_ij σ_ij
+    f = sp.Function("f")(x, y)  # ν D
+    work = sum(p[j] * sp.diff(f * s[i, j], X[i]) for i in range(2) for j in range(2))
+    edge = sum(sp.diff(f * s[i, j] * p[j], X[i]) for i in range(2) for j in range(2))
+    square = sum(s[i, j] ** 2 for i in range(2) for j in range(2))
+    t.zero("work and heat", sp.expand(edge - work - f * square / 2))
+    t.zero("½ σ_ij σ_ij", sp.expand(square / 2 - s[0, 0] ** 2 - s[0, 1] ** 2))
+    # round a lonely hole σ_rφ = r dω/dr
+    om = sp.sqrt(m) * r ** sp.Rational(-3, 2)
+    t.zero("9/4 ν ω²", sp.simplify(nu * (r * sp.diff(om, r)) ** 2 - sp.Rational(9, 4) * nu * om**2))
+    # dI/dτ = S − I through the depth D with the source q/(1 − e^(−D))
+    I = q / (1 - sp.exp(-D)) * (1 - sp.exp(-T))
+    t.zero("light", sp.simplify(sp.diff(I, T) - (q / (1 - sp.exp(-D)) - I)))
+    t.zero("as bright as the heat", sp.simplify(I.subs(T, D) - q))
