@@ -199,7 +199,7 @@ const HANDS = {
     const before = await shown.inputValue();
     await drag(page, [0.5, 0.7], [0.5, 0.45]);
     assert.ok(parseFloat(await shown.inputValue()) < parseFloat(before), "a hand that goes up brings it closer");
-    await page.getByLabel("Something to try").selectOption("Kept apart");
+    await page.getByRole("button", { name: "Kept apart" }).click(); // a lab without groups of settings has a button for each of these, and no list
     await page.waitForTimeout(1200);
     const held = await far();
     await page.waitForTimeout(800);
