@@ -188,14 +188,14 @@ const HANDS = {
   },
   /** Lets the holes go round for a while, comes closer to one of them, and holds them apart. */
   async gas(page) {
-    await page.getByLabel("How much is shown").waitFor();
+    await page.locator('.demo input[data-param="half"]').first().waitFor();
     await roomy(page);
     await page.waitForTimeout(1500);
     const far = async () => parseFloat((await row(page, "Between the holes")).match(/([\d.]+)/)[1]);
     assert.ok((await far()) > 10 && (await far()) < 20, `${await far()} GM/c² between them`);
     const bodies = await row(page, "Bodies");
     assert.match(bodies, /[\d,]+, by the (processor|graphics card)/);
-    const shown = page.getByLabel("How much is shown");
+    const shown = page.locator('.demo input[data-param="half"]').first();
     const before = await shown.inputValue();
     await drag(page, [0.5, 0.7], [0.5, 0.45]);
     assert.ok(parseFloat(await shown.inputValue()) < parseFloat(before), "a hand that goes up brings it closer");
