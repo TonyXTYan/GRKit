@@ -174,6 +174,26 @@ const HANDS = {
     });
     assert.ok(dark > 0.02 && dark < 0.6 && light > 0.002, `black ${dark}, bright ${light}`);
   },
+  /** Lets the holes go round for a while, comes closer to one of them, and holds them apart. */
+  async gas(page) {
+    await page.locator(".demo .group").first().waitFor();
+    await roomy(page);
+    await page.waitForTimeout(1500);
+    const far = async () => parseFloat((await row(page, "Between the holes")).match(/([\d.]+)/)[1]);
+    assert.ok((await far()) > 10 && (await far()) < 20, `${await far()} GM/c² between them`);
+    const bodies = await row(page, "Bodies");
+    assert.match(bodies, /[\d,]+, by the (processor|graphics card)/);
+    const shown = page.getByLabel("How much is shown");
+    const before = await shown.inputValue();
+    await drag(page, [0.5, 0.7], [0.5, 0.45]);
+    assert.ok(parseFloat(await shown.inputValue()) < parseFloat(before), "a hand that goes up brings it closer");
+    await page.getByLabel("Something to try").selectOption("Kept apart");
+    await page.waitForTimeout(1200);
+    const held = await far();
+    await page.waitForTimeout(800);
+    assert.equal(await far(), held, "they stay apart");
+    console.log(`    gas: ${bodies}`);
+  },
   /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */
   message: async (page, title) => {
     await page.locator(".demo .group").first().waitFor();

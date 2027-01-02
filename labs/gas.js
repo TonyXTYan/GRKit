@@ -213,7 +213,7 @@ export default define({
   name: "gas",
   title: "Gas round two black holes",
   tab: "Gas",
-  line: "Two black holes pull at the gas round them: they clear a gap, draw streams out of it and wear each other's discs down.",
+  line: "Two black holes clear a gap in the gas round them and wear each other's discs down.",
   thumb: { from: 0, to: 2600, seconds: 11, params: { half: 44 } },
   backends: ["js"],
   heavy: true,
@@ -228,7 +228,7 @@ export default define({
     gap: range("The ring begins at", [0.8, 3, 0.1], 1.2, { advanced: true, text: (v) => `${v.toFixed(1)} times their distance`, note: "Closer than about twice the distance no orbit round both lasts, so the holes clear it. Begin it farther out, and they find little to do." }),
     rounds: range("Begins", [6, 40, 1], 20, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "More rounds are a wider start. The holes of the other lab about them begin at 8." }),
     many: choice("Bodies", [["auto", "As many as there is time for"], ["few", "Few"], ["some", "Some"]], "auto", { advanced: true, note: "They come in batches, which need nothing of each other. So it begins at once with few, and more join in as they catch up. While the picture stands still they go on coming." }),
-    by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card does it in single precision for up to a million bodies. Both give the same picture but for 0.2% of the gas." }),
+    by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card does it in single precision for up to a million bodies. Both give the same picture, to about a hundredth of the gas." }),
   },
   presets: {
     "Two alike": { ratio: 1, orbit: "falling", way: "with", half: 46, middle: "both", turning: "off", gap: 1.2 },
@@ -289,7 +289,7 @@ export default define({
     ["Why the small discs wear down", "A circle round one hole lasts only out to about 0.27 of the distance to an equal one: beyond, the tides pull bodies off it. Inwards it lasts to the last stable orbit, $6\\,Gm/c^2$ round a hole of mass $m$. As the holes close in the two edges meet, for equal holes at about $11\\,GM/c^2$, and nothing can go round any more. In simulations with real gas small discs hold out a little longer, because pressure and the gas that streams in keep filling them."],
     ["Why there is a gap", "Round both holes a circle lasts only from about twice their distance on. Nearer in, each pass of a hole tugs at a body at the same places of its orbit, and it is flung out or falls in. As the holes fall together their gap would shrink, but this gas has nothing that would bring it inwards, so the ring stays where it was."],
     ["How much gas weighs", "A disc holds what is fed to it in the time that it takes to drift through. For a million Suns fed at a tenth of the most that their own light allows, that comes to between $10^{-10}$ and $10^{-8}$ of the hole's mass. So the gas pulls at nothing here, and one run holds for any amount of it."],
-    ["What it was checked against", "Orbits round one hole agree with GRKit's closed form to a ten-thousandth of a radian a round. With the holes held apart each body keeps Jacobi's constant to seven digits. Far from light's speed the widest and the narrowest stable circles are those that Holman and Wiegert found in 1999 for planets of double stars, for three ratios of the masses. The graphics card and the processor put all but 0.2% of the gas in the same place."],
+    ["What it was checked against", "Orbits round one hole agree with GRKit's closed form to a ten-thousandth of a radian a round. With the holes held apart each body keeps Jacobi's constant to seven digits. Far from light's speed the widest and the narrowest stable circles are those that Holman and Wiegert found in 1999 for planets of double stars, for three ratios of the masses. The graphics card, in single precision, and the processor, in double, agree on the gas of every place to about a hundredth, and most of that is how they blur it."],
     ["What is left out", "Pressure, heat, friction and magnetic fields, and so shocks, and the slow drift by which real gas feeds the holes. The holes' spins. That gas may be tilted against the orbit. And the picture shows where everything is at one moment: light would bring news of the far side later than of the near one."],
   ],
 });

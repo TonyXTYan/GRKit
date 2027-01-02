@@ -22,6 +22,7 @@ python3 oracle/cas/run.py ELL KER-3  # only checks whose ID starts so
 | `checks/post_newtonian.py` | `PN`: TaylorT4's coefficients from the binding energy and the flux, the orbit's radius |
 | `checks/warp.py` | `WRP`: a warp bubble's profiles, the Einstein tensor of flat slices with any flow, energies, the centre, the horizon and the Mach cone, rays and dust |
 | `checks/exotic.py` | `EXO`: what an observer sees of a white hole and of a warp bubble: the path through the horizons, the sweep without roots, the shift of what comes out, light in a moving medium and who can see whom, a trip from rest to rest |
+| `checks/falling.py` | `FAL`: a hole that moves in isotropic coordinates, and two holes each in the field of the other: that everything of first order after Newton comes out, the metric and a body's motion in it in 45 digits |
 | `checks/generator.py` | `GEN`: energy out of a spinning hole by a capsule that turns into two flashes of light: what each is worth, which light gets away, the brink, the first law, the 29.3%, and a whole game of the lab in 40 digits |
 | `checks/waves.py` | `WAV`: a weak wave past the Earth: that it solves Einstein's equations to first order, free masses and rock in it, light along an arm of any length, the quadrupole wave and power of a drawn source with its smoothing, two directions from three detectors, and the sum over distance and phase |
 | `checks/wide_types.py` | `NUM`: every ball holds the true value, double-doubles stay in their 106 bits, fixed point is exact, the arrival ladder decides rightly |
@@ -45,18 +46,18 @@ wolframscript -file oracle/cas/wolfram/run.wl
 
 ## The last run
 
-On 29 December 2026 all 72 checks passed: 407 identities simplified to 0, and 50,430 numbers of the compiled code agreed.
+On 2 January 2027 all 75 checks passed: 424 identities simplified to 0, and 51,331 numbers of the compiled code agreed.
 
 ## The count
 
-`python3 oracle/cas/run.py --count lean/coverage.tsv` sets these checks beside the coverage map of the Lean proofs in [`lean/`](../../lean/README.md). On 25 Dec 2026, for GRKit's functions:
+`python3 oracle/cas/run.py --count lean/coverage.tsv` sets these checks beside the coverage map of the Lean proofs in [`lean/`](../../lean/README.md). On 2 Jan 2027, for GRKit's functions:
 
 | Lean status | all | sympy | code | sympy or code | wolfram written | wolfram run |
 |---|---|---|---|---|---|---|
-| proved | 280 | 91 | 147 | 152 | 27 | 27 |
-| part | 33 | 18 | 24 | 26 | 7 | 7 |
-| open | 56 | 22 | 27 | 39 | 6 | 6 |
-| unsuited | 148 | 3 | 11 | 11 | 2 | 2 |
-| plumbing | 120 | 3 | 7 | 7 | 0 | 0 |
+| proved | 285 | 93 | 152 | 157 | 27 | 27 |
+| part | 39 | 21 | 28 | 30 | 7 | 7 |
+| open | 123 | 35 | 37 | 53 | 6 | 6 |
+| unsuited | 194 | 4 | 11 | 12 | 2 | 2 |
+| plumbing | 202 | 5 | 8 | 9 | 0 | 0 |
 
 Private functions that the map names are counted. `Ball::from_f64` and `excess_time_log` are checked here and not in it.

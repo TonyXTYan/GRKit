@@ -1124,7 +1124,84 @@ test("message: a long list still arrives when the memory has to grow for it", ()
   assert.equal(got.at(-1), gr.stretched(0, "ripples", 0.1 / wave.peak, wave.x)[0]);
 });
 
+// --- gas round two holes. How it moves is checked in crates/grkit-methods/tests, against closed forms; here it is whether the lab shows what comes out of that
+const gasAt = (params, t) => {
+  const run = new Run(find("gas"), { many: "few", by: "js", ...params }, { seed: 1 });
+  run.seek(t);
+  return run;
+};
+
+test("gas: it begins even, where the page says, and none of it gets lost", () => {
+  for (const params of [{}, { ratio: 4, way: "against" }]) {
+    const run = gasAt({ many: "auto", ...params }, 0);
+    for (let i = 0; i < 8; i++) run.seek(0); // all bodies come, 65,536
+    const { where, rings, facts, map, w, h, sight } = run.frame;
+    const q = params.ratio ?? 1;
+    const m = [q / (1 + q), 1 / (1 + q)];
+    facts.discs.forEach(([from, to], k) => {
+      near(from, 6 * m[k], 1e-9, "a disc begins at the last stable orbit");
+      // nine tenths of the Roche lobe by Eggleton's formula, and 0.34 for two alike
+      const x = Math.cbrt(m[k] / m[1 - k]);
+      near(to / run.frame.apart, (0.9 * 0.49 * x * x) / (0.6 * x * x + Math.log(1 + x)), 0.003, "and ends inside the lobe");
+      near(where[k][k], 1, 1e-12, "all of it is beside its own hole");
+    });
+    // over the rings round the middle where the big ring is, there is as much gas as there was
+    const { reach: [low, high], rings: n } = gr.FALL;
+    let [all, room] = [0, 0];
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [0, 1].map((s) => low * (high / low) ** ((i + s) / n));
+      if (a < facts.ring[0] || b > facts.ring[1]) continue;
+      near(rings[2][i], 1, 0.03, `the ring from ${a.toFixed(0)} on`);
+      all += rings[2][i] * (b * b - a * a);
+      room += b * b - a * a;
+    }
+    near(all / room, 1, 0.005, "the whole ring");
+    // and the map has it all. Its step is that of the picture's height
+    const step = (2 * sight.half) / h;
+    const gas = [0, 0, 0];
+    map.forEach((v) => {
+      const all = gr.gasAt(v >>> 20) * step * step;
+      const [one, other] = [((v >>> 10) & 1023) / 1023, (v & 1023) / 1023];
+      gas[0] += all * one; gas[1] += all * other; gas[2] += all * (1 - one - other);
+    });
+    assert.equal(map.length, w * h);
+    facts.discs.forEach(([from, to], k) => near(gas[k] / (Math.PI * (to * to - from * from)), 1, 0.03, "the map's small disc"));
+  }
+  for (const t of [400, 2500]) for (const shares of gasAt({}, t).frame.where) near(shares.reduce((a, b) => a + b), 1, 1e-9, "every body is somewhere");
+});
+
+test("gas: the holes fall together in the time that they take by their waves, and wear the small discs down", () => {
+  const first = gasAt({}, 0);
+  const { apart, from } = first.frame;
+  // T = 5 d⁴/(256 η) for two points (Peters 1964), which is the first term only
+  near(-from / ((5 * apart ** 4) / 64), 1, 0.2, "the time to the peak");
+  const left = [0, 2000, 4500].map((t) => gasAt({}, t).frame.where).map((w) => (w[0][0] + w[1][1]) / 2);
+  assert.ok(left[0] > left[1] && left[1] > left[2] + 0.1, `what is left: ${left}`);
+  const last = gasAt({}, -from + 100);
+  assert.ok(last.frame.where[0][0] < 0.01 && last.frame.where[2][2] > 0.5, "no small discs at the end, but the ring");
+  assert.match(told(last).story, /^One hole is left/);
+});
+
+test("gas: held apart the holes clear a gap to about twice their distance, and two alike treat their discs alike", () => {
+  const run = gasAt({ orbit: "held", gap: 1, many: "some" }, 3500);
+  const { rings, apart, where } = run.frame;
+  const { reach: [low, high], rings: n } = gr.FALL;
+  const at = (r) => rings[2][Math.floor((Math.log(r / low) / Math.log(high / low)) * n)];
+  near(run.frame.apart, run.frame.first, 1e-9, "they stay where they are");
+  assert.ok(at(1.4 * apart) < 0.3 && at(2.6 * apart) > 0.8, `the gap: ${at(1.4 * apart)} and ${at(2.6 * apart)}`);
+  near(where[0][0], where[1][1], 0.05, "one disc like the other");
+});
+
+test("gas: what the notes say of sizes follows from the formulas that they name", () => {
+  const notes = find("gas").notes.flat().join(" ");
+  const widest = 0.464 - 0.38 * 0.5; // Holman and Wiegert 1999, circles round one of two alike
+  assert.match(notes, /about 0\.27 of the distance to an equal one/);
+  near(widest, 0.27, 0.005);
+  near((6 * 0.5) / widest, 11, 0.1);
+  near(1.6 + 4.12 * 0.5 - 5.09 * 0.25, 2.4, 0.05); // and round both, by the same paper
+});
+
 test("every lab has notes, a line and a still of its own", () => {
-  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "message", "generator"]);
+  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "gas", "message", "generator"]);
   for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);
 });

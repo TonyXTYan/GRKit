@@ -369,7 +369,7 @@ is drawn from the peak on. The sky and its colours are invented, and shown witho
 
 ## Gas round two black holes
 
-What gas does that two holes pull at: bodies that only fall, seen from straight above. `crates/grkit-web/src/falling.rs`, on top of `falling.rs` and `nested.rs` in `grkit-methods` ([methods.md](methods.md) §12), and
+What gas does that two holes pull at: bodies that only fall, seen from straight above. `crates/grkit-web/src/falling.rs`, on top of `falling.rs` and `nested.rs` in `grkit-methods` ([methods.md](methods.md) §13), and
 `labs/parts/fall-gpu.js` for a graphics card. The merger lab lays its gas out by published rules. Here its motion is computed.
 
 **Which pulls count.** With both masses together 1, d the distance between the holes and r that from a hole of mass m or from the middle:
@@ -399,12 +399,12 @@ with a Lorentz transformation for each hole's motion as somebody at rest beside 
 | orbits round one hole | the closed form in `grkit-prec`: the turn of a whole round from 8 to 20 GM/c² to 1.2e-4 rad (`crates/grkit-methods/tests/falling.rs`) |
 | steps round two | Jacobi's constant $-p_t-\Omega p_\phi$ with the holes held apart, 2,000 GM/c³: 1e-10 for half of the bodies and 2e-7 for 90% (there); that it is constant is proved in [`Falling.lean`](../lean/GRKitChecks/Falling.lean) |
 | where circles last | [Holman and Wiegert 1999](https://arxiv.org/abs/astro-ph/9809315), stars far from light's speed: round one of two out to $0.464-0.380\mu$ distances, and round both from $1.60+4.12\mu-5.09\mu^2$ on, μ being the other hole's share or the lighter one's. At μ = 0.2, 0.5 and 0.8 for the first and 0.2 and 0.5 for the second the change comes within a tenth of that (there) |
-| the graphics card, in single precision | GRKit in double, three binaries up to 1,500 GM/c³, 4,096 bodies: the same fate for all but 1 in 100 at worst, maps alike but for 0.2% of the gas (`labs/tools/check_fall_gpu.mjs`) |
+| the graphics card, in single precision | GRKit in double, three binaries up to 1,500 GM/c³, 4,096 bodies: the same fate for all but 1 in 100 at worst, and maps that differ by 1% of the gas, nearly all of it because the card blurs by a bell curve and GRKit by four boxes (`labs/tools/check_fall_gpu.mjs`) |
 
 **What it shows.** Round two equal holes a circle round one of them lasts out to about 0.27 d by Newton, and from 6 Gm/c² on by Einstein. So the room for a small disc closes at about d = 11 GM/c². In [Paschalidis et al. 2021](https://arxiv.org/abs/2102.06712), who have pressure and magnetic fields,
 small discs without spin go at about 8.7. The gap reaches to about twice the distance, and because this gas has nothing that would move it inwards, the ring stays behind when the holes fall together.
 
-**Method.** Each body steps by Runge and Kutta's rule of fourth order, by at most a tenth of a radian of a circle round the nearer hole. All meet every 4 GM/c³. The bodies need nothing of each other, so they come in batches: the lab starts with 16,384 on a graphics card, or 4,096 on
+**Method.** Each body steps by Runge and Kutta's rule of fourth order, by at most a tenth of a radian of a circle round the nearer hole. All meet every 4 GM/c³. The bodies need nothing of each other, so they come in batches: the lab starts with 16,384 on a graphics card, or 1,024 on
 the processor, and adds more while there is time, up to a million or 65,536. Each is spread over the room that it had at the start. The states at up to 24 moments are kept to go back to.
 
 **Limits.** Pressure, friction, heat and magnetic fields are left out, and with them shocks and the drift that feeds the holes, and the holes' spins. Closer than about 8 GM/c² apart the space round both is an illustration, and what it is corrected by is faded out there. The picture is that of one moment everywhere, and not what would be seen. Distances are drawn so that

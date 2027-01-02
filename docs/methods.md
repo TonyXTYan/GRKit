@@ -384,7 +384,46 @@ Discs in the plane of section 11's orbit, one round each hole and a ring round b
 clock that of the whole metric. `trace` itself is unchanged, bit for bit. `trace_through` is for gas with a thickness: it looks the layer up at some points of each step and tells
 whoever asked of each bit of gas and of the length $\nu_{\mathrm{gas}}\,d\lambda$ of the ray's way through it. The assumptions, what is left out and all checks are in [labs.md](labs.md#gas-round-two-holes).
 
-## 13. Next steps (not started)
+## 13. Approximate: gas that falls round two holes (`nested.rs`, `falling.rs`)
+
+Bodies without weight in the plane of section 11's orbit, each on a geodesic of its own. Section 11's metric will not do for that. Near hole a the other one's field is almost even, Φ = m'/d. An even field slows clocks and lengthens rulers,
+the hole's own included, and two fields that are added up leave that out. The error, Φ of the hole's own pull, is as large as the tide at the edge of a small disc, and such discs then fall apart at d = 20 M, where they should not.
+
+**Each hole in the field of the other.** For somebody at rest beside it, a hole is like any other, with a mass m and a speed V of its own. In the isotropic coordinates of both, with $4s=1-N^2/\psi^4$ of the lonely hole at $(1+\Phi/2)^2r$ and $C=4\gamma^2s/(1+4\gamma^2sV^2)$,
+
+```math
+\psi=1+\sum\frac{m^\psi}{2r},\quad N\psi=1-\sum\frac{m^N}{2r},\quad m^\psi=\frac{m}{1+\Phi/2},\quad m^N=\frac{m(1-\Phi/2)}{(1+\Phi/2)^2},
+```
+
+```math
+\alpha^2=N^2\Big(1-\sum CV^2+\sum s\,\mathbf a\cdot\mathbf e\Big),\quad \beta=-\sum C\,\mathbf w,\quad \gamma^{ij}=\psi^{-4}\Big(\delta^{ij}-\sum CV^iV^j\Big),\quad \mathbf w=\mathbf v-4s'\mathbf v',\quad \mathbf V=\mathbf w\,\frac{(1+\Phi/2)^3}{1-\Phi/2}.
+```
+
+Here **e** points from the hole and **a** is its acceleration. Φ in the corrections is multiplied by 1/(1 + (5 M/d)⁴), so that what is left at the end is one hole of section 11's last mass, at rest, without its spin. Neither hole has a spin here.
+
+**What is exact, and what is derived.**
+
+- One hole, at rest or moving, is exact: lapse, shift and space part are Lean's (`Falling.boosted_lapse`, `boosted_shift`, `boosted_space`) and SymPy's (`FAL-1`).
+- A hole in an even field is exact (`Falling.in_an_even_field_psi`, `in_an_even_field_lapse`).
+- For two, all that is of first order after Newton in harmonic coordinates comes out, for any places, velocities and accelerations (`FAL-2`, against Blanchet and Faye 2001).
+- What is beyond that is a guess, and measured.
+
+**The motion.** $H=\alpha\sqrt{1+\gamma^{ij}p_ip_j}-\beta^ip_i$ is $-p_t$ (`Falling.mass_shell`). Steps are by Runge and Kutta's rule, a tenth of a radian of a circle round the nearer hole at most, in halves of 4 M. With the holes held on a circle $-p_t-\Omega p_\phi$ is constant (`Falling.jacobi_constant`), which measures the steps. A body
+counts as swallowed 2.5 m from a hole by the circumference, inside the orbit of light.
+
+**Tested** (`tests/nested.rs`, `tests/falling.rs`, and `FAL-3` against 45 digits):
+
+| | |
+|---|---|
+| Ricci tensor over the whole curvature, 5 m from either of two equal holes | 0.0011 at d = 15.9 M, 0.0005 at 24.2 M, as $d^{-2.1}$. Section 5's sum: 0.023 and 0.012 |
+| `flow` against the geodesic equation with dual numbers | 7.8e-16 |
+| a round of an orbit round one hole against `grkit-prec`'s closed form | 1.2e-4 rad from 8 to 20 M, 8.4e-8 from 30 to 45 M |
+| Jacobi's constant over 2,000 M | 1e-10 for half of the bodies, 1.6e-7 for 90%, 1.3e-6 for all |
+| widest and narrowest stable circles far from light's speed | within a tenth of Holman and Wiegert 1999 at all five ratios of the masses |
+
+**Inferred, not tested:** that small discs end in nature where they end here, d ≈ 11 M for two alike without spin. Simulations with pressure and magnetic fields have them last to about 8.7 M. Below 8 M the space is an illustration.
+
+## 14. Next steps (not started)
 
 - Higher-order spin terms in TaylorT4, and modes beyond (2, ±2) in the signal of section 10.
 - A measured error for the merger band: compare the superposed metric's vacuum residual along the rendered rays.

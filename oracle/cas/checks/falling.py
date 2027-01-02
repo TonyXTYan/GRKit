@@ -7,7 +7,7 @@ from cas import check, kitf
 NES, FAL = "grkit-methods/nested.rs:", "grkit-methods/falling.rs:"
 
 
-@check("FAL-1", "A lonely hole that moves, in isotropic coordinates: lapse, shift and space from the Lorentz transformation", sympy=NES + "nested at")
+@check("FAL-1", "A lonely hole that moves, in isotropic coordinates: lapse, shift and space from the Lorentz transformation", sympy=" ".join(NES + n for n in ("nested", "at")))
 def _(t):
     m, r, h, k = sp.symbols("m r h k", positive=True)
     q = m / (2 * r)
@@ -16,6 +16,7 @@ def _(t):
     R = r * (1 + q)**2
     t.zero("clock", N**2 - (1 - 2 * m / R))
     t.zero("ruler", (1 + q)**4 - sp.diff(R, r)**2 / (1 - 2 * m / R))
+    N, P = sp.symbols("N P", positive=True)  # whatever they are
     # the inverse metric boosted in any direction. Half the rapidity's and the direction's tangents make everything rational
     n = [(1 - k**2) / (1 + k**2), 2 * k / (1 + k**2)]
     gam, V = (1 + h**2) / (1 - h**2), 2 * h / (1 + h**2)
@@ -33,7 +34,7 @@ def _(t):
             t.zero(f"space {i}{j}", sp.cancel(up[i + 1, j + 1] + C**2 * v[i] * v[j] / lapse2 - P * (int(i == j) - C * v[i] * v[j])))
 
 
-@check("FAL-2", "Two holes, each in the field of the other: the whole first order after Newton, in harmonic coordinates", sympy=NES + "nested at")
+@check("FAL-2", "Two holes, each in the field of the other: the whole first order after Newton, in harmonic coordinates", sympy=" ".join(NES + n for n in ("nested", "at")))
 def _(t):
     e, m1, m2, d = sp.symbols("epsilon m1 m2 d", positive=True)
     m = [m1, m2]
@@ -114,7 +115,7 @@ def metric(m, d, om, phase, x):
     return (low / psi)**2 * slow, shift, K / psi**4, psi**4
 
 
-@check("FAL-3", "The compiled space round two holes, and a body's motion in it by Hamilton's equations", code=NES + "nested at flow " + FAL + "jacobi isotropic")
+@check("FAL-3", "The compiled space round two holes, and a body's motion in it by Hamilton's equations", code=" ".join([NES + n for n in ("nested", "at", "flow")] + [FAL + n for n in ("jacobi", "isotropic")]))
 def _(t):
     rows, rows2 = [], []
     for _i in range(60):
