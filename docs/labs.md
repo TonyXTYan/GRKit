@@ -442,7 +442,7 @@ Two numbers are given and not worked out: how high the gas is beside its distanc
 | the graphics card, in single precision | GRKit in double, cell by cell, two binaries up to 80 GM/c³: 1.6e-6 of the gas and of its momentum (`labs/tools/check_fluid_gpu.mjs`) |
 
 Two thirds of the small discs are gone after 300 GM/c³, with 256, 384 and 512 cells each way alike (30.4%, 30.1% and 29.9% are left): there is little room between the last stable orbit and the tides, and spiral shocks rob that gas of its angular momentum.
-A fluid has to go through every moment in turn, so the lab times the card first and takes as many cells as it does in a minute and a half, and the clock waits. Without a graphics card GRKit does it itself on 96 cells each way, which takes some minutes for all of it. There 27.4% of that gas is left at 300 GM/c³.
+A fluid has to go through every moment in turn, so the lab times the card first and takes as many cells as it can take on smoothly, 256 each way at least. On a slower card the clock goes more slowly and not by leaps. Without a graphics card GRKit does it itself on 96 cells each way, which takes some minutes for all of it. There 27.4% of that gas is left at 300 GM/c³.
 
 **What it shows.** Round two equal holes a circle round one of them lasts out to about 0.27 d by Newton, and from 6 Gm/c² on by Einstein. So the room for a small disc closes at about d = 11 GM/c². In [Paschalidis et al. 2021](https://arxiv.org/abs/2102.06712), who have pressure and magnetic fields,
 small discs without spin go at about 8.7. The gap reaches to about twice the distance, and because this gas has nothing that would move it inwards, the ring stays behind when the holes fall together.
@@ -471,6 +471,7 @@ What an eye near both holes sees of the fluid, by the gas's own light (`labs/par
 | the delay | straight light: 99% of the rays show the gas as it was when theirs set out, to 0.9 GM/c³ |
 | the brightness | from above it is the heat to 0.3%, for layers from nearly clear to nearly black. The heat itself: card against GRKit, 1.1e-6 |
 | the film | wound back and run again it is the same |
+| the clock | while it plays it goes on evenly and never back, also where the card can't take the gas on as fast as the lab would like |
 
 **How far the shifts are off**, as shares of g, over the 2,063 rays that meet gas away from an edge:
 

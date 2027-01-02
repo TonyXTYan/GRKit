@@ -200,4 +200,33 @@ for (const [ratio, tilt, t] of [[1, 1.2, 40], [3, 0.7, 100], [1, 1.4, 150]]) {
   }
   say(Math.max(...deeps) < 0.03, `brightness is the heat, however deep the gas: to ${deeps.map((v) => v.toExponential(1)).join(", ")}`);
 }
+// played by the lab itself: the clock goes on all the time and evenly, and never back, on a grid that this card can't take on as fast as the lab would like
+{
+  Object.defineProperty(globalThis, "navigator", { value: { gpu: { requestAdapter: async () => ({ requestDevice: async () => adapter.requestDevice().catch(() => device), info: {} }) } }, configurable: true });
+  globalThis.WorkerGlobalScope = class {};
+  const { Run } = await import("../kit/run.js");
+  const { default: gas } = await import("../gas.js");
+  (await import("../kit/known.js")).know(gas);
+  const run = new Run({ ...gas, simulate: (p) => gas.simulate({ ...p, cells: "96" }) }, { seen: "eye" }, { seed: 1 });
+  do {
+    run.seek(0);
+    await run.ready;
+  } while (run.frame.more);
+  const went = [];
+  const start = performance.now();
+  for (let last = start, at = 0; last - start < 12e3; ) {
+    await new Promise((done) => setTimeout(done, 1));
+    const now = performance.now();
+    const by = Math.min((now - last) / 1000, 0.1);
+    last = now;
+    run.advance(run.pace * by);
+    await run.ready;
+    const to = run.frame.at;
+    if (now - start > 4e3) went.push((to - at) / by);
+    at = to;
+  }
+  went.sort((a, b) => a - b);
+  const [least, half] = [went[Math.floor(0.05 * went.length)], went[went.length >> 1]];
+  say(went[0] >= 0 && least > 0.7 * half, `the clock plays evenly: ${half.toFixed(0)} M a second, and not below ${least.toFixed(0)} in 95% of ${went.length} pictures, ${went[0].toFixed(0)} at least`);
+}
 process.exit(bad ? 1 : 0);

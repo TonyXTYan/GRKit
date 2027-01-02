@@ -35,6 +35,7 @@ const asked = (p) => ({
 const DEGREE = Math.PI / 180;
 /** Whether the gas is a fluid: an eye sees its light, and gas that only falls gives none. */
 const flowing = (p) => p.gas === "fluid" || p.seen === "eye";
+const EYE = 120; // GM/c² from the middle, as far as the eye may hover in merger.rs
 const eyeOf = (p) => ({ tilt: p.tilt * DEGREE, turn: p.turn * DEGREE, far: p.near, half: Math.tan((p.wide * DEGREE) / 2), fine: 0.2 });
 const lookOf = (p) => ({ hot: p.hot, bright: BRIGHT * p.bright, deep: p.deep, bent: p.bend === "on", colour: p.colour === "on", beamed: p.beam === "on", late: p.late === "on" });
 /** What a run takes in its stride. */
@@ -204,11 +205,14 @@ function through(work, value) {
 
 // --- gas with pressure: the same start on a grid, in parts/fluid-gpu.js. It has to go through every moment in turn, so the clock waits for it -----
 const CELLS = [256, 384, 512, 768, 1024]; // to a side
-const WHOLE = 90; // seconds that a card may take for all of it
 const VIEW = [1200, 800]; // pixels of what an eye sees, once nothing moves
-const QUICK = 14; // milliseconds that a picture of it may take while it does
+const QUICK = 14; // milliseconds that a picture may take while it plays
+const SHARE = { above: 8, eye: 4 }; // and those of them that are for the gas
 const COARSE = 96; // cells for a processor, which would take a quarter of an hour for more
+const LEAST = { middle: "both", turning: false, half: 40, size: [16, 16] }; // a map that nobody sees, where it is only the counts that matter
 class Flowing {
+  counted = [];
+  beat = 1000 / 60; // milliseconds from one picture to the next, on the whole
   t = 0;
   shown = null;
   rest = 0;
@@ -218,7 +222,7 @@ class Flowing {
     this.facts = gr.fall(this.asked, true);
     this.first = gr.fallHoles(0).apart;
     this.end = this.facts.long;
-    if (p.by === "js" || (ALONE && !globalThis.navigator?.gpu)) this.#alone();
+    if ((p.by === "js" && p.seen !== "eye") || (ALONE && !globalThis.navigator?.gpu)) this.#alone();
   }
   /** GRKit has one run at a time, and another view may have begun its own. */
   #mine() {
@@ -246,7 +250,7 @@ class Flowing {
     on.calm = this.asked.held ? Infinity : CALM;
     const { thick, alpha, cells } = this.p;
     let n = Number(cells);
-    if (!n) {
+    if (!n || !Flowing.rate) {
       on.begin(256, thick, alpha); // which says how long a step is
       if (!Flowing.rate) {
         on.go(1e9, 4); // brings the program
@@ -260,21 +264,49 @@ class Flowing {
         }
         Flowing.rate = (1000 * steps * 256 ** 2) / took;
       }
-      // a step is as long as the cells are wide: n² cells, and n times the steps
-      const whole = (this.facts.long / on.dt) * 256 ** 2;
-      n = CELLS.findLast((n) => (whole * (n / 256) ** 3) / Flowing.rate < WHOLE) ?? CELLS[0];
+      // as many as it can take on through each picture in its share of that. A step is as long as the cells are wide: n² cells, and n times the steps
+      const each = ((this.#usual / 60 / on.dt) * 256 ** 2) / (Flowing.rate / 1000);
+      n ||= CELLS.findLast((n) => each * (n / 256) ** 3 < SHARE.eye) ?? CELLS[0];
     }
     on.begin(n, thick, alpha);
-    this.begun = (await on.look(sightOf(this.p, "webgpu"))).near;
     this.on = on;
+    this.begun = (await this.#count(LEAST)).near;
   }
-  get pace() {
+  /** What a card shows at the moment to which its gas has come, and what it counts there is kept. */
+  async #count(sight) {
+    const { on, counted } = this;
+    const { t } = on;
+    const it = await on.look(sight);
+    const k = counted.findLastIndex((c) => c.t <= t);
+    if (!(k >= 0 && counted[k].t === t)) counted.splice(k + 1, 0, { t, near: it.near, rings: it.rings });
+    return it;
+  }
+  /** What was counted at the time `t`, evenly between the two moments beside it. */
+  #then(t) {
+    const k = this.counted.findLastIndex((c) => c.t <= t);
+    const [a, b] = [this.counted[Math.max(k, 0)], this.counted[k + 1] ?? this.counted[k]];
+    const s = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
+    const mix = (u, v) => u.map((x, i) => x + s * (v[i] - x));
+    return { near: mix(a.near, b.near), rings: a.rings.map((row, i) => mix(row, b.rings[i])) };
+  }
+  get #usual() {
     this.#mine();
     const { omega } = gr.fallHoles(this.t);
     return (2 * Math.PI) / Math.max(omega, this.facts.omega) / (1.9 * Math.min(Math.sqrt(Math.max(omega / this.facts.omega, 1)), 3));
   }
+  /** As fast as gas that only falls, or as fast as the card takes the gas on, so that it never has to wait for that. */
+  get pace() {
+    const { on } = this;
+    return on && Flowing.rate ? Math.min(this.#usual, (0.95 * this.#steps * on.dt * 1000) / this.beat) : this.#usual;
+  }
+  /** How many steps of the gas are the share of one picture. */
+  get #steps() {
+    const { on, p } = this;
+    return Flowing.rate ? Math.max(Math.round(((p.seen === "eye" ? Math.max(SHARE.eye, 0.15 * this.beat) : Math.max(SHARE.above, 0.3 * this.beat)) * Flowing.rate) / 1000 / on.n ** 2), 1) : 16;
+  }
   set(p, changed) {
     if (!flowing(p) || changed.some((k) => !LOOKS.includes(k) && k !== "seen" && k !== "gas")) return false;
+    if (p.by === "js" && changed.includes("seen")) return false; // from above GRKit does it, and in 3D the card
     this.p = p;
     this.rest = 0;
     this.shown = null;
@@ -303,33 +335,58 @@ class Flowing {
     const device = on.device;
     const most = this.rest ? RESTING : 24;
     const from = performance.now();
-    const some = Flowing.rate ? (Flowing.rate * 0.008) / on.n ** 2 : 16; // about 8 ms of work
+    if (this.playing && this.began) this.beat += 0.1 * (Math.min(from - this.began, 200) - this.beat);
+    this.began = this.playing ? from : null;
+    const some = this.#steps;
     // light comes from gas as it was before and after the moment that the middle is seen at, so the gas has to be ahead of that
     const every = eye ? on.film.every * on.dt : 0;
     const needs = (t) => (eye ? Light.needs(t, { ...eyeOf(p), reach: on.film.reach, late: p.late === "on" }) : [t, t]);
     const ahead = needs(0)[1] + every;
     let left = 0;
-    if (!eye || !on.shows(...needs(this.t))) {
+    let work = 0; // milliseconds that the gas takes of this picture
+    if (this.playing && Flowing.rate) {
+      // the same little for each picture, and sent along with it: waiting for the card costs as much time as the work
+      const [low, high] = needs(this.t);
+      const spare = eye ? Math.min(Math.max(on.film.every * on.dt * (on.film.layers - 2) - (high - low), 0), 25) : 0;
+      const goal = this.t + ahead + spare;
+      const more = eye && this.t + ahead - on.t > 0.5 * every ? 5 * some : some; // but what it lacks at the start comes as fast as it can
+      let steps = 0;
+      do {
+        const { done } = on;
+        left = on.go(goal, more - steps);
+        steps += Math.abs(on.done - done);
+      } while (left && steps < more);
+      work = (1000 * steps * on.n ** 2) / Flowing.rate;
+    } else if (!eye || !on.shows(...needs(this.t))) {
       do {
         left = on.go(this.t + ahead, some);
-        await device.queue.onSubmittedWorkDone();
+        if (eye) await this.#count(LEAST); // what is counted is for the moment that is seen, to which the gas was some steps ago
+        else await device.queue.onSubmittedWorkDone();
       } while (left && performance.now() - from < most);
     }
-    if (eye && on.shows(...needs(this.t))) left = 0;
-    const at = !eye ? on.t : left ? Math.min(this.t, Math.max(on.t - ahead, 0)) : this.t;
-    if (this.playing && left) this.t = Math.max(at, Math.min(this.t, this.was ?? 0)); // the clock goes on from where the gas is
-    this.was = this.t;
-    const it = await on.look(sightOf(p, "webgpu"));
-    if (eye) { // what is counted is for the moment that is seen, to which the gas was some steps ago
-      this.counted = (this.counted ?? []).filter((c) => c.t < on.t && c.t > at - 400).concat({ t: on.t, near: it.near, rings: it.rings });
-      const then = this.counted.findLast((c) => c.t <= at + 1) ?? this.counted[0];
-      Object.assign(it, { near: then.near, rings: then.rings });
+    const fits = (t) => on.shows(...needs(t));
+    let at = on.t;
+    if (eye) {
+      // while it plays it goes by how far the gas is, which is even, and not by the film's last picture, which comes by leaps. And never back
+      const far = Math.max(on.t - ahead, this.playing && this.was <= this.t && fits(this.was) ? this.was : 0);
+      at = !this.playing && fits(this.t) ? this.t : Math.min(this.t, far);
+      left = at < this.t ? 1 : 0;
     }
-    this.shown = { ...it, more: left > 0 && !this.playing, by: "webgpu", at, cells: on.n, begun: this.begun };
-    if (eye) await this.#see(at, left);
+    if (this.playing && left) this.t = at; // the clock goes on from where the gas is
+    this.was = at;
+    const counts = this.#count(eye ? LEAST : sightOf(p, "webgpu"));
+    const sky = eye ? this.#see(at, left, work) : null;
+    const it = await counts;
+    await sky;
+    this.shown = { ...(eye ? this.#then(at) : it), more: left > 0 && !this.playing, by: "webgpu", at, cells: on.n, begun: this.begun };
+    if (eye) {
+      this.shown.sky = this.sky;
+      if (!this.sky.whole && !this.playing) this.shown.more = true;
+    }
+    if (this.playing) this.shown.each = this.beat;
   }
   /** What the eye sees at `t`. While things move in as many pixels as there is time for, and then with a ray for each of all of them, strip by strip. */
-  async #see(t, left) {
+  async #see(t, left, work = 0) {
     const { on, p, asked, light } = this;
     const key = JSON.stringify([t, eyeOf(p), lookOf(p), on.film.first, on.film.newest]);
     const draw = (w, h, how) => (this.#mine(), light).picture(on, asked, t, eyeOf(p), lookOf(p), w, h, how);
@@ -338,8 +395,8 @@ class Flowing {
       const [w, h] = VIEW.map((v) => Math.round((v * (this.share ??= 0.5)) / 4) * 4);
       const from = performance.now();
       const { pixels, rays } = await draw(w, h, {});
-      const took = Math.max(performance.now() - from, 0.5);
-      this.share = Math.min(Math.max(this.share * Math.min(Math.max(Math.sqrt(QUICK / took), 0.5), 1.25), 0.2), 1);
+      const took = Math.max(performance.now() - from - work, 0.5);
+      this.share = Math.min(Math.max(this.share * Math.min(Math.max(Math.sqrt((QUICK - SHARE.eye) / took), 0.7), 1.1), 0.2), 1);
       this.sky = { key, w, h, pixels, rays };
       this.sheet = null;
     }
@@ -357,8 +414,6 @@ class Flowing {
       }
       if (sheet.rows >= h) this.sky = { key, w, h, pixels: sheet.pixels, rays: w * h, whole: true };
     }
-    this.shown.sky = this.sky;
-    if (!this.sky.whole && !this.playing) this.shown.more = true;
   }
   get pending() {
     if (this.shown || this.own) return null;
@@ -448,6 +503,7 @@ function fluid(frame, say, p) {
       ["Round the heavier", gone ? null : disc(0)],
       ["Round the lighter", gone ? null : disc(1)],
       ["Cells", `${cells} by ${cells}, by ${by === "webgpu" ? "the graphics card" : "the processor"}`],
+      frame.each ? ["Pictures", `${Math.round(1000 / frame.each)} a second`] : null,
       frame.sky ? ["Rays of light", `${frame.sky.rays.toLocaleString("en-AU")} for this picture`] : null,
     ].filter(Boolean),
   };
@@ -474,7 +530,7 @@ export default define({
     ratio: range("One hole weighs", [1, 10, 0.1], 1, { group: "holes", log: true, text: (v) => (v < 1.05 ? "as much as the other" : `${v.toFixed(1)} times the other`) }),
     orbit: choice("The holes", [["falling", "Fall together"], ["held", "Stay apart"]], "falling", { group: "holes" }),
     tilt: range("Seen from", [0, 89, 1], 65, { group: "view", when: (p) => p.seen === "eye", text: (v) => (v < 3 ? "straight above the orbit" : `${Math.round(v)}° from straight above`) }),
-    near: range("How near you hover", [40, 160, 1], 90, { group: "view", log: true, when: (p) => p.seen === "eye", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
+    near: range("How near you hover", [40, EYE, 1], 90, { group: "view", log: true, when: (p) => p.seen === "eye", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
     wide: range("Width of your view", [10, 90, 1], 42, { group: "view", when: (p) => p.seen === "eye", text: (v) => `${Math.round(v)}°` }),
     turn: range("Seen from, round the orbit", [-180, 180, 1], 20, { group: "view", when: (p) => p.seen === "eye", text: (v) => `${Math.round(v)}°` }),
     bend: choice("Its way to you", [["on", "Bent by both holes"], ["off", "Straight"]], "on", { group: "light", when: (p) => p.seen === "eye", note: "If it goes straight, space is flat for it: gravity does not shift it either." }),
@@ -489,8 +545,8 @@ export default define({
     many: choice("Bodies", [["auto", "As many as there is time for"], ["few", "Few"], ["some", "Some"]], "auto", { advanced: true, off: flowing, note: "They come in batches, which need nothing of each other. So it begins at once with few, and more join in as they catch up. While the picture stands still they go on coming." }),
     thick: range("The gas is as high as", [0.07, 0.2, 0.01], 0.1, { advanced: true, off: (p) => !flowing(p), text: (v) => `${v.toFixed(2)} of its distance from the hole`, note: "Warm gas is high, and its sound is fast. Gas that loses its heat well would be ten times flatter than any grid here can follow." }),
     alpha: range("It rubs by", [0.01, 0.3, 0.01], 0.1, { advanced: true, log: true, off: (p) => !flowing(p), text: (v) => `$\\alpha=${v.toFixed(2)}$`, note: "Real gas rubs by magnetic fields. Shakura and Sunyaev put all of that into one number." }),
-    cells: choice("Cells each way", [["auto", "As many as the card does in a minute and a half"], ["256", "256"], ["512", "512"], ["768", "768"], ["1024", "1024"]], "auto", { advanced: true, off: (p) => !flowing(p), note: "They are finest round the holes. With few of them the small discs are washed out." }),
-    by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card does it in single precision for up to a million bodies. Both give the same picture, to about a hundredth of the gas. In 3D there is only the card." }),
+    cells: choice("Cells each way", [["auto", "As many as the card takes on smoothly"], ["256", "256"], ["512", "512"], ["768", "768"], ["1024", "1024"]], "auto", { advanced: true, off: (p) => !flowing(p), note: "They are finest round the holes. With few of them the small discs are washed out." }),
+    by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, off: (p) => p.seen === "eye", note: "The card does it in single precision for up to a million bodies. Both give the same picture, to about a hundredth of the gas. In 3D there is only the card." }),
   },
   presets: {
     "In 3D, by its own light": { seen: "eye", ratio: 1, orbit: "falling", way: "with", tilt: 65, near: 90, wide: 42, bend: "on", colour: "on", beam: "on", late: "on" },

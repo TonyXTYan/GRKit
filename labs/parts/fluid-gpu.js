@@ -345,7 +345,7 @@ export class Fluid {
     this.#drop();
     if (!reach) return;
     this.#filming(reach);
-    if (this.done) this.#back(this.t); // and through what led here once more
+    if (this.done) this.#back(this.done); // and through what led here once more
   }
   /** Whether the film has all from one time to another. */
   shows(from, to) {

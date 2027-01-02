@@ -13,6 +13,7 @@
 - As a fluid the small discs lose two thirds of their gas in 300 GM/c³, by spiral shocks, whatever the grid. The fluid agrees with eleven published codes on the torque of a ring of gas.
 - The card's friction once had two slopes swapped. Maps and shares hid it. Only the comparison cell by cell showed it, so compare states and not pictures.
 - When two holes merge, taking gas out round each half by itself left a hot crumb that ran away: it goes by Σm/r now.
+- On Tony's Mac the 3D view stuttered at first. The gas was worked out in bursts, whenever the film ran out, and the clock went back to where the gas was. Now each picture has the same small share of the gas's steps, sent along with it, and the clock goes by how far the gas is.
 - The graphics card's maps are blurred and packed there: to bring the counts back and do it in JavaScript took 140 ms a picture.
 
 **Open**
