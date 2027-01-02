@@ -137,13 +137,15 @@ impl Pair<'_> {
         match self {
             Pair::Held(h) => {
                 let (s, k) = (c(h.phase) + c(h.omega) * (t - c(h.since))).sin_cos();
-                let shares = [c(-h.m[1] * h.apart), c(h.m[0] * h.apart)];
+                let b = T::Base::cst; // products in the numbers of T, so that a ball has their rounding in it
+                let (apart, omega) = (b(h.apart), b(h.omega));
+                let shares = [T::lift(-b(h.m[1]) * apart), T::lift(b(h.m[0]) * apart)];
                 Track {
                     at: shares.map(|r| [r * k, r * s]),
                     v: shares.map(|r| [c(0.0) - r * c(h.omega) * s, r * c(h.omega) * k]),
                     m: h.m.map(c),
                     d: c(h.apart),
-                    w2: c(h.omega * h.omega),
+                    w2: T::lift(omega * omega),
                 }
             }
             Pair::Falling(it) => {
