@@ -162,6 +162,8 @@ export default define({
   shape: "tall",
   heavy: true,
   limit: 1000,
+  // What a link means that doesn't say these: until January 2027 the lab started so, and links left that out. Every link says them now, so they can't change again
+  unsaid: { v: 2, length: 16, flow: "alcubierre" },
   // `look` only where frame() doesn't go by it: the simulation isn't told of a change in those
   params: {
     v: range("Top speed", [0.5, 4, 0.1], 1.2, { of: "speed", text: (v) => `${v.toFixed(1)} times light` }),

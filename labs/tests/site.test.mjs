@@ -13,7 +13,7 @@ import { clock, frames, heard, observers, parse, run, settle } from "./page.mjs"
 import { demos, find } from "../all.js";
 import { Run } from "../kit/run.js";
 import { read as readAddress } from "../kit/given.js";
-import { asLink } from "../kit/advanced.js";
+import { asFrame, asLink, asPage, asSlide } from "../kit/advanced.js";
 import { asFile, fromFile } from "../kit/share.js";
 import { serve } from "../kit/worker.js";
 import { still, stillTime } from "../kit/still.js";
@@ -22,6 +22,7 @@ import { defaults, settle as settled } from "../kit/define.js";
 import { GUIDE, cards, embed, explanation, page, reading, write } from "../tools/pages.mjs";
 import { version } from "../tools/pages/dates.mjs";
 import { chartOf } from "../parts/trip-chart.js";
+import { component } from "../texcast.js";
 import { bounded, settings } from "../tools/pages/explained.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
 import { kept } from "../tools/pages/kept.mjs";
@@ -501,6 +502,70 @@ test("a link to the wave keeps where the Earth is seen from, and a drawing by ha
   assert.ok(options.yaw === undefined && options.pitch === undefined, JSON.stringify(wrong));
   assert.match(demo.unlinked({ source: "own" }), /drawing/);
   assert.equal(demo.unlinked({ source: "spiral" }), "");
+});
+
+// The lab opened at twice light over 16 light-seconds until January 2027, and its links left that out.
+test("a link to the trip from before it opened otherwise is the voyage that it was", async () => {
+  const trip = find("trip"), opened = async (search) => {
+    location.search = search;
+    sessionStorage.kept = {}; // another tab
+    try {
+      const { params: { v, length, flow }, shown, t } = await open("trip");
+      return { v, length, flow, stop: shown.frame.stop, t };
+    } finally {
+      location.search = "";
+    }
+  };
+  const today = defaults(trip), was = { v: 2, length: 16, flow: "alcubierre" };
+  assert.notDeepEqual({ v: today.v, length: today.length }, { v: was.v, length: was.length }, "or this test says nothing");
+  // as the old page wrote them: all as it started, one setting changed, and the others that a link can say
+  for (const [search, its] of [["?seed=1&time=9", {}], ["?v=0.8&seed=1", { v: 0.8 }], ["?length=24&seed=1", { length: 24 }], ["?flow=natario&seed=1", { flow: "natario" }], ["?show=aboard&seed=3", {}], ["?seed=1&units=si", {}]]) {
+    const { stop, t, ...got } = await opened(search);
+    assert.deepEqual(got, { ...was, ...its }, search);
+    assert.ok(Math.abs(stop - (got.length / got.v + 2)) < 1e-9, `${search}: the ship stops at ${stop} s`); // two seconds to get going and to stop: 10 s as it was
+    if (search.includes("time")) assert.equal(t, 9);
+  }
+  // the bare page, and one whose address says only how it is to look, start as the lab does today
+  for (const search of ["", "?units=si", "?theme=light"]) {
+    const { v, length } = await opened(search);
+    assert.deepEqual([v, length], [today.v, today.length], `"${search}"`);
+  }
+  // a frame on somebody's page and a slide stay what they were, whatever little they say
+  for (const given of [{}, { time: 9 }, { v: 0.8, time: 9 }]) {
+    const svg = (more) => component(trip).svg({ detail: "coarse", show: "chart", side: "none", ...more }, { width: 88, height: 56 });
+    assert.equal(svg(given), svg({ ...was, ...given }), JSON.stringify(given));
+  }
+  assert.notEqual(component(trip).svg({ show: "chart", side: "none", time: 9 }, { width: 88, height: 56 }), component(trip).svg({ show: "chart", side: "none", time: 9, v: today.v, length: today.length }, { width: 88, height: 56 }));
+  parse(embed(trip));
+  delete document.body.dataset.demo; // or the script starts it at once
+  const { start } = await import("../embed.js");
+  for (const search of ["", "?time=9", "?controls=on"]) {
+    parse(embed(trip));
+    const { params } = (view = start(trip, document.body, search));
+    assert.deepEqual([params.v, params.length], [was.v, was.length], `a frame with "${search}"`);
+    view.destroy();
+  }
+  view = null;
+});
+
+test("a link to the trip says its voyage, also as the lab starts, and opens as the same one once that has changed", async () => {
+  const trip = find("trip"), physics = ["v", "length", "flow"];
+  // the same lab as some later version might start it
+  const later = { ...trip, params: { ...trip.params, v: { ...trip.params.v, value: 3 }, length: { ...trip.params.length, value: 28 }, flow: { ...trip.params.flow, value: "natario" } } };
+  for (const set of [{}, { v: 2, length: 16 }, { v: 0.8 }, { flow: "natario" }]) {
+    const view = await open("trip");
+    view.set({ ...defaults(trip), ...set });
+    view.pause();
+    await view.settled();
+    const link = asLink(view), said = new URLSearchParams(link), its = Object.fromEntries(physics.map((name) => [name, view.params[name]]));
+    for (const name of physics) assert.equal(said.get(name), String(its[name]), `${name} in ${link}`);
+    for (const demo of [trip, later]) {
+      const { options, wrong } = readAddress(demo, `?${link}`), now = settled(demo, options.params);
+      assert.deepEqual(wrong, []);
+      assert.deepEqual(Object.fromEntries(physics.map((name) => [name, now[name]])), its, link);
+    }
+    for (const text of [asFrame(view), asPage(view), asSlide(view)]) for (const name of physics) assert.ok(text.includes(name), `${name} in ${text}`);
+  }
 });
 
 test("each lab saves a setup and opens it again, a drawing by hand included", async () => {

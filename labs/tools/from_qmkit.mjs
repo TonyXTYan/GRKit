@@ -31,11 +31,18 @@ const name = (path) => `import { NAME } from "${path}";\n`;
 const CHANGES = {
   // Names and addresses of the project, which kit/brand.js has.
   "kit/advanced.js": [
+    // what a link that doesn't say a setting means, once a lab starts otherwise
+    ["/** The settings of a view that are not as the demo starts with them. */\nconst changed = ({ demo, params }) => Object.entries(usual(demo, params)).flatMap(([name, value]) => (params[name] === (", "/** The settings of a view that are not as the demo starts with them, and those of `demo.unsaid` in any case: see `read` in given.js. */\nconst changed = ({ demo, params }) => Object.entries(usual(demo, params)).flatMap(([name, value]) => (!Object.hasOwn(demo.unsaid ?? {}, name) && params[name] === ("],
     ['import { DEFAULT, themes } from "./style.js";\n', 'import { DEFAULT, themes } from "./style.js";\nimport { NAME, SITE } from "./brand.js";\n'],
     ['const SITE = "https://tonyxtyan.github.io/QMKit/embed/";\n', ""],
     ["script=qmkit-demos.js", "script=${NAME}-labs.js"], ["]{qmkit-${", "]{${NAME}-${"],
     [" With a seed of your own, Automatic is the same on every device: JavaScript and the usual grid.", ""], // there is one backend, and no grid
     ["{ js: \"JavaScript\",", "{ js: \"GRKit\","], // what works a lab out
+  ],
+  // What a link that does not say a setting means, once a lab starts otherwise.
+  "kit/given.js": [
+    [" * left out, and told in `wrong`. A ; does as well as an &, for places where an & has a meaning of its own, such as LaTeX.\n */", " * left out, and told in `wrong`. A ; does as well as an &, for places where an & has a meaning of its own, such as LaTeX.\n *\n * Links once left out whatever was as the demo started. So where a demo starts otherwise today, its `unsaid` has what those settings were\n * then, and a setup that doesn't say them gets that. Those of `unsaid` are said in every link made since: `changed` in advanced.js.\n */"],
+    ["  return {\n    options: Object.fromEntries(", "  const setup = Object.keys(kept).length > 0 || [\"time\", \"seed\", \"play\", \"picture\", \"yaw\", \"pitch\", \"above\", \"closer\"].some((name) => options[name] !== undefined);\n  if (setup) options.params = { ...demo.unsaid, ...kept };\n  return {\n    options: Object.fromEntries("],
   ],
   "kit/film.js": [['import { settle } from "./define.js";\n', `import { settle } from "./define.js";\n${name("./brand.js")}`], ["`qmkit-${demo.name}", "`${NAME}-${demo.name}", "all"]],
   "kit/saving.js": [['import { SPEEDS, form, part } from "./advanced.js";\n', `import { SPEEDS, form, part } from "./advanced.js";\n${name("./brand.js")}`], ["`qmkit-${demo.name}", "`${NAME}-${demo.name}", "all"]],
@@ -53,11 +60,16 @@ const CHANGES = {
     ['    row("Phase", [["usual", "Usual"], ["safe", "Colour-blind safe"]], wheel, (value) => (turnTo(value), wear())),\n', ""],
   ],
   "texcast.js": [
+    // what a link that doesn't say a setting means, once a lab starts otherwise
+    ["  const params = settle(demo, given);\n", "  const params = settle(demo, { ...demo.unsaid, ...given });\n"],
     ["// QMKit's demos as TeXCast components, qmkit-tunnelling and so on. In a slide:", "// The labs as TeXCast components, by the name of the kit and the lab. In a slide, as QMKit has it:"],
     ['import { demos } from "./all.js";\n', `import { demos } from "./all.js";\n${name("./kit/brand.js")}`], ["component(`qmkit-${", "component(`${NAME}-${"],
   ],
   "kit/share.js": [['const KIT = "QMKit";\n', 'const KIT = "GRKit";\n']],
-  "embed.js": [['import { advanced } from "./kit/advanced.js";\n', `import { advanced } from "./kit/advanced.js";\n${name("./kit/brand.js")}`], ["`QMKit, ${demo.name}", "`${NAME}, ${demo.name}"]],
+  "embed.js": [
+    // what a link that doesn't say a setting means, once a lab starts otherwise
+    ["  const { options, parts, wrong } = read(demo, search);\n", "  const { options, parts, wrong } = read(demo, search);\n  options.params = { ...demo.unsaid, ...options.params }; // also where the address says nothing at all\n"],
+    ['import { advanced } from "./kit/advanced.js";\n', `import { advanced } from "./kit/advanced.js";\n${name("./kit/brand.js")}`], ["`QMKit, ${demo.name}", "`${NAME}, ${demo.name}"]],
   // A picture that stands still may get finer: a frame says with `more` that its simulation can do better.
   "kit/mount.js": [
     ["  #rest = 0;\n  #held", "  #rest = 0;\n  #came = 0; // when the last frame did\n  #held"],

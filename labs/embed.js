@@ -16,6 +16,7 @@ import { open } from "./open.js";
 /** Starts the demo in `page`, the body, as an address has it. */
 export function start(demo, page, search) {
   const { options, parts, wrong } = read(demo, search);
+  options.params = { ...demo.unsaid, ...options.params }; // also where the address says nothing at all
   for (const why of wrong) console.warn(`${NAME}, ${demo.name}: ${why}`);
   const { buttons, caption = false, controls: form = false, advanced: more = false, stay = false, link = true, switches: circle = link, device } = parts;
   const look = picked(device ? "device" : options.theme ?? DEFAULT);

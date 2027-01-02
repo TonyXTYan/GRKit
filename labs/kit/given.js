@@ -40,6 +40,9 @@ export function split(demo, values, names = OWN) {
  * Reads what stands after the ? of an address, such as ?height=8&time=0.4, as options for mount() and the parts to show. A frame
  * stays on somebody's page for years, so nothing in an address may ever stop it: what a demo does not know, or no longer knows, is
  * left out, and told in `wrong`. A ; does as well as an &, for places where an & has a meaning of its own, such as LaTeX.
+ *
+ * Links once left out whatever was as the demo started. So where a demo starts otherwise today, its `unsaid` has what those settings were
+ * then, and a setup that doesn't say them gets that. Those of `unsaid` are said in every link made since: `changed` in advanced.js.
  */
 export function read(demo, search) {
   const given = Object.fromEntries(new URLSearchParams(String(search).replaceAll(";", "&")));
@@ -77,6 +80,8 @@ export function read(demo, search) {
   const picked = allowed("conventions", (v) => Object.keys(fromText(v)).every((name) => ways.includes(name)), ways.length ? `can be of ${ways.join(" and ")}` : "cannot be chosen in this lab");
   if (picked !== undefined) options.as = valid(fromText(picked));
   for (const name of ["yaw", "pitch", "above", "closer"]) if (numeric(name) !== undefined) options[name] = angles[name];
+  const setup = Object.keys(kept).length > 0 || ["time", "seed", "play", "picture", "yaw", "pitch", "above", "closer"].some((name) => options[name] !== undefined);
+  if (setup) options.params = { ...demo.unsaid, ...kept };
   return {
     options: Object.fromEntries(Object.entries(options).filter(([, v]) => v !== undefined)),
     parts: { ...Object.fromEntries(PARTS.filter((name) => own[name] !== undefined).map((name) => [name, yes(own[name])])), ...(own.theme === "device" && { device: true }) },
