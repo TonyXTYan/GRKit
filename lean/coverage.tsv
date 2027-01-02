@@ -154,7 +154,7 @@ GRKit	grkit-render/orbit.rs	render	unsuited		image loop
 GRKit	grkit-render/shift.rs	new*4 rgby blackbody_xyz	plumbing		
 GRKit	grkit-render/shift.rs	minus_gtt at zamo static_at energy_per_e*2 v_zamo g_stationary keplerian isco beta_zamo	proved	srkit:stationary_norm srkit:zamo_L srkit:ergosurface frequency v_zamo srkit:kepler_omega srkit:kepler_norm srkit:isco_eq srkit:composeVelocities_eq	over the reals
 GRKit	grkit-render/shift.rs	pixel g emitter	proved	srkit:aberrate_eq srkit:dopplerFactor_eq frequency srkit:kepler_omega srkit:kepler_norm	over the reals
-GRKit	grkit-render/shift.rs	page_thorne	proved	flux_roots flux_bracket flux_integrand omega_slope flux	over the reals
+GRKit	grkit-render/shift.rs	page_thorne	part	flux_roots flux_bracket flux_integrand omega_slope flux flux_extremal_factors	distinct-root formula over the reals; repeated-root factors proved, endpoint integral and rounding tested
 GRKit	grkit-render/shift.rs	temperature	plumbing		
 GRKit	grkit-render/shift.rs	cie_xyz planck_lambda xyz_to_linear_srgb hue	unsuited		colour fits and standards
 GRKit	grkit-render/sling.rs	ship_path build frame	unsuited		image loop

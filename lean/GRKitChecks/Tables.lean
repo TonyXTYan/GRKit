@@ -235,6 +235,15 @@ theorem flux_integrand (hx : 0 < x) (hD : 0 < x ^ 3 - 3 * x + 2 * a) (ha : x ^ 3
   rw [e2, e, hq]
   field_simp
 
+/-- At signed extremality the heating-integrand numerator and cubic denominator factor.
+Cancel the repeated roots before integrating, rather than dividing by a vanishing root separation. -/
+theorem flux_extremal_factors (x : ℝ) :
+    x ^ 3 - 3 * x + 2 = (x - 1) ^ 2 * (x + 2) ∧
+    x ^ 4 - 6 * x ^ 2 + 8 * x - 3 = (x - 1) ^ 3 * (x + 3) ∧
+    x ^ 3 - 3 * x - 2 = (x + 1) ^ 2 * (x - 2) ∧
+    x ^ 4 - 6 * x ^ 2 - 8 * x - 3 = (x + 1) ^ 3 * (x - 3) := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> ring
+
 /-- **`page_thorne`**: `F = −(dΩ/dr)/(4π r (E − ΩL)²) ∫(E − ΩL) dL`, `Ω = 1/(x³ + a)`, comes to `3 I/(8π x⁴ D)`. -/
 theorem flux (hx : 0 < x) {D I : ℝ} (hD : 0 < D) (ha : x ^ 3 + a ≠ 0) :
     3 * x / (2 * (x ^ 3 + a) ^ 2) / (4 * π * x ^ 2 * (x ^ 3 * D / (x ^ 3 + a) ^ 2)) * I = 3 * I / (8 * π * x ^ 4 * D) := by
