@@ -22,10 +22,10 @@ functions that have no row yet.
 
 | | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|---|
-| without `grkit-exotic` and `grkit-web` | 261 | 30 | 64 | 74% | 146 | 140 |
+| without `grkit-exotic` and `grkit-web` | 261 | 31 | 71 | 72% | 150 | 140 |
 | `grkit-exotic` | 0 | 1 | 24 | 0% | 19 | 34 |
-| `grkit-web` | 3 | 1 | 27 | 10% | 37 | 19 |
-| all | 264 | 32 | 115 | 64% | 202 | 193 |
+| `grkit-web` | 3 | 1 | 27 | 10% | 44 | 20 |
+| all | 264 | 33 | 122 | 63% | 213 | 194 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
@@ -102,6 +102,9 @@ For any throat, the matter is conserved (`balance`) and breaks the null energy c
 **Gas that falls round two holes** (`Falling.lean`; `grkit-methods`, `nested.rs` and `falling.rs`). `jacobi_constant`: if a Hamiltonian is the same for somebody who turns along at the rate Ω, a body keeps
 $H-\Omega(xp_y-yp_x)$, from the symmetry itself and with no formula for the holes. `boosted_lapse`, `boosted_shift`, `boosted_space`: a lonely hole that moves. `in_an_even_field_psi`, `in_an_even_field_lapse`: one beside an even field is a lonely
 one by other clocks and rulers. That two of them solve Einstein's equations only nearly is measured and no theorem.
+
+**Such gas as a fluid** (`Fluid.lean`; `grkit-methods`, `fluid.rs`). `kept`: a row of cells changes only by what goes through its two ends. `hll_consistent`, `hll_upwind`: the flow through a face is the gas's own between like states, and upwind where all waves go one way.
+`limited_between`: no state at a face has less than no gas. `tube_shock`, `tube_speeds`: the shock tube's solution that the tests use. That the steps converge is measured and no theorem.
 
 **Warp bubbles** (`Warp.lean`; `grkit-warp`, a toy geometry). `null_momentum`, from which every shift follows; Natário's flow has no divergence (`divergence_free`); both
 flows' energy density is nowhere positive (`energy_density`, `never_positive`); the horizon's rate, the Mach cone's start and angle, the profiles.

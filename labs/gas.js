@@ -156,8 +156,8 @@ class Gas {
       const k = this.ready_;
       if (k >= this.sizes.length) break;
       const worth = rest || this.took * (1 + this.sizes[k] / on.count) < most;
+      more = true; // while it stands still there is time for them
       if (!worth) break;
-      more = true;
       if (spent() > most) break;
       if (on.batches.length === k) on.add(this.sizes[k]);
       const left = on.go(on.batches[k], t, on.by === "js" ? Math.max(Math.round(20000 / this.sizes[k]), 1) : 16);
@@ -545,7 +545,7 @@ export default define({
     ["How much gas weighs", "A disc holds what is fed to it in the time that it takes to drift through. For a million Suns fed at a tenth of the most that their own light allows, that comes to between $10^{-10}$ and $10^{-8}$ of the hole's mass. So the gas pulls at nothing here, and one run holds for any amount of it."],
     ["What it was checked against", "Orbits round one hole agree with GRKit's closed form to a ten-thousandth of a radian a round. With the holes held apart each body keeps Jacobi's constant to seven digits. Far from light's speed the widest and the narrowest stable circles are those that Holman and Wiegert found in 1999 for planets of double stars, for three ratios of the masses. The graphics card, in single precision, and the processor, in double, agree on the gas of every place to about a hundredth, and most of that is how they blur it."],
     ["Gas that pushes and rubs", "The same gas as a fluid, on a grid whose cells are finest round the holes. What leaves a cell enters the next one. Its momentum changes as that of a falling body does, and by pressure and friction besides. The temperature is not worked out but given: everywhere the gas is as high as you set it, a tenth of its distance from the nearer hole at first, as if all heat from shocks left at once. Friction is Shakura and Sunyaev's. It is a flat picture of something that has a height."],
-    ["Why the small discs drain", "There is little room for them: inwards the last stable orbit, outwards the tides. In that strip the tides drive spiral shocks, which take the gas its angular momentum. Two thirds are gone after 300 $GM/c^3$, two thirds of a round, with 256, 384 and 512 cells alike. After that each hole has what the streams bring. A thinner and cooler disc would last longer."],
+    ["Why the small discs drain", "There is little room for them: inwards the last stable orbit, outwards the tides. In that strip the tides drive spiral shocks, which rob the gas of its angular momentum. Two thirds are gone after 300 $GM/c^3$, two thirds of a round, with 256, 384 and 512 cells alike. After that each hole has what the streams bring. A thinner and cooler disc would last longer."],
     ["What the fluid was checked against", "Riemann's shock tube and Lynden-Bell and Pringle's spreading ring, both in closed form, and a disc round one hole that has to stay as it is. For the pair, eleven codes that were run on one set-up by Duffell and others in 2024: after one round the gas outside turns the pair by $-0.0070$ where they have $-0.0072\\pm0.0001$, and from the eighth round to the tenth by $-0.0047$ where they have $-0.0046\\pm0.0001$."],
     ["The light of the gas", "Friction takes the gas its motion and leaves heat, $\\tfrac12\\nu\\sigma_{ij}\\sigma_{ij}$ for each unit of its mass and of time, which goes out as light at once. So where a stream is sheared it shines, and how hot it is follows from $T^4\\propto$ that heat. Where there is little gas it is hotter than a black body that gives out as much, because it lets light through. Heat that shocks leave besides is not counted."],
     ["The view in 3D", "For every point of the picture a ray of light is followed back past both holes, as in the lab where they merge. The gas lies about their orbit in a layer as high as the fluid has it. Along the ray each bit of it gives out the light of a black body and swallows as much as it has to for that, $dI/d\\tau=S-I$. A film of the gas is kept, so that each part is seen as it was when its light set out: what is near is up to a third of a round further on than what is far. The shift $g$ of the light comes from the speed of the gas and from the gravity of both holes. It makes the gas look $g$ times as hot and $g^4$ times as bright. Each of these effects can be taken away."],
@@ -677,12 +677,11 @@ function draw(c, state) {
     c.setLineDash([]);
   };
   if (gone) {
-    const m = holes[0].m + holes[1].m;
-    disc(c, ...at(f, 0, 0), 2 * m * f.size, "#000000", theme.ink, 1.25);
+    disc(c, ...at(f, 0, 0), frame.one * f.size, "#000000", theme.ink, 1.25);
   } else {
     for (const [k, it] of holes.entries()) {
-      if (6 * it.m * f.size > 12) ring(it.x, it.y, 6 * it.m, [4, 4], theme.soft);
-      disc(c, ...at(f, it.x, it.y), Math.max(2 * it.m * f.size, 1.5), "#000000", theme.apart[k], 1.5);
+      if (it.stable * f.size > 12) ring(it.x, it.y, it.stable, [4, 4], theme.soft);
+      disc(c, ...at(f, it.x, it.y), Math.max(it.dark * f.size, 1.5), "#000000", theme.apart[k], 1.5);
     }
   }
   // how long it is, and what it is not
