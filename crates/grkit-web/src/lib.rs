@@ -24,6 +24,7 @@ use grkit_exotic::hull::{FIN, LAMP, PROFILE};
 use grkit_exotic::paint::{Ink, Palette, Shift, ROLL};
 use grkit_exotic::voyage::{Eye, Seen, Voyage, What};
 use grkit_methods::coalescence::{Came, Coalescence, BLEND};
+use grkit_methods::falling::edges;
 use grkit_methods::gas::Lit;
 use grkit_warp::Flow;
 use grkit_waves::earth::{axes, direction, RADIUS};
@@ -895,7 +896,7 @@ pub extern "C" fn gr_fall(
 fn fall<T>(none: T, ask: impl FnOnce(&mut falling::Run) -> T) -> T {
     FALL.with_borrow_mut(|f| f.as_mut().map_or(none, ask))
 }
-/// Both holes so long after the beginning: where each is drawn, x and y, and its mass. Then how far apart they are, and the rate of their orbit.
+/// Both holes so long after the beginning: where each is drawn, x and y, and its mass. Then how far apart they are, the rate of their orbit, and [`edges`] of the one, of the other and of both in one.
 #[no_mangle]
 pub extern "C" fn gr_fall_holes(t: f64) -> usize {
     fall(0, |r| {
@@ -905,7 +906,14 @@ pub extern "C" fn gr_fall_holes(t: f64) -> usize {
             [x, y, s.0[k].m]
         };
         let omega = libm::sqrt((-s.0[0].turn).max(0.0));
-        give(one(0).into_iter().chain(one(1)).chain([r.apart(t), omega]))
+        let [a, b] = [s.0[0].m, s.0[1].m];
+        give(
+            one(0)
+                .into_iter()
+                .chain(one(1))
+                .chain([r.apart(t), omega])
+                .chain([a, b, a + b].into_iter().flat_map(edges)),
+        )
     })
 }
 /// [`falling::Run::add`].

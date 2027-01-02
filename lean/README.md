@@ -22,10 +22,10 @@ functions that have no row yet.
 
 | | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|---|
-| without `grkit-exotic` and `grkit-web` | 261 | 30 | 64 | 74% | 146 | 140 |
+| without `grkit-exotic` and `grkit-web` | 261 | 30 | 67 | 73% | 146 | 140 |
 | `grkit-exotic` | 0 | 1 | 24 | 0% | 19 | 34 |
-| `grkit-web` | 3 | 1 | 27 | 10% | 37 | 19 |
-| all | 264 | 32 | 115 | 64% | 202 | 193 |
+| `grkit-web` | 3 | 1 | 27 | 10% | 41 | 19 |
+| all | 264 | 32 | 118 | 64% | 206 | 193 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image

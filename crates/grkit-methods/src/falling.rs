@@ -15,6 +15,10 @@ use crate::nested::{Body, Nested, Pair};
 
 /// The time between two moments at which all bodies are, M.
 pub const BLOCK: f64 = 4.0;
+/// The radius of the horizon and that of the last stable orbit round a lonely hole without spin, by the circumference.
+pub fn edges(m: f64) -> [f64; 2] {
+    [2.0 * m, 6.0 * m]
+}
 /// A block is cut into halves at most so often for a body.
 pub const DEEPEST: u32 = 6;
 /// A step is at most so much of the time in which a circular orbit round the nearer hole turns by one radian.
@@ -113,7 +117,7 @@ impl Start {
         let near = libm::hypot(other[0] - one[0], other[1] - one[1]);
         let apart = near + 1.0;
         let disc = |k: usize| {
-            let inner = 6.0 * space.0[k].m;
+            let inner = edges(space.0[k].m)[1];
             [inner, inner.max(share[k] * apart)]
         };
         Start {

@@ -144,8 +144,8 @@ class Gas {
       const k = this.ready_;
       if (k >= this.sizes.length) break;
       const worth = rest || this.took * (1 + this.sizes[k] / on.count) < most;
+      more = true; // while it stands still there is time for them
       if (!worth) break;
-      more = true;
       if (spent() > most) break;
       if (on.batches.length === k) on.add(this.sizes[k]);
       const left = on.go(on.batches[k], t, on.by === "js" ? Math.max(Math.round(20000 / this.sizes[k]), 1) : 16);
@@ -357,12 +357,11 @@ function draw(c, state) {
     c.setLineDash([]);
   };
   if (gone) {
-    const m = holes[0].m + holes[1].m;
-    disc(c, ...at(f, 0, 0), 2 * m * f.size, "#000000", theme.ink, 1.25);
+    disc(c, ...at(f, 0, 0), frame.one * f.size, "#000000", theme.ink, 1.25);
   } else {
     for (const [k, it] of holes.entries()) {
-      if (6 * it.m * f.size > 12) ring(it.x, it.y, 6 * it.m, [4, 4], theme.soft);
-      disc(c, ...at(f, it.x, it.y), Math.max(2 * it.m * f.size, 1.5), "#000000", theme.apart[k], 1.5);
+      if (it.stable * f.size > 12) ring(it.x, it.y, it.stable, [4, 4], theme.soft);
+      disc(c, ...at(f, it.x, it.y), Math.max(it.dark * f.size, 1.5), "#000000", theme.apart[k], 1.5);
     }
   }
   // how long it is, and what it is not

@@ -273,10 +273,10 @@ export function fall({ ratio, rounds, held = false, against = false, lobe, ring 
   return (runs = n.length ? { key, from: n[0], long: n[1], omega: n[2], discs: [[n[3], n[4]], [n[5], n[6]]], ring: [n[7], n[8]], area: [...n.slice(9, 12)], beside: [...n.slice(12)] } : null);
 }
 export const fallFacts = () => runs;
-/** Both holes at a time, where they are drawn: `{ holes: [{ x, y, m }, …], apart, omega }`. */
+/** Both holes at a time, where they are drawn: `{ holes: [{ x, y, m, dark, stable }, …], apart, omega, one }`, `dark` and `stable` being the radii of the horizon and of the last stable orbit, and `one` the horizon's once they have become one. */
 export function fallHoles(t) {
   const n = out(x.gr_fall_holes(t));
-  return { holes: [0, 3].map((k) => ({ x: n[k], y: n[k + 1], m: n[k + 2] })), apart: n[6], omega: n[7] };
+  return { holes: [0, 3].map((k) => ({ x: n[k], y: n[k + 1], m: n[k + 2], dark: n[8 + (2 * k) / 3], stable: n[9 + (2 * k) / 3] })), apart: n[6], omega: n[7], one: n[12] };
 }
 /** `n` more bodies, which fall for themselves. Gives the number of their batch, and `fallGo` takes that to a time by no more than `most` blocks: it says how many are left. */
 export const fallAdd = (n) => x.gr_fall_add(n);
