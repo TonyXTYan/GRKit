@@ -2,11 +2,12 @@
 // the credits stand, and what is drawn on the page can be read in the dark and in the light style. The shared parts of the pages are held to their pin by
 // labs/tests/site.test.mjs. Run: node --test labs/stellar/tests/site.test.mjs
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { stellar, write } from "../site.mjs";
+import { runs, stellar, write } from "../site.mjs";
 import { reading } from "../../tools/pages.mjs";
 import { data } from "./data.mjs";
 
@@ -84,6 +85,21 @@ test("the saved runs that the lab asks for are where the site has them", () => {
     const { chunks } = JSON.parse(readFileSync(join(data, dir, "replay.json"), "utf8"));
     for (const name of ["replay.json", "static.bin.gz", ...chunks.map(({ file }) => file)]) assert.match(sums[`${dir}/${name}`] ?? "", /^[0-9a-f]{64}$/, `${dir}/${name}`);
   }
+});
+
+test("each file of a saved run has the mark of its content in its address on the site, and none where the site has no runs", () => {
+  const all = new Map(readFileSync(join(data, "SHA256SUMS"), "utf8").trim().split("\n").map((line) => line.split("  ").reverse()));
+  const own = JSON.parse(readFileSync(new URL("../hydro/scenarios.json", import.meta.url), "utf8")), bare = mkdtempSync(join(tmpdir(), "no-runs-")), site = mkdtempSync(join(tmpdir(), "runs-"));
+  assert.deepEqual(JSON.parse(runs(bare)), own);
+  cpSync(join(data, "SHA256SUMS"), join(site, "media/stellar/SHA256SUMS"));
+  const marked = JSON.parse(runs(site));
+  assert.deepEqual({ ...marked, scenarios: marked.scenarios.map(({ marks, ...rest }) => rest) }, own);
+  for (const { dir, marks } of marked.scenarios) {
+    const { chunks } = JSON.parse(readFileSync(join(data, dir, "replay.json"), "utf8"));
+    for (const name of ["replay.json", "static.bin.gz", ...chunks.map(({ file }) => file)]) assert.equal(marks[name], createHash("sha256").update(readFileSync(join(data, dir, name))).digest("hex").slice(0, 10), `${dir}/${name}`);
+    assert.ok(Object.entries(marks).every(([name, mark]) => all.get(`${dir}/${name}`).startsWith(mark)));
+  }
+  assert.match(read("hydro-view.mjs"), /\?c=\$\{entry\.marks\[name\]\}/);
 });
 
 test("the merger asks its engine of the site beside this one", () => {

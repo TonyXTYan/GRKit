@@ -2,7 +2,7 @@
 // labs/tools/pages.mjs calls write() for the site. The bar, the colours and styles, the related labs and the row of kits are the shared ones, labs/tools/pages/.
 
 import { createHash } from "node:crypto";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { bar, barScript, base, css, dress, dressed, fonts, foot, look, readMore, related } from "../tools/pages/parts.mjs";
 
@@ -54,6 +54,15 @@ export function pages({ docs, cite, card, v = mark() }) {
   return { "index.html": lab, "merger/index.html": merger };
 }
 
+/** The list of the saved runs, with the mark of each file of a run: ten digits of its sum in media/stellar/SHA256SUMS, which stands beside the runs. hydro-view.mjs puts it in the address, and the site's
+ *  worker, sw.js, then holds the file for the next visit. Without the branch assets-only there are no runs, and the list is as it stands. */
+export function runs(out) {
+  const list = read("hydro/scenarios.json"), sums = join(out, "media/stellar/SHA256SUMS");
+  if (!existsSync(sums)) return list;
+  const all = readFileSync(sums, "utf8").trim().split("\n").map((line) => /^([0-9a-f]{64}) [ *](.+)$/.exec(line).slice(1)), { scenarios, ...rest } = JSON.parse(list);
+  return `${JSON.stringify({ ...rest, scenarios: scenarios.map((it) => ({ ...it, marks: Object.fromEntries(all.filter(([, file]) => file.startsWith(`${it.dir}/`)).map(([sum, file]) => [file.slice(it.dir.length + 1), sum.slice(0, 10)])) })) }, null, 1)}\n`;
+}
+
 /** Writes all of it into the site at `out`. */
 export function write(out, { docs, cite, card }) {
   const v = mark(), to = (name) => join(out, "lab", stellar.name, name);
@@ -69,5 +78,6 @@ export function write(out, { docs, cite, card }) {
       cpSync(new URL(name, import.meta.url), to(name));
     }
   }
+  put("hydro/scenarios.json", runs(out));
   writeFileSync(join(out, "lab", `${stellar.name}.svg`), STILL);
 }
