@@ -205,9 +205,10 @@ class Card {
     if (this.ways !== ways) this.lay("ways", gr.WAYS.columns, 2 * gr.WAYS.rows, gl.R32F, gl.RED, (this.ways = ways));
     if (this.rows !== rows) this.lay("disc", gr.WAYS.disc, 1, gl.RGBA32F, gl.RGBA, (this.rows = rows));
     for (const name of ["axis", "zero"]) gl.uniform3f(this.where(name), ...disc[name]);
-    for (const name of ["from", "to", "hot"]) gl.uniform1f(this.where(name), disc[name]);
+    for (const name of ["from", "to", "hot", "bright", "between"]) gl.uniform1f(this.where(name), disc[name]);
     gl.uniform1f(this.where("high"), disc.high ?? 0);
     if (disc.high) {
+      gl.uniform1f(this.where("deep"), disc.depth);
       this.lay("fields", MAP.w, MAP.h, gl.R16F, gl.RED, disc.map, true);
       if (this.along !== ways) this.lay("along", gr.WAYS.columns, 2 * gr.WAYS.rows, gl.R16F, gl.RED, (this.along = ways), true);
       if (this.about !== rows) this.lay("about", gr.WAYS.disc, 1, gl.RGBA16F, gl.RGBA, (this.about = rows), true);
@@ -279,7 +280,7 @@ function paint(out, width, height, { lens, hole, side, half, edge, straight, gri
     const gas = meets && meets(d, across, theta, Math.PI - b, place);
     const thick = disc?.high && gas;
     if (gas && !thick) return gasLight(gas[3], gas[1], gas[2], disc).map((v) => 255 * v);
-    const on = (c) => (thick ? over(gas, c.map((v) => Math.min(v / 255, 1)), disc.hot).map((v) => 255 * v) : c);
+    const on = (c) => (thick ? over(gas, c.map((v) => Math.min(v / 255, 1)), disc).map((v) => 255 * v) : c);
     if (theta <= edge) return on([0, 0, 0]);
     const [cb, sb] = [Math.cos(b), Math.sin(b)];
     const v = [cb * hole[0] + sb * across[0], cb * hole[1] + sb * across[1], cb * hole[2] + sb * across[2]];

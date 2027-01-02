@@ -10,8 +10,8 @@ import { demos, find } from "../all.js";
 import { Recorder, themes } from "../kit/draw.js";
 import { between } from "../parts/trip-chart.js";
 import * as gr from "../kit/gr.js";
-import { gasLight, meeting } from "../parts/gas.js";
-import { COLUMN, DEPTH, ENDS, gathering, thinned } from "../parts/haze.js";
+import { BRIGHT, LOOK, gasLight, meeting } from "../parts/gas.js";
+import { COLUMN, ENDS, gathering, thinned } from "../parts/haze.js";
 import { paint } from "../parts/lens-view.js";
 import { Run } from "../kit/run.js";
 import { Station } from "../parts/station.js";
@@ -570,7 +570,7 @@ test("lens: gas with a thickness is as deep as it says, and squeezed flat it is 
     const b = (distance * Math.sin(theta)) / Math.sqrt(1 - 2 / distance);
     // across the plane the light has the momentum r dφ/dλ = b/r, and for the gas the energy 1/(g √(1 − 2/r_eye))
     const c = (b / r) * g * Math.sqrt(1 - 2 / distance);
-    near(-Math.log(through), (DEPTH * thinned(r, 6, 20)) / c, 0.02, `as deep as it says, ${r} from the hole`);
+    near(-Math.log(through), thinned(r, 6, 20) / c, 0.02, `as deep as it says, ${r} from the hole`);
     near(warm / light, Math.sqrt(it[3]) * g, 0.01, "as warm");
     seen++;
   }
@@ -637,12 +637,12 @@ test("lens: by straight light an eye among the gas sees what is ahead of it, and
       depth += (thinned(r, 6, gas.to) * (Math.exp(-0.5 * (rise / gas.high) ** 2) - ENDS) * slower * far) / (n * COLUMN * gas.high * r);
     }
     const it = look(d, across, theta, 100);
-    near(-Math.log(it ? it[2] : 1) + 1, DEPTH * depth + 1, 0.01, `${theta} from the hole`);
+    near(-Math.log(it ? it[2] : 1) + 1, depth + 1, 0.01, `${theta} from the hole`);
   }
 });
 
 test("gas glows as a black body does: sixteen times less at half the temperature, and redder", () => {
-  const gas = { hot: 5000, shifted: true };
+  const gas = { ...LOOK, hot: 5000, shifted: true };
   const light = (...all) => gasLight(...all, gas).map((v) => -Math.log(1 - (v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)));
   const lum = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const [full, half] = [light(1, 1, 0.3), light(1, 0.5, 0.3)];
@@ -650,6 +650,67 @@ test("gas glows as a black body does: sixteen times less at half the temperature
   assert.ok(half[0] / half[2] > 2 * (full[0] / full[2]), "redder");
   // Wien and Planck: the same shift does the same to the temperature, which comes squared
   light(0.25, 1, 0.3).forEach((v, k) => near(v, half[k], 1e-9));
+});
+
+// What the gas tab sets. The disc that begins further out, or is turned, is the same one: each bit of it has the light that it had
+test("lens: a disc that is cut, turned or seen from below is the same disc", () => {
+  const DOWN = { distance: 40, x: 0, y: 0, drift: "off", gas: "disc", clumpy: 0 };
+  const ask = (set) => {
+    const { gas, lens } = start("lens", { ...DOWN, ...set }).frame;
+    const meets = meeting(gas, { hole: [0, 0, 1], edge: lens.edge, straight: false });
+    return (theta, turn) => {
+      const across = [Math.cos(turn), Math.sin(turn), 0];
+      return meets([Math.sin(theta) * across[0], Math.sin(theta) * across[1], Math.cos(theta)], across, theta, theta > lens.edge ? Math.PI - gr.beta(40, theta) : 100);
+    };
+  };
+  const [all, cut, rolled, below] = [{ tilt: 75 }, { tilt: 75, from: 9 }, { tilt: 75, roll: 40 }, { tilt: 105 }].map(ask);
+  let [same, gone] = [0, 0];
+  for (const theta of [0.15, 0.2, 0.25, 0.3, 0.38]) {
+    for (let turn = 0.05; turn < 6.28; turn += 0.3) {
+      const it = all(theta, turn);
+      // turned to the left in the picture by 40 degrees
+      const other = rolled(theta, turn + 40 * DEGREE);
+      assert.equal(Boolean(other), Boolean(it));
+      if (it) [0, 1, 2, 3].forEach((k) => near(other[k], it[k], 1e-6 * Math.max(it[0], 1)));
+      // from as far below, the picture is the same one upside down, and as the gas then still goes round the same way the same side of it is bright
+      const under = below(theta, -turn);
+      assert.equal(Boolean(under), Boolean(it));
+      if (it) [0, 3].forEach((k) => near(under[k], it[k], 1e-6 * it[0]));
+      const now = cut(theta, turn);
+      if (it && it[0] > 9.01 && it[4] === 0) {
+        [0, 1].forEach((k) => near(now[k], it[k], 1e-3));
+        near(now[3], it[3], 2e-3, "nine is still within the hottest part, at 9.55"); // so both are held against the same gas
+        same++;
+      } else if (it && it[0] < 8.99 && it[4] === 0) gone += !now || now[4] > 0 || now[0] >= 9;
+    }
+  }
+  assert.ok(same > 30 && gone > 5, `${same} and ${gone}`);
+  // the slider of the outer edge makes way for the inner one
+  const run = start("lens", { ...DOWN, wide: 10, from: 14 });
+  assert.equal(run.params.wide, 16);
+  // twice the exposure is twice the light
+  const linear = (c) => c.map((v) => -Math.log(1 - (v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)));
+  const look = { ...LOOK, hot: 5000, shifted: true };
+  const [one, twice] = [BRIGHT, 2 * BRIGHT].map((bright) => linear(gasLight(1, 1, 0.2, { ...look, bright })));
+  one.forEach((v, k) => near(twice[k], 2 * v, 1e-6));
+});
+
+test("lens: how dense and how clumpy the gas is", () => {
+  const run = (set) => {
+    const { gas, lens } = start("lens", { distance: 40, x: 0, y: 0, drift: "off", gas: "thick", tilt: 30, ...set }).frame;
+    const look = gathering(gas, { hole: [0, 0, 1], edge: lens.edge, straight: false }, 4);
+    return (theta, turn) => {
+      const across = [Math.cos(turn), Math.sin(turn), 0];
+      const it = look([Math.sin(theta) * across[0], Math.sin(theta) * across[1], Math.cos(theta)], across, theta, Math.PI - gr.beta(40, theta));
+      return it ? -Math.log(it[2]) : 0;
+    };
+  };
+  const [usual, dense, smooth] = [{}, { depth: 3 }, { clumpy: 0, tilt: 0 }].map(run);
+  for (const turn of [0.3, 1.9, 4]) near(dense(0.25, turn) / usual(0.25, turn), 3, 1e-6, "three times as deep along any ray");
+  for (const turn of [1, 2.5, 5]) near(smooth(0.25, turn) / smooth(0.25, 0), 1, 1e-6, "the same all round");
+  // on the whole there is about as much gas in clumps as without them
+  const mean = (f) => Array.from({ length: 400 }, (_, k) => f(0.17 + 0.0005 * k, 0.7 * k)).reduce((a, b) => a + b) / 400;
+  near(mean(run({ tilt: 0 })) / mean(smooth), 1, 0.25);
 });
 
 // --- the merger. A Sun's mass is 4.925491 µs, and x = (πMf)^(2/3) for a wave of frequency f from a total mass M, M measured where the frequency is
@@ -795,6 +856,36 @@ test("merger: a hole keeps its gas while there is a stable orbit within the tide
   run.seek(-run.frame.start + 40);
   assert.match(row(run, "Gas still"), /^only the wide ring/);
   assert.equal(row(start("merger"), "Gas still"), null, "there is none until it is asked for");
+});
+
+test("merger: the gas is where and as large as it is set to be, and as usual if nothing is", () => {
+  const set = (more) => start("merger", { rounds: 8, gas: "thick", ...more });
+  const binary = (run) => (void run.frame, gr.mergerGas({ room: run.params.room / 100, wide: run.params.ring, there: { all: 3, small: 1, ring: 2 }[run.params.where] }));
+  const usual = binary(set());
+  assert.equal(usual.key, (void set().frame, gr.mergerGas().key));
+  const other = binary(set({ room: 50, ring: 3 }));
+  other.share.forEach((v, k) => near(v, usual.share[k] / 2, 1e-12));
+  // inclined by half a turn, gas goes round against the spin, and its last orbit is further out
+  const spins = { spin: 0.6, other: 0.6 };
+  const [along, against] = [0, 180].map((lean) => (void set({ ...spins, lean }).frame, gr.mergerGas({ lean: lean * DEGREE })));
+  near(against.inner[0] / along.inner[0], 7.8507 / 3.8291, 1e-3, "Bardeen, Press and Teukolsky for 60%");
+  near(other.ring[1] / other.ring[0], 3, 1e-12);
+  assert.deepEqual([...other.inner, other.ring[0]], [...usual.inner, usual.ring[0]], "the last stable orbits and the gap stay");
+  near(Math.max(...binary(set({ where: "ring" })).tables.subarray(2 * gr.WARM)), 1, 1e-6, "without the small discs the ring has the hottest gas");
+  assert.match(row(set({ where: "ring" }), "Gas still"), /^only the wide ring/);
+  assert.match(row(set({ where: "small" }), "Gas still"), /holes?, with no ring$/);
+  const late = set({ where: "small" });
+  late.seek(-late.frame.start + 40);
+  assert.match(row(late, "Gas still"), /^none any more/);
+  // what GRKit paints by itself goes by the settings too
+  const mean = (more) => {
+    const { pixels } = set({ detail: "coarse", tilt: 75, ...more }).frame.sky;
+    return [0, 1, 2].map((k) => pixels.reduce((sum, v, i) => sum + (i % 4 === k ? v : 0), 0) / (pixels.length / 4));
+  };
+  const [plain, bright, blue, none, far] = [{}, { bright: 4 }, { hot: 30000 }, { gas: "none" }, { where: "small" }].map(mean);
+  assert.ok(bright[0] > 1.2 * plain[0], `${bright} against ${plain}`);
+  assert.ok(plain[0] > plain[2] && blue[2] > blue[0], `${plain} and ${blue}`);
+  assert.ok(far[0] > none[0] && far[0] < plain[0], `${far}, ${none}`);
 });
 
 test("merger: the lighter hole stays within what the model holds for", () => {
