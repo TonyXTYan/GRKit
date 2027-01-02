@@ -592,6 +592,10 @@ export default define({
   limit: 1000,
   groups: [["gas", "The gas"], ["holes", "The holes"], ["view", "Your view"], ["light", "Its light"]],
   modes: "seen",
+  // What a link means that doesn't say it: on its first day the lab began with gas that only falls, and links left that out. Every link says it now
+  unsaid: { gas: "falls" },
+  // 3D has always been of the fluid, also where a link says only that
+  former: { seen: { eye: { seen: "eye", gas: "fluid" } } },
   params: {
     seen: choice("Seen", [["above", "From above"], ["eye", "In 3D"]], "above", { group: "view", brings: (v) => (v === "eye" ? { gas: "fluid" } : {}), note: "In 3D is as an eye near the holes sees it: by the gas's own light, on its way past both holes. From above it is the same gas at the same moment. If you have picked gas that only falls, it starts to push and rub here, because without friction it gives no light. Without a graphics card GRKit works it out by itself, slowly." }),
     gas: choice("The gas", [["fluid", "Pushes and rubs"], ["falls", "Only falls"]], "fluid", { group: "gas", when: (p) => p.seen !== "eye", note: "Gas that pushes back has pressure and friction. It has to go through every moment in turn, so the clock waits for it, and without a graphics card the grid is coarse and it goes slowly. Let it only fall, and you see what gravity does by itself." }),

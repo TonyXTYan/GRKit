@@ -507,6 +507,43 @@ test("a link to the wave keeps where the Earth is seen from, and a drawing by ha
   assert.equal(demo.unlinked({ source: "spiral" }), "");
 });
 
+// The gas lab began with gas that only falls on its first day, and its links left that out.
+test("a link to the gas lab from its first day shows the gas that it did, and a new one says which gas it is", async () => {
+  const gas = find("gas"), opened = async (search, then = () => {}) => {
+    location.search = search;
+    sessionStorage.kept = {}; // another tab
+    try {
+      const it = await open("gas");
+      then(it);
+      return it;
+    } finally {
+      location.search = "";
+    }
+  };
+  assert.equal(defaults(gas).gas, "fluid", "or this test says nothing");
+  for (const [search, its] of [
+    ["?ratio=4&time=250", "falls"], ["?time=250", "falls"], ["?gas=fluid&ratio=4", "fluid"], ["?gas=falls&ratio=4", "falls"],
+    ["?seen=eye&tilt=80", "fluid"], ["?seen=above&ratio=2", "falls"], ["", "fluid"], ["?theme=light", "fluid"],
+  ]) assert.equal((await opened(search)).params.gas, its, search);
+  // in 3D and back it stays the gas that was seen
+  await opened("?ratio=4", (it) => {
+    it.set({ seen: "eye" });
+    assert.equal(it.params.gas, "fluid");
+    it.set({ seen: "above" });
+    assert.equal(it.params.gas, "fluid");
+  });
+  // what a link of today says leads back to the same, for either gas and both views
+  for (const params of [{ gas: "fluid" }, { gas: "falls", ratio: 4 }, { seen: "eye" }]) {
+    const it = settled(gas, params);
+    await opened("", (view) => {
+      view.set(params);
+      const link = asLink(view);
+      assert.match(link, new RegExp(`\\bgas=${it.gas}\\b`));
+      assert.equal(settled(gas, readAddress(gas, `?${link}`).options.params).gas, it.gas, link);
+    });
+  }
+});
+
 // The lab opened at twice light over 16 light-seconds until January 2027, and its links left that out.
 test("a link to the trip from before it opened otherwise is the voyage that it was", async () => {
   const trip = find("trip"), opened = async (search) => {
