@@ -15,6 +15,7 @@ Index of active memory files. One line per file. What was done when, with its pu
 - [grkit-metric conventions](project_metric-conventions.md) — geometrised units, (−,+,+,+), generic Metric trait with dual-number derivatives (17 Dec 2026, recommended, awaiting Tony).
 - [Uncertainty, units and signs](project_uncertainty-units-conventions.md) — measured holes and points with correlations kept (`grkit-metric` `measured.rs`, on SRKit's `srkit-uncertain`), unit systems in SRKit, MTW's three signs in `conventions.rs`; `f64` bits unchanged (24 Dec 2026, built and merged, design awaiting Tony).
 - [Gas round two holes, computed](project_gas-simulation.md) — why it has a space of its own and not the merger lab's, what falls where, and what comes next (2 Jan 2027, first stage built, in review).
+- [Two clouds of gas that collide](project_gas-clouds.md) — Newton's gravity from the gas itself, why two rounds of multigrid, what a slider keeps, how the limit of a cloud is known, what comes next (2 Jan 2027, first stage built, in review).
 
 ## Results (`results/`)
 

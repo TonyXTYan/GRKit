@@ -460,7 +460,52 @@ against the work that friction does on it (`tests/fluid.rs`). Where this light g
 
 **Inferred, not tested:** that a flat fluid with a given warmth shows what gas with a height does. At the edge of a small disc H is not small beside the distance over which the tide changes.
 
-## 15. Next steps (not started)
+## 15. Approximate: clouds of gas that hold themselves together (`clouds.rs`, `ball.rs`)
+
+Gas in three dimensions under its own gravity, which is Newton's: for a cloud of mass m and radius R it is off by about $2m/R$.
+
+```math
+\partial_t\rho+\nabla\!\cdot(\rho\mathbf v)=0,\quad \partial_t(\rho\mathbf v)+\nabla\!\cdot(\rho\mathbf v\mathbf v)+\nabla P=-\rho\nabla\varphi,\quad \partial_tE+\nabla\!\cdot((E+P)\mathbf v)=-\rho\mathbf v\!\cdot\!\nabla\varphi,\quad \nabla^2\varphi=4\pi\rho,\quad E=\tfrac12\rho v^2+\frac{P}{\Gamma-1}.
+```
+
+**A cloud** begins as Lane and Emden's ball, $P=K\rho^\Gamma$ in balance with its own gravity (`Ball`). K follows from the mass and the radius, $K\propto m^{2-\Gamma}R^{3\Gamma-4}$, so at the same radius $\rho\propto m$ and $P\propto m^2$.
+
+**What it can carry** (`Star`, `last`). By Einstein such a ball obeys Tolman, Oppenheimer and Volkoff's equation, here with the pressure's function $h=\int dP/(\varepsilon+P)$ in place of the radius as what goes on. Along the balls of one Γ and one entropy the mass has a highest value, and what is past it gives way to the
+smallest push. For $\Gamma=5/3$ that is at $R=3.716\cdot2m$, and for 1.4, 1.5 and 2 at 16.43, 6.735 and 2.332 times 2m. Near 4/3 it goes over into Chandrasekhar's $2m/R=(\Gamma-\tfrac43)/1.1245$.
+
+**Method.** Finite volumes on an even cube of cells. Limited slopes, Harten, Lax and van Leer's waves with the contact restored (Toro, Spruce and Speares 1994), Heun's rule in time. The pressure is taken to a face along the slope that gravity gives it, and only the rest is limited (Käppeli and Mishra 2016). Poisson's equation by
+multigrid, two rounds for each half of a step, from the last answer on; at the edge of the grid the potential is that of 8³ blocks of gas, each at its centre of mass. The work of gravity is counted by the gas that goes through the faces. What leaves the grid is counted and does not come back.
+
+**Proved** (`lean/GRKitChecks/Clouds.lean`): balanced gas is not pushed (`balanced`, `still`); behind both outer waves the pressure is the same (`contact`); the pull on all the gas is a sum of flows through the grid's edge, so it has no pull on itself (`push_along`, `push_across`); gravity's work comes out of gravity's energy, as long as Poisson's
+equation is solved (`work_counted`, `bound_energy`); a cloud made heavier as `weigh` does it stays in balance (`weighed`). **Derived** with SymPy: the balls of both kinds in 20 digits (`CLO-1`, `CLO-2`), the waves (`CLO-3`), the beginning as two points (`CLO-4`), the same three statements on a grid of numbers (`CLO-5`). That the steps converge is measured, not proved.
+
+**Tested** (`tests/clouds.rs`):
+
+| | |
+|---|---|
+| a cloud at rest, over four times $\sqrt{R^3/m}$ | the density of its middle swings by 12.7%, 5.7% and 3.3% with 32, 48 and 64 cells each way, where the cloud is 20, 30 and 40 cells wide |
+| a cloud that goes along | keeps its speed to 1% and its density to 6% over 11 cells |
+| Sod's shock tube | 0.0154 and 0.0082 of the gas misplaced with 32 and 64 cells, the same along each axis |
+| Sedov's blast | the shell is within 6% of where it should be with 48 cells each way, and round |
+| an even ball without pressure | falls in on time: to 0.35%, 1.0% and 2.5% of the size when it is 0.91, 0.77 and 0.58 of the first |
+| the limit of a cloud | the mass over the radius to 0.3% and the middle's warmth to 0.2% of an independent integration, for six Γ |
+| the same on a graphics card in single precision (`labs/tools/check_clouds_gpu.mjs`) | each cell to 5e-5 up to the crash with 48 cells each way, 5e-4 in it, 1.5% of the gas after 300 steps |
+
+**Against another method.** The [stellar collision lab](../labs/stellar/README.md) has a head-on collision of two such balls by smoothed particles, 80,000 of them. The same on 96 cells each way (a comparison made once, in January 2027, and no test):
+
+| | particles | cells |
+|---|---|---|
+| the whole energy at first ($-1.0797$ in closed form) | −1.0726 | −1.0788 |
+| and while all gas is still on the grid | kept to 0.01% | kept to 0.2% |
+| most heat, at t = 2.8 | 2.40 | 2.61 |
+| highest density then | 5.8 | 6.8 |
+| gas that gets away, by t = 5.6 | 3.1% | 3.1% |
+
+The particles' gravity is softened, which is why they are bound less from the beginning.
+
+**Inferred, not tested:** that the finest stirring of the two gases means anything. It changes with the cells, as it does in every method without viscosity.
+
+## 16. Next steps (not started)
 
 - Higher-order spin terms in TaylorT4, and modes beyond (2, ±2) in the signal of section 10.
 - A measured error for the merger band: compare the superposed metric's vacuum residual along the rendered rays.

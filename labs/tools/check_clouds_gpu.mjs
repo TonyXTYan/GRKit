@@ -1,5 +1,5 @@
 // How far gas that holds itself together is on a graphics card, in single precision, from the same in GRKit. The lab's own programs (labs/parts/clouds-gpu.js) run in Node on Dawn, which is what Chromium
-// has for WebGPU. Cells are compared one by one.
+// has for WebGPU. Cells are compared one by one, and so are the points of the pictures.
 //     labs/tools/build_wasm.sh && WEBGPU_AT=DIR node labs/tools/check_clouds_gpu.mjs
 // needs the npm package webgpu in DIR/node_modules, and a driver for Vulkan: Mesa's software renderer will do.
 
@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import * as gr from "../kit/gr.js";
 import { Clouds } from "../parts/clouds-gpu.js";
+import { View, shade } from "../parts/clouds-view.js";
 
 const { create, globals } = await import(createRequire(join(resolve(process.env.WEBGPU_AT ?? "."), "x.js")).resolve("webgpu"));
 Object.assign(globalThis, globals);
@@ -19,6 +20,7 @@ const say = (good, text) => { if (!good) bad++; console.log(good ? "ok " : "NOT"
 device.addEventListener("uncapturederror", (e) => say(false, e.error.message));
 console.error("on", adapter.info.description);
 const card = await Clouds.make(device);
+const view = await View.make(device);
 async function read(from, bytes) {
   const to = device.createBuffer({ size: bytes, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
   const encoder = device.createCommandEncoder();
@@ -46,27 +48,56 @@ async function apart(n) {
   return off.map((v, i) => v / all[i]);
 }
 const few = (v) => v.toExponential(1);
+/** The pictures of both, from the side and as a cut: how far apart they are for each point and colour, out of 255. */
+async function seen(over) {
+  const [w, h] = [96, 64];
+  const off = [];
+  for (const whose of [false, true]) for (const cut of [false, true]) {
+    const eye = { cut, tilt: 0.9, turn: -1.3, far: 9, half: cut ? 2.5 : 0.38 };
+    const look = { deep: 20, power: 2, bright: 6, hot: 9000, whose };
+    card.shoot(over.dense, over.warm);
+    const theirs = await view.picture(card, eye, look, w, h);
+    const ours = shade(cut ? gr.meetingCut(eye.half, over, w, h) : gr.meetingSee(eye, { ...look, ...over }, w, h), look, cut);
+    let [sum, most] = [0, 0];
+    ours.forEach((v, k) => { const d = Math.abs(v - theirs[k]); sum += d; most = Math.max(most, v); });
+    off.push(sum / ours.length);
+    if (most < 60) say(false, `a picture with nothing in it: no more than ${most} of 255`);
+  }
+  return off;
+}
+// The flow is smooth until the clouds meet. Then shocks and the gas's ripples make more of each rounding, in double precision as well, so that later on the two are only as close as that.
 for (const [name, asked, n, until] of [
-  ["two alike, off centre", { m: [0.03, 0.03], r: [1, 1], gamma: 5 / 3, near: 0.3, fast: 1 }, 48, [0, 5, 20]],
-  ["a dense one and a thin one", { m: [0.05, 0.01], r: [0.6, 1], gamma: 1.5, near: 0.5, fast: 1.1 }, 32, [0, 20]],
+  ["two alike, off centre", { m: [0.03, 0.03], r: [1, 1], gamma: 5 / 3, near: 0.3, fast: 1 }, 48, [[0, 1e-4], [5, 2e-4]]],
+  ["a dense one and a thin one", { m: [0.05, 0.01], r: [0.6, 1], gamma: 1.5, near: 0.5, fast: 1.1 }, 32, [[0, 1e-4], [6, 1e-3], [20, 3e-2]]],
 ]) {
   const facts = gr.meeting(asked);
+  const over = { dense: Math.max(...facts.clouds.map((c) => c.middle)), warm: Math.max(...facts.clouds.map((c) => c.press / c.middle)) };
   gr.meetingBegin(n);
   card.begin(n, facts);
-  for (const t of until) {
+  for (const [t, close] of until) {
     let from = performance.now();
-    if (t) {
-      card.go(12 * Math.ceil(t), t);
-      await device.queue.onSubmittedWorkDone();
+    let theirs = await card.counts();
+    while (theirs.t < t * (1 - 1e-6)) { // the card holds its own clock, and stops there
+      card.go(20, t);
+      theirs = await card.counts();
     }
     const took = performance.now() - from;
     from = performance.now();
     gr.meetingGo(t, 1e6);
     const own = performance.now() - from;
-    const [theirs, ours] = [await card.counts(), gr.meetingCounts()];
+    const ours = gr.meetingCounts();
     const off = await apart(n);
-    say(Math.max(...off) < 1e-3, `${name}, at ${theirs.t.toFixed(2)} after ${theirs.steps} and ${ours.steps} steps: density, momentum, energy, share and potential differ by ${off.map(few).join(", ")}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
-    console.log(["mass", "first", "moving", "inner", "bound", "dense", "warm"].map((k) => `${k} ${theirs[k].toPrecision(6)} ${ours[k].toPrecision(6)}`).join("  "));
+    say(Math.max(...off) < close, `${name}, at ${theirs.t.toFixed(2)} after ${theirs.steps} and ${ours.steps} steps: density, momentum, energy, share and potential differ by ${off.map(few).join(", ")}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
+    const sums = ["mass", "first", "moving", "inner", "bound"].map((k) => Math.abs(theirs[k] - ours[k]) / Math.abs(ours[["mass", "first"].includes(k) ? "mass" : "bound"]));
+    say(Math.max(...sums) < Math.max(close, 1e-4), `  its weight, the first one's share and the energies differ by ${sums.map(few).join(", ")}`);
+    const pictures = await seen(over);
+    say(Math.max(...pictures) < 1, `  and pictures of it by ${pictures.map((v) => v.toFixed(2)).join(", ")} of 255`);
   }
 }
+// a cloud that gets heavier on the way
+card.weigh([1.3, 0.8]);
+gr.meetingWeigh([1.3, 0.8]);
+await card.counts();
+const [theirs, ours] = [await card.counts(), gr.meetingCounts()];
+say(Math.abs(theirs.mass / ours.mass - 1) < 5e-4 && Math.abs(theirs.bound / ours.bound - 1) < 1e-2, `made heavier and lighter they weigh ${theirs.mass.toPrecision(5)} and ${ours.mass.toPrecision(5)}`);
 process.exit(bad ? 1 : 0);

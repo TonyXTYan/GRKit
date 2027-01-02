@@ -63,16 +63,24 @@ fn the_last_ball_that_is_stable() {
         (2.0, 2.331663, 0.31824222),
     ] {
         let s = last(gamma);
-        assert!((s.compact() * r - 1.0).abs() < 3e-3, "{gamma}: {}", 1.0 / s.compact());
+        assert!(
+            (s.compact() * r - 1.0).abs() < 3e-3,
+            "{gamma}: {}",
+            1.0 / s.compact()
+        );
         assert!((s.warm / warm - 1.0).abs() < 2e-3, "{gamma}: {}", s.warm);
     }
-    // gas that is hardly relativistic: Newton's ball again, mR³ = 91.9 /(4π)³·… for Γ = 5/3 comes to m ∝ ρ^½, and 2m/R to 2(n+1)·ξ₁θ′₁·P/ρ
+    // gas that is hardly relativistic: Newton's ball again, with 2m/R = 2(n + 1)·ξ₁|θ′₁|·P/ρ
     let b = Ball::new(5.0 / 3.0);
     let s = Star::new(5.0 / 3.0, 1e-5);
     assert!((s.compact() / (2.0 * 2.5 * b.end * b.slope * 1e-5) - 1.0).abs() < 1e-4);
     // Chandrasekhar 1964: near 4/3 it gives way at 2m/R = (Γ − 4/3)/1.1245
     let s = last(4.0 / 3.0 + 0.002);
-    assert!((s.compact() * 1.1245 / 0.002 - 1.0).abs() < 0.02, "{}", 0.002 / s.compact());
+    assert!(
+        (s.compact() * 1.1245 / 0.002 - 1.0).abs() < 0.02,
+        "{}",
+        0.002 / s.compact()
+    );
 }
 #[test]
 fn a_cloud_keeps_still() {
@@ -87,13 +95,29 @@ fn a_cloud_keeps_still() {
             most = most.max((g.prim(middle(n))[0] / w - 1.0).abs());
         }
         let b = g.sums();
-        assert!((b.mass + g.out - a.mass).abs() < 3e-6, "{}", b.mass + g.out - a.mass);
-        assert!((energy(&b) / energy(&a) - 1.0).abs() < 2e-3, "{}", energy(&b) / energy(&a));
-        assert!(norm(b.push) < 1e-9 && g.unsettled() < 1e-3, "{:?} {}", b.push, g.unsettled());
+        assert!(
+            (b.mass + g.out - a.mass).abs() < 3e-6,
+            "{}",
+            b.mass + g.out - a.mass
+        );
+        assert!(
+            (energy(&b) / energy(&a) - 1.0).abs() < 2e-3,
+            "{}",
+            energy(&b) / energy(&a)
+        );
+        assert!(
+            norm(b.push) < 1e-9 && g.unsettled() < 1e-3,
+            "{:?} {}",
+            b.push,
+            g.unsettled()
+        );
         off.push(most);
     }
     // its middle swings a little, and with cells two thirds as wide about 9/4 times less
-    assert!(off[0] < 0.1 && off[1] < 0.05 && off[0] / off[1] > 1.9, "{off:?}");
+    assert!(
+        off[0] < 0.1 && off[1] < 0.05 && off[0] / off[1] > 1.9,
+        "{off:?}"
+    );
 }
 #[test]
 fn a_cloud_that_goes_along_stays_as_it_is() {
@@ -102,12 +126,17 @@ fn a_cloud_that_goes_along_stays_as_it_is() {
     let w = g.prim(middle(n))[0];
     g.go(1.2);
     let s = g.sums();
-    println!("{:?} {} {}", s.push, s.mass, g.out);
     assert!((s.push[0] / s.mass - 0.3).abs() < 3e-3 && (s.push[1] / s.mass - 0.1).abs() < 3e-3);
     let at: [f64; 3] = core::array::from_fn(|c| {
-        (0..n * n * n).map(|k| g.cells[k][0] * g.place(k)[c]).sum::<f64>() / (0..n * n * n).map(|k| g.cells[k][0]).sum::<f64>()
+        (0..n * n * n)
+            .map(|k| g.cells[k][0] * g.place(k)[c])
+            .sum::<f64>()
+            / (0..n * n * n).map(|k| g.cells[k][0]).sum::<f64>()
     });
-    assert!((at[0] - 0.36).abs() < 2e-3 && (at[1] - 0.12).abs() < 2e-3, "{at:?}");
+    assert!(
+        (at[0] - 0.36).abs() < 2e-3 && (at[1] - 0.12).abs() < 2e-3,
+        "{at:?}"
+    );
     let most = g.cells.iter().map(|u| u[0]).fold(0.0, f64::max);
     assert!((most / w - 1.0).abs() < 0.06, "{}", most / w);
 }
@@ -120,8 +149,12 @@ fn a_heavier_cloud_stays_in_balance() {
     g.weigh([2.0, 7.0]);
     g.settle(12);
     let b = g.sums();
-    assert!((b.mass / a.mass - 2.0).abs() < 1e-3 && (b.bound / a.bound - 4.0).abs() < 1e-2 && (b.inner / a.inner - 4.0).abs() < 1e-2);
-    g.go(3.0 / 2f64.sqrt());
+    assert!(
+        (b.mass / a.mass - 2.0).abs() < 1e-3
+            && (b.bound / a.bound - 4.0).abs() < 1e-2
+            && (b.inner / a.inner - 4.0).abs() < 1e-2
+    );
+    g.go(3.0 / 2_f64.sqrt());
     let v = g.prim(middle(n));
     assert!((v[0] / w[0] / 2.0 - 1.0).abs() < 0.1, "{}", v[0] / w[0]);
 }
@@ -130,7 +163,14 @@ fn gas_without_pressure_falls_in_on_time() {
     // an even ball: r = R cos²β at the time (β + ½ sin 2β)√(R³/2M)
     let n = 48;
     let mut g = Gas::new(n, 1.2, 5.0 / 3.0, [1e-6, 1e-12], |x| {
-        [if norm(x) < 1.0 { 3.0 / (4.0 * PI) } else { 0.0 }, 0.0, 0.0, 0.0, 1e-9, 1.0]
+        [
+            if norm(x) < 1.0 { 3.0 / (4.0 * PI) } else { 0.0 },
+            0.0,
+            0.0,
+            0.0,
+            1e-9,
+            1.0,
+        ]
     });
     g.settle(12);
     let wide = |g: &Gas| {
@@ -141,11 +181,14 @@ fn gas_without_pressure_falls_in_on_time() {
         (b / a).sqrt()
     };
     let (first, all) = (wide(&g), g.sums().mass);
-    for (b, off) in [(0.3_f64, 1.0), (0.5, 1.0), (0.7, 1.0)] {
+    for (b, off) in [(0.3_f64, 6e-3), (0.5, 1.6e-2), (0.7, 4e-2)] {
         g.go((b + 0.5 * (2.0 * b).sin()) / (2.0 * all).sqrt());
         let r = wide(&g) / first;
-        println!("{b} {}", r / b.cos().powi(2));
-        assert!((r / b.cos().powi(2) - 1.0).abs() < off, "{b}: {r} {}", b.cos().powi(2));
+        assert!(
+            (r / b.cos().powi(2) - 1.0).abs() < off,
+            "{b}: {r} {}",
+            b.cos().powi(2)
+        );
     }
 }
 
@@ -194,7 +237,11 @@ fn sods_tube() {
     let mut off = vec![];
     for (n, axis) in [(32, 0), (64, 0), (32, 1), (32, 2)] {
         let mut g = Gas::new(n, 0.5, 1.4, [1e-9, 1e-12], |x| {
-            if x[axis] < 0.0 { [1.0, 0.0, 0.0, 0.0, 1.0, 1.0] } else { [0.125, 0.0, 0.0, 0.0, 0.1, 0.0] }
+            if x[axis] < 0.0 {
+                [1.0, 0.0, 0.0, 0.0, 1.0, 1.0]
+            } else {
+                [0.125, 0.0, 0.0, 0.0, 0.1, 0.0]
+            }
         });
         g.edge = Edge::Same;
         g.pulls = false;
@@ -206,7 +253,6 @@ fn sods_tube() {
         }
         off.push(sum / (n * n * n) as f64);
     }
-    println!("{off:?}");
     assert!(off[1] < 0.011 && off[0] / off[1] > 1.6, "{off:?}");
     assert!((off[2] / off[0] - 1.0).abs() < 1e-9 && (off[3] / off[0] - 1.0).abs() < 1e-9);
 }
@@ -224,10 +270,9 @@ fn sedovs_blast() {
     g.pulls = false;
     let t = (0.7_f64 / 1.15167).powf(2.5) / warm.sqrt();
     g.go(t);
-    // by directions: where the density passes the mean of what is before the shock and the highest
     let most = g.cells.iter().map(|u| u[0]).fold(0.0, f64::max);
     assert!(most > 2.0, "{most}"); // 4 behind the shock, on cells as fine as one likes
-    // the whole gas inside has been swept into a shell: where gas is that has moved outwards by half of the fastest
+                                   // where the gas is that has been swept together
     let (mut sum, mut all) = (0.0, 0.0);
     for k in 0..n * n * n {
         let r = norm(g.place(k));
@@ -238,7 +283,6 @@ fn sedovs_blast() {
         }
     }
     let peak = sum / all;
-    println!("most {most} shell {peak} steps to {t}");
     assert!((peak / 0.7 - 1.0).abs() < 0.06, "{peak}");
     // and its shape is as round along the axes as between them
     let at = |d: [f64; 3]| {
@@ -253,21 +297,34 @@ fn sedovs_blast() {
             .1
     };
     let (a, b) = (at([1.0, 0.0, 0.0]), at([1.0, 1.0, 1.0]));
-    println!("{a} {b}");
     assert!((a - b).abs() < 0.06, "{a} {b}");
 }
 #[test]
 fn a_boundary_between_gases_at_rest_stays_sharp() {
     // the same pressure and no motion: nothing goes through, whatever the densities
-    let f = waves(&[1.0, 0.0, 0.3, 0.0, 0.7, 1.0], &[1e-4, 0.0, -2.0, 0.0, 0.7, 0.0], 0, 5.0 / 3.0);
+    let f = waves(
+        &[1.0, 0.0, 0.3, 0.0, 0.7, 1.0],
+        &[1e-4, 0.0, -2.0, 0.0, 0.7, 0.0],
+        0,
+        5.0 / 3.0,
+    );
     assert_eq!(f, [0.0, 0.7, 0.0, 0.0, 0.0, 0.0]);
 }
 #[test]
 fn two_clouds_begin_as_they_should() {
-    let m = Meeting { m: [0.03, 0.01], r: [1.0, 0.5], gamma: 5.0 / 3.0, near: 0.4, fast: 1.0, apart: 1.3 };
+    let m = Meeting {
+        m: [0.03, 0.01],
+        r: [1.0, 0.5],
+        gamma: 5.0 / 3.0,
+        near: 0.4,
+        fast: 1.0,
+        apart: 1.3,
+    };
     let [(a, u), (b, v)] = m.starts();
     for c in 0..3 {
-        assert!((0.03 * a[c] + 0.01 * b[c]).abs() < 1e-15 && (0.03 * u[c] + 0.01 * v[c]).abs() < 1e-15);
+        assert!(
+            (0.03 * a[c] + 0.01 * b[c]).abs() < 1e-15 && (0.03 * u[c] + 0.01 * v[c]).abs() < 1e-15
+        );
     }
     let (d, w) = (b[0] - a[0], [v[0] - u[0], v[1] - u[1]]);
     // from rest far away, and points would pass at 0.6

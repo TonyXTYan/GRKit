@@ -492,7 +492,23 @@ Another 34 rays, one in sixty, graze an edge of some gas or run along the bounda
 
 ## Two clouds of gas collide
 
-@@DOCS@@
+Two balls of gas, each held together by its own gravity, fall into each other (`labs/clouds.js`; asked by Tony, 2 Jan 2027). The method and its checks are in [methods.md, section 15](methods.md#15-approximate-clouds-of-gas-that-hold-themselves-together-cloudsrs-ballrs).
+
+- **The clouds.** Each has its mass, its radius and so its density. Both are of the same kind of gas, $P\propto\rho^\Gamma$ without heat. They begin 1.3 times the sum of their radii apart, on the way that two points would have with the nearest approach and the speed that are set.
+- **Weights.** In thousand Suns with radii about a million km, so that the masses read well. Only m/R counts: ten times as wide and as heavy is the same, ten times as slowly. Real gas as hot as this would be full of light, for which $\Gamma\approx4/3$ and far less can be carried: the lab says so.
+- **What a slider does while it runs.** All gas of that cloud, wherever it is by then, gets $f$ times as dense and $f$ times as hot, and keeps its speed. The radius is what stays. A cloud by itself stays in balance ([`Clouds.weighed`](../lean/GRKitChecks/Clouds.lean)). Where the gases have mixed, each cell takes its share. The change is remembered with its time, so going back and on again makes it again. At the time 0 it makes a new pair instead.
+- **How far the sliders go.** To nine tenths of what such a cloud can carry by Einstein. There Newton's gravity is off by a quarter. What comes past it is not in the lab yet.
+- **What does it.** A graphics card by WebGPU, in single precision, on 64 to 192 cells each way. The card is timed first, and each picture gets the same small share of the gas's steps, sent along with it, so that slow cards go slowly and not by leaps. Or GRKit on the processor, in double precision on 32 cells each way, which is slow and coarse. States at up to eight times are kept to go back to.
+- **The picture.** Straight rays through the gas, which gives out light as the square of its heat and holds some back. Colours, brightness and opacity are chosen, and the second power is as well: a black body's fourth would show the shock alone.
+
+| Claim | Check |
+|---|---|
+| the gas and its gravity | [methods.md, section 15](methods.md#15-approximate-clouds-of-gas-that-hold-themselves-together-cloudsrs-ballrs) |
+| the pair at the beginning | its weight and its energy in closed form, to 1% of what holds the clouds together on 32 cells each way (`labs/tests/numbers.test.mjs`) |
+| a slider on the way | the gas of that cloud weighs that much more, all goes on as fast, and back at an earlier time all is as it was (there) |
+| the graphics card | each cell and each point of its pictures against GRKit in double precision (`labs/tools/check_clouds_gpu.mjs`): pictures within 0.2 of 255 on the whole |
+
+**Limits.** No light inside the gas, no magnetic fields, no clouds that turn to begin with, and Newton's gravity. The grid has an edge, and bound gas that swings out past it is lost: the lab shows how much.
 
 ## Draw a gravitational wave
 

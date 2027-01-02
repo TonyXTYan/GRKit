@@ -103,3 +103,4 @@ jobs:
           WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_fall_gpu.mjs
           WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_fluid_gpu.mjs
           WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_fluid_light.mjs
+          WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_clouds_gpu.mjs

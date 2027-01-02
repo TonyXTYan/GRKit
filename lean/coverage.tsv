@@ -61,7 +61,7 @@ GRKit	grkit-methods/clouds.rs	weigh	proved	Clouds.weighed	for a cloud by itself
 GRKit	grkit-methods/clouds.rs	settle	unsuited		multigrid, measured by what is left of the equation and by a ball's energy
 GRKit	grkit-methods/clouds.rs	pace go unsettled sums	unsuited		steps and sums, measured
 GRKit	grkit-methods/clouds.rs	starts	open		two points on their way: SymPy (CLO-4), not Lean
-GRKit	grkit-methods/clouds.rs	new*2 wide place prim*2 whole half least gas	plumbing		
+GRKit	grkit-methods/clouds.rs	new wide place prim*2 whole half least gas	plumbing		
 GRKit	grkit-methods/falling.rs	jacobi	proved	Falling.jacobi_constant	that a body keeps it round two holes held on a circle; the steps that follow the body are measured by it
 GRKit	grkit-methods/falling.rs	isotropic	proved	Falling.circumference	
 GRKit	grkit-methods/falling.rs	edges	open		2m and 6m, of a lonely hole without spin; the discs that start there are compared with them

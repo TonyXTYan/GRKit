@@ -22,10 +22,10 @@ functions that have no row yet.
 
 | | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|---|
-| without `grkit-exotic` and `grkit-web` | 261 | 33 | 72 | 71% | 151 | 140 |
+| without `grkit-exotic` and `grkit-web` | 262 | 35 | 78 | 70% | 163 | 146 |
 | `grkit-exotic` | 0 | 1 | 24 | 0% | 19 | 35 |
-| `grkit-web` | 3 | 2 | 27 | 9% | 52 | 20 |
-| all | 264 | 36 | 123 | 62% | 222 | 195 |
+| `grkit-web` | 3 | 2 | 27 | 9% | 56 | 22 |
+| all | 265 | 38 | 129 | 61% | 238 | 203 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
@@ -105,6 +105,8 @@ one by other clocks and rulers. That two of them solve Einstein's equations only
 
 **Such gas as a fluid** (`Fluid.lean`; `grkit-methods`, `fluid.rs`). `kept`: a row of cells changes only by what goes through its two ends. `counted`: with none coming in, what is left and what has gone are all that there was. `hll_consistent`, `hll_upwind`: the flow through a face is the gas's own between like states, and upwind where all waves go one way.
 `limited_between`: no state at a face has less than no gas. `tube_shock`, `tube_speeds`: the shock tube's solution that the tests use. `heat`: friction never cools. `slab`, `slab_bright`: a layer that gives out that heat is as bright as the heat, however deep it is. `shifted`: a black body whose light is shifted by g looks like one g times as hot, and g⁴ times as bright. That the steps converge is measured and no theorem.
+
+**Gas that holds itself together** (`Clouds.lean`; `grkit-methods`, `clouds.rs`). `balanced`, `still`: where the pressure holds the weight no cell is pushed. `contact`, `behind`: behind both outer waves between two cells the pressure is the same, and mass is kept. `push_along`, `push_across`: the gas's own pull on all of itself is a flow through the edge. `work_counted`, `bound_energy`: what gravity does for the gas comes out of gravity's energy. `weighed`: a cloud made denser and hotter as the lab's sliders do it stays in balance. That the steps converge is measured and no theorem.
 
 **Warp bubbles** (`Warp.lean`; `grkit-warp`, a toy geometry). `null_momentum`, from which every shift follows; Natário's flow has no divergence (`divergence_free`); both
 flows' energy density is nowhere positive (`energy_density`, `never_positive`); the horizon's rate, the Mach cone's start and angle, the profiles.
