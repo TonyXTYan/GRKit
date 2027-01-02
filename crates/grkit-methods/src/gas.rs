@@ -12,6 +12,10 @@
 //! - **Its motion** is a circle round its own hole as if that were alone, `Ω = √m/(r^{3/2} + a√m)`, carried along with the hole's velocity. The ring goes round the middle by the total mass.
 //! - **The shift** `g = ν_seen/ν_emitted` of its light is that of two four-velocities and one photon in the metric of both holes. So it holds the pull of both, and their motion.
 //!
+//! All three may be inclined against the plane of the orbit by the same angle `i`, about the axis `x`. Round a hole without spin that is as good as in it. A hole's spin stands
+//! upright on the orbit, and there an inclined circle is not an orbit: it precesses. To first order in the spin its last stable radius and its rate are those of the spin `a cos i`, and these are
+//! taken. They are right at 0° and, for gas that goes round the other way, at 180°. Left out is the precession itself, by the spin and by the other hole's pull, which would warp such a disc.
+//!
 //! Discs and ring are flat, or have a thickness that is put in as a [`Layer`], with no account of what would hold it up.
 //!
 //! Left out: streams between the ring and the holes, gas that plunges, heat from the tides, the other hole's pull on a small disc's orbits, and the kick and the
@@ -56,6 +60,8 @@ pub struct Gas {
     pub share: [f64; 2],
     /// From where to where the ring reaches, M from the middle.
     pub ring: [f64; 2],
+    /// Cosine and sine of the angle by which all of it is inclined against the orbit, about the axis `x`.
+    pub lean: [f64; 2],
 }
 
 /// A point of the gas that a ray shows.
@@ -65,9 +71,9 @@ pub struct Lit {
     pub which: usize,
     /// Radius from its own hole or from the middle, M.
     pub r: f64,
-    /// Azimuth there, as its own hole has it.
+    /// Azimuth there, as its own hole has it, in the plane of the gas from the axis `x` on.
     pub phi: f64,
-    /// The height above the plane of the orbit over that radius, which is 0 for gas without a thickness.
+    /// The height above the plane of the gas over that radius, which is 0 for gas without a thickness.
     pub rise: f64,
     /// The outer edge of that gas at that time, M.
     pub outer: f64,
@@ -80,15 +86,21 @@ pub struct Lit {
 impl Gas {
     /// The gas of a binary from its [`start`](Coalescence::start) on.
     pub fn new(c: &Coalescence) -> Gas {
+        Gas::sized(c, 1.0, WIDE, 0.0)
+    }
+    /// The same with small discs that fill only the share `room` of what the tides leave them, and a ring that ends at `wide` times its inner edge, inclined by `lean` radians.
+    pub fn sized(c: &Coalescence, room: f64, wide: f64, lean: f64) -> Gas {
+        let (s, cos) = libm::sincos(lean);
         let m = &c.model;
         let last =
             |m: f64, chi: f64| KerrNewman::kerr(m, libm::fabs(chi) * m).isco_kerr(chi >= 0.0);
         let ([x, y], _) = c.separation(c.start);
         let gap = GAP * libm::hypot(x, y);
         Gas {
-            inner: [last(m.m1, m.chi1), last(m.m2, m.chi2)],
-            share: [TIDES * roche(m.m1 / m.m2), TIDES * roche(m.m2 / m.m1)],
-            ring: [gap, WIDE * gap],
+            inner: [last(m.m1, cos * m.chi1), last(m.m2, cos * m.chi2)],
+            share: [m.m1 / m.m2, m.m2 / m.m1].map(|q| room * TIDES * roche(q)),
+            ring: [gap, wide * gap],
+            lean: [cos, s],
         }
     }
     /// The separation at which the small disc round hole `k` is gone.
@@ -96,18 +108,40 @@ impl Gas {
         self.inner[k] / self.share[k]
     }
 
+    /// What lies at `x`, seen from the hole `k` in the frame that goes with it, in the axes of the gas: two in its plane and the one that it goes round.
+    fn own(&self, two: &Two, k: usize, x: [f64; 3]) -> [f64; 3] {
+        let v = two.v[k];
+        let d = [x[0] - two.at[k][0], x[1] - two.at[k][1]];
+        let gamma = 1.0 / libm::sqrt(1.0 - v[0] * v[0] - v[1] * v[1]);
+        let q = gamma * gamma / (gamma + 1.0) * (v[0] * d[0] + v[1] * d[1]);
+        self.turned([d[0] + q * v[0], d[1] + q * v[1], x[2]])
+    }
+    /// In the axes of the gas.
+    fn turned(&self, x: [f64; 3]) -> [f64; 3] {
+        let [c, s] = self.lean;
+        [x[0], c * x[1] + s * x[2], c * x[2] - s * x[1]]
+    }
+    /// The height of `x` above the planes of the three, while the holes are at `two`.
+    pub fn above(&self, two: &Two, x: [f64; 3]) -> [f64; 3] {
+        [
+            self.own(two, 0, x)[2],
+            self.own(two, 1, x)[2],
+            self.turned(x)[2],
+        ]
+    }
     /// The gas at the point `x` while the holes are at `two`: which, its radius, its azimuth, its height over that radius and its coordinate velocity. That of a [`Layer`] is less and less away from
-    /// the orbit's plane, and this tells only whose it is.
-    pub fn at(&self, two: &Two, x: [f64; 3]) -> Option<(usize, f64, f64, f64, [f64; 2])> {
+    /// its plane, and this tells only whose it is.
+    pub fn at(&self, two: &Two, x: [f64; 3]) -> Option<(usize, f64, f64, f64, [f64; 3])> {
+        let [cos, sin] = self.lean;
+        // a velocity in the plane of the gas, in the axes of the orbit
+        let back = |w: [f64; 2]| [w[0], cos * w[1], sin * w[1]];
         let apart = libm::hypot(two.at[1][0] - two.at[0][0], two.at[1][1] - two.at[0][1]);
         for k in 0..2 {
             let (v, m, a) = (two.v[k], two.m[k], two.a[k]);
-            let d = [x[0] - two.at[k][0], x[1] - two.at[k][1]];
             let gamma = 1.0 / libm::sqrt(1.0 - v[0] * v[0] - v[1] * v[1]);
-            let q = gamma * gamma / (gamma + 1.0) * (v[0] * d[0] + v[1] * d[1]);
-            let own = [d[0] + q * v[0], d[1] + q * v[1]];
+            let own = self.own(two, k, x);
             // Boyer and Lindquist's radius, as the metric has it
-            let e = own[0] * own[0] + own[1] * own[1] + x[2] * x[2] - a * a;
+            let e = own[0] * own[0] + own[1] * own[1] + own[2] * own[2] - a * a;
             let r2 = 0.5 * (e + libm::sqrt(e * e + 4.0 * a * a * x[2] * x[2]));
             if !(r2 >= self.inner[k] * self.inner[k]) {
                 continue;
@@ -117,8 +151,8 @@ impl Gas {
                 continue;
             }
             let root = libm::sqrt(m);
-            let omega = root / (r * libm::sqrt(r) + a * root);
-            let w = [-omega * own[1], omega * own[0]];
+            let omega = root / (r * libm::sqrt(r) + cos * a * root);
+            let w = back([-omega * own[1], omega * own[0]]);
             // the hole's velocity and this one, added as velocities are
             let along = v[0] * w[0] + v[1] * w[1];
             let c = 1.0 + gamma / (gamma + 1.0) * along;
@@ -126,14 +160,16 @@ impl Gas {
             let u = [
                 by * (w[0] / gamma + c * v[0]),
                 by * (w[1] / gamma + c * v[1]),
+                by * w[2] / gamma,
             ];
-            return Some((k, r, libm::atan2(own[1], own[0]), x[2] / r, u));
+            return Some((k, r, libm::atan2(own[1], own[0]), own[2] / r, u));
         }
         let r = libm::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
         (r >= self.ring[0] && r <= self.ring[1]).then(|| {
             let omega = 1.0 / (r * libm::sqrt(r));
-            let u = [-omega * x[1], omega * x[0]];
-            (2, r, libm::atan2(x[1], x[0]), x[2] / r, u)
+            let own = self.turned(x);
+            let u = back([-omega * own[1], omega * own[0]]);
+            (2, r, libm::atan2(own[1], own[0]), own[2] / r, u)
         })
     }
 }

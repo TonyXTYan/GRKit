@@ -16,7 +16,7 @@ const PART = 256; // a body is shared out among four points of the map in so man
 const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 export const WGSL = `
 struct Hole { at: vec2f, own: vec2f, shift: vec2f, gamma: f32, half_: f32, lapse: f32, turn: f32, long: f32, m: f32 }
-struct Ask { first: u32, count: u32, long: f32, step_: f32, middle: vec2f, turned: vec2f, size: vec2u, beside: f32, away: f32 }
+struct Ask { first: u32, count: u32, long: f32, step_: f32, middle: vec2f, turned: vec2f, size: vec2u, beside: vec2f, away: f32 }
 @group(0) @binding(0) var<storage, read_write> bodies: array<vec4f>;
 @group(0) @binding(1) var<storage, read_write> rests: array<vec4f>; // what rounding has left out of them
 @group(0) @binding(2) var<storage, read_write> fates: array<u32>;
@@ -139,7 +139,7 @@ fn drawn(x: vec2f) -> vec2f {
   let p = drawn(it.body.xy);
   let one = distance(p, drawn(moments[${4 * CUTS}].at));
   let other = distance(p, drawn(moments[${4 * CUTS + 1}].at));
-  atomicAdd(&map[6 * which + select(select(2u, 1u, other < ask.beside), 0u, one < ask.beside)], 1);
+  atomicAdd(&map[6 * which + select(select(2u, 1u, other < ask.beside.y), 0u, one < ask.beside.x)], 1);
   let ring = ${float(gr.FALL.rings / Math.log(gr.FALL.reach[1] / gr.FALL.reach[0]))} * log(length(p) / ${float(gr.FALL.reach[0])});
   if (ring >= 0. && ring < ${float(gr.FALL.rings)}) { atomicAdd(&map[18 + which * ${gr.FALL.rings} + u32(ring)], 1); }
   let d = p - ask.middle;
@@ -318,9 +318,10 @@ export class Falling {
       const { middle, turned } = gr.fallFrame(t + long, sight);
       real.set([(2 * sight.half) / sight.size[1], ...middle, ...turned], 3);
       whole.set(sight.size, 8);
-      real[10] = gr.FALL.beside * gr.fallHoles(t + long).apart;
+      const { apart } = gr.fallHoles(t + long);
+      real.set(gr.fallFacts().beside.map((by) => by * apart), 10);
     }
-    real[11] = gr.FALL.away;
+    real[12] = gr.FALL.away;
     queue.writeBuffer(this.asks, 256 * slot, data);
   }
   /** Takes a batch towards the time `t` by no more than `most` blocks, at most SLOTS. Gives how many are still to go. */

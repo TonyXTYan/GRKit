@@ -133,7 +133,9 @@ test("lens: the hole follows the hand, and stays where it is let go", async () =
   const { x } = view.readings;
   await run(10);
   assert.equal(view.readings.x, x);
-  button("Line it up").click();
+  const list = document.querySelectorAll(".demo select.presets")[0];
+  list.value = "Line it up";
+  list.fire("change");
   await run(4);
   assert.match(words(), /Einstein's ring/);
 });
@@ -264,8 +266,8 @@ test("message: a line drawn by hand becomes the source, and its waves set off", 
   assert.equal(view.params.longitude, longitude);
 });
 
-test("message and merger: their settings stand in groups, every one in one of them or under Advanced", async () => {
-  for (const [name, groups] of [["message", ["The source", "The Earth"]], ["merger", ["The holes", "Your view", "Playing"]]]) {
+test("lens, message and merger: their settings stand in groups, every one in one of them or under Advanced", async () => {
+  for (const [name, groups] of [["lens", ["The hole", "The gas"]], ["message", ["The source", "The Earth"]], ["merger", ["The holes", "The gas", "Your view", "Playing"]]]) {
     const { params } = find(name);
     for (const [key, p] of Object.entries(params)) assert.ok(Boolean(p.group) !== Boolean(p.advanced), `${name}: ${key}`);
     await open(name);

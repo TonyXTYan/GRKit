@@ -7,16 +7,16 @@
 import * as gr from "../kit/gr.js";
 import { CLOUDS, HEAT, MOVING, RESTING, SLICE, STARS, clouds, stock } from "./card.js";
 import { BRIGHT, CLOSE } from "./gas.js";
-import { COLUMN, DEPTH, EDGE, ENDS, LEANS, MAPS, PAIR, SIGMAS, TWIST } from "./haze.js";
+import { COLUMN, EDGE, ENDS, LEANS, MAPS, PAIR, SIGMAS, TWIST } from "./haze.js";
 import { uniforms, wayFor } from "./merger-view.js";
 
 const NET = 4; // pixels between rays of the net
 const SMOOTH = 1e-3; // radians by which four neighbours of the net may miss a parabola: the cubic misses the ray by far less
-const EVEN = 0.03; // and by which what they gather in thick gas may miss one, the light of the hottest gas being 1
+const EVEN = 0.03; // and by which what they gather in thick gas may miss one, the light of the hottest gas being 1 and shown as bright as usual
 const FIRST = 0.4; // of the screen's pixels each way, until it is known how fast the card is
 
 const NEAR = 1.25; // times the outer edge of some gas: a ray that goes through the plane of the orbit no further out than this is followed for itself
-const { CLUMPS, WIDTH, SHORT, LEAN, BASE } = gr.GAS;
+const { CLUMPS, WIDTH, SHORT, LEAN } = gr.GAS;
 const ROWS = gr.WARM / 4; // of a table of the temperature, four numbers each
 
 const HEAD = `struct Told {
@@ -31,7 +31,8 @@ const GAS = `struct Gas {
   edges: vec4f, // inner edges of the small discs, and the outer ones over the separation
   ring: vec4f,  // both edges of the ring, the temperature of the hottest gas, and 1 if its light is shifted
   low: vec4f,   // where the tables begin, and 1 if there is any gas, or 2 for an eye close to its plane
-  high: vec4f,  // the scale height of the gas over its radius, or 0 for flat gas
+  high: vec4f,  // the scale height of the gas over its radius, or 0 for flat gas, its optical depth, what there is between its clumps, and how bright it is shown
+  lean: vec4f,  // cosine and sine of the angle of all three against the orbit, about the axis x
   clumps: array<vec4f, ${3 * CLUMPS}>,
   warm: array<vec4f, ${3 * ROWS}>,
 }
@@ -135,34 +136,44 @@ fn flow(h: Two, x: vec3f, p: vec3f) -> Flow {
   let u = p - wa * s.l - wb * t.l;
   return Flow(u / u0, (pull(s, u0, u) + pull(t, u0, u)) / u0);
 }
-struct Lit { k: i32, r: f32, phi: f32, omega: f32, v: vec3f }
+struct Lit { k: i32, r: f32, phi: f32, omega: f32, rise: f32, v: vec3f }
+/* in the axes of the gas: two in its plane and the one that it goes round */
+fn turned(x: vec3f) -> vec3f { return vec3f(x.x, G.lean.x * x.y + G.lean.y * x.z, G.lean.x * x.z - G.lean.y * x.y); }
+/* x as the hole k has it, which goes along with it */
+fn beside_(h: Two, k: i32, x: vec3f) -> vec3f {
+  let u = select(h.vb, h.va, k == 0);
+  let d = x.xy - select(h.b, h.a, k == 0);
+  let gamma = inverseSqrt(1. - dot(u, u));
+  return turned(vec3f(d + gamma * gamma / (gamma + 1.) * dot(u, d) * u, x.z));
+}
+/* heights over the planes of the three */
+fn above(h: Two, x: vec3f) -> vec3f { return vec3f(beside_(h, 0, x).z, beside_(h, 1, x).z, turned(x).z); }
 /* the gas at x: which, or -1 for none, and -2 for none but some close by */
 fn among(h: Two, at: vec3f) -> Lit {
-  let x = at.xy;
   let apart = length(h.b - h.a);
   var close = -1;
   for (var k = 0; k < 2; k++) {
     let u = select(h.vb, h.va, k == 0);
-    let d = x - select(h.b, h.a, k == 0);
     let gamma = inverseSqrt(1. - dot(u, u));
     let root = sqrt(h.m[k]);
-    let own = d + gamma * gamma / (gamma + 1.) * dot(u, d) * u;
-    let e = dot(own, own) + at.z * at.z - h.s[k] * h.s[k];
+    let own = beside_(h, k, at);
+    let e = dot(own, own) - h.s[k] * h.s[k];
     let az = h.s[k] * at.z;
     let r = sqrt(.5 * (e + sqrt(e * e + 4. * az * az)));
     let outer = G.edges[2 + k] * apart;
     if (r < ${NEAR} * outer) { close = -2; }
     if (r < G.edges[k] || r > outer) { continue; }
-    let omega = root / (r * sqrt(r) + h.s[k] * root);
-    let w = omega * vec2f(-own.y, own.x);
-    let along = dot(u, w);
-    return Lit(k, r, atan2(own.y, own.x), omega, vec3f((w / gamma + (1. + gamma / (gamma + 1.) * along) * u) / (1. + along), 0.));
+    let omega = root / (r * sqrt(r) + G.lean.x * h.s[k] * root);
+    let w = omega * vec3f(-own.y, G.lean.xy * own.x);
+    let along = dot(u, w.xy);
+    return Lit(k, r, atan2(own.y, own.x), omega, own.z / r, (w / gamma + (1. + gamma / (gamma + 1.) * along) * vec3f(u, 0.)) / (1. + along));
   }
   let r = length(at);
   if (G.low.w > 1.5 || (r > G.ring.x / ${NEAR} && r < G.ring.y * ${NEAR})) { close = -2; }
-  if (r < G.ring.x || r > G.ring.y) { return Lit(close, r, 0., 0., vec3f(0.)); }
+  if (r < G.ring.x || r > G.ring.y) { return Lit(close, r, 0., 0., 0., vec3f(0.)); }
+  let own = turned(at);
   let omega = 1. / (r * sqrt(r));
-  return Lit(2, r, atan2(x.y, x.x), omega, omega * vec3f(-x.y, x.x, 0.));
+  return Lit(2, r, atan2(own.y, own.x), omega, own.z / r, omega * vec3f(-own.y, G.lean.xy * own.x));
 }
 /* the light of the momentum p at x, for whoever is there: both terms of the metric and what they make of p, its p_t, and how fast the time of the coordinates goes along it */
 struct Near { p: vec3f, f: f32, s: vec4f, t: vec4f, g: f32, pt: f32, goes: f32 }
@@ -203,7 +214,7 @@ fn dense(k: i32, phi: f32, v: f32) -> f32 {
   return mix(mix(fields[row + i], fields[row + b], u), mix(fields[row + ${MAPS.w} + i], fields[row + ${MAPS.w} + b], u), y - f32(j));
 }
 fn clumped(first: i32, l: f32, phi: f32, s: f32) -> f32 {
-  var sum = f32(${BASE});
+  var sum = G.high.z;
   for (var k = first; k < first + ${CLUMPS}; k++) {
     let c = G.clumps[k];
     let d = l - c.x;
@@ -246,7 +257,7 @@ fn gather(mid: Two, s: f32, h: f32, large: f32, x: vec3f, y: vec3f, dx: vec3f, d
     if (it.k < 0 || distance(z, U.at.xyz) < ${CLOSE}) { continue; }
     let k = it.k;
     let r = it.r;
-    let rises = z.z / r;
+    let rises = it.rise;
     let height = rises / high;
     if (abs(height) > ${SIGMAS}.) { continue; }
     let inner = select(G.edges[k], G.ring.x, k == 2);
@@ -257,7 +268,7 @@ fn gather(mid: Two, s: f32, h: f32, large: f32, x: vec3f, y: vec3f, dx: vec3f, d
     // where that is on its map, which is for the time when light had to set out from the middle
     let row = (log(r / inner) + ${EDGE} + ${LEANS} * rises) / (${2 * EDGE} - 2. * log(G.low[k]));
     let clumps = dense(k, it.phi + ${TWIST} * rises - it.omega * (back + u * h), row);
-    let depth = ${DEPTH / COLUMN / PAIR.parts} * much * clumps * (exp(-.5 * height * height) - ${ENDS}) * abs(h) * nu / (light.goes * high * r);
+    let depth = G.high.y * ${1 / COLUMN / PAIR.parts} * much * clumps * (exp(-.5 * height * height) - ${ENDS}) * abs(h) * nu / (light.goes * high * r);
     let through_ = exp(-depth);
     let t = sqrt(warmth(k, r)) / select(1., large * nu, G.ring.w > .5);
     let given = haze.z * (1. - through_) * t * t * t * t;
@@ -279,6 +290,7 @@ fn follow(pixel: vec2f) -> vec4f {
   haze = vec4f(0., 0., 1., 0.);
   var known = false; // the rates at the beginning of a step, from the end of the last one
   var next: Flow;
+  var lie = above(now, x); // over the planes of the gas, at the beginning of a step
   for (var i = 0; i < 1500; i++) {
     let da = length(x - vec3f(now.a, 0.));
     let db = length(x - vec3f(now.b, 0.));
@@ -296,9 +308,13 @@ fn follow(pixel: vec2f) -> vec4f {
     let e = flow(now, x + h * c.dx, p + h * c.dp);
     let y = x + h / 6. * (one.dx + 2. * (b.dx + c.dx) + e.dx);
     let q = p + h / 6. * (one.dp + 2. * (b.dp + c.dp) + e.dp);
+    let lay = lie;
+    lie = above(now, y);
+    let crosses = lay * lie < vec3f(0.);
     if (G.high.x > 0.) {
       // no gas is further from its hole than from the middle and half of the way between both holes
-      let lowest = select(min(abs(x.z), abs(y.z)), 0., x.z * y.z < 0.);
+      let nearest = min(abs(lay), abs(lie));
+      let lowest = select(min(nearest.x, min(nearest.y, nearest.z)), 0., any(crosses));
             let out = vec2f(length(x), length(y));
       let apart = length(now.b - now.a);
       let inmost = min(out.x, out.y) + .5 * h; // h is less than nothing
@@ -310,7 +326,46 @@ fn follow(pixel: vec2f) -> vec4f {
         gather(mid, s, h, large, x, y, h * one.dx, h * next.dx, p, q, h * one.dp, h * next.dp);
         if (haze.z < ${PAIR.opaque}) { return vec4f(0., 0., 0., .25); }
       }
-    } else if (G.low.w > .5 && x.z * y.z < 0.) {
+    } else if (G.low.w > .5 && G.lean.y != 0. && any(crosses)) {
+      // three planes, one through each hole and one through the middle: the first of them where there is gas of its own
+      let end = flow(now, y, q);
+      var first = 2.;
+      var found = vec4f(0.);
+      for (var k = 0; k < 3; k++) {
+        if (!crosses[k]) { continue; }
+        // by false position, with the end that stays halved
+        var lo = 0.;
+        var hi = 1.;
+        var a = lay[k];
+        var b = lie[k];
+        var u = 0.;
+        var z = x;
+        var then = now;
+        for (var n = 0; n < 5; n++) {
+          u = (lo * b - hi * a) / (b - a);
+          z = cubic(x, y, h * one.dx, h * end.dx, u);
+          then = two(s + u * h);
+          let c = above(then, z)[k];
+          if (c * b < 0.) {
+            lo = hi;
+            a = b;
+          } else { a *= .5; }
+          hi = u;
+          b = c;
+          if (abs(c) < 1e-6) { break; }
+        }
+        if (u >= first || distance(z, U.at.xyz) <= ${CLOSE}) { continue; }
+        let it = among(then, z);
+        if (it.k != -1) { sky = 1.5; }
+        if (it.k != k) { continue; }
+        let g = 1. / pitch(near(then, z, large * cubic(p, q, h * one.dp, h * end.dp, u)), it.v);
+        if (g > 0.) {
+          first = u;
+          found = vec4f(it.r, g, clumped(${CLUMPS} * k, log(it.r), it.phi, s + u * h), f32(2 + k));
+        }
+      }
+      if (found.w > 0.) { return found; }
+    } else if (G.low.w > .5 && G.lean.y == 0. && x.z * y.z < 0.) {
       let end = flow(now, y, q);
       let u = through(x.z, y.z, h * one.dx.z, h * end.dx.z);
       let z = vec3f(cubic(x, y, h * one.dx, h * end.dx, u).xy, 0.);
@@ -377,7 +432,7 @@ fn third(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> f32 { return length((d - a -
   for (var k = 0u; k < 4u; k++) { off = max(off, max(third(at[4u * k], at[4u * k + 1u], at[4u * k + 2u], at[4u * k + 3u]), third(at[k], at[k + 4u], at[k + 8u], at[k + 12u]))); }
   var uneven = 0.;
   if (thick) { for (var k = 0u; k < 4u; k++) { uneven = max(uneven, max(third(gas[4u * k], gas[4u * k + 1u], gas[4u * k + 2u], gas[4u * k + 3u]), third(gas[k], gas[k + 4u], gas[k + 8u], gas[k + 12u]))); } }
-  let smooth_ = ((open > .5 && off < ${SMOOTH}) || dark > .5) && uneven < ${EVEN};
+  let smooth_ = ((open > .5 && off < ${SMOOTH}) || dark > .5) && uneven * G.high.w < ${EVEN * BRIGHT};
   for (var j = 0u; j < ${NET}u; j++) {
     let y = cube(f32(j) / ${NET}.);
     for (var i = 0u; i < ${NET}u; i++) {
@@ -489,13 +544,13 @@ fn gas(k: i32, r: f32, g: f32, clump: f32) -> vec3f {
   let t = G.ring.z * sqrt(warmth(k, r)) * select(1., g, G.ring.w > .5);
   if (t < ${HEAT.from}.) { return vec3f(0.); }
   let all = t / G.ring.z;
-  let c = 1. - exp(-f32(${BRIGHT}) * clump * pow(all, 4.) * max(black(t).rgb, vec3f(0.)));
+  let c = 1. - exp(-G.high.w * clump * pow(all, 4.) * max(black(t).rgb, vec3f(0.)));
   return select(12.92 * c, 1.055 * pow(max(c, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, c >= vec3f(.0031308));
 }
 /* light gathered in gas over what there is behind it, as OVER in haze.js has it */
 fn over(it: vec3f, behind: vec3f) -> vec3f {
   let line = select(behind / 12.92, pow((behind + .055) / 1.055, vec3f(2.4)), behind >= vec3f(.04045));
-  let c = 1. - exp(-f32(${BRIGHT}) * it.x * max(black(G.ring.z * it.y / max(it.x, 1e-9)).rgb, vec3f(0.))) * (1. - it.z * line);
+  let c = 1. - exp(-G.high.w * it.x * max(black(G.ring.z * it.y / max(it.x, 1e-9)).rgb, vec3f(0.))) * (1. - it.z * line);
   return select(12.92 * c, 1.055 * pow(max(c, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, c >= vec3f(.0031308));
 }
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
@@ -521,13 +576,13 @@ export function told({ half, set: s }, w, h, from = 0, rows = h) {
 }
 
 /** The numbers of Gas. */
-function gasOf({ set: s }) {
-  const all = new Float32Array(16 + 4 * (3 * CLUMPS + 3 * ROWS));
+function gasOf({ tables, set: s }) {
+  const all = new Float32Array(20 + 4 * (3 * CLUMPS + 3 * ROWS));
   if (!s.gas) return all;
   // an eye so close to the plane sees the gas as a line, which a net of rays would miss
-  const flat = !s.high && Math.abs(s.at[2]) < 0.12 * Math.hypot(...s.at);
-  all.set([...s.inner, ...s.outer, ...s.ring, s.hot, Number(s.shifted), ...s.low, flat ? 2 : 1, s.high, 0, 0, 0, ...s.clumps.flat()]);
-  all.set(gr.mergerGas().tables, 16 + 12 * CLUMPS);
+  const flat = !s.high && Math.abs(s.lean[0] * s.at[2] - s.lean[1] * s.at[1]) < 0.12 * Math.hypot(...s.at);
+  all.set([...s.inner, ...s.outer, ...s.ring, s.hot, Number(s.shifted), ...s.low, flat ? 2 : 1, s.high, s.deep, s.between, s.bright, ...s.lean, 0, 0, ...s.clumps.flat()]);
+  all.set(tables, 20 + 12 * CLUMPS);
   return all;
 }
 

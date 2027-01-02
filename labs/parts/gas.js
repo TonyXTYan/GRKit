@@ -8,15 +8,18 @@ import { cross } from "./sky.js";
 
 // The brightness is that of light of all colours together, which goes as (g T)⁴, and the colour that of a black body of g T. By the light that an eye sees alone
 // the cooler gas would be left black: a black body half as hot is a sixteenth as bright in all, but less than a hundredth to the eye at 5000 K.
-export const BRIGHT = 1.6; // of the hottest gas: what a screen shows of it is 1 − e^(−BRIGHT), as in GRKit's own pictures of discs
-export const HOT = [3000, 15000]; // K, from where to where its temperature can be set
+export const BRIGHT = 1.6; // of the hottest gas, unless another one is chosen: what a screen shows of it is 1 − e^(−BRIGHT), as in GRKit's own pictures of discs
+export const HOT = [1000, 40000]; // K, from where to where its temperature can be set
 export const CLOSE = 0.1; // GM/c²: nearer to the eye gas does not count, for an eye in the very plane of it. The same as in gas.rs of grkit-methods
-const { CLUMPS, WIDTH, SHORT, LEAN, BASE } = gr.GAS;
+const { CLUMPS, WIDTH, SHORT, LEAN, BASE, DEPTH } = gr.GAS;
 const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 
+/** What can be chosen of how gas looks, for both labs. */
+export const LOOK = { bright: BRIGHT, depth: DEPTH, clumpy: 1 };
 /** GLSL: how bright the clumps from number `first` on make the gas at ln r, φ, a time s after that for which their azimuths are given. */
-export const CLUMPED = `float clumped(int first, float l, float phi, float s) {
-  float sum = ${float(BASE)};
+export const CLUMPED = `uniform float between;
+float clumped(int first, float l, float phi, float s) {
+  float sum = between;
   for (int k = first; k < first + ${CLUMPS}; k++) {
     vec4 c = clumps[k];
     float d = l - c.x;
@@ -26,25 +29,26 @@ export const CLUMPED = `float clumped(int first, float l, float phi, float s) {
 }
 `;
 /** GLSL: the light of gas whose temperature, squared and over that of the hottest, is warm, as a screen shows it. It needs BLACK. */
-export const GLOW = `vec3 gasLight(float warm, float g, float clump) {
+export const GLOW = `uniform float bright;
+vec3 gasLight(float warm, float g, float clump) {
   float t = hot * sqrt(max(warm, 0.)) * (shifted ? g : 1.);
   if (t < 100.) return vec3(0.);
   float all = shifted ? warm * g * g : warm;
-  vec3 c = 1. - exp(-${float(BRIGHT)} * clump * all * all * max(black(t).rgb, 0.));
+  vec3 c = 1. - exp(-bright * clump * all * all * max(black(t).rgb, 0.));
   return mix(12.92 * c, 1.055 * pow(max(c, 1e-9), vec3(1. / 2.4)) - .055, step(.0031308, c));
 }
 `;
 /** GLOW for the processor. */
-export function gasLight(warm, g, clump, { hot, shifted }) {
+export function gasLight(warm, g, clump, { hot, shifted, bright }) {
   const t = hot * Math.sqrt(Math.max(warm, 0)) * (shifted ? g : 1);
   if (t < 100) return [0, 0, 0];
   const seen = black(t);
-  const k = BRIGHT * clump * (shifted ? warm * g * g : warm) ** 2;
+  const k = bright * clump * (shifted ? warm * g * g : warm) ** 2;
   return [0, 1, 2].map((m) => screen(1 - Math.exp(-k * Math.max(seen[m], 0))));
 }
-/** CLUMPED for the processor, all clumps being those of one disc. */
-export function clumped(all, l, phi) {
-  let sum = BASE;
+/** CLUMPED for the processor, all clumps being those of one disc, with `base` between them. */
+export function clumped(all, l, phi, base = BASE) {
+  let sum = base;
   for (let k = 0; k < all.length; k += 4) {
     const d = l - all[k];
     if (Math.abs(d) < 3 * WIDTH) sum += all[k + 3] * Math.exp(SHORT * (Math.cos(phi - all[k + 1] + LEAN * d) - 1) - (d / WIDTH) ** 2);
@@ -116,16 +120,19 @@ vec4 meets(vec3 d, vec3 across, float theta, float gone) {
   return vec4(r, g, atan(dot(at, cross(axis, zero)), dot(at, zero)), it.x + 2. * order);
 }
 `;
-/** What the lens's disc is, for an eye at `r` and a disc out to `to`: kept by who asks, because the table takes some milliseconds. */
-export const discOf = (r, to, have) => ({
-  r, to,
+/** What the lens's disc is, for an eye at `r` and a disc from `inner` out to `to`: kept by who asks, because the table takes some milliseconds. */
+export const discOf = (r, inner, to, have) => ({
+  r, inner, to,
   ways: have?.r === r ? have.ways : gr.lensWays(r),
-  ...(have?.r === r && have?.to === to ? { from: have.from, rows: have.rows, clumps: have.clumps } : gr.lensGas(r, to)),
+  ...(have?.r === r && have.inner === inner && have.to === to ? { from: have.from, rows: have.rows, clumps: have.clumps } : gr.lensGas(r, inner, to)),
 });
-/** The same at a moment, in the lens's picture: `tilt` is the angle between its axis and the way to an eye that looks straight at it, and `time` is in GM/c³. */
-export function discAt(disc, { tilt, time, hot, shifted }) {
-  const clumps = Float32Array.from(disc.clumps, (v, k) => (k % 4 === 1 ? (v + disc.clumps[k + 1] * time) % (2 * Math.PI) : v));
-  return { ...disc, clumps, axis: [0, -Math.sin(tilt), Math.cos(tilt)], zero: [1, 0, 0], hot, shifted };
+/** The same at a moment, in the lens's picture: `tilt` is the angle between its axis and the way to an eye that looks straight at it, by `roll` it is then turned in the picture, to the left where that is more than 0, and `time` is in GM/c³.
+ *  The rest is how it looks, LOOK where nothing is said. */
+export function discAt(disc, { tilt, roll = 0, time, hot, shifted, ...look }) {
+  const all = { ...LOOK, ...look };
+  const clumps = Float32Array.from(disc.clumps, (v, k) => (k % 4 === 1 ? (v + disc.clumps[k + 1] * time) % (2 * Math.PI) : k % 4 === 3 ? v * all.clumpy : v));
+  const [s, c] = [Math.sin(roll), Math.cos(roll)];
+  return { ...disc, clumps, axis: [s * Math.sin(tilt), -c * Math.sin(tilt), Math.cos(tilt)], zero: [c, s, 0], hot, shifted, ...all, between: gr.between(all.clumpy) };
 }
 const DEEP = gr.WAYS.deep;
 /** For the processor what `wayOf` is for the card: the row of the table for a ray seen at θ, and how far from there to the next. */
@@ -155,7 +162,7 @@ export const wayIn = ({ ways, r: far }, { edge, straight }) => (theta) =>
  * For the processor what `meets` is for the card: `(d, across, theta, gone)` to `[r, g, clumps, temperature², order]`, or null. `hole`, `edge` and `straight` are the scene's.
  */
 export function meeting(disc, { hole, edge, straight }) {
-  const { axis, zero, from, to, r: far, rows, clumps } = disc;
+  const { axis, zero, from, to, r: far, rows, clumps, between } = disc;
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const up = dot(axis, hole);
   const third = cross(axis, zero);
@@ -192,6 +199,6 @@ export function meeting(disc, { hole, edge, straight }) {
     const i = Math.min(Math.max(Math.floor(q), 0), gr.WAYS.disc - 2);
     const of = (k) => rows[4 * i + k] + (rows[4 * i + 4 + k] - rows[4 * i + k]) * (q - i);
     const g = 1 / (of(1) - of(2) * s * dot(axis, cross(hole, across))); // both parts from GRKit
-    return [r, g, clumped(clumps, Math.log(r), Math.atan2(dot(at, third), dot(at, zero))), of(0), order];
+    return [r, g, clumped(clumps, Math.log(r), Math.atan2(dot(at, third), dot(at, zero)), between), of(0), order];
   };
 }

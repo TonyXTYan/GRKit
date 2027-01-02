@@ -29,10 +29,10 @@ use grkit_warp::Flow;
 use grkit_waves::earth::{axes, direction, RADIUS};
 use grkit_waves::locate::{crossings, piece};
 use grkit_waves::noise::Dice;
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 
 /// Goes up when a call changes its meaning, so that a page never uses an older module.
-pub const ABI: u32 = 4;
+pub const ABI: u32 = 6;
 
 /// The last picture of a view, whose pixels are taken over where nothing changed.
 struct Kept {
@@ -49,6 +49,7 @@ thread_local! {
     static PALETTE: OnceCell<Palette> = const { OnceCell::new() };
     static MERGER: RefCell<Option<([f64; 4], Coalescence)>> = const { RefCell::new(None) };
     static FALL: RefCell<Option<falling::Run>> = const { RefCell::new(None) };
+    static CHOSEN: Cell<gas::Chosen> = const { Cell::new(gas::Chosen::USUAL) };
     static SCENE: RefCell<Option<waves::Scene>> = const { RefCell::new(None) };
     static EARS: RefCell<Vec<Option<waves::Ear>>> = const { RefCell::new(Vec::new()) };
     static LAND: OnceCell<Vec<u8>> = const { OnceCell::new() };
@@ -422,22 +423,19 @@ pub extern "C" fn gr_lens_ways(r: f64, n: u32, m: u32) -> usize {
         Some(e) => give(e.ways(n as usize, m as usize)),
     }
 }
-/// [`lens::Eye::stops`] of `2n` rows, four numbers each, for gas that begins where orbits are stable and reaches out to `to`.
+/// [`lens::Eye::stops`] of `2n` rows, four numbers each, for gas that reaches from `from` out to `to`.
 #[no_mangle]
-pub extern "C" fn gr_lens_stops(r: f64, to: f64, n: u32) -> usize {
+pub extern "C" fn gr_lens_stops(r: f64, from: f64, to: f64, n: u32) -> usize {
     match lens::Eye::new(r) {
         None => give([]),
-        Some(e) => give(
-            e.stops(n as usize, grkit_render::shift::isco(0.0), to)
-                .concat(),
-        ),
+        Some(e) => give(e.stops(n as usize, from, to).concat()),
     }
 }
-/// The gas round the hole of the lens out to the radius `to`: its inner edge, then `n` rows of [`gas::round_one`], four numbers each, then its
+/// The gas round the hole of the lens from the radius `from`, or the last stable orbit where that is further out, to the radius `to`: its inner edge, then `n` rows of [`gas::round_one`], four numbers each, then its
 /// [clumps](gas::clumps), four numbers each.
 #[no_mangle]
-pub extern "C" fn gr_lens_gas(r: f64, to: f64, n: u32) -> usize {
-    let from = grkit_render::shift::isco(0.0);
+pub extern "C" fn gr_lens_gas(r: f64, from: f64, to: f64, n: u32) -> usize {
+    let from = from.max(grkit_render::shift::isco(0.0));
     if !(r > 3.0 && to > from) {
         return give([]);
     }
@@ -445,7 +443,7 @@ pub extern "C" fn gr_lens_gas(r: f64, to: f64, n: u32) -> usize {
     give(
         [from]
             .into_iter()
-            .chain(gas::round_one(r, to, n as usize).concat())
+            .chain(gas::round_one(r, from, to, n as usize).concat())
             .chain(gas::clumps(5, from, to, round).concat()),
     )
 }
@@ -639,12 +637,34 @@ pub extern "C" fn gr_merger_rays(
             .collect::<Vec<_>>()
     })
 }
+/// How the gas of every binary is to be from here on, until this is called again: [`gas::Chosen`], `there` being 1 for small discs, 2 for a ring and 3 for both.
+#[no_mangle]
+pub extern "C" fn gr_merger_gas_as(
+    room: f64,
+    wide: f64,
+    there: u32,
+    depth: f64,
+    clumpy: f64,
+    lean: f64,
+) {
+    CHOSEN.set(gas::Chosen {
+        room: room.clamp(0.0, 1.0),
+        wide: wide.max(1.01),
+        there: [there & 1 != 0, there & 2 != 0],
+        depth: depth.max(0.0),
+        clumpy: clumpy.max(0.0),
+        lean,
+    });
+}
+fn painted(c: &Coalescence) -> gas::Painted {
+    gas::Painted::as_chosen(c, CHOSEN.get())
+}
 /// The gas of the binary, for a shader: the inner edges of both small discs, their outer ones as shares of the separation, both edges of the ring, and for all three
 /// the [ends of their tables](gas::Painted::low); then those tables, `n` numbers each, and then their clumps, four numbers each, whose azimuths are those at the time 0.
 #[no_mangle]
 pub extern "C" fn gr_merger_gas(n: u32) -> usize {
     kept(|c| {
-        let it = gas::Painted::new(c);
+        let it = painted(c);
         [it.gas.inner, it.gas.share, it.gas.ring]
             .concat()
             .into_iter()
@@ -668,7 +688,7 @@ pub extern "C" fn gr_merger_gas_rays(
     fine: f64,
 ) -> usize {
     kept(|c| {
-        let (eye, it) = (merger::eye(c, t, tilt, turn, far), gas::Painted::new(c));
+        let (eye, it) = (merger::eye(c, t, tilt, turn, far), painted(c));
         merger::look(c, &eye, w as usize, h as usize, half, fine, Some(&it.gas))
             .into_iter()
             .flat_map(|ray| match ray {
@@ -695,7 +715,7 @@ pub extern "C" fn gr_merger_thick_rays(
     shifted: u32,
 ) -> usize {
     kept(|c| {
-        let (eye, it) = (merger::eye(c, t, tilt, turn, far), gas::Painted::new(c));
+        let (eye, it) = (merger::eye(c, t, tilt, turn, far), painted(c));
         merger::through(
             c,
             &eye,
@@ -738,7 +758,7 @@ pub extern "C" fn gr_merger_look(
     MERGER.with_borrow(|k| {
         let Some((_, c)) = k else { return 0 };
         let eye = merger::eye(c, t, tilt, turn, far);
-        let it = (hot > 0.0).then(|| gas::Painted::new(c));
+        let it = (hot > 0.0).then(|| painted(c));
         let (w, h) = (w as usize, h as usize);
         let rays: Vec<_> = match &it {
             Some(it) if high > 0.0 => {
@@ -865,7 +885,8 @@ pub extern "C" fn gr_fall(
                     .into_iter()
                     .chain(s.discs.into_iter().flatten())
                     .chain(s.ring)
-                    .chain((0..3).map(|k| s.area(k))),
+                    .chain((0..3).map(|k| s.area(k)))
+                    .chain(r.beside()),
             )
         }
     };

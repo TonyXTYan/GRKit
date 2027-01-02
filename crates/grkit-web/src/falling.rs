@@ -16,8 +16,8 @@ pub const ROUNDS: f64 = 20.0;
 pub const AWAY: f64 = 400.0;
 /// So many states of a batch are kept on the way, to go back to.
 pub const KEPT: usize = 24;
-/// Gas that belongs to none of the two holes' neighbourhoods, in [`Now::where_`], and the radius of these, in separations: a little within the other hole's reach.
-pub const BESIDE: f64 = 0.34;
+/// Gas that belongs to none of the two holes' neighbourhoods, in [`Now::where_`], and the radius of these, in Roche lobes: as far as a small disc may reach at the start, and a little more.
+pub const BESIDE: f64 = 0.92;
 
 /// How many rings the gas is counted in round the middle, and from where to where they reach, M. They are evenly wide in `ln r`.
 pub const RINGS: usize = 60;
@@ -148,6 +148,11 @@ impl Run {
             pair,
         })
     }
+    /// How far from each hole gas is still beside it, in separations.
+    pub fn beside(&self) -> [f64; 2] {
+        let q = self.asked.ratio;
+        [q, 1.0 / q].map(|q| BESIDE * grkit_methods::gas::roche(q))
+    }
     fn holes(&self) -> Pair<'_> {
         self.held.map_or(Pair::Falling(&self.pair), Pair::Held)
     }
@@ -241,7 +246,7 @@ impl Run {
         let by = RINGS as f64 / libm::log(REACH[1] / REACH[0]);
         let holes = [0, 1].map(|k: usize| space.drawn(space.0[k].at));
         let (mut count, mut partial) = (0, None::<(usize, Block)>);
-        let apart = self.apart(t);
+        let beside = self.beside().map(|b| b * self.apart(t));
         for batch in &self.batches[..n.min(self.batches.len())] {
             let at = batch.block as f64 * BLOCK;
             if partial.as_ref().is_none_or(|p| p.0 != batch.block) {
@@ -263,10 +268,9 @@ impl Run {
                     continue;
                 }
                 let p = space.drawn([b[0], b[1]]);
-                let beside = (0..2).find(|&k| {
-                    libm::hypot(p[0] - holes[k][0], p[1] - holes[k][1]) < BESIDE * apart
-                });
-                tally[which][beside.unwrap_or(2)] += 1;
+                let near = (0..2)
+                    .find(|&k| libm::hypot(p[0] - holes[k][0], p[1] - holes[k][1]) < beside[k]);
+                tally[which][near.unwrap_or(2)] += 1;
                 let ring = by * libm::log(libm::hypot(p[0], p[1]) / REACH[0]);
                 if ring >= 0.0 && ring < RINGS as f64 {
                     rings[which][ring as usize] += 1.0;

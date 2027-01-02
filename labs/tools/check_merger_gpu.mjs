@@ -126,6 +126,9 @@ for (const [name, { every, net, share, paint }] of Object.entries(worst)) {
   console.log(`worst with ${name} steps: ${say(every)}; with the net ${say(net)}, for ${Math.min(...share).toFixed(2)} to ${Math.max(...share).toFixed(2)} rays a pixel, and ${paint} of 255 in colour for 99%`);
 }
 // --- with gas round the holes: which of it each ray meets, where, with what shift, and painted
+/** What somebody may set of the gas: for all views of a pair where there is how much, and for each how it looks. */
+const SET = [{ room: 0.7, wide: 3, clumpy: 1.8, lean: 0.9 }, {}, { there: 2, wide: 1.5, clumpy: 0, lean: 2.2 }];
+const LOOKS = [{}, { bright: 3 * BRIGHT, depth: 4 }, { hot: 12000, depth: 0.4 }];
 console.log("\nwith gas                                                     every pixel: 99% on gas within               with the net");
 console.log("mass ratio, spins      when         eye, view   on gas   other end  radius   shift    clumps     other end  radius   shift      rays a pixel, colour");
 {
@@ -134,7 +137,7 @@ console.log("mass ratio, spins      when         eye, view   on gas   other end 
   for (const [n, binary] of gassy.entries()) {
     const it = gr.merger(binary);
     for (const [when, t, eye, tilt] of [["start", it.start + 10, { far: 40, half: 0.34 }, 1.2], ["300 M before", -300, { far: 25, half: 0.5 }, 0.6], ["40 M after", 40, { far: 115, half: 0.36 }, 1.42]]) {
-      const scene = { binary, t, tilt, turn: 1.1 * n, ...eye, fine: STEPS.usual, gas };
+      const scene = { binary, t, tilt, turn: 1.1 * n, ...eye, fine: STEPS.usual, gas: { ...gas, ...SET[n], ...LOOKS[n] } };
       const own = gr.mergerGasRays(scene, ...FEW, STEPS.usual / 3);
       const pixels = gr.mergerLook(scene, ...FEW, STEPS.usual / 3);
       const held = (light, by, all) => {
@@ -186,7 +189,7 @@ console.log("mass ratio, spins      when         eye, view   height   light     
   for (const [n, binary] of gassy.entries()) {
     const it = gr.merger(binary);
     for (const [k, [when, t, eye, tilt]] of [["start", it.start + 10, { far: 100, half: 0.34 }, 1.2], ["300 M before", -300, { far: 25, half: 0.5 }, 0.6], ["40 M after", 40, { far: 115, half: 0.36 }, 1.42]].entries()) {
-      const scene = { binary, t, tilt, turn: 1.1 * n, ...eye, fine: STEPS.usual, gas: { hot: 5000, shifted: true, bright: BRIGHT, high: [0.1, 0.2, 0.05][(n + k) % 3] } };
+      const scene = { binary, t, tilt, turn: 1.1 * n, ...eye, fine: STEPS.usual, gas: { hot: 5000, shifted: true, bright: BRIGHT, high: [0.1, 0.2, 0.05][(n + k) % 3], ...SET[n], ...LOOKS[(n + k) % 3] } };
       const own = gr.mergerThickRays(scene, ...FEW, STEPS.usual / 3);
       const pixels = gr.mergerLook(scene, ...FEW, STEPS.usual / 3);
       const held = async (by, light) => {

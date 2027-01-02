@@ -6,8 +6,9 @@ import { gentle } from "./kit/gentle.js";
 import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { photo } from "./kit/style.js";
-import { HOT, discAt, discOf, meeting } from "./parts/gas.js";
-import { DEPTH, HIGH, gathering, thick } from "./parts/haze.js";
+import { lookOf, looks } from "./parts/gas-settings.js";
+import { discAt, discOf, meeting } from "./parts/gas.js";
+import { gathering, thick } from "./parts/haze.js";
 import { putSky } from "./parts/lens-view.js";
 import { GALAXIES, cross, sky } from "./parts/sky.js";
 import { HOLE } from "./parts/units.js";
@@ -19,8 +20,10 @@ const WIDE = 34; // degrees that the hole can go from the middle
 const ROWS = 721; // values of beta that images are kept for
 const TARGET = GALAXIES[0].at;
 const PACE = 12; // GM/c³ that the gas goes on in a second of the lab's
+const LEAST = 2; // GM/c² from the disc's inner edge to its outer one
 const LINED = 0.7; // degrees from exactly behind that still look like a ring
 
+const bare = (p) => p.gas === "none";
 const toward = (x, y) => {
   const v = [Math.tan(x * DEGREE), Math.tan(y * DEGREE), 1];
   const n = Math.hypot(...v);
@@ -73,8 +76,8 @@ class Lens {
     this.t = t;
   }
   #disc() {
-    const { distance, wide } = this.p;
-    if (this.#gas?.r !== distance || this.#gas.to !== wide) this.#gas = discOf(distance, wide, this.#gas);
+    const { distance, from, wide } = this.p;
+    if (this.#gas?.r !== distance || this.#gas.inner !== from || this.#gas.to !== wide) this.#gas = discOf(distance, from, wide, this.#gas);
     return this.#gas;
   }
   frame() {
@@ -85,7 +88,7 @@ class Lens {
     const hole = toward(x, y);
     const off = angle(hole, TARGET);
     const [one, two] = [gr.image(p.distance, off, 0), gr.image(p.distance, off, 1)];
-    const thin = p.gas === "none" ? null : discAt(this.#disc(), { tilt: p.tilt * DEGREE, time: PACE * t, hot: p.hot, shifted: p.shift === "on" });
+    const thin = p.gas === "none" ? null : discAt(this.#disc(), { tilt: p.tilt * DEGREE, roll: p.roll * DEGREE, time: PACE * t, ...lookOf(p) });
     const gas = p.gas === "thick" ? thick(thin, p.high / 100) : thin;
     return { x, y, hole, off, one, two, lens, images, ring: gr.image(p.distance, 0, 0).theta, gas };
   }
@@ -107,19 +110,21 @@ export default define({
   line: "Drag a black hole across the sky, with gas round it or none, and see what is behind it.",
   thumb: { from: 0.5, to: 14.5, seconds: 9 },
   backends: ["js"],
+  groups: [["hole", "The hole"], ["gas", "The gas"]],
   params: {
-    distance: range("Your distance from the hole", [8, 120, 1], 40, { of: "length", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
-    light: choice("Light goes", [["bent", "Where gravity bends it"], ["straight", "Straight on"]], "bent", { look: true }),
-    gas: choice("Gas round it", [["none", "None"], ["thick", "A thick disc"], ["disc", "A thin disc"]], "none"),
-    tilt: range("The disc is seen from", [0, 90, 1], 78, { off: (p) => p.gas === "none", text: (v) => (v < 3 ? "straight above" : v > 87 ? "the side, along it" : `${Math.round(v)}° from straight above`) }),
-    sky: choice("Behind it", [["stars", "Stars and galaxies"], ["grid", "A chequered sky"]], "stars", { look: true }),
-    drift: choice("The hole", [["on", "Drifts by itself"], ["off", "Stays where you put it"]], "on"),
+    distance: range("Your distance from the hole", [8, 120, 1], 40, { group: "hole", of: "length", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
+    light: choice("Light goes", [["bent", "Where gravity bends it"], ["straight", "Straight on"]], "bent", { group: "hole", look: true }),
+    gas: choice("Gas round it", [["none", "None"], ["thick", "A thick disc"], ["disc", "A thin disc"]], "none", { group: "gas" }),
+    tilt: range("Inclination", [0, 180, 1], 78, { group: "gas", off: bare, text: (v) => `${Math.round(v)}°${v < 3 ? ", face on" : v > 177 ? ", face on from below" : Math.abs(v - 90) < 3 ? ", edge on" : ""}`, note: "The angle between its axis and your line of sight to the hole." }),
+    ...looks({ off: bare, thick: (p) => p.gas === "thick", high: 15, place: {
+      from: range("It begins at", [6, 16, 0.5], 6, { group: "gas", of: "length", off: bare, text: (v) => `$${v}\\,GM/c^2$`, note: "Closer in than $6\\,GM/c^2$ no circle round a hole without spin is stable, and gas falls in. A disc that begins further out is the same one with its inner part gone." }),
+      wide: range("It ends at", [8, 40, 0.5], 18, { group: "gas", of: "length", off: bare, limits: (p) => [Math.max(8, p.from + LEAST), 40], text: (v) => `$${v}\\,GM/c^2$` }),
+    } }),
+    roll: range("Turned in the picture by", [-180, 180, 1], 0, { group: "gas", off: bare, text: (v) => (Math.round(v) ? `${Math.abs(Math.round(v))}° to the ${v > 0 ? "left" : "right"}` : "nothing"), note: "Turned by 180° and inclined by more than 90° it has its arch on top again, but goes round the other way, with the bright side on the right." }),
+    sky: choice("Behind it", [["stars", "Stars and galaxies"], ["grid", "A chequered sky"]], "stars", { group: "hole", look: true }),
+    drift: choice("The hole", [["on", "Drifts by itself"], ["off", "Stays where you put it"]], "on", { group: "hole" }),
     x: range("The hole, left to right", [-WIDE, WIDE, 0.1], 0, { advanced: true, off: (p) => p.drift === "on", text: (v) => `${v.toFixed(1)}°` }),
     y: range("The hole, down to up", [-WIDE, WIDE, 0.1], 0, { advanced: true, off: (p) => p.drift === "on", text: (v) => `${v.toFixed(1)}°` }),
-    wide: range("The disc reaches out to", [8, 24, 0.5], 18, { advanced: true, of: "length", off: (p) => p.gas === "none", text: (v) => `$${v}\\,GM/c^2$`, note: "It begins at $6\\,GM/c^2$. Closer in no circle round a hole without spin is stable, and gas falls in." }),
-    high: range("How thick it is", [100 * HIGH[0], 100 * HIGH[1], 1], 15, { advanced: true, off: (p) => p.gas !== "thick", text: (v) => `${Math.round(v)}% of the radius`, note: "The height over the middle of the disc at which there is 0.61 times as much gas as there." }),
-    hot: range("The hottest gas", [...HOT, 100], 5000, { advanced: true, log: true, off: (p) => p.gas === "none", text: (v) => `${Math.round(v / 100) * 100} K`, note: "This sets the colours and is chosen, not worked out. Real gas this close to a hole is far hotter, and shines in the ultraviolet or in X-rays." }),
-    shift: choice("The gas's light", [["on", "Shifted by its motion and by gravity"], ["off", "As it was sent out"]], "on", { advanced: true, off: (p) => p.gas === "none" }),
     marks: choice("Where the galaxy is", [["on", "Marked"], ["off", "Not marked"]], "on", {
       advanced: true, look: true, note: "The cross is where the galaxy would be seen without the hole. The two circles are where GRKit finds its first two images.",
     }),
@@ -130,6 +135,7 @@ export default define({
     "Come close": { distance: 10, light: "bent" },
     "With gas round it": { drift: "off", x: 0, y: 0, light: "bent", gas: "thick", tilt: 78, distance: 30 },
     "A thin disc from its side": { drift: "off", x: 0, y: 0, light: "bent", gas: "disc", tilt: 86, distance: 30 },
+    "A wide ring, leaning": { drift: "off", x: 0, y: 0, light: "bent", gas: "thick", from: 10, wide: 32, high: 8, hot: 9000, tilt: 75, roll: 25, distance: 45 },
   },
   units: HOLE,
   clock: { unit: "s", pace: () => 1, step: 0.25, hold: false },
@@ -178,9 +184,9 @@ export default define({
   notes: [
     ["What is computed", "The hole does not spin, and you hover at rest at the distance that is set. Seen from there, a ray depends on one angle only: how far from the middle of the hole you look. GRKit's closed form, one elliptic integral, says where on the sky that ray came from. A table of 1,024 of them makes the picture, and the shader looks each pixel up in it."],
     ["How exact it is", "Between its rows the table is right to 0.0001 radians. The graphics card then works in single precision. Both together move nothing in the picture by more than a thirtieth of a pixel, measured pixel by pixel against the closed form on a software renderer. The documentation has the figures."],
-    ["The thin disc", "It lets no light through, and lies round a hole that is fed evenly. Where a ray meets it comes from a table of the ways of light, and the picture shows up to three crossings: the disc itself, its underside, and a thin line at the edge of the black disc. How hot it is at each radius against the hottest follows from the formula of Novikov and Thorne. It goes round as fast as an orbit there has to, half the speed of light at the inner edge for someone hovering beside it. That and gravity change its frequency by a factor $g$, and a black body of temperature $T$ is then seen as one of $gT$. That gives the colour, and the brightness is that of light of all colours together, which goes as $(gT)^4$. All this is held to GRKit's own disc for spinning holes, set to no spin: radii to 0.003 $GM/c^2$ for 99% of the rays, shifts to 0.1%."],
-    ["The thick disc", `The same gas in a layer that one sees into, like that in GRKit's film of a flight through a disc. It thins out with the height as $e^{-z^2/2H^2}$, H being a set share of the radius, and ends at three times H. Towards both its edges it thins out too. Each bit of it sends out the light of a black body as hot as the thin disc is at that radius, and swallows as much as it has to for that: $dI/d\\tau=S-I$ along the bent ray, with the frequency and the lengths that the gas itself has. Straight through the layer the optical depth is ${DEPTH}, which is chosen. In the limit of a flat layer that lets nothing through it is the thin disc. The film's gas was simulated, magnetic fields and all. This one's layer is laid out by hand.`],
-    ["What is invented in the gas", "How much of it there is and how hot it is, and with it its colours: real gas this close would shine in the ultraviolet or in X-rays. So are its clumps, which are there so that you can see it go round. Each goes round at the speed for its distance, 12 $GM/c^3$ in a second here, but all are shown where they are at one moment, as if their light took equally long to you."],
+    ["The thin disc", "It lets no light through, and lies round a hole that is fed evenly. Where a ray meets it comes from a table of the ways of light, and the picture shows up to three crossings: the disc itself, its underside, and a thin line at the edge of the black disc. How hot it is at each radius against the hottest follows from the formula of Novikov and Thorne, for a disc that goes in to the last stable orbit at $6\\,GM/c^2$. One that is set to begin further out is that disc with its inner part taken away. It goes round as fast as an orbit there has to, half the speed of light at $6\\,GM/c^2$ for someone hovering beside it, and $c/\\sqrt{r-2}$ at $r\\,GM/c^2$. That and gravity change its frequency by a factor $g$, and a black body of temperature $T$ is then seen as one of $gT$. That gives the colour, and the brightness is that of light of all colours together, which goes as $(gT)^4$. All this is held to GRKit's own disc for spinning holes, set to no spin: radii to 0.003 $GM/c^2$ for 99% of the rays, shifts to 0.1%."],
+    ["The thick disc", `The same gas in a layer that one sees into, like that in GRKit's film of a flight through a disc. It thins out with the height as $e^{-z^2/2H^2}$, H being a set share of the radius, and ends at three times H. Towards both its edges it thins out too. Each bit of it sends out the light of a black body as hot as the thin disc is at that radius, and swallows as much as it has to for that: $dI/d\\tau=S-I$ along the bent ray, with the frequency and the lengths that the gas itself has. Straight through the layer the optical depth is ${gr.GAS.DEPTH} unless you change it. In the limit of a flat layer that lets nothing through it is the thin disc. The film's gas was simulated, magnetic fields and all. This one's layer is laid out by hand.`],
+    ["What is invented in the gas", "How much of it there is, where it begins and ends, and how hot it is, and with it its colours: real gas this close would shine in the ultraviolet or in X-rays. So are its clumps, which are there so that you can see it go round. Each goes round at the speed for its distance, 12 $GM/c^3$ in a second here, but all are shown where they are at one moment, as if their light took equally long to you."],
     ["What is drawn", "The sky is invented. Stars are points, so the hole changes how bright they are: each is drawn at its first two images, by the brightness that the lens gives it. Galaxies and clouds have an extent and keep the brightness of their surface, but grow and shrink. Colours are as without the hole. At rest at this distance everything would be a few per cent bluer."],
     ["The black disc", "It is neither the gas nor the horizon. Any ray aimed closer than $\\sqrt{27}\\,GM/c^2$ ends in the hole, so far away the disc looks 2.6 times as wide as the horizon would if light went straight."],
   ],

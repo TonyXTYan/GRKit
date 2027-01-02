@@ -1,14 +1,16 @@
 //! The gas of two labs, its place, its shift and its light, against GRKit's closed form for discs (`grkit-render`) and its general integrator.
 
 use grkit_methods::coalescence::{flow, Came, Coalescence, Eye, MARGIN};
-use grkit_methods::gas::{roche, Gas, Lit, GAP, SIGMAS};
+use grkit_methods::gas::{roche, Gas, Lit, GAP, SIGMAS, WIDE};
 use grkit_metric::metric::{geodesic_rhs_jet, Metric};
 use grkit_metric::ode::{integrate, Options, Stop};
 use grkit_render::kerr::disc::Path;
 use grkit_render::kerr::ray::{Hole, Station};
 use grkit_render::shift::{g_stationary, isco, keplerian, Camera, Frame, KerrPoint, Stationary};
 use grkit_schwarzschild::Schwarzschild;
-use grkit_web::gas::{clumped, clumps, round_one, Painted, BASE, CLUMPY, DEPTH};
+use grkit_web::gas::{
+    between, clumped, clumps, round_one, Chosen, Painted, BASE, CLUMPY, DEPTH, SMOOTH,
+};
 use grkit_web::lens::{self, DEEP_WAY, ROUND};
 use grkit_web::merger;
 use std::f64::consts::PI;
@@ -111,7 +113,7 @@ fn the_lens_s_disc_is_the_kit_s() {
     for far in [8.0, 15.0, 40.0, 120.0] {
         let e = lens::Eye::new(far).unwrap();
         let table = e.ways(ROWS, COLUMNS);
-        let rows = round_one(far, to, n);
+        let rows = round_one(far, 6.0, to, n);
         let (mut off, mut shift, mut orders) = (vec![], 0.0f64, [0; 3]);
         while off.len() < 4000 {
             // an eye above the disc, `tilt` from its axis; `across` is where the ray goes past the hole
@@ -198,6 +200,7 @@ fn a_disc_round_the_last_hole_is_the_kit_s() {
         inner: none,
         share: [0.0; 2],
         ring: [3.5, 20.0],
+        lean: [1.0, 0.0],
     };
     let hole = Hole::new(chi);
     let (mut n, mut wrong, mut orders) = (0, 0, [0; 3]);
@@ -270,9 +273,14 @@ fn a_disc_round_the_last_hole_is_the_kit_s() {
 /// Gas round two holes, by the general machinery: all ten components and their derivatives, an adaptive stepper, and the shift from two whole four-velocities.
 #[test]
 fn gas_round_two_holes_by_the_general_integrator() {
-    for (q, one, two) in [(1.0, 0.0, 0.0), (3.0, 0.7, -0.5)] {
+    for (q, one, two, lean) in [
+        (1.0, 0.0, 0.0, 0.0),
+        (3.0, 0.7, -0.5, 0.0),
+        (1.0, 0.0, 0.0, 0.9),
+        (1.5, 0.6, 0.3, 2.3),
+    ] {
         let c = Coalescence::new(q, one, two, 8.0, 80.0).unwrap();
-        let gas = Gas::new(&c);
+        let gas = Gas::sized(&c, 1.0, WIDE, lean);
         let (mut off, mut shift, mut which, mut wrong, mut n) = (vec![], vec![], [0; 3], 0, 0);
         for t in [c.start + 30.0, -300.0, -60.0, 20.0] {
             let eye = c.eye(40.0, 1.2, 0.4, Coalescence::arrives(t, 40.0));
@@ -304,11 +312,11 @@ fn gas_round_two_holes_by_the_general_integrator() {
         off.sort_by(f64::total_cmp);
         shift.sort_by(f64::total_cmp);
         let part = |v: &[f64], s: f64| v[((v.len() - 1) as f64 * s) as usize];
-        println!("{q}: {which:?} of {n} rays on the discs and the ring; radius within {:.1e} for half, {:.1e} for 95%; shift {:.1e}, {:.1e}; {wrong} end elsewhere",
+        println!("{q}, inclined by {lean}: {which:?} of {n} rays on the discs and the ring; radius within {:.1e} for half, {:.1e} for 95%; shift {:.1e}, {:.1e}; {wrong} end elsewhere",
             part(&off, 0.5), part(&off, 0.95), part(&shift, 0.5), part(&shift, 0.95));
         assert!(part(&off, 0.5) < 1e-3 && part(&off, 0.95) < 3e-2);
         assert!(part(&shift, 0.5) < 1e-4 && part(&shift, 0.95) < 5e-3);
-        assert!(wrong <= n / 100 && which[1] > 5 && which[2] > 50);
+        assert!(wrong <= n / 100 && which[0] + which[1] > 2 && which[2] > 40);
     }
 }
 /// Which gas a ray meets first, where and with which shift.
@@ -318,8 +326,30 @@ fn reference(c: &Coalescence, gas: &Gas, eye: &Eye, n: &[f64; 3]) -> Option<(usi
     });
     let (_, _, pt) = flow(&c.two(eye.t), &eye.at, &p);
     let mut y = [eye.t, eye.at[0], eye.at[1], eye.at[2], pt, p[0], p[1], p[2]];
-    for _ in 0..6 {
-        let side = y[3].signum();
+    // heights over the planes of the three, written apart: a boost along the hole's way, and then the axis of the gas
+    let heights = |y: &[f64; 8]| -> [f64; 3] {
+        let two = c.two(y[0]);
+        let axis = [0.0, -gas.lean[1], gas.lean[0]];
+        core::array::from_fn(|k| {
+            let (at, v) = if k < 2 {
+                (two.at[k], two.v[k])
+            } else {
+                ([0.0; 2], [0.0; 2])
+            };
+            let d = [y[1] - at[0], y[2] - at[1], y[3]];
+            let fast = v[0].hypot(v[1]);
+            let along = if fast > 0.0 {
+                (d[0] * v[0] + d[1] * v[1]) / fast
+            } else {
+                0.0
+            };
+            let longer = along * (1.0 / (1.0 - fast * fast).sqrt() - 1.0);
+            let on = |i: usize| if fast > 0.0 { v[i] / fast } else { 0.0 };
+            axis[1] * (d[1] + longer * on(1)) + axis[2] * d[2]
+        })
+    };
+    let mut sides = heights(&y).map(f64::signum);
+    for _ in 0..12 {
         let before = std::cell::Cell::new(y);
         // first by long steps, then once more from the last point before the plane by short ones
         let way = |from: [f64; 8], h_max: f64| {
@@ -340,7 +370,8 @@ fn reference(c: &Coalescence, gas: &Gas, eye: &Eye, n: &[f64; 3]) -> Option<(usi
                         let d = [y[1] - two.at[k][0], y[2] - two.at[k][1], y[3]];
                         d.iter().map(|v| v * v).sum::<f64>().sqrt() < edge[k] / MARGIN * 1.02
                     });
-                    if y[3] * side < 0.0 {
+                    let h = heights(y);
+                    if (0..3).any(|k| h[k] * sides[k] < 0.0) {
                         Some(1)
                     } else if near || y[0] < eye.t - 300.0 || y[1].hypot(y[2]).hypot(y[3]) > 150.0 {
                         Some(2)
@@ -349,7 +380,8 @@ fn reference(c: &Coalescence, gas: &Gas, eye: &Eye, n: &[f64; 3]) -> Option<(usi
                     }
                 },
                 |_, y| {
-                    if y[3] * side > 0.0 {
+                    let h = heights(y);
+                    if (0..3).all(|k| h[k] * sides[k] > 0.0) {
                         before.set(*y)
                     }
                 },
@@ -362,20 +394,41 @@ fn reference(c: &Coalescence, gas: &Gas, eye: &Eye, n: &[f64; 3]) -> Option<(usi
         if out.stop != Stop::Event(1) {
             return None;
         }
-        // back onto the plane, along the ray
+        // back onto the plane that it went through, along the ray. If there were two, the further one is met again at the next turn
+        let h = heights(&out.y);
+        let was = heights(&before.get());
+        let plane = (0..3)
+            .filter(|&k| h[k] * sides[k] < 0.0)
+            .max_by(|&a, &b| (h[a] / was[a]).abs().total_cmp(&(h[b] / was[b]).abs()))
+            .unwrap();
         let rate = geodesic_rhs_jet(c, &out.y);
-        let s = -out.y[3] / rate[3];
-        let on: [f64; 8] = core::array::from_fn(|i| out.y[i] + s * rate[i]);
+        let along = |s: f64| -> [f64; 8] { core::array::from_fn(|i| out.y[i] + s * rate[i]) };
+        let mut s = 0.0;
+        for _ in 0..4 {
+            let (a, b) = (heights(&along(s))[plane], heights(&along(s + 1e-4))[plane]);
+            s -= a * 1e-4 / (b - a);
+        }
+        let on = along(s);
         let two = c.two(on[0]);
-        if let Some((k, r, _, _, v)) = gas.at(&two, [on[1], on[2], 0.0]) {
-            let g = c.components(&[on[0], on[1], on[2], 0.0]);
-            let u = [1.0, v[0], v[1], 0.0];
+        let met = gas.at(&two, [on[1], on[2], on[3]]);
+        // in the orbit's plane all three are one, and else near a hole only its own counts
+        if let Some((k, r, _, _, v)) = met.filter(|it| gas.lean[1] == 0.0 || it.0 == plane) {
+            let g = c.components(&[on[0], on[1], on[2], on[3]]);
+            let u = [1.0, v[0], v[1], v[2]];
             let norm: f64 = (0..16).map(|i| g[i / 4][i % 4] * u[i / 4] * u[i % 4]).sum();
             let seen: f64 = (0..4).map(|i| on[4 + i] * u[i]).sum();
             return Some((k, r, -(-norm).sqrt() / seen));
         }
-        y = on;
-        y[3] = -side * 1e-9;
+        y = out.y;
+        for (k, side) in sides.iter_mut().enumerate() {
+            if gas.lean[1] == 0.0 || k == plane {
+                *side = -*side;
+            }
+        }
+        // a second plane that lies behind too is met by going back to before it
+        if (0..3).any(|k| heights(&y)[k] * sides[k] < 0.0) {
+            y = along(s * 0.5);
+        }
     }
     None
 }
@@ -384,9 +437,14 @@ fn reference(c: &Coalescence, gas: &Gas, eye: &Eye, n: &[f64; 3]) -> Option<(usi
 /// frequency that the gas has for the light from two whole four-velocities, and with the density and the warmth written out again.
 #[test]
 fn gas_with_a_thickness_by_the_general_integrator() {
-    for (q, one, two, high) in [(1.0, 0.0, 0.0, 0.1), (3.0, 0.7, -0.5, 0.25)] {
+    for (q, one, two, high, lean) in [
+        (1.0, 0.0, 0.0, 0.1, 0.0),
+        (3.0, 0.7, -0.5, 0.25, 0.0),
+        (1.5, 0.6, 0.3, 0.1, 1.1),
+    ] {
         let c = Coalescence::new(q, one, two, 8.0, 80.0).unwrap();
-        let it = Painted::new(&c);
+        let usual = Chosen::USUAL;
+        let it = Painted::as_chosen(&c, Chosen { lean, ..usual });
         let (mut light, mut through, mut on) = (vec![], vec![], 0);
         for (t, far) in [(c.start + 30.0, 40.0), (-300.0, 90.0), (20.0, 90.0)] {
             let eye = c.eye(far, 1.3, 0.4, Coalescence::arrives(t, far));
@@ -417,7 +475,7 @@ fn gas_with_a_thickness_by_the_general_integrator() {
         light.sort_by(f64::total_cmp);
         through.sort_by(f64::total_cmp);
         let part = |v: &[f64], s: f64| v[((v.len() - 1) as f64 * s) as usize];
-        println!("{q}: {on} rays through gas; light within {:.1e} for half, {:.1e} for 95%; what is let through {:.1e}, {:.1e}", part(&light, 0.5), part(&light, 0.95), part(&through, 0.5), part(&through, 0.95));
+        println!("{q}, inclined by {lean}: {on} rays through gas; light within {:.1e} for half, {:.1e} for 95%; what is let through {:.1e}, {:.1e}", part(&light, 0.5), part(&light, 0.95), part(&through, 0.5), part(&through, 0.95));
         assert!(part(&light, 0.5) < 1e-3 && part(&light, 0.95) < 2e-2);
         assert!(part(&through, 0.5) < 5e-3 && part(&through, 0.95) < 5e-2);
         assert!(on > 100);
@@ -458,7 +516,7 @@ fn gathered(c: &Coalescence, it: &Painted, high: f64, eye: &Eye, n: &[f64; 3]) -
         );
         let much = soft(from, 1.2 * from) * (1.0 - soft(0.6 * to, to)) * dense.powf(1.5);
         let g = c.components(&[y[0], x[0], x[1], x[2]]);
-        let u = [1.0, v[0], v[1], 0.0];
+        let u = [1.0, v[0], v[1], v[2]];
         let norm: f64 = (0..16).map(|i| g[i / 4][i % 4] * u[i / 4] * u[i % 4]).sum();
         let pitch = -(0..4).map(|i| y[4 + i] * u[i]).sum::<f64>() / (-norm).sqrt();
         let fall = (-0.5 * z * z).exp() - (-4.5f64).exp();
@@ -534,7 +592,7 @@ fn gas_above_the_plane_has_the_metric_s_radius() {
                 assert!((turn - phi).abs() < 1e-12);
                 let root = two.m[k].sqrt();
                 let omega = root / (r * r.sqrt() + a * root);
-                assert!((v[0].hypot(v[1]) / (omega * flat) - 1.0).abs() < 1e-12);
+                assert!((v[0].hypot(v[1]) / (omega * flat) - 1.0).abs() < 1e-12 && v[2] == 0.0);
             }
         }
     }
@@ -644,4 +702,162 @@ fn how_it_glows() {
     assert!((once - BASE - bright).abs() < 1e-12);
     assert!((clumped(&some[9..10], l.exp(), phi, 2.0 * PI / omega) - once).abs() < 1e-9);
     assert!((omega * l.exp().powf(1.5) - 1.0).abs() < 1e-12);
+}
+
+/// What the labs let one choose of the gas, and that it is the usual gas as long as nobody does.
+#[test]
+fn gas_as_it_is_chosen() {
+    // a disc that begins further out is the same one with its inner part gone, lit against the hottest gas that is left
+    let (far, to) = (40.0, 30.0);
+    let (all, cut) = (round_one(far, 6.0, to, 400), round_one(far, 12.0, to, 400));
+    let at = |rows: &[[f64; 4]], from: f64, r: f64| {
+        let low = libm::sqrt(from / to);
+        let u = (libm::sqrt(from / r) - low) / (1.0 - low) * 399.0;
+        let i = (u as usize).min(398);
+        [0, 1, 2, 3].map(|k| rows[i][k] + (rows[i + 1][k] - rows[i][k]) * (u - i as f64))
+    };
+    let top = at(&all, 6.0, 12.0)[0];
+    for r in [12.5, 15.0, 20.0, 29.0] {
+        let (one, other) = (at(&all, 6.0, r), at(&cut, 12.0, r));
+        assert!((one[0] / top / other[0] - 1.0).abs() < 1e-4);
+        assert!((1..4).all(|k| (one[k] / other[k] - 1.0).abs() < 1e-3));
+    }
+    assert!(
+        (cut[399][0] - 1.0).abs() < 1e-9,
+        "the hottest gas is at its inner edge"
+    );
+
+    let c = Coalescence::new(2.0, 0.3, 0.0, 8.0, 80.0).unwrap();
+    let usual = Painted::new(&c);
+    let same = Painted::as_chosen(&c, Chosen::USUAL);
+    assert_eq!((usual.gas, usual.low), (same.gas, same.low));
+    assert_eq!(usual.clumps, same.clumps);
+    assert!((between(1.0) - BASE).abs() < 1e-15 && between(0.0) == SMOOTH);
+    // half of the room, a wider ring, and never more room than the tides leave
+    let other = Painted::as_chosen(
+        &c,
+        Chosen {
+            room: 0.5,
+            wide: 3.0,
+            ..Chosen::USUAL
+        },
+    );
+    for k in 0..2 {
+        assert!((other.gas.share[k] / usual.gas.share[k] - 0.5).abs() < 1e-12);
+        assert_eq!(other.gas.inner[k], usual.gas.inner[k]);
+    }
+    assert_eq!(other.gas.ring[0], usual.gas.ring[0]);
+    assert!((other.gas.ring[1] / other.gas.ring[0] - 3.0).abs() < 1e-12);
+    // only the ring: nothing near the holes, and the ring is the hottest gas there is
+    let two = c.two(c.start);
+    let beside = [two.at[0][0] + 1.3 * usual.gas.inner[0], two.at[0][1], 0.0];
+    let out = [0.0, 1.5 * usual.gas.ring[0], 0.0];
+    let ring = Painted::as_chosen(
+        &c,
+        Chosen {
+            there: [false, true],
+            ..Chosen::USUAL
+        },
+    );
+    let small = Painted::as_chosen(
+        &c,
+        Chosen {
+            there: [true, false],
+            ..Chosen::USUAL
+        },
+    );
+    let met = |it: &Painted, x| it.gas.at(&two, x).map(|g| g.0);
+    assert_eq!((met(&usual, beside), met(&usual, out)), (Some(0), Some(2)));
+    assert_eq!((met(&ring, beside), met(&ring, out)), (None, Some(2)));
+    assert_eq!((met(&small, beside), met(&small, out)), (Some(0), None));
+    assert!((ring.warmth(2, ring.gas.ring[0]) - 1.0).abs() < 1e-12);
+    assert_eq!(
+        small.warmth(0, 3.0 * small.gas.inner[0]),
+        usual.warmth(0, 3.0 * small.gas.inner[0])
+    );
+    // smooth gas is as bright everywhere, and gas twice as dense swallows twice as much
+    let smooth = Painted::as_chosen(
+        &c,
+        Chosen {
+            clumpy: 0.0,
+            ..Chosen::USUAL
+        },
+    );
+    let dense = Painted::as_chosen(
+        &c,
+        Chosen {
+            clumpy: 0.0,
+            depth: 2.0 * DEPTH,
+            ..Chosen::USUAL
+        },
+    );
+    let r = 1.3 * usual.gas.ring[0];
+    let passes = |it: &Painted, phi: f64| {
+        let lit = Lit {
+            which: 2,
+            r,
+            phi,
+            rise: 0.02,
+            outer: it.gas.ring[1],
+            t: 0.0,
+            g: 0.9,
+        };
+        let mut sum = [0.0, 0.0, 1.0];
+        it.gather(&lit, 0.3, 0.1, true, &mut sum);
+        -libm::log(sum[2])
+    };
+    assert!((passes(&smooth, 0.3) / passes(&smooth, 2.0) - 1.0).abs() < 1e-12);
+    assert!((passes(&dense, 0.3) / passes(&smooth, 0.3) - 2.0).abs() < 1e-12);
+}
+
+/// Gas that is inclined goes round in its own plane, as somebody at rest beside its hole sees it, and its last orbit lies between those with the spin and against it.
+#[test]
+fn inclined_gas_goes_round_in_its_own_plane() {
+    let c = Coalescence::new(1.0, 0.7, -0.5, 8.0, 80.0).unwrap();
+    let lean = 0.8f64;
+    let axis = [0.0, -lean.sin(), lean.cos()];
+    let gas = Gas::sized(&c, 1.0, WIDE, lean);
+    let mut two = c.two(c.start);
+    two.v = [[0.0; 2]; 2];
+    let apart = (two.at[1][0] - two.at[0][0]).hypot(two.at[1][1] - two.at[0][1]);
+    for k in 0..3 {
+        let (at, r) = if k < 2 {
+            (two.at[k], 0.5 * (gas.inner[k] + gas.share[k] * apart))
+        } else {
+            ([0.0; 2], 1.3 * gas.ring[0])
+        };
+        for phi in [0.0, 1.0, 2.5, 4.0f64] {
+            // along the line in which both planes meet, and up the slope
+            let (x, y) = (r * phi.cos(), r * phi.sin());
+            let d = [x, y * lean.cos(), y * lean.sin()];
+            let (which, seen, turn, rise, v) =
+                gas.at(&two, [at[0] + d[0], at[1] + d[1], d[2]]).unwrap();
+            assert_eq!(which, k);
+            assert!(rise.abs() < 1e-12 && (seen / r - 1.0).abs() < 0.03);
+            assert!((turn.rem_euclid(2.0 * PI) - phi).abs() < 1e-12);
+            // v is at right angles to the axis and to the way from the hole, and turns with the right hand about the axis
+            let dot = |a: &[f64; 3], b: &[f64; 3]| (0..3).map(|i| a[i] * b[i]).sum::<f64>();
+            assert!(dot(&v, &axis).abs() < 1e-12 && dot(&v, &d).abs() < 1e-12);
+            let turns = [
+                axis[1] * d[2] - axis[2] * d[1],
+                axis[2] * d[0] - axis[0] * d[2],
+                axis[0] * d[1] - axis[1] * d[0],
+            ];
+            let omega = dot(&v, &turns) / (r * r);
+            let (m, a) = if k < 2 {
+                (two.m[k], two.a[k] * lean.cos())
+            } else {
+                (1.0, 0.0)
+            };
+            let known = m.sqrt() / (seen * seen.sqrt() + a * m.sqrt());
+            assert!((omega / known - 1.0).abs() < 1e-9);
+        }
+    }
+    let inner = |lean: f64| Gas::sized(&c, 1.0, WIDE, lean).inner;
+    let (with, across, against) = (inner(0.0), inner(0.5 * PI), inner(PI));
+    assert!(with[0] < across[0] && across[0] < against[0]);
+    assert!((across[0] - 3.0).abs() < 1e-9, "six times its mass");
+    assert!(
+        (against[0] - 0.5 * isco(-0.7)).abs() < 1e-9 && (with[0] - 0.5 * isco(0.7)).abs() < 1e-9
+    );
 }

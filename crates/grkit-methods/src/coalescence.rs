@@ -411,6 +411,26 @@ impl Ray {
     }
 }
 
+/// Where from 0 to 1 `off` is nothing, which is `a` at one end and `b`, of the other sign, at the other: by false position, with the end that stays halved (Illinois).
+fn crossing(off: impl Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
+    let (mut lo, mut hi) = (0.0, 1.0);
+    let mut s = a / (a - b);
+    for _ in 0..8 {
+        s = (lo * b - hi * a) / (b - a);
+        let c = off(s);
+        if c * b < 0.0 {
+            (lo, a) = (hi, b);
+        } else {
+            a *= 0.5;
+        }
+        (hi, b) = (s, c);
+        if libm::fabs(c) < 1e-12 {
+            break;
+        }
+    }
+    s
+}
+
 impl Coalescence {
     /// An eye `r` from the middle, `tilt` from the axis of the orbit and turned by `turn` about it, at the time `t`.
     pub fn eye(&self, r: f64, tilt: f64, turn: f64, t: f64) -> Eye {
@@ -484,7 +504,7 @@ impl Coalescence {
     ) -> Came {
         self.follow(eye, n, fine, Way::Through(gas, layer, see))
     }
-    /// The gas that a ray of momentum `p` meets at `x` in the plane of the orbit at the time `t`, with its shift. `p` has to be as large as at an eye that
+    /// The gas that a ray of momentum `p` meets at `x` at the time `t`, with its shift. `p` has to be as large as at an eye that
     /// sees the ray at the frequency 1. And how long the way of the light is for the gas in each M of time: `ν dλ/dt`, with `dλ/dt = 1/p^t`.
     fn lit(&self, gas: &Gas, t: f64, x: &V3, p: &V3) -> Option<(Lit, f64)> {
         let two = self.two(t);
@@ -492,14 +512,14 @@ impl Coalescence {
         // the clock of something with the velocity v, and the frequency that it has for the ray: −p·u
         let (d, _, pt) = flow(&two, x, p);
         // p_t = p^t (g_tt + g_ti dx^i/dt)
-        let (mut slow, mut down) = (1.0 - v[0] * v[0] - v[1] * v[1], -1.0);
+        let (mut slow, mut down) = (1.0 - dot(&v, &v), -1.0);
         for k in 0..2 {
             let it = Term::new(&two, k, x);
-            let l = it.l0 + it.l[0] * v[0] + it.l[1] * v[1];
+            let l = it.l0 + dot(&it.l, &v);
             slow -= it.f * l * l;
             down += it.f * it.l0 * (it.l0 + dot(&it.l, &d));
         }
-        let g = -libm::sqrt(slow) / (pt + p[0] * v[0] + p[1] * v[1]);
+        let g = -libm::sqrt(slow) / (pt + dot(p, &v));
         let it = Lit {
             which,
             r,
@@ -585,6 +605,35 @@ impl Coalescence {
                 }
             };
             match &mut way {
+                // three planes, one through each hole and one through the middle
+                Way::Ends(gas) if gas.lean[1] != 0.0 => {
+                    let (a, b) = (gas.above(&two, from.x), gas.above(&end, x));
+                    if (0..3).any(|k| a[k] * b[k] < 0.0) {
+                        let to = there();
+                        let mut first: Option<(f64, Lit)> = None;
+                        for k in (0..3).filter(|&k| a[k] * b[k] < 0.0) {
+                            let off = |s: f64| {
+                                let (t, x, _) = from.between(&to, s);
+                                gas.above(&self.two(t), x)[k]
+                            };
+                            let s = crossing(off, a[k], b[k]);
+                            let (t, x, p) = from.between(&to, s);
+                            if close(&x) || first.as_ref().is_some_and(|(at, _)| *at <= s) {
+                                continue;
+                            }
+                            // near a hole the plane through the middle has no gas of its own
+                            if let Some((it, _)) = self
+                                .lit(gas, t, &x, &p.map(|v| large * v))
+                                .filter(|(it, _)| it.which == k)
+                            {
+                                first = Some((s, it));
+                            }
+                        }
+                        if let Some((_, it)) = first {
+                            return Came::Gas(it);
+                        }
+                    }
+                }
                 Way::Ends(gas) if from.x[2] * x[2] < 0.0 => {
                     let (t, x, p) = from.through(&there());
                     if !close(&x) {
@@ -599,11 +648,14 @@ impl Coalescence {
                         libm::hypot(two.at[1][0] - two.at[0][0], two.at[1][1] - two.at[0][1]);
                     let size = |x: &V3| libm::sqrt(dot(x, x));
                     let bound = SIGMAS * layer.high * (size(&from.x).max(size(&x)) + apart);
-                    let low = if from.x[2] * x[2] < 0.0 {
-                        0.0
-                    } else {
-                        libm::fabs(from.x[2]).min(libm::fabs(x[2]))
-                    };
+                    let (a, b) = (gas.above(&two, from.x), gas.above(&end, x));
+                    let low = (0..3).fold(f64::INFINITY, |low, k| {
+                        low.min(if a[k] * b[k] < 0.0 {
+                            0.0
+                        } else {
+                            libm::fabs(a[k]).min(libm::fabs(b[k]))
+                        })
+                    });
                     if low < bound {
                         let to = there();
                         for k in 0..layer.parts {

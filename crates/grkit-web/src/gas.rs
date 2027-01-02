@@ -7,7 +7,7 @@
 //! **Clumps** are invented, so that it can be seen to go round. Each goes round for ever at the speed that belongs to its own radius.
 
 use grkit_methods::coalescence::Coalescence;
-use grkit_methods::gas::{Gas, Lit, SIGMAS};
+use grkit_methods::gas::{Gas, Lit, SIGMAS, WIDE};
 use grkit_render::shift::{isco, keplerian, page_thorne};
 use grkit_waves::noise::Dice;
 use std::f64::consts::{PI, SQRT_2, TAU};
@@ -23,6 +23,12 @@ pub const LEAN: f64 = 6.0;
 /// What there is of the light between the clumps.
 pub const BASE: f64 = 0.35;
 
+/// What gas without any clumps has in their place: about what there is of them on the whole.
+pub const SMOOTH: f64 = 0.65;
+/// What there is between the clumps when they stand out by `clumpy` times as much as usual, from 0 for smooth gas on.
+pub fn between(clumpy: f64) -> f64 {
+    (SMOOTH + clumpy * (BASE - SMOOTH)).max(0.0)
+}
 /// Optical depth straight through gas with a thickness, from above to below, where it is neither thinned out nor in a clump. Chosen.
 pub const DEPTH: f64 = 1.0;
 /// The power to which the clumps are taken there, so that they stand out in gas that one sees through.
@@ -62,8 +68,12 @@ pub fn clumps(seed: u32, from: f64, to: f64, round: impl Fn(f64) -> f64) -> Vec<
 }
 /// The light at `(r, φ)` at the time `t`, against a smooth disc's.
 pub fn clumped(all: &[Clump], r: f64, phi: f64, t: f64) -> f64 {
+    clumped_on(BASE, all, r, phi, t)
+}
+/// The same with `base` between the clumps.
+pub fn clumped_on(base: f64, all: &[Clump], r: f64, phi: f64, t: f64) -> f64 {
     let l = libm::log(r);
-    all.iter().fold(BASE, |sum, [at, turn, round, bright]| {
+    all.iter().fold(base, |sum, [at, turn, round, bright]| {
         let d = l - at;
         if d.abs() >= 3.0 * WIDTH {
             return sum;
@@ -73,8 +83,8 @@ pub fn clumped(all: &[Clump], r: f64, phi: f64, t: f64) -> f64 {
     })
 }
 
-/// The disc round the hole of the lens, which does not spin, for an eye at rest at `r`: in `n` rows from the outer edge `to` inwards, evenly in
-/// `√(6/r)`, the square of the temperature over the hottest one's, and the two parts `s` and `t` of the shift of its light. The
+/// The disc round the hole of the lens, which does not spin, for an eye at rest at `r`: in `n` rows from the outer edge `to` inwards to `from`, evenly in
+/// `√(from/r)`, the square of the temperature over the hottest one's, and the two parts `s` and `t` of the shift of its light. The
 /// frequency is seen `1/(s − t sin θ k)` times as high, `θ` being the angle from the way to the hole and `k` the component along the
 /// disc's axis of the normal of the ray's plane.
 ///
@@ -86,11 +96,13 @@ pub fn clumped(all: &[Clump], r: f64, phi: f64, t: f64) -> f64 {
 ///
 /// A piece `dφ` of the way of the light, about the hole, is for the gas there `r² dφ/(g r_eye sin θ)` long: that is `ν dλ` with `dφ/dλ = b/r²`.
 ///
+/// A disc that begins further out than the last stable orbit, at `from`, is as hot everywhere as one that goes on inwards: only its inner part is gone.
+///
 /// The square of the temperature, because that is straight at the inner edge where the temperature itself goes as a root.
-pub fn round_one(r_eye: f64, to: f64, n: usize) -> Vec<[f64; 4]> {
-    let from = isco(0.0);
+pub fn round_one(r_eye: f64, from: f64, to: f64, n: usize) -> Vec<[f64; 4]> {
+    assert!(from >= isco(0.0), "no circle closer in is stable");
     let raised = 1.0 / libm::sqrt(1.0 - 2.0 / r_eye);
-    let hot = (1..4000)
+    let hot = (0..4000)
         .map(|k| page_thorne(0.0, from + (to - from) * k as f64 / 4000.0))
         .fold(0.0, f64::max);
     let low = libm::sqrt(from / to);
@@ -99,6 +111,7 @@ pub fn round_one(r_eye: f64, to: f64, n: usize) -> Vec<[f64; 4]> {
             let q = low + (1.0 - low) * i as f64 / (n - 1) as f64;
             let r = from / (q * q);
             // six and more, where there is always an orbit
+            let r = r.max(from);
             let it = keplerian(0.0, r).expect("a circular orbit");
             [
                 libm::sqrt((page_thorne(0.0, r) / hot).max(0.0)),
@@ -110,9 +123,40 @@ pub fn round_one(r_eye: f64, to: f64, n: usize) -> Vec<[f64; 4]> {
         .collect()
 }
 
+/// What can be chosen of a merger's gas.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Chosen {
+    /// How much of the room that the tides leave them the small discs fill, up to 1.
+    pub room: f64,
+    /// Where the ring ends, over where it begins.
+    pub wide: f64,
+    /// Whether there are small discs, and whether there is a ring.
+    pub there: [bool; 2],
+    /// [`DEPTH`] over again.
+    pub depth: f64,
+    /// By how much the clumps stand out, 1 being as usual.
+    pub clumpy: f64,
+    /// The angle by which all of it is inclined against the orbit, radians.
+    pub lean: f64,
+}
+impl Chosen {
+    pub const USUAL: Chosen = Chosen {
+        room: 1.0,
+        wide: WIDE,
+        there: [true; 2],
+        depth: DEPTH,
+        clumpy: 1.0,
+        lean: 0.0,
+    };
+}
+/// Where a ring is that is not there: nothing in the picture comes so far.
+const NOWHERE: f64 = 1e6;
+
 /// The gas of a merger with what it is painted by.
 pub struct Painted {
     pub gas: Gas,
+    /// What was [chosen](Chosen) for it.
+    pub chosen: Chosen,
     /// For the two small discs and the ring: `√(r_in/r)` at the outer edge when it begins, from which a table of it goes evenly to 1.
     pub low: [f64; 3],
     hot: f64,
@@ -123,11 +167,22 @@ pub struct Painted {
 }
 impl Painted {
     pub fn new(c: &Coalescence) -> Painted {
-        let gas = Gas::new(c);
+        Painted::as_chosen(c, Chosen::USUAL)
+    }
+    pub fn as_chosen(c: &Coalescence, chosen: Chosen) -> Painted {
+        let mut gas = Gas::sized(c, chosen.room, chosen.wide, chosen.lean);
+        if !chosen.there[0] {
+            gas.share = [0.0; 2];
+        }
+        if !chosen.there[1] {
+            gas.ring = [NOWHERE, WIDE * NOWHERE];
+        }
         let ([x, y], _) = c.separation(c.start);
         let apart = libm::hypot(x, y);
         let m = [c.model.m1, c.model.m2];
-        let a = [c.model.chi1 * m[0], c.model.chi2 * m[1]];
+        // for an inclined disc as much of the spin as stands upright on it
+        let chi = [c.model.chi1, c.model.chi2].map(|chi| gas.lean[0] * chi);
+        let a = [chi[0] * m[0], chi[1] * m[1]];
         // a disc that is gone already keeps a hair's breadth, so that its table is one
         let outer = |k: usize| (gas.share[k] * apart).max(1.001 * gas.inner[k]);
         let small = |k: usize| {
@@ -139,17 +194,22 @@ impl Painted {
         let ring = clumps(9, gas.ring[0], gas.ring[1], |r| 1.0 / (r * libm::sqrt(r)));
         let mut it = Painted {
             gas,
+            chosen,
             low: [
                 libm::sqrt(gas.inner[0] / outer(0)),
                 libm::sqrt(gas.inner[1] / outer(1)),
                 libm::sqrt(gas.ring[0] / gas.ring[1]),
             ],
             hot: 1.0,
-            chi: [c.model.chi1, c.model.chi2],
+            chi,
             m,
             clumps: [small(0), small(1), ring],
         };
+        for clump in it.clumps.iter_mut().flatten() {
+            clump[3] *= chosen.clumpy;
+        }
         it.hot = (0..3)
+            .filter(|k| chosen.there[k / 2])
             .flat_map(|k| it.table(k, 2000))
             .fold(0.0, f64::max)
             .powi(2);
@@ -202,7 +262,8 @@ impl Painted {
         };
         let thinned =
             rise(inner, SOFT[0] * inner, it.r) * (1.0 - rise(SOFT[1] * it.outer, it.outer, it.r));
-        let dense = clumped(
+        let dense = clumped_on(
+            between(self.chosen.clumpy),
             &self.clumps[it.which],
             it.r * libm::exp(LEANS[0] * it.rise),
             it.phi + LEANS[1] * it.rise,
@@ -212,7 +273,7 @@ impl Painted {
         // less what it is at the end of the layer, so that it ends there without an edge, and what that sums up to over all z
         let ends = libm::exp(-0.5 * SIGMAS * SIGMAS);
         let column = libm::sqrt(TAU) * libm::erf(SIGMAS / SQRT_2) - 2.0 * SIGMAS * ends;
-        let depth = DEPTH
+        let depth = self.chosen.depth
             * thinned
             * libm::pow(dense, CLUMPY)
             * (libm::exp(-0.5 * z * z) - ends).max(0.0)
@@ -227,6 +288,12 @@ impl Painted {
     }
     /// How bright the point that a ray shows is for its temperature.
     pub fn clumped(&self, it: &Lit) -> f64 {
-        clumped(&self.clumps[it.which], it.r, it.phi, it.t)
+        clumped_on(
+            between(self.chosen.clumpy),
+            &self.clumps[it.which],
+            it.r,
+            it.phi,
+            it.t,
+        )
     }
 }
