@@ -26,7 +26,10 @@ export const ENDS = Math.exp(-(SIGMAS ** 2) / 2);
 export const COLUMN = 2.4332069; // √(2π) erf(3/√2) − 6 e^(−9/2)
 const SHORTEST = 0.1; // radians about the hole
 const LEAST = 1e-4; // radians from the hole at which a ray is taken that is aimed closer to it
-const [FINE, LONG, PIECES] = [0.08, 0.05, 24]; // samples of each piece of a ray that lies in the layer: one for so many radians about the hole or so much in ln r, and so many at most
+const [FINE, LONG, FEWEST, PIECES] = [0.04, 0.025, 8, 32]; // samples of each piece of a ray that lies in the layer: one for so many radians about the hole or so much in ln r, and no fewer and no more than so many
+/** Where in its share of the ray each sample is taken, from 0 to 1: another place for each pixel, so that what so few samples miss does not add up to contour lines. J. Jimenez's interleaved gradient noise, which is nearly even over any 3 by 3 pixels. */
+export const apart = (x, y) => part(52.9829189 * part(0.06711056 * x + 0.00583715 * y));
+const part = (v) => v - Math.floor(v);
 export const CLUMPY = 1.5; // the power to which the clumps are taken, so that they stand out in gas that one sees through
 const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 
@@ -130,16 +133,17 @@ vec3 gathered(vec3 across, float theta, float gone) {
   float outer = far < to ? 1. / far : 1. / to;
   vec3 third = cross(axis, zero);
   float low = sqrt(from / to), wide = log(to / from) + ${float(2 * EDGE)};
+  float place = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); // apart()
   for (int k = -1; k < (all ? 0 : 4); k++) {
     float middle = first + float(k) * PI;
     for (int m = 0; m < (lost ? 1 : 2); m++) {
       float a = max(middle - half_w, m == 1 ? 2. * when.z - when.y : when.x), b = min(middle + half_w, m == 1 ? when.w : when.y);
       if (!(b > a)) continue;
       float ra = short_ ? mix(outer, 1. / from, (a - when.x) / (when.y - when.x)) : soon(w, a), rb = short_ ? mix(outer, 1. / from, (b - when.x) / (when.y - when.x)) : soon(w, b);
-      int pieces = int(clamp(ceil(max((b - a) * ${float(1 / FINE)}, abs(log(max(ra, 1e-4) / max(rb, 1e-4))) * ${float(1 / LONG)})), 4., ${float(PIECES)}));
+      int pieces = int(clamp(ceil(max((b - a) * ${float(1 / FINE)}, abs(log(max(ra, 1e-4) / max(rb, 1e-4))) * ${float(1 / LONG)})), ${float(FEWEST)}, ${float(PIECES)}));
       float piece = (b - a) / float(pieces);
       for (int n = 0; n < pieces; n++) {
-        float phi = a + (float(n) + .5) * piece, r = 1. / (short_ ? mix(outer, 1. / from, (phi - when.x) / (when.y - when.x)) : soon(w, phi));
+        float phi = a + (float(n) + place) * piece, r = 1. / (short_ ? mix(outer, 1. / from, (phi - when.x) / (when.y - when.x)) : soon(w, phi));
         if (!(r > from && r < to) || length(vec2(r - far * cos(phi), far * sin(phi))) < ${float(CLOSE)}) continue;
         vec3 at = sin(phi) * across - cos(phi) * hole;
         float rises = dot(at, axis), q = (sqrt(from / r) - low) / (1. - low);
@@ -186,7 +190,7 @@ export function gathering(disc, scene, finer = 1) {
     const [i, v] = rowOf(theta, edge);
     return [0, 1, 2, 3].map((k) => stops[4 * i + k] * (1 - v) + stops[4 * i + 4 + k] * v);
   };
-  return (d, across, off, gone) => {
+  return (d, across, off, gone, place = 0.5) => {
     const theta = Math.max(off, LEAST);
     const s = Math.sin(theta);
     const side = dot(axis, across);
@@ -212,9 +216,9 @@ export function gathering(disc, scene, finer = 1) {
         const b = Math.min(middle + half, m ? away : leaves);
         if (!(b > a)) continue;
         const ends = Math.abs(Math.log(Math.max(along(a), 1e-4) / Math.max(along(b), 1e-4)));
-        const pieces = Math.max(Math.ceil(finer * Math.min(Math.max(Math.ceil(Math.max((b - a) / FINE, ends / LONG)), 4), PIECES)), 2);
+        const pieces = Math.max(Math.ceil(finer * Math.min(Math.max(Math.ceil(Math.max((b - a) / FINE, ends / LONG)), FEWEST), PIECES)), 2);
         for (let n = 0; n < pieces; n++) {
-          const phi = a + ((n + 0.5) * (b - a)) / pieces;
+          const phi = a + ((n + place) * (b - a)) / pieces;
           const r = 1 / along(phi);
           if (!(r > from && r < to)) continue;
           const [sin, cos] = [Math.sin(phi), Math.cos(phi)];

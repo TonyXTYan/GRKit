@@ -244,7 +244,7 @@ for (const [r, tilt, to, high] of [[9, 1.45, 18, 0.15], [30, 1.36, 18, 0.15], [3
   const row = lists.map((list) => [0.5, 0.99].map((s) => list.sort((a, b) => a - b)[Math.floor(s * list.length)]));
   const say = (k) => row[k].map((v) => v.toExponential(1)).join(" ");
   console.log(`${String(r).padStart(4)}, ${((tilt * 180) / Math.PI).toFixed(0).padStart(2)}° from above, ${high.toFixed(2)}   ${say(0)}  ${say(1)}      ${say(2)}  ${say(3)}   of ${lists[0].length}`);
-  if (!row.every(([half, most], k) => half < [0.01, 0.002][k >> 1] && most < [0.15, 0.01][k >> 1])) loose++;
+  if (!row.every(([half, most], k) => half < [0.004, 0.002][k >> 1] && most < [0.04, 0.01][k >> 1])) loose++;
 }
 if (loose) {
   console.error("the gas is off by more than docs/labs.md says");
