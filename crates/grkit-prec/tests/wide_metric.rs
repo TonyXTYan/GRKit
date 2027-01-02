@@ -360,6 +360,48 @@ fn undecided_branches_are_not_guessed() {
     assert!(complete_momentum(&h, &x, &[e, z, z, b(2.5)], 1, 1.0, 1.0)[1].nan);
 }
 
+/// An exact linear constraint is distinguished from an interval containing zero.
+#[test]
+fn complete_momentum_linear_in_certified_arithmetic() {
+    // Constant regular null-coordinate metric: inverse t–x block [-2,1;1,0].
+    struct NullChart;
+    impl Metric for NullChart {
+        const COORDS: [&'static str; 4] = ["t", "x", "y", "z"];
+        const CHART: &'static str = "null-coordinate fixture";
+        fn components<T: Real>(&self, _: &[T; 4]) -> M4<T> {
+            let z = T::cst(0.0);
+            let o = T::cst(1.0);
+            [
+                [z, o, z, z],
+                [o, T::cst(2.0), z, z],
+                [z, z, o, z],
+                [z, z, z, o],
+            ]
+        }
+        fn inverse_components<T: Real>(&self, _: &[T; 4]) -> M4<T> {
+            let z = T::cst(0.0);
+            let o = T::cst(1.0);
+            [
+                [T::cst(-2.0), o, z, z],
+                [o, z, z, z],
+                [z, z, o, z],
+                [z, z, z, o],
+            ]
+        }
+    }
+    type B = Ball<4>;
+    let x = [B::zero(); 4];
+    let z = B::zero();
+    for sign in [-1.0, 1.0] {
+        let p = complete_momentum(&NullChart, &x, &[b(-1.0), z, z, z], 1, 1.0, sign);
+        assert!(Real::is_zero(p[1] - b(-0.5)));
+        assert!(Real::is_zero(norm_covector(&NullChart, &x, &p) + b(1.0)));
+        let fuzzy = z.inflate_mag(&Mag::pow2(-20));
+        let ambiguous = complete_momentum(&NullChart, &x, &[fuzzy, z, z, z], 1, 1.0, sign);
+        assert!(ambiguous[1].nan);
+    }
+}
+
 /// Circular orbits run in balls as well: Kerr's E and L at r = 6, a = 9/10 (M = 10 units) from the closed form.
 #[test]
 fn circular_orbit_energy_is_enclosed() {

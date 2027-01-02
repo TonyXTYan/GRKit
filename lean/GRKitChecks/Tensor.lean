@@ -149,6 +149,13 @@ theorem complete_momentum {a b c S q : ℝ} (hS : S ^ 2 = b * b - 4 * a * c) (hq
   refine ⟨by field_simp; linear_combination h, by field_simp; linear_combination c * h, fun p => ?_⟩
   field_simp; linear_combination p * h
 
+/-- The degenerate mass-shell quadratic is linear when its quadratic coefficient is zero.
+The single root is independent of the requested quadratic root ordering. -/
+theorem complete_momentum_linear {b c p : ℝ} (hb : b ≠ 0) :
+    b * p + c = 0 ↔ p = -c / b := by
+  rw [eq_div_iff hb, mul_comm p b]
+  constructor <;> intro h <;> linarith
+
 /-! ### Circular orbits of any stationary metric with an axis (`circular.rs`) -/
 
 /-- `omega`: both roots of the radial geodesic equation `g'_tt + 2Ω g'_tφ + Ω² g'_φφ = 0`. -/
