@@ -8,8 +8,8 @@ import { gentle } from "./kit/gentle.js";
 import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { Falling } from "./parts/fall-gpu.js";
-import { Fluid } from "./parts/fluid-gpu.js";
-import { CALM, Light } from "./parts/fluid-light.js";
+import { FILM, Fluid } from "./parts/fluid-gpu.js";
+import { CALM, Light, REACH } from "./parts/fluid-light.js";
 import { BRIGHT, HOT } from "./parts/gas.js";
 import { HOLE } from "./parts/units.js";
 
@@ -37,9 +37,9 @@ const DEGREE = Math.PI / 180;
 const flowing = (p) => p.gas === "fluid" || p.seen === "eye";
 const EYE = 120; // GM/c² from the middle, as far as the eye may hover in merger.rs
 const eyeOf = (p) => ({ tilt: p.tilt * DEGREE, turn: p.turn * DEGREE, far: p.near, half: Math.tan((p.wide * DEGREE) / 2), fine: 0.2 });
-const lookOf = (p) => ({ hot: p.hot, bright: BRIGHT * p.bright, deep: p.deep, bent: p.bend === "on", colour: p.colour === "on", beamed: p.beam === "on", late: p.late === "on" });
+const lookOf = (p) => ({ hot: p.hot, bright: BRIGHT * p.bright, deep: p.deep, bent: p.bend === "on", colour: p.colour === "on", beamed: p.beam === "on", late: p.late === "on", behind: p.sky, lines: Number(p.lines) });
 /** What a run takes in its stride. */
-const LOOKS = ["middle", "turning", "half", "tilt", "turn", "near", "wide", "hot", "bright", "deep", "bend", "colour", "beam", "late"];
+const LOOKS = ["middle", "turning", "half", "tilt", "turn", "near", "wide", "hot", "bright", "deep", "bend", "colour", "beam", "late", "sky", "lines"];
 const sightOf = (p, by) => ({ middle: p.middle, turning: p.turning === "on", half: p.half, size: SIZES[by] });
 
 /** The graphics card, asked for once. Null where there is none, or only a program that plays one. */
@@ -209,6 +209,8 @@ const VIEW = [1200, 800]; // pixels of what an eye sees, once nothing moves
 const QUICK = 14; // milliseconds that a picture may take while it plays
 const SHARE = { above: 8, eye: 4 }; // and those of them that are for the gas
 const COARSE = 108; // cells for a processor, which would take a quarter of an hour for more
+/** The same view by GRKit itself, which follows some thousand rays in a second: first in few points, and in more once nothing moves. */
+const OWN = { views: [[48, 32], [120, 80], [300, 200]], again: 1500, print: [300, 200] }; // and milliseconds from one to the next while the gas is still on its way
 const LEAST = { middle: "both", turning: false, half: 40, size: [16, 16] }; // a map that nobody sees, where it is only the counts that matter
 class Flowing {
   counted = [];
@@ -222,24 +224,39 @@ class Flowing {
     this.facts = gr.fall(this.asked, true);
     this.first = gr.fallHoles(0).apart;
     this.end = this.facts.long;
-    if ((p.by === "js" && p.seen !== "eye") || (ALONE && !globalThis.navigator?.gpu)) this.#alone();
+    if (p.by === "js" || (ALONE && !globalThis.navigator?.gpu)) this.#alone();
   }
   /** GRKit has one run at a time, and another view may have begun its own. */
   #mine() {
     if (gr.fallFacts() === this.facts) return;
     this.facts = gr.fall(this.asked, true);
     if (!this.own) return; // a card has its gas for itself
-    gr.fluid(COARSE, this.p.thick, this.p.alpha);
-    this.at = 0;
+    this.#anew();
     this.shown = null;
   }
-  /** GRKit itself goes on, on a coarse grid. */
-  #alone() {
-    const { thick, alpha } = this.p;
-    this.#mine();
+  /** GRKit's own gas at the beginning, and a film of it if an eye is to see it. */
+  #anew() {
+    const { thick, alpha, seen } = this.p;
     this.own = gr.fluid(COARSE, thick, alpha);
     this.dt = 0.4 * this.own.least;
     this.at = 0;
+    if (seen !== "eye") return;
+    const reach = REACH * this.facts.ring[1];
+    const every = Math.round((2 * reach + FILM.hold) / (FILM.layers - 2) / this.dt);
+    gr.fluidFilm({ size: COARSE, reach, every, dt: this.dt, layers: FILM.layers, calm: this.asked.held ? 1e9 : CALM });
+    this.filmed = { reach, every: every * this.dt };
+    this.counted = [];
+    this.#note();
+  }
+  /** Keeps what GRKit counts of its own gas now. */
+  #note() {
+    const { near, out, rings } = gr.fluidLook(LEAST);
+    this.counted.push({ t: this.at, near, out, rings });
+  }
+  /** GRKit itself goes on, on a coarse grid. */
+  #alone() {
+    this.#mine();
+    this.#anew();
   }
   /** A card that is asked how fast it is, and gets as many cells as it can take through all of it in time. Without one GRKit goes on by itself. */
   async #find() {
@@ -278,7 +295,7 @@ class Flowing {
     const { t } = on;
     const it = await on.look(sight);
     const k = counted.findLastIndex((c) => c.t <= t);
-    if (!(k >= 0 && counted[k].t === t)) counted.splice(k + 1, 0, { t, near: it.near, rings: it.rings });
+    if (!(k >= 0 && counted[k].t === t)) counted.splice(k + 1, 0, { t, near: it.near, out: it.out, rings: it.rings });
     return it;
   }
   /** What was counted at the time `t`, evenly between the two moments beside it. */
@@ -287,7 +304,7 @@ class Flowing {
     const [a, b] = [this.counted[Math.max(k, 0)], this.counted[k + 1] ?? this.counted[k]];
     const s = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
     const mix = (u, v) => u.map((x, i) => x + s * (v[i] - x));
-    return { near: mix(a.near, b.near), rings: a.rings.map((row, i) => mix(row, b.rings[i])) };
+    return { near: mix(a.near, b.near), out: a.out + s * (b.out - a.out), rings: a.rings.map((row, i) => mix(row, b.rings[i])) };
   }
   get #usual() {
     this.#mine();
@@ -306,7 +323,7 @@ class Flowing {
   }
   set(p, changed) {
     if (!flowing(p) || changed.some((k) => !LOOKS.includes(k) && k !== "seen" && k !== "gas")) return false;
-    if (p.by === "js" && changed.includes("seen")) return false; // from above GRKit does it, and in 3D the card
+    if (this.own && changed.includes("seen")) return false; // an eye needs a film of the gas from the beginning on
     this.p = p;
     this.rest = 0;
     this.shown = null;
@@ -331,7 +348,7 @@ class Flowing {
     if (eye) this.light ??= await Light.make(on.device).catch((e) => void console.warn(`The graphics card does not do this. ${e.message}`));
     if (eye && !this.light) return this.#alone();
     this.#mine();
-    on.watch(eye ? 1.02 * this.facts.ring[1] : 0);
+    on.watch(eye ? REACH * this.facts.ring[1] : 0);
     const device = on.device;
     const most = this.rest ? RESTING : 24;
     const from = performance.now();
@@ -423,11 +440,9 @@ class Flowing {
   frame() {
     this.#mine();
     const { facts, p } = this;
+    if (this.own && !this.shown && p.seen === "eye") this.#own();
     if (this.own && !this.shown) {
-      if (this.t < this.at - this.dt) {
-        gr.fluid(COARSE, p.thick, p.alpha);
-        this.at = 0;
-      }
+      if (this.t < this.at - this.dt) this.#anew();
       const look = () => gr.fluidLook(sightOf(p, "js"));
       this.begun ??= look().near;
       const from = performance.now();
@@ -444,6 +459,54 @@ class Flowing {
     const t = this.shown?.at ?? 0;
     const sight = sightOf(p, this.shown?.by ?? "js");
     return { t, asked: this.t, fluid: true, from: facts.from, first: this.first, ...gr.fallHoles(t), ...this.shown, facts, held: this.asked.held, sight, frame: gr.fallFrame(t, sight), spare: [] };
+  }
+  /** What an eye sees, all of it by GRKit: in double precision, and slowly. */
+  #own() {
+    const { p, filmed, dt } = this;
+    const needs = (t) => Light.needs(t, { ...eyeOf(p), reach: filmed.reach, late: p.late === "on" });
+    const ahead = needs(0)[1] + filmed.every;
+    const has = gr.fluidFilmed();
+    if (!has || has[0] > Math.max(needs(this.t)[0], 0)) {
+      this.#anew();
+      this.sky = null;
+    }
+    const from = performance.now();
+    const goal = this.t + ahead;
+    const left = () => Math.round((goal - this.at) / dt);
+    while (left() > 0 && (ALONE || performance.now() - from < RESTING)) {
+      this.at = gr.fluidGo(dt, Math.min(left(), ALONE ? 32 : 2));
+      this.#note();
+    }
+    if (this.playing) this.t = Math.min(this.t, Math.max(this.at - ahead, 0));
+    const at = this.t;
+    // while the gas is still on its way to where the light needs it, the last that there is of it stands for the rest
+    const late = left() > 0 && !this.playing;
+    const key = JSON.stringify([at, eyeOf(p), lookOf(p)]);
+    const draw = ([w, h], ...rows) => gr.fluidSee(at, eyeOf(p), lookOf(p), w, h, ...rows);
+    const first = ALONE ? OWN.print : OWN.views[0];
+    const due = this.sky?.late && (!late || performance.now() - this.sky.made > OWN.again);
+    if (this.sky?.key !== key || due) {
+      const [w, h] = first;
+      this.sky = { key, late, w, h, pixels: draw(first), rays: w * h, made: performance.now(), next: ALONE ? OWN.views.length : 1 };
+      this.sheet = null;
+    }
+    const size = OWN.views[this.sky.next];
+    if (size && !late && !this.playing && this.rest) this.#finer(size, draw);
+    this.begun ??= this.counted[0].near;
+    const more = late || Boolean(OWN.views[this.sky.next] && !this.playing);
+    this.shown = { ...this.#then(at), sky: this.sky, more, by: "js", at, to: late ? [this.at, goal] : null, cells: COARSE, begun: this.begun };
+  }
+  /** Some more rows of the next finer picture, which is shown once it has all of them. */
+  #finer([w, h], draw) {
+    const sheet = (this.sheet ??= { rows: 0, pixels: new Uint8ClampedArray(4 * w * h) });
+    const from = performance.now();
+    while (sheet.rows < h && performance.now() - from < RESTING) {
+      sheet.pixels.set(draw([w, h], sheet.rows, 1), 4 * w * sheet.rows);
+      sheet.rows++;
+    }
+    if (sheet.rows < h) return;
+    this.sky = { ...this.sky, w, h, pixels: sheet.pixels, rays: w * h, next: this.sky.next + 1 };
+    this.sheet = null;
   }
   destroy() {
     this.on?.destroy();
@@ -495,10 +558,11 @@ function fluid(frame, say, p) {
     story: flows(frame),
     figure: [percent(Math.max(1 - left, 0)), "of all the gas is inside the holes"],
     key: frame.sky
-      ? "How bright it is goes by the heat that friction leaves in it."
-      : `${p.seen === "eye" ? "The view in 3D needs a graphics card, and this browser lends the lab none. So here is the same gas from above, on a coarse grid. " : ""}How bright it is goes by the logarithm of how much gas there is.${by === "js" && p.seen !== "eye" ? " A graphics card would show it on a finer grid, and sooner." : ""}`,
+      ? `How bright it is goes by the heat that friction leaves in it.${by === "js" ? " GRKit does all of this itself here, in double precision. A graphics card shows it finer and much sooner." : ""}`
+      : `How bright it is goes by the logarithm of how much gas there is.${by === "js" ? " A graphics card would show it on a finer grid, and sooner." : ""}`,
     rows: [
       to - t > 5 ? ["The gas has come to", `$${Math.round(t)}$ of $${Math.round(to)}\\,GM/c^3$`] : null,
+      frame.to ? ["The gas is on its way", `to $${Math.round(frame.to[1])}\\,GM/c^3$, which its light needs, and has come to $${Math.round(frame.to[0])}$`] : null,
       ["Between the holes", gone ? "nothing: they are one" : say(apart, "length", long(apart))],
       ["Round the heavier", gone ? null : disc(0)],
       ["Round the lighter", gone ? null : disc(1)],
@@ -508,6 +572,12 @@ function fluid(frame, say, p) {
       frame.sky ? ["Rays of light", `${frame.sky.rays.toLocaleString("en-AU")} for this picture`] : null,
     ].filter(Boolean),
   };
+}
+
+/** What share of the light a layer of that depth holds back. */
+function opacity(depth) {
+  const back = -100 * Math.expm1(-depth);
+  return back > 99.95 ? "nothing comes through" : `${back.toFixed(back < 10 || back > 99 ? 1 : 0)}%`;
 }
 
 export default define({
@@ -522,18 +592,20 @@ export default define({
   groups: [["gas", "The gas"], ["holes", "The holes"], ["view", "Your view"], ["light", "Its light"]],
   modes: "seen",
   params: {
-    seen: choice("Seen", [["above", "From above"], ["eye", "In 3D"]], "above", { group: "view", note: "In 3D is as an eye near the holes sees it: by the gas's own light, on its way past both holes. That takes a graphics card, and gas that pushes and rubs, because what only falls gives no light." }),
+    seen: choice("Seen", [["above", "From above"], ["eye", "In 3D"]], "above", { group: "view", note: "In 3D is as an eye near the holes sees it: by the gas's own light, on its way past both holes. It takes gas that pushes and rubs, because what only falls gives no light. Without a graphics card GRKit works it out by itself, slowly." }),
     gas: choice("The gas", [["falls", "Only falls"], ["fluid", "Pushes and rubs"]], "falls", { group: "gas", when: (p) => p.seen !== "eye", note: "Gas that pushes back has pressure and friction. It has to go through every moment in turn, so the clock waits for it, and without a graphics card the grid is coarse." }),
     way: choice("The gas goes round", [["with", "With them"], ["against", "Against them"]], "with", { group: "gas" }),
     hot: range("Its temperature", [...HOT, 100], 5000, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${Math.round(v / 100) * 100} K`, note: "Of gas as dense as at the start, at the heavier hole's last stable orbit. How much hotter or cooler the rest is follows from the friction. The number itself is chosen: real gas this close to a hole is far hotter, and shines in the ultraviolet or in X-rays." }),
     bright: range("How bright it is shown", [0.1, 30, 0.01], 2.5, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${v.toFixed(v < 0.995 ? 2 : 1)}×`, note: "Like the exposure of a photograph." }),
-    deep: range("Straight through the ring comes", [0.5, 50, 0.1], 5, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${(100 * Math.exp(-v)).toPrecision(2)}% of the light`, note: "How dense the gas is for light, where there is as much of it as at the start. However dense it is, it gives out all its heat." }),
+    deep: range("Its opacity", [0.02, 50, 0.01], 5, { group: "gas", log: true, when: (p) => p.seen === "eye", text: opacity, note: "How much of the light that comes straight through the ring is held back, where there is as much gas as at the start. However opaque it is, it gives out all its heat." }),
     ratio: range("One hole weighs", [1, 10, 0.1], 1, { group: "holes", log: true, text: (v) => (v < 1.05 ? "as much as the other" : `${v.toFixed(1)} times the other`) }),
     orbit: choice("The holes", [["falling", "Fall together"], ["held", "Stay apart"]], "falling", { group: "holes" }),
     tilt: range("Seen from", [0, 89, 1], 65, { group: "view", when: (p) => p.seen === "eye", text: (v) => (v < 3 ? "straight above the orbit" : `${Math.round(v)}° from straight above`) }),
     near: range("How near you hover", [40, EYE, 1], 90, { group: "view", log: true, when: (p) => p.seen === "eye", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
     wide: range("Width of your view", [10, 90, 1], 42, { group: "view", when: (p) => p.seen === "eye", text: (v) => `${Math.round(v)}°` }),
     turn: range("Seen from, round the orbit", [-180, 180, 1], 20, { group: "view", when: (p) => p.seen === "eye", text: (v) => `${Math.round(v)}°` }),
+    sky: choice("Behind it", [["clouds", "Stars and clouds"], ["stars", "Stars"], ["chequers", "Coloured squares"], ["nothing", "Nothing"]], "clouds", { group: "view", when: (p) => p.seen === "eye", note: "The sky is invented. The squares are 15° wide and have another colour in each quarter of the way round, so you see from where light has come." }),
+    lines: choice("Lines across the sky", [["0", "None"], ["30", "30° apart"], ["15", "15° apart"], ["10", "10° apart"], ["5", "5° apart"]], "15", { group: "view", when: (p) => p.seen === "eye", note: "They are meridians and parallels, so how they bend is what the holes do to light." }),
     bend: choice("Its way to you", [["on", "Bent by both holes"], ["off", "Straight"]], "on", { group: "light", when: (p) => p.seen === "eye", note: "If it goes straight, space is flat for it: gravity does not shift it either." }),
     colour: choice("Its colour", [["on", "Shifted"], ["off", "As it was sent out"]], "on", { group: "light", when: (p) => p.seen === "eye", note: "By the speed of the gas, Doppler's effect, and by the gravity of both holes." }),
     beam: choice("Its brightness", [["on", "Changed by that shift"], ["off", "As it was sent out"]], "on", { group: "light", when: (p) => p.seen === "eye", note: "It goes as the fourth power of the shift, so gas that comes towards you outshines the rest." }),
@@ -547,7 +619,7 @@ export default define({
     thick: range("The gas is as high as", [0.07, 0.2, 0.01], 0.1, { advanced: true, off: (p) => !flowing(p), text: (v) => `${v.toFixed(2)} of its distance from the hole`, note: "Warm gas is high, and its sound is fast. Gas that loses its heat well would be ten times flatter than any grid here can follow." }),
     alpha: range("It rubs by", [0.01, 0.3, 0.01], 0.1, { advanced: true, log: true, off: (p) => !flowing(p), text: (v) => `$\\alpha=${v.toFixed(2)}$`, note: "Real gas rubs by magnetic fields. Shakura and Sunyaev put all of that into one number." }),
     cells: choice("Cells each way", [["auto", "As many as the card takes on smoothly"], ["256", "256"], ["512", "512"], ["768", "768"], ["1024", "1024"]], "auto", { advanced: true, off: (p) => !flowing(p), note: "They are finest round the holes. With few of them the small discs are washed out." }),
-    by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, off: (p) => p.seen === "eye", note: "The card does it in single precision for up to a million bodies. Both give the same picture, to about a hundredth of the gas. In 3D there is only the card." }),
+    by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card works in single precision, and GRKit's own code in double. Both show the same: bodies that only fall to about a hundredth of the gas, and the light in 3D to 0.3%. The card does that many times a second. GRKit needs half a minute for the first picture." }),
   },
   presets: {
     "In 3D, by its own light": { seen: "eye", ratio: 1, orbit: "falling", way: "with", tilt: 65, near: 90, wide: 42, bend: "on", colour: "on", beam: "on", late: "on" },
@@ -620,7 +692,8 @@ export default define({
     ["The light of the gas", "Friction takes motion from the gas and leaves heat, $\\tfrac12\\nu\\sigma_{ij}\\sigma_{ij}$ for each unit of its mass and of time, which goes out as light at once. So where a stream is sheared it shines, and how hot it is follows from $T^4\\propto$ that heat. Where there is little gas it is hotter than a black body that gives out as much, because it lets light through. Heat that shocks leave besides is not counted."],
     ["The view in 3D", "For every point of the picture a ray of light is followed back past both holes, as in the lab where they merge. The gas lies about their orbit in a layer as high as the fluid has it. Along the ray each bit of it gives out the light of a black body and swallows as much as it has to for that, $dI/d\\tau=S-I$. A film of the gas is kept, so that each part is seen as it was when its light set out: what is near is up to a third of a round further on than what is far. The shift $g$ of the light comes from the speed of the gas and from the gravity of both holes. It makes the gas look $g$ times as hot and $g^4$ times as bright. Each of these effects can be taken away."],
     ["Two spaces", "The gas moves in the space described above. Light is followed through the one of the lab where two holes merge, their two fields added up, because only that is known off the plane as well. Both put the holes in the same places, to $0.02\\,GM/c^2$ at the beginning, and agree round each hole where the other one is far."],
-    ["What the view was checked against", "Shifts of gas that goes as in the other lab agree with GRKit's own in double precision to 0.2% for half of the rays, to 0.4% for nine in ten and to 1.2% at worst. Most of that is the height of the layer: in one half as high it is about half. Left out is one ray in sixty, which grazes an edge of some gas: that is sharp there and not in the film, and the worst such ray, from near the edge of the orbit's plane, is off by half. With straight light the delay is that of the way itself to $1\\,GM/c^3$. However deep the gas is, from above it is as bright as the heat says, to 0.3%."],
+    ["What the view was checked against", "Shifts of gas that goes as in the other lab agree with GRKit's own in double precision to 0.2% for half of the rays, to 0.4% for nine in ten and to 1.2% at worst. Most of that is the height of the layer: in one half as high it is about half. Left out is one ray in sixty, which grazes an edge of some gas: that is sharp there and not in the film, and the worst such ray, from near the edge of the orbit's plane, is off by half. With straight light the delay is that of the way itself to $1\\,GM/c^3$. However deep the gas is, from above it is as bright as the heat says, to 0.3%. And GRKit does all of it once more by itself, in double precision, from the gas's first step to the last ray: of 100 rays 99 bring the same light to 0.3%."],
+    ["What symbols and proofs cover", "Lean, a proof checker, has proved that no gas is lost between the cells and that none comes in over the edge, that no cell ever holds less than nothing, that friction never cools, that a layer of gas is as bright as its heat however opaque it is, and that a shifted black body looks like one $g$ times as hot and $g^4$ times as bright. For gas that only falls it has Jacobi's constant, and the space round one hole that moves. SymPy, an algebra program, has derived the space round two holes to the first order after Newton, the usual thin disc as what the fluid is far from light's speed, the heat as what friction takes from the motion, and the shift of light from gas on a circle. That the steps come close to the equations is measured and not proved. Nothing here rests on Wolfram's programs."],
     ["What is left out", "Of gas that only falls: pressure, heat and friction, and so shocks, and the slow drift by which real gas feeds the holes. Of the fluid: what happens in its height, and that its own heat and light push it. Of both: magnetic fields and the holes' spins, and that gas may be tilted against the orbit. The picture from above shows where everything is at one moment, which nobody could see."],
   ],
 });
@@ -687,7 +760,7 @@ const LIMITS = {
 };
 const NIGHT = { ink: "#f1eff6", soft: "#c4c1cf" };
 /** What an eye sees, as the lab's simulation has it from the graphics card, and what is to be known of it. */
-function view(c, { frame, params, w, h, room, keep }) {
+function view(c, { frame, params, w, h, room, head = 0, keep }) {
   const tall = h - room;
   const { sky } = frame;
   const size = Math.max(w / sky.w, tall / sky.h);
@@ -702,7 +775,7 @@ function view(c, { frame, params, w, h, room, keep }) {
   c.textAlign = "left";
   c.textBaseline = "alphabetic";
   LIMITS[small ? "seenless" : "seen"].forEach((line, k) => {
-    const y = (small ? 15 : 22) + (small ? 15 : 18) * k;
+    const y = head + (head && 6) + (small ? 15 : 22) + (small ? 15 : 18) * k; // under the buttons that stand on the picture
     c.fillStyle = "rgb(0 0 0 / 0.6)";
     c.fillRect((small ? 10 : 16) - 3, y - text, c.measureText(line).width + 6, text + 5);
     c.fillStyle = k && !frame.held && frame.apart < TRUST ? NIGHT.ink : NIGHT.soft;
@@ -770,7 +843,7 @@ function draw(c, state) {
     c.fillText(text, tx, ty);
   };
   tag(`${nice} GM/c²`, x, y - 9, theme.ink);
-  const top = small ? 15 : 22;
+  const top = (state.head ? state.head + 6 : 0) + (small ? 15 : 22);
   c.font = `${small ? 11 : 12.5}px ${SANS}`;
   LIMITS[frame.fluid ? (small ? "less" : "fluid") : small ? "small" : "wide"].forEach((text, k) => tag(text, x, top + (small ? 15 : 18) * k, k && !frame.held && apart < TRUST ? theme.ink : theme.soft));
 }

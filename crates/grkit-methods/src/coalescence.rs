@@ -332,6 +332,22 @@ pub fn flow(two: &Two, x: &V3, p: &V3) -> (V3, V3, f64) {
     )
 }
 
+/// The shift `g` of light of the momentum `p` from something at `x` with the velocity `v`, `p` being as large as at an eye that sees it at the frequency 1. And how long its way is for that in each M of time.
+fn shift(two: &Two, x: &V3, p: &V3, v: &V3) -> (f64, f64) {
+    // the clock of something with the velocity v, and the frequency that it has for the ray: −p·u
+    let (d, _, pt) = flow(two, x, p);
+    // p_t = p^t (g_tt + g_ti dx^i/dt)
+    let (mut slow, mut down) = (1.0 - dot(v, v), -1.0);
+    for k in 0..2 {
+        let it = Term::new(two, k, x);
+        let l = it.l0 + dot(&it.l, v);
+        slow -= it.f * l * l;
+        down += it.f * it.l0 * (it.l0 + dot(&it.l, &d));
+    }
+    let g = -libm::sqrt(slow) / (pt + dot(p, v));
+    (g, down / (pt * g))
+}
+
 /// An eye at rest at a place and a time, looking at the middle.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Eye {
@@ -356,12 +372,70 @@ pub enum Came {
     Gas(Lit),
 }
 
+/// Gas in a layer about the plane of the orbit that somebody else has worked out, such as [`crate::fluid`].
+pub struct Sheet<'a> {
+    /// The scale height is that of a disc round each hole and round both, `c/ω` with `c² = high² Σ m/r` and `ω² = Σ m/r³`. It [ends](SIGMAS) at three of them.
+    pub high: f64,
+    /// Farther from the middle there is none, M.
+    pub reach: f64,
+    /// Whether light takes its time. If not, everything is seen as it is at the time `still`.
+    pub late: bool,
+    /// See [`late`](Sheet::late).
+    pub still: f64,
+    /// Whether light is bent and shifted by the holes, or goes as if they had no mass.
+    pub bent: bool,
+    /// What there is at a time and a place in the plane. The direction from the heavier hole to the lighter one comes third.
+    pub gas: &'a dyn Fn(f64, [f64; 2], [f64; 2]) -> Option<Patch>,
+}
+/// What there is at one place of a [`Sheet`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Patch {
+    /// How much gas there is to an area.
+    pub amount: f64,
+    /// Its velocity by the coordinates.
+    pub v: [f64; 2],
+    /// How warm it is.
+    pub warm: f64,
+}
+/// A bit of that gas on the way of a ray.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Speck {
+    /// How much there is and how warm it is.
+    pub patch: Patch,
+    /// How high it is over the plane, in scale heights.
+    pub up: f64,
+    /// The shift `g`.
+    pub g: f64,
+    /// How long the ray's way through it is for the gas, in scale heights.
+    pub long: f64,
+}
+/// So far apart are the places at which a ray is asked what gas there is, in scale heights.
+const SPACED: f64 = 0.12;
+
 /// What is in the way of a ray.
 enum Way<'a> {
     Free,
     /// Gas that lets no light through.
     Ends(&'a Gas),
     Through(&'a Gas, &'a Layer, &'a mut dyn FnMut(&Lit, f64) -> bool),
+    Sheet(&'a Sheet<'a>, &'a mut dyn FnMut(&Speck) -> bool),
+}
+impl Way<'_> {
+    /// When what a ray meets at the time `t` sent out its light.
+    fn then(&self, t: f64) -> f64 {
+        match self {
+            Way::Sheet(it, _) if !it.late => it.still,
+            _ => t,
+        }
+    }
+    /// The holes that a ray goes past at the time `t`.
+    fn two(&self, c: &Coalescence, t: f64) -> Two {
+        let mut two = c.two(self.then(t));
+        if matches!(self, Way::Sheet(it, _) if !it.bent) {
+            (two.m, two.a) = ([0.0; 2], [0.0; 2]);
+        }
+        two
+    }
 }
 
 /// A ray at one moment: where it is, its momentum, and the rates of both by the time.
@@ -408,6 +482,86 @@ impl Ray {
         }
         let (t, x, p) = self.between(end, s);
         (t, [x[0], x[1], 0.0], p)
+    }
+}
+
+impl Sheet<'_> {
+    /// The scale height at a place in the plane. The masses are the holes' own, also where light goes as if they had none.
+    fn height(&self, c: &Coalescence, two: &Two, y: [f64; 2]) -> f64 {
+        let (mut pot, mut w2) = (0.0, 0.0);
+        for (at, m) in two.at.iter().zip([c.model.m1, c.model.m2]) {
+            let r = libm::hypot(y[0] - at[0], y[1] - at[1]).max(0.1);
+            pot += m / r;
+            w2 += m / (r * r * r);
+        }
+        self.high * libm::sqrt(pot / w2)
+    }
+    /// Tells `see` of all gas between two moments of a ray. False once nothing further back can be seen.
+    #[allow(clippy::too_many_arguments)]
+    fn seen(
+        &self,
+        c: &Coalescence,
+        two: &Two,
+        from: &Ray,
+        to: impl Fn() -> Ray,
+        large: f64,
+        eye: &Eye,
+        see: &mut dyn FnMut(&Speck) -> bool,
+    ) -> bool {
+        let to = to();
+        let out = |x: &V3| libm::hypot(x[0], x[1]);
+        let apart = |x: &V3, y: &V3| {
+            let d = [x[0] - y[0], x[1] - y[1], x[2] - y[2]];
+            libm::sqrt(dot(&d, &d))
+        };
+        let (a, b, long) = (from.x[2], to.x[2], apart(&from.x, &to.x));
+        // no layer is higher than that of a lonely mass in the middle and half of the way between both holes
+        let wide = libm::hypot(two.at[1][0] - two.at[0][0], two.at[1][1] - two.at[0][1]);
+        let top = SIGMAS * self.high * (out(&from.x).max(out(&to.x)) + wide);
+        if out(&from.x).min(out(&to.x)) - 0.5 * long > self.reach
+            || (a * b > 0.0 && libm::fabs(a).min(libm::fabs(b)) > top)
+        {
+            return true;
+        }
+        let h = to.t - from.t;
+        let (_, half, _) = from.between(&to, 0.5);
+        let n = (long / (SPACED * self.height(c, two, [half[0], half[1]]))).ceil();
+        let n = n.clamp(3.0, 400.0);
+        for k in 0..n as usize {
+            let (t, x, p) = from.between(&to, (k as f64 + 0.5) / n);
+            let two = {
+                let mut two = c.two(if self.late { t } else { self.still });
+                if !self.bent {
+                    (two.m, two.a) = ([0.0; 2], [0.0; 2]);
+                }
+                two
+            };
+            let y = [x[0], x[1]];
+            let tall = self.height(c, &two, y);
+            let up = x[2] / tall;
+            if libm::fabs(up) > SIGMAS || apart(&x, &eye.at) < 0.1 {
+                continue;
+            }
+            let to = [two.at[1][0] - two.at[0][0], two.at[1][1] - two.at[0][1]];
+            let Some(patch) = (self.gas)(if self.late { t } else { self.still }, y, to) else {
+                continue;
+            };
+            let v = [patch.v[0], patch.v[1], 0.0];
+            let (g, each) = shift(&two, &x, &p.map(|v| large * v), &v);
+            if !(g > 1e-4) {
+                continue;
+            }
+            let speck = Speck {
+                patch,
+                up,
+                g,
+                long: each * libm::fabs(h) / (n * tall),
+            };
+            if !see(&speck) {
+                return false;
+            }
+        }
+        true
     }
 }
 
@@ -504,22 +658,45 @@ impl Coalescence {
     ) -> Came {
         self.follow(eye, n, fine, Way::Through(gas, layer, see))
     }
+    /// The same through a [`Sheet`] of gas that somebody else has worked out.
+    pub fn trace_sheet(
+        &self,
+        eye: &Eye,
+        n: &V3,
+        fine: f64,
+        sheet: &Sheet,
+        see: &mut dyn FnMut(&Speck) -> bool,
+    ) -> Came {
+        self.follow(eye, n, fine, Way::Sheet(sheet, see))
+    }
+    /// The same masses on a circle that never ends, for light that is under way from `from` on for `long` M: `apart` from each other and in the direction `phase` at the time `since`.
+    pub fn circling(
+        &self,
+        apart: f64,
+        omega: f64,
+        since: f64,
+        phase: f64,
+        from: f64,
+        long: usize,
+    ) -> Coalescence {
+        let mut it = self.clone();
+        it.signal.from = from;
+        it.signal.step = 1.0;
+        it.way = (0..=long)
+            .map(|k| {
+                let (s, c) = libm::sincos(phase + omega * (from + k as f64 - since));
+                let w = omega * apart;
+                [apart * c, apart * s, -w * s, w * c]
+            })
+            .collect();
+        it
+    }
     /// The gas that a ray of momentum `p` meets at `x` at the time `t`, with its shift. `p` has to be as large as at an eye that
     /// sees the ray at the frequency 1. And how long the way of the light is for the gas in each M of time: `ν dλ/dt`, with `dλ/dt = 1/p^t`.
     fn lit(&self, gas: &Gas, t: f64, x: &V3, p: &V3) -> Option<(Lit, f64)> {
         let two = self.two(t);
         let (which, r, phi, rise, v) = gas.at(&two, *x)?;
-        // the clock of something with the velocity v, and the frequency that it has for the ray: −p·u
-        let (d, _, pt) = flow(&two, x, p);
-        // p_t = p^t (g_tt + g_ti dx^i/dt)
-        let (mut slow, mut down) = (1.0 - dot(&v, &v), -1.0);
-        for k in 0..2 {
-            let it = Term::new(&two, k, x);
-            let l = it.l0 + dot(&it.l, &v);
-            slow -= it.f * l * l;
-            down += it.f * it.l0 * (it.l0 + dot(&it.l, &d));
-        }
-        let g = -libm::sqrt(slow) / (pt + dot(p, &v));
+        let (g, long) = shift(&two, x, p, &v);
         let it = Lit {
             which,
             r,
@@ -534,7 +711,7 @@ impl Coalescence {
             t,
             g,
         };
-        (g > 0.0).then_some((it, down / (pt * g)))
+        (g > 0.0).then_some((it, long))
     }
     fn follow(&self, eye: &Eye, n: &V3, fine: f64, mut way: Way) -> Came {
         let mut large = 1.0; // by how much p has been made smaller
@@ -546,7 +723,7 @@ impl Coalescence {
                 - n[2] * eye.lower[3][i]
         });
         let mut t = eye.t;
-        let mut two = self.two(t);
+        let mut two = way.two(self, t);
         let far = libm::sqrt(dot(&x, &x));
         for _ in 0..4000 {
             let near = |k: usize| {
@@ -554,7 +731,7 @@ impl Coalescence {
                 libm::sqrt(dot(&d, &d))
             };
             let (da, db) = (near(0), near(1));
-            let [ca, cb] = self.catches(t);
+            let [ca, cb] = self.catches(way.then(t));
             let age = eye.t - t;
             let k = if age > far + HANGS { 2.0 } else { 1.0 };
             if da < k * ca || db < k * cb || age > far + OLDEST {
@@ -565,7 +742,7 @@ impl Coalescence {
                 return Came::Sky(unit(d1.map(|v| -v)));
             }
             let h = -fine * da.min(db);
-            let mid = self.two(t + 0.5 * h);
+            let mid = way.two(self, t + 0.5 * h);
             let go = |s: f64, d: &V3, k: &V3| -> (V3, V3) {
                 (
                     core::array::from_fn(|i| x[i] + s * d[i]),
@@ -576,7 +753,7 @@ impl Coalescence {
             let (d2, k2, _) = flow(&mid, &y, &q);
             let (y, q) = go(0.5 * h, &d2, &k2);
             let (d3, k3, _) = flow(&mid, &y, &q);
-            let end = self.two(t + h);
+            let end = way.two(self, t + h);
             let (y, q) = go(h, &d3, &k3);
             let (d4, k4, _) = flow(&end, &y, &q);
             let from = Ray {
@@ -674,6 +851,11 @@ impl Coalescence {
                                 return Came::Hole;
                             }
                         }
+                    }
+                }
+                Way::Sheet(sheet, see) => {
+                    if !sheet.seen(self, &two, &from, there, large, eye, see) {
+                        return Came::Hole;
                     }
                 }
                 _ => (),

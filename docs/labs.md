@@ -457,12 +457,15 @@ a circle round a lonely hole is 2πr long.
 
 ### The view in 3D
 
-What an eye near both holes sees of the fluid, by the gas's own light (`labs/parts/fluid-light.js`, only with a graphics card). For each point of the picture a ray is followed back past both holes by the programs of [the lab where two holes merge](#two-black-holes-merge), and gathers the light of the gas on its way.
+What an eye near both holes sees of the fluid, by the gas's own light (`labs/parts/fluid-light.js` on a graphics card, and `crates/grkit-web/src/fluid.rs` on the processor). For each point of the picture a ray is followed back past both holes by the programs of [the lab where two holes merge](#two-black-holes-merge), and gathers the light of the gas on its way.
 
 - **The light.** What friction heats the gas by goes out at once: $q=\nu(\sigma_{11}^2+\sigma_{12}^2)$ for a unit of mass. The gas lies about the plane in a layer as high as the fluid has it, $H=c/\omega$, and along a ray $dI/d\tau=S-I$ in the gas's own frame, with a source S for which each side of the layer is as bright as its heat however deep it is. The colour is a black body's of $T\propto q^{1/4}$. How hot and how deep the gas is, is set and not worked out, so the colours are chosen.
 - **The shift.** $g=(-p_\mu u^\mu)^{-1}$ for a ray that the eye, at rest, receives with the frequency 1: Doppler's effect and the gravity of both holes in one. It makes the gas look g times as hot and $g^4$ times as bright.
-- **The bending** is the ray's. **The delay:** a film of the gas is kept, 18 pictures of up to 768 points a side on axes that turn with the holes, and each ray meets the gas as it was when the light set out.
+- **The bending** is the ray's. **The delay:** a film of the gas is kept, 24 pictures of up to 768 points a side on axes that turn with the holes, and each ray meets the gas as it was when the light set out.
 - **Each of the four can be taken away.** Without the bending the space is flat for light, so gravity does not shift it either.
+- **How far out.** To one and a half times the ring's first outer edge, and over the last tenth of that the gas is shown less and less, so that it has no edge there.
+- **What does it.** A graphics card by WebGPU, in single precision, many times a second. Or GRKit on the processor, in double precision: some thousand rays a second on 108 cells each way, so the first picture takes about half a minute and then grows finer. The lab takes that where there is no such card.
+- **The sky** is invented. It can have stars and clouds, stars alone, coloured squares that say from where light has come, or nothing, and lines 5 to 30 degrees apart or none.
 - **Two spaces.** The gas moves in the nested fields above, and light goes through the two added up, because only those are known off the plane. Both put the holes in the same places to 0.02 GM/c² at the beginning.
 
 | Claim | Check (`labs/tools/check_fluid_light.mjs`) |
@@ -471,6 +474,8 @@ What an eye near both holes sees of the fluid, by the gas's own light (`labs/par
 | the delay | straight light: 99% of the rays show the gas as it was when theirs set out, to 0.9 GM/c³ |
 | the brightness | from above it is the heat to 0.3%, for layers from nearly clear to nearly black. The heat itself: card against GRKit, 1.1e-6 |
 | the film | wound back and run again it is the same |
+| all of it, in single precision | GRKit's own way through the same in double precision, from the gas's first step on, for three binaries: the light of half of the rays is the same to 0.18%, and of 99 in 100 to 0.29%. Most of that is probably the 16 bits of the card's film (inferred: rounding down would make just that difference, and it has that sign). Pictures with each of the skies: 99 in 100 shades within 1 of 255 |
+| no steps in the shades | where friction has spread the gas it thins out evenly: no shade is more than 3 of 255 off its neighbours |
 | the clock | while it plays it goes on evenly and never back, also where the card can't take the gas on as fast as the lab would like |
 
 **How far the shifts are off**, as shares of g, over the 2,063 rays that meet gas away from an edge:

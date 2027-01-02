@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import * as gr from "../kit/gr.js";
 import { Fluid } from "../parts/fluid-gpu.js";
-import { CALM, Light } from "../parts/fluid-light.js";
+import { CALM, Light, REACH } from "../parts/fluid-light.js";
 
 const { create, globals } = await import(createRequire(join(resolve(process.env.WEBGPU_AT ?? "."), "x.js")).resolve("webgpu"));
 Object.assign(globalThis, globals);
@@ -66,6 +66,64 @@ const run = { ratio: 2, rounds: 8, lobe: 0.9, ring: [1.2, 4] };
   while (fluid.go(700));
   const after = await shot(260);
   say(before.every((v, k) => Math.abs(v - after[k]) <= 1) && before.some((v, k) => k % 4 < 3 && v > 100), "a film that is wound back shows the same once more");
+  fluid.destroy();
+}
+
+// --- the same light by GRKit itself, ray by ray, in double precision from the gas's first step on ------------------------------------------------
+{
+  const fluid = await Fluid.make(device);
+  const [w, h] = [48, 32];
+  for (const [held, ratio, t, more] of [[false, 1, 60, {}], [false, 3, 90, { bent: false, late: false }], [true, 2, 90, {}]]) {
+    const asked = { ratio, rounds: 8, held, lobe: 0.9, ring: [1.2, 4] };
+    gr.fall(asked, true);
+    const reach = REACH * gr.fallFacts().ring[1];
+    fluid.calm = held ? Infinity : CALM;
+    fluid.begin(64, 0.1, 0.1);
+    fluid.watch(reach);
+    const { film, dt } = fluid;
+    gr.fluidFilm({ size: film.size, reach, every: film.every, dt, layers: film.layers, calm: held ? 1e9 : CALM });
+    const eye = { tilt: 1.1, turn: 0.4, far: 90, half: 0.3, fine: 0.2 };
+    const look = { bright: 4, hot: 5000, deep: 2, bent: true, colour: true, beamed: true, late: true, behind: "clouds", lines: 15, ...more };
+    while (fluid.go(Light.needs(t, { ...eye, reach, late: look.late })[1] + film.every * dt));
+    gr.fluidGo(dt, fluid.done);
+    const encoder = device.createCommandEncoder();
+    light.tracer.rays(encoder, light.given(fluid, asked, t, eye, look, w, h), w, h, { every: true });
+    device.queue.submit([encoder.finish()]);
+    const [gas, came] = [await read(light.tracer.buffers.hazes, 16 * w * h), await read(light.tracer.buffers.light, 16 * w * h)];
+    const own = gr.fluidRays(t, eye, look, w, h);
+    const [off, fates] = [[], { same: 0, other: 0 }];
+    for (let k = 0; k < w * h; k++) {
+      if (own[7 * k + 4] > 1e-4) off.push(Math.abs(gas[4 * k] / own[7 * k + 4] - 1));
+      fates[came[4 * k + 3] > 0.5 === own[7 * k] > 0 ? "same" : "other"]++;
+    }
+    const what = `${ratio} to 1, ${held ? "held apart" : "falling"}${more.bent === false ? ", straight light without delay" : ""}`;
+    say(at(off, 0.5) < 0.003 && at(off, 0.99) < 0.005 && fates.other <= 2 && off.length > 500, `${what}: light of ${off.length} rays by the card and by GRKit, half within ${(100 * at(off, 0.5)).toFixed(2)}%, 99 in 100 within ${(100 * at(off, 0.99)).toFixed(2)}%, worst ${(100 * at(off, 1)).toFixed(1)}%; ${fates.other} of ${w * h} end elsewhere`);
+    if (held) continue;
+    // and as pixels, with each sky
+    for (const [behind, lines] of ratio === 1 ? [["clouds", 15], ["stars", 30], ["chequers", 0], ["nothing", 5]] : []) {
+      const how = { ...look, deep: 0.3, behind, lines };
+      const [a, b] = [(await light.picture(fluid, asked, t, eye, how, w, h, { every: true })).pixels, gr.fluidSee(t, eye, how, w, h)];
+      const apart = Array.from(b, (v, k) => Math.abs(v - a[k]));
+      say(at(apart, 0.99) <= 3 && b.some((v, k) => k % 4 < 3 && v > 100), `a picture with ${behind} behind and lines every ${lines}°: 99 in 100 shades within ${at(apart, 0.99)} of 255, worst ${at(apart, 1)}`);
+    }
+  }
+  // gas that friction has spread thins out without an edge: no shade is off those above and below it by more than there are between two that are next to each other
+  gr.fall({ ratio: 1, rounds: 20, lobe: 0.9, ring: [1.2, 4] }, true);
+  fluid.calm = CALM;
+  fluid.begin(64, 0.1, 0.1);
+  while (fluid.go(2700)) await device.queue.onSubmittedWorkDone();
+  fluid.watch(REACH * gr.fallFacts().ring[1]);
+  const eye = { tilt: 1.13, turn: 0.35, far: 90, half: 0.384, fine: 0.2 };
+  while (fluid.go(3000 + 130));
+  const [wide, high] = [300, 200];
+  const { pixels } = await light.picture(fluid, { ratio: 1, rounds: 20 }, 3000, eye, { bright: 48, hot: 9600, deep: 0.5, bent: true, colour: true, beamed: true, late: true, behind: "nothing", lines: 0 }, wide, high, { every: true });
+  let [step, most] = [0, 0];
+  const shade = (x, y) => pixels[4 * (y * wide + x)];
+  for (let x = 0; x < wide; x++) for (let y = 2; y < 50; y++) {
+    step = Math.max(step, Math.abs(2 * (shade(x, y + 1) - shade(x, y)) - (shade(x, y) - shade(x, y - 1)) - (shade(x, y + 2) - shade(x, y + 1))) / 2);
+    most = Math.max(most, shade(x, y));
+  }
+  say(step <= 3 && most > 60, `where the gas thins out no shade is more than ${step} off its neighbours, up to ${most} of 255`);
   fluid.destroy();
 }
 

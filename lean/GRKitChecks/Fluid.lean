@@ -17,9 +17,11 @@ import Mathlib.Tactic.Positivity
 What makes the method trustworthy whatever pulls at the gas:
 
 * `kept`: what leaves a cell enters the next one, so the sum over a row changes only by what goes through its two ends;
+* `counted`: where nothing comes in, what is left and what has been counted as gone are all that there was;
 * `hll_consistent`, `hll_upwind`: the flow through a face is the gas's own where both sides are alike, and is that of one side alone where all waves go the other way;
 * `limited_between`: the state at a face lies between those of the two cells, so the amount of gas there is never negative;
 * `heat`: what friction heats by is never negative; `slab`, `slab_bright`: a layer of gas that gives out that heat is as bright as the heat, however deep it is;
+* `shifted`: light of a black body whose frequencies are all `g` times what they were is that of one `g` times as hot, and `g⁴` times as bright;
 * `tube_speeds`, `tube_shock`: the solution in closed form that the shock tube in `tests/fluid.rs` is held against.
 
 That the steps converge to the solution of the equations is no theorem here: the tests measure it.
@@ -36,6 +38,12 @@ theorem kept (u w F : ℕ → ℝ) (dt : ℝ) (n : ℕ) (hw : ∀ i, w i ≠ 0) 
     have := hw i
     field_simp
   simp only [h, sum_add_distrib, ← mul_sum, sum_range_sub']
+
+/-- **Nothing comes in over the edge.** With no flow through the lower end, what is left in the row and what has been counted as gone over the upper one are together what there was. -/
+theorem counted (u w F : ℕ → ℝ) (dt out : ℝ) (n : ℕ) (hw : ∀ i, w i ≠ 0) (h : F 0 = 0) :
+    (∑ i ∈ range n, w i * (u i + dt * ((F i - F (i + 1)) / w i))) + (out + dt * F n) = (∑ i ∈ range n, w i * u i) + out := by
+  rw [kept u w F dt n hw, h]
+  ring
 
 /-- The flow of Harten, Lax and van Leer between two states with the outermost waves `sl < 0 < sr` -/
 noncomputable def hll (sl sr fl fr ul ur : ℝ) : ℝ := (sr * fl - sl * fr + sl * sr * (ur - ul)) / (sr - sl)
@@ -118,5 +126,18 @@ theorem slab_bright {q τ : ℝ} (h : 0 < τ) : q / (1 - Real.exp (-τ)) * (1 - 
     have g := Real.exp_lt_exp.mpr (show -τ < 0 by linarith)
     rwa [Real.exp_zero] at g
   exact div_mul_cancel₀ q (by linarith [e] : (0 : ℝ) < 1 - Real.exp (-τ)).ne'
+
+/-- **A shifted black body is one.** What is kept along a ray is the brightness over the cube of the frequency. So light that left as Planck's of the temperature `T` arrives at the frequency `x` as Planck's of `gT`, and the light of all
+frequencies, which goes as the fourth power of the temperature, is `g⁴` times as much. -/
+theorem shifted {g : ℝ} (x T : ℝ) (hg : 0 < g) :
+    g ^ 3 * ((x / g) ^ 3 / (Real.exp (x / g / T) - 1)) = x ^ 3 / (Real.exp (x / (g * T)) - 1) ∧ (g * T) ^ 4 = g ^ 4 * T ^ 4 := by
+  refine ⟨?_, by ring⟩
+  have hg' : g ≠ 0 := hg.ne'
+  have e : x / g / T = x / (g * T) := div_div x g T
+  have c : g ^ 3 * (x / g) ^ 3 = x ^ 3 := by
+    rw [← mul_pow]
+    congr 1
+    field_simp
+  rw [e, ← mul_div_assoc, c]
 
 end GRKitChecks.Fluid

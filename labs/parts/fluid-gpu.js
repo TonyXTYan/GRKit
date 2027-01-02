@@ -207,11 +207,13 @@ fn cell(x: f32) -> vec2f { // the cell whose middle it has passed, and how far i
 }
 `;
 
+// points to a side at most, pictures, M that they reach further back than light needs to come across the gas, and from what share of its reach on less gas is shown, so that it has no edge there
+export const FILM = { most: 768, layers: 24, hold: 60, thins: 0.9 };
 /** One picture of a film of the gas, for light to be followed through (fluid-light.js): how much there is where it is drawn, how fast it goes there, and the fourth root of what heats it over `hot`. It turns along with the
  *  holes, so that from one picture to the next little changes but what really does. Its points are closest in the middle, as the cells are. */
 const SHOT = `
 ${HOLES.struct}
-struct Ask { holes: array<Hole, 6>, turned: vec2f, n: u32, size: f32, fine: f32, wide: f32, hot: f32, apart: f32 }
+struct Ask { holes: array<Hole, 6>, turned: vec2f, n: u32, size: f32, fine: f32, wide: f32, hot: f32, apart: f32, reach: f32 }
 @group(0) @binding(0) var<storage, read> cells: array<vec4f>;
 @group(0) @binding(1) var<storage, read> places: array<vec2f>;
 @group(0) @binding(2) var<uniform> ask: Ask;
@@ -252,7 +254,8 @@ fn spline(t: f32) -> vec4f {
   let y = vec2f(own.x * ask.turned.x - own.y * ask.turned.y, own.x * ask.turned.y + own.y * ask.turned.x);
   let x = back(y);
   textureStore(film, id.xy, vec4f(0.));
-  if (any(abs(x) >= vec2f(places[ask.n + 2].x))) { return; }
+  let out = length(y) / ask.reach;
+  if (any(abs(x) >= vec2f(places[ask.n + 2].x)) || out >= 1.) { return; }
   let i = cell(x.x);
   let j = cell(x.y);
   // from 4 by 4 cells by cubic splines, or a stream that runs across the cells would look ribbed. What goes with the gas is that of most of it
@@ -285,11 +288,10 @@ fn spline(t: f32) -> vec4f {
     longer += f / (1. - f) * dot(v - (drawn(2, hole(2, j).at) - drawn(0, hole(0, j).at)) / ask.apart, e / r);
   }
   v /= max(longer, .1);
-  textureStore(film, id.xy, vec4f(gas.x * smaller, dot(v, ask.turned), dot(v, vec2f(-ask.turned.y, ask.turned.x)), sqrt(sqrt(gas.w / ask.hot))));
+  textureStore(film, id.xy, vec4f(gas.x * smaller * smoothstep(0., 1., (1. - out) * ${float(1 / (1 - FILM.thins))}), dot(v, ask.turned), dot(v, vec2f(-ask.turned.y, ask.turned.x)), sqrt(sqrt(gas.w / ask.hot))));
 }
 `;
 const APART = 0.25; // M, over which places are compared for a speed
-const FILM = { most: 768, layers: 18, hold: 60 }; // points to a side at most, pictures, and M that they reach further back than light needs to come across the gas
 
 const STAGES = 128; // that go to the card at once: two to a step
 const COUNTS = 4 + gr.FALL.rings; // the last is what has left over the edge
@@ -387,7 +389,7 @@ export class Fluid {
     const real = new Float32Array(2 * SLOT / 4);
     const start = Math.max(t - APART / 2, 0);
     real.set(gr.fluidHoles(start, APART / 2, 3));
-    real.set([...this.along(start + APART / 2), 0, film.size, film.fine, film.wide, this.hot, APART], 72);
+    real.set([...this.along(start + APART / 2), 0, film.size, film.fine, film.wide, this.hot, APART, film.reach], 72);
     new Uint32Array(real.buffer)[74] = n;
     device.queue.writeBuffer(film.see, 0, real);
     const own = new Float32Array(32);

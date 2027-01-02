@@ -210,9 +210,10 @@ const HANDS = {
     await cells.waitFor();
     const fluid = await row(page, "Cells");
     assert.match(fluid, /\d+ by \d+, by the (processor|graphics card)/);
-    // in 3D by a card, and where there is none the page says so and has it from above
+    // in 3D by a card, and where there is none by GRKit itself
     await page.getByLabel("Something to try").selectOption("In 3D, by its own light");
-    await page.getByText("this browser lends the lab none").or(page.locator(".demo dl div").filter({ hasText: "Rays of light" })).first().waitFor();
+    await page.locator(".demo dl div").filter({ hasText: "Rays of light" }).first().waitFor();
+    assert.match(await row(page, "Rays of light"), /^[\d,]+ for/);
     console.log(`    gas: ${bodies}; ${fluid}`);
   },
   /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */

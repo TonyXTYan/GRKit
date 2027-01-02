@@ -46,6 +46,8 @@ fn height(h: Two, y: vec2f) -> f32 {
   let m = U.two.xy / r;
   return F.high * sqrt((m.x + m.y) / dot(m, 1. / (r * r)));
 }
+/* 1 − e^(−x), also for an x so small that nothing of it would be left in single precision */
+fn part(x: f32) -> f32 { return select(1. - exp(-x), x * (1. - .5 * x * (1. - x / 3.)), x < .02); }
 var<private> haze: vec4f;
 /* what the gas adds to a ray that goes from x to y in the time h, s after the eye's */
 fn gather(mid: Two, s: f32, h: f32, large: f32, x: vec3f, y: vec3f, dx: vec3f, dy: vec3f, p: vec3f, q: vec3f, dp: vec3f, dq: vec3f) {
@@ -84,9 +86,9 @@ fn gather(mid: Two, s: f32, h: f32, large: f32, x: vec3f, y: vec3f, dx: vec3f, d
     let deep = F.deep * it.x;
     let depth = deep * ${1 / COLUMN} * (exp(-.5 * up * up) - ${ENDS}) * abs(h) * (last - first) / n * nu / (light.goes * tall);
     let through = exp(-depth);
-    let hot = it.w * it.w * it.w * it.w * it.x / (1. - exp(-deep));
+    let hot = it.w * it.w * it.w * it.w * it.x / part(deep);
     let g = 1. / (large * nu);
-    let given = haze.z * (1. - through) * hot * select(1., g * g * g * g, F.bright > .5);
+    let given = haze.z * part(depth) * hot * select(1., g * g * g * g, F.bright > .5);
     haze = vec4f(haze.xy + given * vec2f(1., sqrt(sqrt(hot)) * select(1., g, F.colour > .5)), haze.z * through, 0.);
   }
 }
@@ -118,7 +120,7 @@ fn follow(pixel: vec2f) -> vec4f {
     let y = x + h / 6. * (one.dx + 2. * (b.dx + c.dx) + e.dx);
     let q = p + h / 6. * (one.dp + 2. * (b.dp + c.dp) + e.dp);
     var next = flow(now, y, q);
-    if (min(length(x.xy), length(y.xy)) + .5 * h < F.reach) {
+    if (min(length(x.xy), length(y.xy)) - .5 * distance(x, y) < F.reach) { // where some of it can be
       gather(mid, s, h, large, x, y, h * one.dx, h * next.dx, p, q, h * one.dp, h * next.dp);
       if (haze.z < ${OPAQUE}) { return vec4f(0., 0., 0., .25); }
     }
@@ -138,6 +140,8 @@ fn follow(pixel: vec2f) -> vec4f {
 export const LIGHT = programs(RAYS);
 /** When two holes that fall together count as one for the gas's film, M after the peak of their waves: their distance says no direction any more. */
 export const CALM = 8;
+/** How far out an eye sees the gas, over where the ring ends at first: friction spreads it. */
+export const REACH = 1.5;
 /** For holes that are held apart, the same as wayFor() gives: round the time `t` of the run, as far back as light can have taken. */
 function circling(t, zero) {
   const back = 700;
@@ -179,6 +183,7 @@ export class Light {
     if (run.held || this.way !== way.data) this.tracer.lay(way.data);
     this.way = way.data;
     const it = uniforms({ binary, t: run.held ? start : from + t, ...eye }, { w, h }, way);
+    if (run.held) it.set.lower = gr.fluidEye(t, eye); // they have gone on round since the beginning, where the signal's stand
     if (!look.bent) it.set.lower = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
     const every = film.every * fluid.dt;
     const calm = run.held ? 1e9 : CALM - time;
@@ -187,7 +192,7 @@ export class Light {
       fluid.thick, look.deep, Number(look.colour), Number(look.beamed), Number(look.late), Number(look.bent), calm, back, ...fluid.along(run.held ? t : CALM - from), 0, 0,
     ]));
     it.set.high = fluid.thick; // so that there is room for what the rays gather
-    it.air = airOf({ high: fluid.thick, bright: look.bright, hot: look.hot });
+    it.air = airOf({ high: fluid.thick, bright: look.bright, hot: look.hot, behind: look.behind, lines: look.lines });
     it.more = { 11: film.texture.createView({ dimension: "2d-array" }), 12: this.between, 13: this.see };
     return it;
   }

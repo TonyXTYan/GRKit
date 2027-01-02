@@ -214,3 +214,41 @@ def _(t):
     I = q / (1 - sp.exp(-D)) * (1 - sp.exp(-T))
     t.zero("light", sp.simplify(sp.diff(I, T) - (q / (1 - sp.exp(-D)) - I)))
     t.zero("as bright as the heat", sp.simplify(I.subs(T, D) - q))
+
+
+@check("FAL-6", "The gas's light on its way: the shift, what it does to a black body's brightness, the clock that light is followed by, and how the gas lies over its height", sympy="grkit-methods/coalescence.rs:trace_sheet grkit-web/fluid.rs:watch")
+def _(t):
+    m, r, E, L, om = sp.symbols("m r E L omega", positive=True)
+    th, v = sp.symbols("theta v", real=True)
+    f = 2 * m / r
+    # Kerr and Schild's form round one hole at rest, g = η + f l⊗l with l = (1, x/r), at x = (r, 0, 0), and gas on a circle there
+    g = sp.diag(-1, 1, 1, 1) + f * sp.Matrix([1, 1, 0, 0]) * sp.Matrix([[1, 1, 0, 0]])
+    w = sp.Matrix([1, 0, r * om, 0])
+    clock = -(w.T * g * w)[0]
+    t.zero("its clock, as `shift` has it", sp.simplify(clock - (1 - (r * om) ** 2 - f * (1 + 0) ** 2)))
+    t.zero("on a circle 1 − 3m/r", sp.simplify(clock.subs(om, sp.sqrt(m / r**3)) - (1 - 3 * m / r)))
+    # light of the energy E and the angular momentum L, as both are kept: p_t = −E, p_y = L/r. The gas has it at −p·u
+    p = sp.Matrix([-E, sp.Symbol("p_r"), L / r, 0])
+    seen = -(p.T * w)[0] / sp.sqrt(clock)
+    usual = sp.sqrt(1 - 3 * m / r) / (1 - sp.sqrt(m / r**3) * L / E)
+    t.zero("the usual shift of gas on a circle", sp.simplify((E / seen).subs(om, sp.sqrt(m / r**3)) - usual))
+    # without gravity it is Doppler's: gas at the speed v, light that leaves at the angle θ to it
+    flat = sp.Matrix([1, v * sp.cos(th), v * sp.sin(th), 0])
+    q = sp.Matrix([-1, 1, 0, 0])
+    nu = -(q.T * flat)[0] / sp.sqrt(-(flat.T * sp.diag(-1, 1, 1, 1) * flat)[0])
+    t.zero("Doppler", sp.simplify(1 / nu - sp.sqrt(1 - v**2) / (1 - v * sp.cos(th))))
+    # I_ν/ν³ is kept, so a black body of T is seen as one of gT, and g⁴ times as bright
+    x, T, k = sp.symbols("x T g", positive=True)
+    planck = lambda x, T: x**3 / (sp.exp(x / T) - 1)
+    t.zero("a black body stays one", sp.simplify(k**3 * planck(x / k, T) - planck(x, k * T)))
+    t.zero("and is g⁴ times as bright", sp.integrate(planck(x, 1), (x, 0, sp.oo)) * (k * T) ** 4 - k**4 * sp.integrate(planck(x, 1), (x, 0, sp.oo)) * T**4)
+    # the clock of Kerr and Schild beside that of somebody far away, on which the fluid is worked out
+    t.zero("dt + 2m dr/(r − 2m)", sp.simplify(sp.diff(2 * m * sp.log(r / (2 * m) - 1), r) - 2 * m / (r - 2 * m)))
+    rate = f / (1 - f)
+    t.zero("as the film has it", sp.simplify(rate - 2 * m / (r - 2 * m)))
+    # a layer that ends at three heights without an edge, and holds all of the gas
+    z = sp.Symbol("z", real=True)
+    ends = sp.exp(-sp.Rational(9, 2))
+    whole = sp.integrate(sp.exp(-(z**2) / 2) - ends, (z, -3, 3))
+    t.zero("its column", sp.simplify(whole - (sp.sqrt(2 * sp.pi) * sp.erf(3 / sp.sqrt(2)) - 6 * ends)))
+    t.near("as the labs have it", 2.4332069, mp.mpf(str(sp.N(whole, 30))), 3e-8)

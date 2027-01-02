@@ -27,12 +27,14 @@ export const HEAD = `struct Told {
 }
 @group(0) @binding(0) var<uniform> U: Told;
 `;
+/** A sky of squares, as Behind::Chequers in paint.rs of grkit-exotic has it: degrees to a side, and a colour for each quarter of the way round. */
+const CHEQUERS = { wide: 15, quarters: ["0.5, 0.1, 0.06", "0.06, 0.34, 0.12", "0.07, 0.17, 0.62", "0.46, 0.32, 0.05"] };
 const GAS = `struct Gas {
   edges: vec4f, // inner edges of the small discs, and the outer ones over the separation
   ring: vec4f,  // both edges of the ring, the temperature of the hottest gas, and 1 if its light is shifted
   low: vec4f,   // where the tables begin, and 1 if there is any gas, or 2 for an eye close to its plane
   high: vec4f,  // the scale height of the gas over its radius, or 0 for flat gas, its optical depth, what there is between its clumps, and how bright it is shown
-  lean: vec4f,  // cosine and sine of the angle of all three against the orbit, about the axis x
+  lean: vec4f,  // cosine and sine of the angle of all three against the orbit, about the axis x. Then what is behind it all, as BEHIND in gr.js, and how many degrees the lines of the sky are apart: 0 for 15, and less for none
   clumps: array<vec4f, ${3 * CLUMPS}>,
   warm: array<vec4f, ${3 * ROWS}>,
 }
@@ -518,8 +520,17 @@ fn cloud(place: vec2f) -> vec2f {
 }
 fn sky(d: vec3f) -> vec3f {
   let place = degrees(vec2f(atan2(d.y, d.x), asin(clamp(d.z, -1., 1.))));
+  let behind = i32(G.lean.z);
+  var c = vec3f(0.);
+  if (G.lean.w >= 0.) { c = glow(.1 * lines(d, place, select(15., G.lean.w, G.lean.w > 0.), .16), 14000.); }
+  if (behind == 2) { // another colour for each quarter of the way round
+    let square = vec2i(floor(place / ${CHEQUERS.wide}.));
+    let hue = array<vec3f, 4>(${CHEQUERS.quarters.map((c) => `vec3f(${c})`)})[i32(floor(place.x / 90.)) & 3];
+    c += select(hue, .25 * hue, ((square.x + square.y) & 1) == 1);
+  }
+  if (behind >= 2) { return c; }
   let seen = cloud(place);
-  var c = glow(seen.r, 1e4 * seen.g) + glow(.1 * lines(d, place, 15., .16), 14000.);
+  if (behind == 0) { c += glow(seen.r, 1e4 * seen.g); }
   let bd = asin(min(abs(dot(d, normalize(vec3f(.3, .9, .35)))), 1.)) / .14;
   c += 1.6 * glow(.045 * exp(-bd * bd), 5000.);
   // the stars of the cells of 2 degrees that this one could be lit by
@@ -588,9 +599,9 @@ export function told({ half, set: s }, w, h, from = 0, rows = h) {
 /** The numbers of Gas. */
 const AIR = 20 + 4 * (3 * CLUMPS + 3 * ROWS);
 /** The same for gas of another kind, of which only this counts: how high it is over its radius, and how bright and how hot it is shown. */
-export function airOf({ high, bright, hot }) {
+export function airOf({ high, bright, hot, behind = "clouds", lines = 15 }) {
   const all = new Float32Array(AIR);
-  all.set([0, 0, 0, 0, 0, 0, hot, 1, 0, 0, 0, 1, high, 1, 0, bright, 1, 0]);
+  all.set([0, 0, 0, 0, 0, 0, hot, 1, 0, 0, 0, 1, high, 1, 0, bright, 1, 0, gr.BEHIND.indexOf(behind), lines || -1]);
   return all;
 }
 function gasOf({ tables, set: s }) {

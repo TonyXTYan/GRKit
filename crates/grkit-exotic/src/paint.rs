@@ -55,6 +55,27 @@ const AXIS: [f64; 3] = [0.35, 0.5, 0.8];
 /// Cosine and sine of the roll of [`Ink::rolled`]: it takes the y out of [`AXIS`].
 pub const ROLL: [f64; 2] = [0.847_998_304_005_087_9, 0.529_998_940_003_179_9];
 
+/// What there is in the sky behind something else that is to be seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Behind {
+    /// Stars and the band of clouds, as in [`Palette::sky`].
+    Clouds,
+    /// Stars, and the faint light of those that are too many to be told apart.
+    Stars,
+    /// Squares of 15°, light and dark by turns, in another colour for each quarter of the way round: so one sees from where light has come.
+    Chequers,
+    Nothing,
+}
+/// Degrees to a side of a square of [`Behind::Chequers`].
+pub const CHEQUER: f64 = 15.0;
+/// Their colours, for azimuths from 0, 90, 180 and 270 degrees on.
+pub const QUARTERS: [Rgb; 4] = [
+    [0.50, 0.10, 0.06],
+    [0.06, 0.34, 0.12],
+    [0.07, 0.17, 0.62],
+    [0.46, 0.32, 0.05],
+];
+
 /// What everything is painted with.
 pub struct Palette {
     stars: Sky,
@@ -195,6 +216,40 @@ impl Palette {
                 near = near.max(0.45 * lines(net, 5.0, 0.11));
             }
             let l = self.shone(0.10 * near, 14000.0, g, even);
+            for i in 0..3 {
+                c[i] += l[i];
+            }
+        }
+        c
+    }
+
+    /// The sky behind something else that is to be seen, without a shift: what there is of it, and a grid whose lines are `step` degrees apart, or none for 0.
+    pub fn behind(&self, d: &[f64; 3], what: Behind, step: f64) -> Rgb {
+        let mut c = match what {
+            Behind::Stars | Behind::Clouds => {
+                let s = self
+                    .stars
+                    .colour_shaded(*d, 1.0, Shade::Blackbody, &self.bb);
+                let b = match what {
+                    Behind::Clouds => {
+                        let [lum, t] = self.clouds(d);
+                        self.glow(lum, t, 1.0)
+                    }
+                    _ => [0.0; 3],
+                };
+                core::array::from_fn(|i| 1.6 * s[i] + b[i])
+            }
+            Behind::Chequers => {
+                let lat = asin(d[2].clamp(-1.0, 1.0)).to_degrees();
+                let lon = atan2(d[1], d[0]).to_degrees();
+                let odd = (floor(lat / CHEQUER) + floor(lon / CHEQUER)) as i64 & 1;
+                let of = QUARTERS[((floor(lon / 90.0) as i64) & 3) as usize];
+                of.map(|v| if odd == 1 { 0.25 * v } else { v })
+            }
+            Behind::Nothing => [0.0; 3],
+        };
+        if step > 0.0 {
+            let l = self.glow(0.10 * lines(d, step, 0.16), 14000.0, 1.0);
             for i in 0..3 {
                 c[i] += l[i];
             }
