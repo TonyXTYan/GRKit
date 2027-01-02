@@ -310,6 +310,25 @@ export function fallFrame(t, { middle, turning }) {
   return { middle: [n[0], n[1]], turned: [n[2], n[3]] };
 }
 
+// --- the same gas with pressure and viscosity: crates/grkit-web/src/fluid.rs, round the holes of the last `fall()` --------------------------------
+/** The same as in fluid.rs and nested.rs of grkit-methods: the least gas in a cell, and how often a drawn place is traced back. */
+export const FLUID = { least: 1e-6, undraw: 8 };
+/** The gas at the beginning on `n` by `n` cells: how high it is over its radius, and Shakura and Sunyaev's α. Gives `{ n, least, first, places }`: the width of the narrowest cell, how much gas there is, and where cells begin and have their middles. */
+export function fluid(n, thick, alpha) {
+  const all = out(x.gr_fluid(n, thick, alpha));
+  return { n, least: all[0], first: all[1], places: all.slice(2) };
+}
+export const fluidCells = () => out(x.gr_fluid_cells());
+/** `steps` steps of `dt` by GRKit itself. Gives the time at which it then is. */
+export const fluidGo = (dt, steps) => x.gr_fluid_go(dt, steps);
+export const fluidHoles = (t, dt, many) => out(x.gr_fluid_holes(t, dt, many));
+/** What that shows: `near` has the gas beside either hole and elsewhere over what there was, and the rest is as `fallLook` has it. */
+export function fluidLook({ middle, turning, half, size: [w, h] }) {
+  const all = out(x.gr_fluid_look(MIDDLES.indexOf(middle), Number(turning), half, w, h));
+  const at = x.gr_pixels();
+  return { near: [...all.slice(0, 3)], rings: [[...all.slice(3)]], map: new Uint32Array(x.memory.buffer.slice(at, at + 4 * w * h)), w, h };
+}
+
 // --- the energy generator: crates/grkit-web/src/generator.rs. Lengths in GM/c² of the hole now, energies in mc² of the capsule -----------
 /** For a hole of spin `a`: `{ brink, round, best, from, locked }`. A capsule of angular momentum `brink` goes round at `round` for ever, `best` is
  *  the most that can come back and `from` where it has to be split for that, and `locked` is the share of the hole's mass that nothing takes out. */

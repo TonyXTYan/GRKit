@@ -1,0 +1,55 @@
+// How far gas with pressure is on a graphics card, in single precision, from the same in GRKit. The lab's own programs (labs/parts/fluid-gpu.js) run in Node on Dawn, which is what Chromium
+// has for WebGPU. Cells are compared one by one, and what is seen of them point by point.
+//     labs/tools/build_wasm.sh && WEBGPU_AT=DIR node labs/tools/check_fluid_gpu.mjs
+// needs the npm package webgpu in DIR/node_modules, and a driver for Vulkan: Mesa's software renderer will do.
+
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
+import * as gr from "../kit/gr.js";
+import { Fluid } from "../parts/fluid-gpu.js";
+
+const { create, globals } = await import(createRequire(join(resolve(process.env.WEBGPU_AT ?? "."), "x.js")).resolve("webgpu"));
+Object.assign(globalThis, globals);
+await gr.load();
+globalThis.dawn = create([]); // kept, or it is cleared away while its device is still at work
+const adapter = await dawn.requestAdapter();
+const device = await adapter.requestDevice();
+let bad = 0;
+const say = (good, text) => { if (!good) bad++; console.log(good ? "ok " : "NOT", text); };
+device.addEventListener("uncapturederror", (e) => say(false, e.error.message));
+console.error("on", adapter.info.description);
+const card = await Fluid.make(device);
+for (const [name, asked, n, times] of [
+  ["1 to 1, falling", { ratio: 1, rounds: 8, lobe: 0.9, ring: [1.2, 4] }, 96, [20, 80]],
+  ["4 to 1, gas against the orbit", { ratio: 4, rounds: 8, against: true, lobe: 0.9, ring: [1.2, 4] }, 96, [60]],
+]) {
+  gr.fall(asked, true);
+  card.begin(n, 0.1, 0.1);
+  let t = 0;
+  for (const to of times) {
+    let from = performance.now();
+    while (card.go(to));
+    await device.queue.onSubmittedWorkDone();
+    const took = performance.now() - from;
+    from = performance.now();
+    t = gr.fluidGo(card.dt, Math.round((card.t - t) / card.dt));
+    const own = performance.now() - from;
+    const sight = { middle: "both", turning: true, half: 40, size: [192, 128] };
+    const [a, b] = [await card.look(sight), gr.fluidLook(sight)];
+    const gas = (v) => gr.gasAt(v >>> 20);
+    let [off, all] = [0, 0];
+    b.map.forEach((v, k) => { all += gas(v); off += Math.abs(gas(v) - gas(a.map[k])); });
+    const near = Math.max(...a.near.map((v, k) => Math.abs(v - b.near[k])));
+    const rings = Math.max(...a.rings[0].map((v, k) => Math.abs(v - b.rings[0][k])));
+    say(off / all < 0.01 && near < 1e-3 && rings < 0.02, `${name}, after ${card.t.toFixed(0)} M: maps differ by ${((100 * off) / all).toFixed(2)}% of the gas, shares by ${near.toExponential(1)}, rings by ${rings.toExponential(1)}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
+  }
+}
+// back to a state that was kept, and on again: the same as before
+const sight = { middle: "both", turning: false, half: 30, size: [96, 64] };
+const before = (await card.look(sight)).map;
+const { t } = card;
+while (card.go(t / 2));
+while (card.go(t));
+const after = (await card.look(sight)).map;
+say(before.every((v, k) => v === after[k]), "there and back again it is the same");
+process.exit(bad ? 1 : 0);

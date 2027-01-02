@@ -41,6 +41,9 @@ pub const FADE: f64 = 5.0;
 /// Inside so many times `m/2` from a hole, in isotropic coordinates, nothing comes back out. It is 2.5 m by the circumference: what moves inwards inside of 3 m, the orbit of light, never turns.
 pub const LOST: f64 = 2.618_033_988_749_895;
 
+/// So often [`Nested::undrawn`] comes nearer.
+pub const UNDRAW: usize = 8;
+
 /// Two holes on their way.
 #[derive(Clone, Debug)]
 pub enum Pair<'a> {
@@ -334,6 +337,22 @@ impl Nested {
             out[1] += by * (x[1] - h.at[1]);
         }
         out
+    }
+    /// The point that is drawn at `y`, and how much larger a small area there is drawn.
+    pub fn undrawn(&self, y: [f64; 2]) -> ([f64; 2], f64) {
+        let back = |y: [f64; 2]| {
+            let mut x = y;
+            for _ in 0..UNDRAW {
+                let z = self.drawn(x);
+                x = [x[0] + y[0] - z[0], x[1] + y[1] - z[1]];
+            }
+            x
+        };
+        let x = back(y);
+        let h = 0.02;
+        let (a, b) = (back([y[0] + h, y[1]]), back([y[0], y[1] + h]));
+        let area = (a[0] - x[0]) * (b[1] - x[1]) - (a[1] - x[1]) * (b[0] - x[0]);
+        (x, h * h / area.abs().max(1e-3 * h * h))
     }
     /// The coordinate velocity, and the place, of something that is at `own` and goes at `w` in the isotropic coordinates in which hole `k` is at rest.
     pub fn beside(&self, k: usize, own: [f64; 2], w: [f64; 2]) -> ([f64; 2], [f64; 2]) {

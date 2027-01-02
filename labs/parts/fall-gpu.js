@@ -14,17 +14,10 @@ const HEAD = 18 + 3 * gr.FALL.rings; // numbers before the map's points: what be
 const PART = 256; // a body is shared out among four points of the map in so many parts
 
 const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-export const WGSL = `
-struct Hole { at: vec2f, own: vec2f, shift: vec2f, gamma: f32, half_: f32, lapse: f32, turn: f32, long: f32, m: f32 }
-struct Ask { first: u32, count: u32, long: f32, step_: f32, middle: vec2f, turned: vec2f, size: vec2u, beside: vec2f, away: f32 }
-@group(0) @binding(0) var<storage, read_write> bodies: array<vec4f>;
-@group(0) @binding(1) var<storage, read_write> rests: array<vec4f>; // what rounding has left out of them
-@group(0) @binding(2) var<storage, read_write> fates: array<u32>;
-@group(0) @binding(3) var<storage, read> moments: array<Hole, ${2 * (2 * CUTS + 1)}>;
-@group(0) @binding(4) var<uniform> ask: Ask;
-@group(0) @binding(5) var<storage, read_write> map: array<atomic<u32>>;
-
-/* s of a lonely hole at q = m/2r, and its derivative by ln r */
+/** The space round both holes, for any program that has `hole(at, j)`, hole `j` at the moment `at`: how a body moves in it, and how far it is from either. */
+export const HOLES = {
+  struct: `struct Hole { at: vec2f, own: vec2f, shift: vec2f, gamma: f32, half_: f32, lapse: f32, turn: f32, long: f32, m: f32 }`,
+  flow: `/* s of a lonely hole at q = m/2r, and its derivative by ln r */
 fn drag(q: f32) -> vec2f {
   let p = 1. / (1. + q);
   let u = 1. - q;
@@ -39,7 +32,7 @@ fn flow(at: i32, b: vec4f) -> vec4f {
   var dpsi = vec2f(0.); var dlow = vec2f(0.); var dslow = vec2f(0.); var dk = vec2f(0.); var ds = vec2f(0.);
   var shift = vec2f(0.); var turn = vec2f(0.);
   for (var j = 0; j < 2; j++) {
-    let h = moments[2 * at + j];
+    let h = hole(at, j);
     let e = b.xy - h.at;
     let g = h.gamma * dot(h.own, e);
     let over = inverseSqrt(dot(e, e) + g * dot(h.own, e));
@@ -72,14 +65,28 @@ fn flow(at: i32, b: vec4f) -> vec4f {
   let lapse = low * one * root;
   let dl = one * root * (dlow - low * one * dpsi) + .5 * low * one * dslow / root;
   return vec4f(lapse * i4 / energy * (p + turn) - shift, -energy * dl - .5 * lapse / energy * i4 * (dk - 4. * k * one * dpsi) + ds);
-}
-/* how far it is from a hole in the coordinates in which that is at rest */
+}`,
+  far: `/* how far it is from a hole in the coordinates in which that is at rest */
 fn far(at: i32, j: i32, x: vec2f) -> f32 {
-  let h = moments[2 * at + j];
+  let h = hole(at, j);
   let e = x - h.at;
   let ve = dot(h.own, e);
   return h.long * sqrt(dot(e, e) + h.gamma * ve * ve);
-}
+}`,
+};
+export const WGSL = `
+${HOLES.struct}
+struct Ask { first: u32, count: u32, long: f32, step_: f32, middle: vec2f, turned: vec2f, size: vec2u, beside: vec2f, away: f32 }
+@group(0) @binding(0) var<storage, read_write> bodies: array<vec4f>;
+@group(0) @binding(1) var<storage, read_write> rests: array<vec4f>; // what rounding has left out of them
+@group(0) @binding(2) var<storage, read_write> fates: array<u32>;
+@group(0) @binding(3) var<storage, read> moments: array<Hole, ${2 * (2 * CUTS + 1)}>;
+@group(0) @binding(4) var<uniform> ask: Ask;
+@group(0) @binding(5) var<storage, read_write> map: array<atomic<u32>>;
+
+fn hole(at: i32, j: i32) -> Hole { return moments[2 * at + j]; }
+${HOLES.flow}
+${HOLES.far}
 struct Gone { body: vec4f, rest: vec4f, fate: u32 }
 fn carry(body: vec4f, rest: vec4f) -> Gone {
   var b = body;

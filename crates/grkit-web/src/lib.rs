@@ -11,6 +11,7 @@
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 
 pub mod falling;
+pub mod fluid;
 pub mod gas;
 pub mod generator;
 pub mod lens;
@@ -49,6 +50,7 @@ thread_local! {
     static PALETTE: OnceCell<Palette> = const { OnceCell::new() };
     static MERGER: RefCell<Option<([f64; 4], Coalescence)>> = const { RefCell::new(None) };
     static FALL: RefCell<Option<falling::Run>> = const { RefCell::new(None) };
+    static FLOW: RefCell<Option<fluid::Flow>> = const { RefCell::new(None) };
     static CHOSEN: Cell<gas::Chosen> = const { Cell::new(gas::Chosen::USUAL) };
     static SCENE: RefCell<Option<waves::Scene>> = const { RefCell::new(None) };
     static EARS: RefCell<Vec<Option<waves::Ear>>> = const { RefCell::new(Vec::new()) };
@@ -975,19 +977,68 @@ pub extern "C" fn gr_fall_bodies(first: f64, n: u32) -> usize {
         give((0..u64::from(n)).flat_map(|i| s.body(first as u64 + i).unwrap_or([f64::NAN; 4])))
     })
 }
+fn moment(s: &grkit_methods::nested::Nested) -> [f64; 24] {
+    let [a, b] = s.0.map(|h| {
+        [
+            h.at[0], h.at[1], h.own[0], h.own[1], h.shift[0], h.shift[1], h.gamma, h.half, h.lapse,
+            h.turn, h.long, h.m,
+        ]
+    });
+    core::array::from_fn(|i| if i < 12 { a[i] } else { b[i - 12] })
+}
 /// The moments of the stretch of time of `long` M from `t` on, for the same: for each of them both holes, twelve numbers each.
 #[no_mangle]
 pub extern "C" fn gr_fall_moments(t: f64, long: f64) -> usize {
     fall(0, |r| {
         let block = r.block(t, long);
-        give(block.moments().iter().flat_map(|s| {
-            s.0.into_iter().flat_map(|h| {
-                [
-                    h.at[0], h.at[1], h.own[0], h.own[1], h.shift[0], h.shift[1], h.gamma, h.half,
-                    h.lapse, h.turn, h.long, h.m,
-                ]
-            })
-        }))
+        give(block.moments().iter().flat_map(moment))
+    })
+}
+/// The fluid that [`fluid::Flow::new`] makes of the same start. Gives the width of the narrowest cell, how much gas there is, and then for each of the `n + 5` cells from two before the edge on where it begins and its middle.
+#[no_mangle]
+pub extern "C" fn gr_fluid(n: u32, thick: f64, alpha: f64) -> usize {
+    fall(0, |r| {
+        let it = fluid::Flow::new(r, n as usize, thick, alpha);
+        let n = give([it.fluid.least(), it.first].into_iter().chain(it.places()));
+        FLOW.with_borrow_mut(|f| *f = Some(it));
+        n
+    })
+}
+/// The fluid's cells, row by row from below: how much gas to an area, and that times its momentum.
+#[no_mangle]
+pub extern "C" fn gr_fluid_cells() -> usize {
+    FLOW.with_borrow(|f| {
+        f.as_ref()
+            .map_or(0, |f| give(f.fluid.cells.iter().flatten().copied()))
+    })
+}
+/// Takes the fluid `steps` steps of `dt` on, here. Gives the time at which it is then.
+#[no_mangle]
+pub extern "C" fn gr_fluid_go(dt: f64, steps: u32) -> f64 {
+    fall(f64::NAN, |r| {
+        FLOW.with_borrow_mut(|f| f.as_mut().map_or(f64::NAN, |f| f.go(r, dt, steps as usize)))
+    })
+}
+/// Both holes as [`gr_fall_moments`] has them, at `many` times `dt` apart from `t` on.
+#[no_mangle]
+pub extern "C" fn gr_fluid_holes(t: f64, dt: f64, many: u32) -> usize {
+    fall(0, |r| {
+        give((0..many).flat_map(|k| moment(&r.space(t + f64::from(k) * dt))))
+    })
+}
+/// [`fluid::Flow::look`]: the gas beside either hole and elsewhere, and its rings. The map lies at [`gr_pixels`], as that of [`gr_fall_look`].
+#[no_mangle]
+pub extern "C" fn gr_fluid_look(at: u32, turning: u32, half: f64, w: u32, h: u32) -> usize {
+    fall(0, |r| {
+        FLOW.with_borrow(|f| {
+            let Some(f) = f else { return 0 };
+            let it = f.look(r, &sight(at, turning, half, w, h));
+            PIXELS.with_borrow_mut(|p| {
+                p.clear();
+                p.extend(it.map.iter().flat_map(|v| v.to_le_bytes()));
+            });
+            give(it.near.into_iter().chain(it.rings))
+        })
     })
 }
 /// What a map needs to be drawn elsewhere: the place in its middle, and the cosine and sine by which it is turned.

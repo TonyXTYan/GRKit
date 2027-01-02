@@ -37,18 +37,23 @@ fn a_shock_tube_is_riemann_s_solution() {
     let mut last = f64::INFINITY;
     for n in [64usize, 128, 256] {
         for up in [false, true] {
-            let mut f = Fluid::new(n, 1.0, |x, y| {
-                [
-                    if (if up { y } else { x }) < 0.0 {
-                        1.0
-                    } else {
-                        0.1
-                    },
-                    0.0,
-                    0.0,
-                ]
-            });
-            let steps = (0.4 / (0.15 * f.dx)).ceil() as usize;
+            let mut f = Fluid::new(
+                n,
+                1.0,
+                if n == 128 { 1.0 } else { f64::INFINITY },
+                |x, y| {
+                    [
+                        if (if up { y } else { x }) < 0.0 {
+                            1.0
+                        } else {
+                            0.1
+                        },
+                        0.0,
+                        0.0,
+                    ]
+                },
+            );
+            let steps = (0.4 / (0.15 * f.least())).ceil() as usize;
             for _ in 0..steps {
                 f.step(&rules, [&EMPTY; 2], 0.4 / steps as f64 / eps);
             }
@@ -98,6 +103,13 @@ fn bessel(z: f64) -> f64 {
     sum * (-z).exp()
 }
 
+/// How much gas there is.
+fn all(f: &Fluid) -> f64 {
+    (0..f.n * f.n)
+        .map(|k| f.cells[k][0] * f.area(k % f.n, k / f.n))
+        .sum()
+}
+
 /// Lynden-Bell and Pringle 1974: a thin ring on circles round a point mass spreads by viscosity.
 #[test]
 fn a_ring_spreads_as_lynden_bell_and_pringle_say() {
@@ -125,7 +137,7 @@ fn a_ring_spreads_as_lynden_bell_and_pringle_say() {
     let (from, to) = (0.03, 0.07);
     let mut last = f64::INFINITY;
     for n in [128usize, 256] {
-        let mut f = Fluid::new(n, 2.0, |x, y| {
+        let mut f = Fluid::new(n, 2.0, 2.0, |x, y| {
             let r = x.hypot(y);
             let u = eps * r / (r * r + 0.01).powf(0.75);
             let w = if (0.5..1.6).contains(&r) {
@@ -136,12 +148,12 @@ fn a_ring_spreads_as_lynden_bell_and_pringle_say() {
             [ring(r, from), (w * x - u * y) / r, (w * y + u * x) / r]
         });
         let long = (to - from) / (12.0 * nu) / eps;
-        let steps = (long * eps * 1.5 / (0.35 * f.dx)).ceil() as usize;
-        let mass: f64 = f.cells.iter().map(|c| c[0]).sum();
+        let steps = (long * eps * 1.5 / (0.35 * f.least())).ceil() as usize;
+        let mass = all(&f);
         for _ in 0..steps {
             f.step(&rules, [&ground; 2], long / steps as f64);
         }
-        let now: f64 = f.cells.iter().map(|c| c[0]).sum();
+        let now = all(&f);
         assert!(
             (now / mass - 1.0).abs() < 1e-3,
             "only the thin gas outside comes and goes: {}",
@@ -213,10 +225,10 @@ fn a_disc_round_one_moving_hole_stays() {
     };
     let mut last = f64::INFINITY;
     for n in [100usize, 200] {
-        let mut f = Fluid::new(n, 25.0, disc);
+        let mut f = Fluid::new(n, 25.0, 20.0, disc);
         let first: Vec<f64> = f.cells.iter().map(|c| c[0]).collect();
         let long = 2.0 * std::f64::consts::TAU * 12f64.powf(1.5);
-        let steps = (long / (0.4 * f.dx)).ceil() as usize;
+        let steps = (long / (0.4 * f.least())).ceil() as usize;
         for _ in 0..steps {
             f.step(&rules, [&ground; 2], long / steps as f64);
         }
@@ -232,4 +244,66 @@ fn a_disc_round_one_moving_hole_stays() {
         last = off;
     }
     assert!(last < 0.1);
+}
+
+/// The set-up on which Duffell et al. 2024 (arXiv:2402.13039) ran eleven codes: two equal point masses on a circle, a ring with a gap, `H/r = 0.1`, the same viscosity everywhere. After one round all of them have the gas
+/// outside of the separation turn the pair by −7.2e-3, give or take 1e-4, in units of the gas's first density, both masses and the separation. By Newton, so light is a thousand times as fast here.
+#[test]
+fn a_pair_s_gas_pulls_back_at_it_as_in_eleven_other_codes() {
+    use std::f64::consts::TAU;
+    let eps = 1e-3;
+    let soft = 0.05;
+    let rules = Rules {
+        thick: 0.1,
+        sound: 0.0,
+        drag: Drag::Even(1e-3 * eps),
+        drain: 10.0 * eps,
+        sink: 0.05,
+    };
+    let points = |t: f64| {
+        let (s, c) = t.sin_cos();
+        [
+            [0.5 * eps * eps, 0.5 * c, 0.5 * s],
+            [0.5 * eps * eps, -0.5 * c, -0.5 * s],
+        ]
+    };
+    let start = |x: f64, y: f64| {
+        let r = x.hypot(y);
+        let gap = (1.0 - 1e-5) * (-(2.5 / r).powi(12)).exp() + 1e-5;
+        let d = gap * (1.0 - 1.0 / (1.0 + (-2.0 * (r - 10.0)).exp()));
+        let w = ((0.99 / r.powi(3)).powi(-2) + 1.0).powf(-0.25);
+        let out = 1e-4 * y * (-(r / 3.5).powi(6)).exp();
+        [d, eps * (-w * y + out * x / r), eps * (w * x + out * y / r)]
+    };
+    let mut last = Vec::new();
+    for n in [96usize, 192] {
+        let mut f = Fluid::new(n, 14.0, 3.0, start);
+        let steps = (TAU / (0.1 * f.least())).ceil() as usize;
+        let dt = TAU / steps as f64;
+        for k in 0..steps {
+            let [a, b] = [0, 1].map(|i| Ground::Newton {
+                points: points((k + i) as f64 * dt),
+                soft,
+            });
+            f.step(&rules, [&a, &b], dt / eps);
+        }
+        let holes = points(TAU);
+        let mut torque = 0.0;
+        for k in 0..n * n {
+            let [x, y] = f.place(k % n, k / n);
+            if x.hypot(y) < 1.0 {
+                continue;
+            }
+            for [_, a, b] in holes {
+                let by = 0.5
+                    * f.cells[k][0]
+                    * f.area(k % n, k / n)
+                    * ((x - a).powi(2) + (y - b).powi(2) + soft * soft).powf(-1.5);
+                torque += by * (a * (y - b) - b * (x - a));
+            }
+        }
+        println!("{n} cells, {steps} steps: {torque:.5}");
+        last.push(torque);
+    }
+    assert!((last[1] + 7.2e-3).abs() < 4e-4, "{last:?}");
 }

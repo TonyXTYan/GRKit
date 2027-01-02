@@ -17,7 +17,7 @@
 //! **Method.** Finite volumes: what leaves a cell enters the next one, so mass is kept to rounding. States at the faces by limited slopes, waves between them by the two outer ones (Harten, Lax and
 //! van Leer), the momentum along a face carried by the gas that goes through it, and Heun's rule of second order in time.
 
-use crate::nested::Nested;
+use crate::nested::{Nested, LOST};
 
 /// What pulls at the gas.
 #[derive(Clone, Copy, Debug)]
@@ -31,6 +31,44 @@ pub enum Ground<'a> {
         /// `1/r` becomes `1/√(r² + soft²)`.
         soft: f64,
     },
+}
+impl Ground<'_> {
+    /// What pulls at gas with the momentum `p` there, for a unit of its mass, and what share of it goes in a unit of time. `None` inside a hole, or within `wide`,
+    /// the width of a cell, of one: a hole takes up one cell at least.
+    fn pulls(
+        &self,
+        rules: &Rules,
+        [x, y]: [f64; 2],
+        wide: f64,
+        p: [f64; 2],
+    ) -> Option<([f64; 2], f64)> {
+        match self {
+            Ground::Holes(space) => {
+                if space.0.iter().any(|h| {
+                    let (r, m) = h.far(x, y);
+                    !(r > (0.5 * LOST * m).max(wide))
+                }) {
+                    return None;
+                }
+                let ([_, _, a, b], _) = space.flow(&[x, y, p[0], p[1]]);
+                Some(([a, b], 0.0))
+            }
+            Ground::Newton { points, soft } => {
+                let (mut pull, mut gone) = ([0.0; 2], 0.0);
+                for [m, a, b] in points {
+                    let e = [x - a, y - b];
+                    let r2 = e[0] * e[0] + e[1] * e[1];
+                    let over = 1.0 / libm::sqrt(r2 + soft * soft);
+                    let by = m * over * over * over;
+                    pull = [pull[0] - by * e[0], pull[1] - by * e[1]];
+                    if r2 < rules.sink * rules.sink {
+                        gone = rules.drain;
+                    }
+                }
+                Some((pull, gone))
+            }
+        }
+    }
 }
 /// Viscosity.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -137,7 +175,7 @@ fn limited(a: f64, b: f64) -> f64 {
 /// What is in a cell, by its amount and its momentum for a unit of mass: `[D, pₓ, p_y]`.
 type State = [f64; 3];
 
-/// What goes through the face between `b` and `c` of four cells in a row along x. `side` is by how much both momenta change along the face, over a cell's width.
+/// What goes through the face between `b` and `c` of four cells in a row along x. `side` is how fast both momenta change along the face, and `dx` is how far the middles of `b` and `c` are apart.
 fn through(row: [State; 4], place: &Place, side: [f64; 2], dx: f64) -> State {
     let [a, b, c, d] = row;
     let l: State = core::array::from_fn(|i| b[i] + 0.5 * limited(b[i] - a[i], c[i] - b[i]));
@@ -158,11 +196,11 @@ fn through(row: [State; 4], place: &Place, side: [f64; 2], dx: f64) -> State {
         let (ul, ur) = ([l[0], l[0] * l[1]], [r[0], r[0] * r[1]]);
         core::array::from_fn(|i| over * (sr * fl[i] - sl * fr[i] + sl * sr * (ur[i] - ul[i])))
     };
-    let rub = place.nu * 0.5 * (b[0] + c[0]) / dx;
+    let rub = place.nu * 0.5 * (b[0] + c[0]);
     [
         mass,
-        along - rub * (c[1] - b[1] - side[1]),
-        mass * if mass > 0.0 { l[2] } else { r[2] } - rub * (c[2] - b[2] + side[0]),
+        along - rub * ((c[1] - b[1]) / dx - side[1]),
+        mass * if mass > 0.0 { l[2] } else { r[2] } - rub * ((c[2] - b[2]) / dx + side[0]),
     ]
 }
 fn turned([d, p, q]: State) -> State {
@@ -174,19 +212,29 @@ fn turned([d, p, q]: State) -> State {
 pub struct Fluid {
     /// Cells to a side.
     pub n: usize,
-    /// How wide a cell is, M.
-    pub dx: f64,
+    /// Where one cell ends and the next begins, M, the same both ways: `n + 1` places from `−half` to `half`.
+    pub faces: Vec<f64>,
     /// `[D, D pₓ, D p_y]`, by rows from below.
     pub cells: Vec<State>,
     next: Vec<State>,
 }
 impl Fluid {
-    /// From `−half` to `half` both ways, filled with what `start` gives for a place: `[D, pₓ, p_y]`.
-    pub fn new(n: usize, half: f64, start: impl Fn(f64, f64) -> State) -> Fluid {
-        let dx = 2.0 * half / n as f64;
+    /// From `−half` to `half` both ways, filled with what `start` gives for a place: `[D, pₓ, p_y]`. The cells are narrowest in the middle and get wider outside of about `fine`, as `fine·sinh` of even steps.
+    /// An infinite `fine` makes all of them alike.
+    pub fn new(n: usize, half: f64, fine: f64, start: impl Fn(f64, f64) -> State) -> Fluid {
+        let faces: Vec<f64> = (0..=n)
+            .map(|i| {
+                let u = 2.0 * i as f64 / n as f64 - 1.0;
+                if fine.is_finite() {
+                    fine * libm::sinh(u * libm::asinh(half / fine))
+                } else {
+                    u * half
+                }
+            })
+            .collect();
         let mut it = Fluid {
             n,
-            dx,
+            faces,
             cells: Vec::with_capacity(n * n),
             next: vec![[0.0; 3]; n * n],
         };
@@ -199,7 +247,16 @@ impl Fluid {
     }
     /// The middle of a cell.
     pub fn place(&self, i: usize, j: usize) -> [f64; 2] {
-        [i, j].map(|i| (i as f64 + 0.5 - 0.5 * self.n as f64) * self.dx)
+        [i, j].map(|i| 0.5 * (self.faces[i] + self.faces[i + 1]))
+    }
+    /// The area of a cell, M².
+    pub fn area(&self, i: usize, j: usize) -> f64 {
+        (self.faces[i + 1] - self.faces[i]) * (self.faces[j + 1] - self.faces[j])
+    }
+    /// The width of the narrowest cell, M. A step may be at most about 0.4 of the time in which the fastest gas or sound crosses it.
+    pub fn least(&self) -> f64 {
+        let m = self.n / 2;
+        self.faces[m + 1] - self.faces[m]
     }
     /// One step of `dt`, with the ground as it is at its beginning and at its end.
     pub fn step(&mut self, rules: &Rules, ground: [&Ground; 2], dt: f64) {
@@ -210,8 +267,16 @@ impl Fluid {
     }
     /// `next = keep·next + (1 − keep)·(cells + dt·their change)`
     fn stage(&mut self, rules: &Rules, ground: &Ground, dt: f64, keep: f64) {
-        let (n, dx) = (self.n, self.dx);
-        let cells = &self.cells;
+        let n = self.n;
+        let (cells, faces) = (&self.cells, &self.faces);
+        // the middle of a cell, which goes on beyond the edge as evenly as at it
+        let middle = |i: isize| {
+            let c = i.clamp(0, n as isize - 1);
+            let c = c as usize;
+            0.5 * (faces[c] + faces[c + 1]) + (i - c as isize) as f64 * (faces[c + 1] - faces[c])
+        };
+        let middles: Vec<f64> = (-2..n as isize + 2).map(middle).collect();
+        let mid = |i: isize| middles[(i + 2) as usize];
         #[cfg(not(target_arch = "wasm32"))]
         let parts = std::thread::available_parallelism()
             .map_or(1, |p| p.get())
@@ -226,25 +291,24 @@ impl Fluid {
                 let [d, p, q] = cells[c(j) * n + c(i)];
                 [d, p / d, q / d]
             };
-            let place = |i: f64, j: f64| {
-                let m = 0.5 - 0.5 * n as f64;
-                Place::new(ground, rules, (i + m) * dx, (j + m) * dx)
-            };
             // through the upper face of each cell of a row
             let above = |j: isize| -> Vec<State> {
+                let y = faces[(j + 1) as usize];
                 (0..n as isize)
                     .map(|i| {
                         let row = core::array::from_fn(|k| turned(at(i, j - 1 + k as isize)));
+                        let over = 0.5 / (mid(i + 1) - mid(i - 1));
                         let (e, w) = (
                             [at(i + 1, j), at(i + 1, j + 1)],
                             [at(i - 1, j), at(i - 1, j + 1)],
                         );
-                        let side = |c: usize| 0.25 * (e[0][c] + e[1][c] - w[0][c] - w[1][c]);
+                        let side = |c: usize| over * (e[0][c] + e[1][c] - w[0][c] - w[1][c]);
+                        let place = Place::new(ground, rules, mid(i), y).across();
                         turned(through(
                             row,
-                            &place(i as f64, j as f64 + 0.5).across(),
+                            &place,
                             [side(2), side(1)],
-                            dx,
+                            mid(j + 1) - mid(j),
                         ))
                     })
                     .collect()
@@ -252,56 +316,37 @@ impl Fluid {
             let mut below = above(first as isize - 1);
             for (r, row) in out.chunks_mut(n).enumerate() {
                 let j = (first + r) as isize;
+                let y = mid(j);
+                let high = faces[j as usize + 1] - faces[j as usize];
                 let over = above(j);
                 let right = |i: isize| {
                     let line = core::array::from_fn(|k| at(i - 1 + k as isize, j));
+                    let by = 0.5 / (mid(j + 1) - mid(j - 1));
                     let (u, d) = (
                         [at(i, j + 1), at(i + 1, j + 1)],
                         [at(i, j - 1), at(i + 1, j - 1)],
                     );
-                    let side = |c: usize| 0.25 * (u[0][c] + u[1][c] - d[0][c] - d[1][c]);
-                    through(
-                        line,
-                        &place(i as f64 + 0.5, j as f64),
-                        [side(1), side(2)],
-                        dx,
-                    )
+                    let side = |c: usize| by * (u[0][c] + u[1][c] - d[0][c] - d[1][c]);
+                    let place = Place::new(ground, rules, faces[(i + 1) as usize], y);
+                    through(line, &place, [side(1), side(2)], mid(i + 1) - mid(i))
                 };
                 let mut left = right(-1);
                 for (i, out) in row.iter_mut().enumerate() {
                     let next = right(i as isize);
                     let u = cells[j as usize * n + i];
-                    let m = 0.5 - 0.5 * n as f64;
-                    let (x, y) = ((i as f64 + m) * dx, (j as f64 + m) * dx);
+                    let x = mid(i as isize);
                     let p = [u[1] / u[0], u[2] / u[0]];
-                    let (pull, gone) = match ground {
-                        Ground::Holes(space) => {
-                            if space.within(x, y).is_some() {
-                                *out = [LEAST, 0.0, 0.0];
-                                left = next;
-                                continue;
-                            }
-                            let ([_, _, a, b], _) = space.flow(&[x, y, p[0], p[1]]);
-                            ([a, b], 0.0)
-                        }
-                        Ground::Newton { points, soft } => {
-                            let (mut pull, mut gone) = ([0.0; 2], 0.0);
-                            for [m, a, b] in points {
-                                let e = [x - a, y - b];
-                                let r2 = e[0] * e[0] + e[1] * e[1];
-                                let over = 1.0 / libm::sqrt(r2 + soft * soft);
-                                let by = m * over * over * over;
-                                pull = [pull[0] - by * e[0], pull[1] - by * e[1]];
-                                if r2 < rules.sink * rules.sink {
-                                    gone = rules.drain;
-                                }
-                            }
-                            (pull, gone)
-                        }
+                    let wide = faces[i + 1] - faces[i];
+                    let Some((pull, gone)) = ground.pulls(rules, [x, y], wide.max(high), p) else {
+                        *out = [LEAST, 0.0, 0.0];
+                        left = next;
+                        continue;
                     };
                     let force = [0.0, u[0] * pull[0], u[0] * pull[1]];
                     let new: State = core::array::from_fn(|c| {
-                        let change = (left[c] - next[c] + below[i][c] - over[i][c]) / dx + force[c]
+                        let change = (left[c] - next[c]) / wide
+                            + (below[i][c] - over[i][c]) / high
+                            + force[c]
                             - gone * u[c];
                         keep * out[c] + (1.0 - keep) * (u[c] + dt * change)
                     });
