@@ -101,11 +101,11 @@ async function gathered(it, asked, t, eye, look, w, h) {
 const [W, H] = [96, 64];
 
 // gas that goes round as in the lab where two holes merge: every shift there is known to GRKit in double precision
-for (const [ratio, tilt, t] of [[1, 1.2, 40], [3, 0.7, 300], [1, 1.4, 600]]) {
+for (const [ratio, tilt, t] of [[1, 1.2, 40], [3, 0.7, 100], [1, 1.4, 150]]) {
   const asked = { ratio, rounds: 8, lobe: 0.9, ring: [1.2, 4] };
   const { from } = gr.fall(asked, true);
   gr.merger({ ratio, chi: [0, 0], rounds: 8 });
-  const eye = { tilt, turn: 0.3, far: 60, half: 0.3, fine: 0.1 };
+  const eye = { tilt, turn: 0.3, far: 60, half: 0.15, fine: 0.1 };
   const gas = gr.mergerGas(null);
   const [m1, m2] = [ratio / (1 + ratio), 1 / (1 + ratio)];
   // the holes come closer meanwhile, which tells in the shifts
@@ -116,7 +116,7 @@ for (const [ratio, tilt, t] of [[1, 1.2, 40], [3, 0.7, 300], [1, 1.4, 600]]) {
     return { apart, omega: wave / 2 };
   });
   const reach = 1.05 * gas.ring[1];
-  const go = (x, y, n) => { // as `among` in merger-gpu.js
+  const go = (more) => (x, y, n) => { // as `among` in merger-gpu.js
     const { apart, omega } = moments[n - first];
     for (const [k, m, c] of [[0, m1, -m2 * apart], [1, m2, m1 * apart]]) {
       const u = omega * c;
@@ -128,27 +128,35 @@ for (const [ratio, tilt, t] of [[1, 1.2, 40], [3, 0.7, 300], [1, 1.4, 600]]) {
       const g = 1 / Math.sqrt(1 - u * u);
       const along = u * w[1];
       const by = 1 / (1 + along);
-      return [r > gas.inner[k] && r < gas.share[k] * apart ? 1 : 0, (by * w[0]) / g, by * (w[1] / g + (1 + (g / (g + 1)) * along) * u), 1];
+      return [r > gas.inner[k] - more && r < gas.share[k] * apart + more ? 1 : 0, (by * w[0]) / g, by * (w[1] / g + (1 + (g / (g + 1)) * along) * u), 1];
     }
     const r = Math.hypot(x, y);
     const turn = r ** -1.5;
-    return [r > gas.ring[0] && r < gas.ring[1] ? 1 : 0, -turn * y, turn * x, 1];
+    return [r > gas.ring[0] - more && r < gas.ring[1] + more ? 1 : 0, -turn * y, turn * x, 1];
   };
-  const it = film({ size: 512, every, first, layers, reach, thick: 0.002, paint: go });
-  const got = await gathered(it, asked, t, eye, { deep: 40, bent: true, colour: true, beamed: false, late: true }, W, H);
+  const show = async (thick, more = 0) => gathered(film({ size: 1024, every, first, layers, reach, thick, paint: go(more) }), asked, t, eye, { deep: 40, bent: true, colour: true, beamed: false, late: true }, W, H);
+  const g = (got, k) => got[4 * k + 1] / got[4 * k];
+  // GRKit's gas is a plane with sharp edges. Here it is a layer, half as high the second time, and its edges are as wide as a point of the film. Which rays touch one is found by moving all edges by 0.15 M
+  const [got, thin, less, wider] = [await show(0.001), await show(0.0005), await show(0.001, -0.15), await show(0.001, 0.15)];
   const own = gr.mergerGasRays({ t: from + t, ...eye, gas: null }, W, H, 0.05);
-  const off = [[], []];
+  const [off, half, edges] = [[[], []], [[], []], []];
   for (let k = 0; k < W * H; k++) {
-    const [what, r, g] = own.subarray(4 * k, 4 * k + 3);
+    const [what, r, shift] = own.subarray(4 * k, 4 * k + 3);
     if (what < 2) continue;
     const n = what - 2;
     const [a, b] = n < 2 ? [gas.inner[n], gas.share[n] * moments[3].apart] : gas.ring;
-    if (r < a + 0.1 * (b - a) || r > b - 0.1 * (b - a) || !(got[4 * k] > 0.5)) continue;
-    off[n < 2 ? 0 : 1].push(Math.abs(got[4 * k + 1] / got[4 * k] / g - 1));
+    if (r < a + 0.3 || r > b - 0.3 || !(got[4 * k] > 0.5)) continue;
+    const error = Math.abs(g(got, k) / shift - 1);
+    if (![less, wider].every((it) => Math.abs(g(it, k) / g(got, k) - 1) < 1e-3)) edges.push(error);
+    else {
+      off[n < 2 ? 0 : 1].push(error);
+      half[n < 2 ? 0 : 1].push(Math.abs(g(thin, k) / shift - 1));
+    }
   }
-  const all = off.map((list) => [0.5, 0.9].map((s) => at(list, s)));
-  say(all.every(([a, b]) => a < 0.004 && b < 0.03) && off.every((l) => l.length > 40),
-    `shifts of gas that is known, ${ratio} to 1 from ${Math.round((180 * tilt) / Math.PI)}°: half of ${off[0].length} rays to the small discs within ${all[0][0].toExponential(1)}, 90% within ${all[0][1].toExponential(1)}; of ${off[1].length} to the ring ${all[1].map((v) => v.toExponential(1)).join(", ")}`);
+  const spread = (list) => [0.5, 0.9, 0.99, 1].map((s) => at(list, s).toExponential(1)).join(", ");
+  say(off.every((l) => l.length > 20 && at(l, 1) < 0.02) && at(half[1], 0.5) < 0.6 * at(off[1], 0.5),
+    `shifts of gas that is known, ${ratio} to 1 from ${Math.round((180 * tilt) / Math.PI)}°, off for half, 90%, 99% and the worst of the rays: ${off[0].length} to the small discs ${spread(off[0])}; ${off[1].length} to the ring ${spread(off[1])}; in a layer half as high ${half.map(spread).join("; ")}`);
+  console.log(`    ${edges.length} more rays touch an edge of some gas on their way: ${edges.length ? spread(edges) : "-"}`);
 }
 
 // a clock on the plane: each picture of the film is as warm as its number says, and light without gravity has come straight from there
