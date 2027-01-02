@@ -77,7 +77,9 @@ class Gas {
     if (p.by === "js" || !globalThis.navigator?.gpu) this.#use(new Own());
   }
   #use(on) {
+    this.#mine(); // the bodies begin in this run, and another view may have begun its own while the card was asked for
     this.on = on;
+    on.mine = () => this.#mine();
     this.sizes = BATCHES[on.by ?? "webgpu"].slice(0, MANY[this.p.many] ?? 99);
     this.on.add(this.sizes[0]);
   }
@@ -142,6 +144,7 @@ class Gas {
     this.took = spent();
     let more = false;
     for (;;) {
+      this.#mine();
       // one more batch than takes part, if there is time for it: it has to come from the beginning
       const k = this.ready_;
       if (k >= this.sizes.length) break;
@@ -152,6 +155,7 @@ class Gas {
       if (on.batches.length === k) on.add(this.sizes[k]);
       const left = on.go(on.batches[k], t, on.by === "js" ? Math.max(Math.round(20000 / this.sizes[k]), 1) : 16);
       if (on.by === "webgpu") yield on.device.queue.onSubmittedWorkDone();
+      this.#mine();
       if (!left) {
         on.batches[k].t = t;
         this.ready_ = k + 1;

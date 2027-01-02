@@ -392,6 +392,7 @@ export class Falling {
     this.device.queue.submit([encoder.finish()]);
     const { back } = this;
     await back.mapAsync(GPUMapMode.READ);
+    this.mine?.(); // another view may have begun a run of its own meanwhile
     const all = back.getMappedRange();
     const it = { ...gr.fallFinish([...new Uint32Array(all, 0, HEAD)]), map: new Uint32Array(all.slice(4 * HEAD)), w, h };
     back.unmap();
