@@ -29,7 +29,9 @@
 #![allow(clippy::needless_range_loop, clippy::neg_cmp_op_on_partial_ord)]
 #![warn(missing_docs)]
 
+pub mod ball;
 pub mod binary;
+pub mod clouds;
 pub mod coalescence;
 pub mod falling;
 pub mod fluid;

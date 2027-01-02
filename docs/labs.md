@@ -490,6 +490,10 @@ Each number is that of the discs or of the ring, whichever is further off. The r
 
 Another 34 rays, one in sixty, graze an edge of some gas or run along the boundary between two images of it. The edge is sharp in the reference and a point of the film wide here, so such a ray can gather another piece of gas altogether. Nine in ten of them are within 2.4%, and the worst, from 80°, is off by 56%. Gas from the simulation has no such edges. Streams that are about as thin as a point of the film, some 0.1 GM/c² beside the holes, are blurred.
 
+## Two clouds of gas collide
+
+@@DOCS@@
+
 ## Draw a gravitational wave
 
 The player draws a line. A hypothetical source follows it, its waves cross the Earth, and the lab shows what LIGO, Virgo, KAGRA and LISA would record, and how well the ground's detectors together can tell where it came from. A real
