@@ -63,6 +63,13 @@ for (const [name, asked, n, times] of [
     const near = Math.max(...a.near.map((v, k) => Math.abs(v - b.near[k])));
     const rings = Math.max(...a.rings[0].map((v, k) => Math.abs(v - b.rings[0][k])));
     say(off / all < 0.01 && near < 1e-3 && rings < 0.02, `${name}, after ${card.t.toFixed(0)} M: maps differ by ${((100 * off) / all).toFixed(2)}% of the gas, shares by ${near.toExponential(1)}, rings by ${rings.toExponential(1)}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
+    // and close to a hole, where a place has to be told from the inside, which shows nothing
+    const beside = { middle: "heavier", turning: true, half: 3, size: [192, 128] };
+    const [c, d] = [await card.look(beside), gr.fluidLook(beside)];
+    const shades = [...d.map].map((v, k) => Math.abs((v >>> 20) - (c.map[k] >>> 20)) / 4095);
+    const dark = [...d.map].filter((v) => v >>> 20 < 10).length;
+    const other = shades.filter((v) => v > 0.02).length / shades.length;
+    say(dark > 100 && other < 0.005, `beside the heavier hole: ${dark} points are inside it, and ${(100 * other).toFixed(2)}% of all differ by more than 2% of the brightest`);
   }
 }
 // through the merger and after it: one hole is left, and what comes in goes on falling into it

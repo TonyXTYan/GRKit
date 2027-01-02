@@ -3,9 +3,12 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demos } from "../all.js";
-import { Run } from "../kit/run.js";
 import { pace, tooSlow } from "../tools/pages/pace.mjs";
+
+// As in a browser's worker, where a lab hands a picture on after a while, and not as for print, where it works until all of it is there.
+globalThis.WorkerGlobalScope ??= class {};
+const { demos } = await import("../all.js");
+const { Run } = await import("../kit/run.js");
 
 test("no lab takes longer for a frame than a slow computer has", () => {
   const all = pace(demos, Run);

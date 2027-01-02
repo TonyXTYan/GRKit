@@ -43,6 +43,8 @@ pub const LOST: f64 = 2.618_033_988_749_895;
 
 /// So often [`Nested::undrawn`] comes nearer.
 pub const UNDRAW: usize = 8;
+/// So near, M, it has to have come, or the place is inside a hole, where nothing is drawn.
+pub const FOUND: f64 = 0.05;
 
 /// Two holes on their way.
 #[derive(Clone, Debug)]
@@ -346,21 +348,47 @@ impl Nested {
         }
         out
     }
-    /// The point that is drawn at `y`, and how much larger a small area there is drawn.
+    /// The point that is drawn at `y`, and how much larger a small area there is drawn. Nothing is drawn inside a hole: a place there counts as a thousand times larger, so what lies on it is as good as none.
     pub fn undrawn(&self, y: [f64; 2]) -> ([f64; 2], f64) {
-        let back = |y: [f64; 2]| {
-            let mut x = y;
-            for _ in 0..UNDRAW {
-                let z = self.drawn(x);
-                x = [x[0] + y[0] - z[0], x[1] + y[1] - z[1]];
+        let mut x = y;
+        for _ in 0..UNDRAW {
+            let z = self.drawn(x);
+            let off = [y[0] - z[0], y[1] - z[1]];
+            x = [x[0] + off[0], x[1] + off[1]];
+            let left = off[0] * off[0] + off[1] * off[1];
+            if left < 1e-12 {
+                return (x, self.stretch(x)); // far from both holes the first few steps are enough
             }
-            x
-        };
-        let x = back(y);
-        let h = 0.02;
-        let (a, b) = (back([y[0] + h, y[1]]), back([y[0], y[1] + h]));
-        let area = (a[0] - x[0]) * (b[1] - x[1]) - (a[1] - x[1]) * (b[0] - x[0]);
-        (x, h * h / area.abs().max(1e-3 * h * h))
+        }
+        let z = self.drawn(x);
+        let left = libm::hypot(y[0] - z[0], y[1] - z[1]);
+        (x, if left < FOUND { self.stretch(x) } else { 1e3 })
+    }
+    /// How much larger a small area at `x` is [`drawn`](Nested::drawn): the determinant of its derivatives, at least a thousandth.
+    fn stretch(&self, x: [f64; 2]) -> f64 {
+        let (mut a, mut b, mut c, mut d) = (1.0, 0.0, 0.0, 1.0);
+        for h in &self.0 {
+            let e = [x[0] - h.at[0], x[1] - h.at[1]];
+            let (r, _) = h.far(x[0], x[1]);
+            let (q, s) = (r.max(0.5 * h.m), r.max(0.25 * h.m));
+            let top = h.m + 0.25 * h.m * h.m / q;
+            // `by` falls with r: by its numerator outside half of m, and by its denominator outside a quarter
+            let less = if r > 0.5 * h.m {
+                0.25 * h.m * h.m / (q * q) / s
+            } else {
+                0.0
+            } + if r > 0.25 * h.m { top / (s * s) } else { 0.0 };
+            let ve = h.own[0] * e[0] + h.own[1] * e[1];
+            let to = [0, 1].map(|i: usize| {
+                -less * h.long * h.long * (e[i] + h.gamma * ve * h.own[i]) / r.max(1e-12)
+            });
+            let by = top / s;
+            a += by + e[0] * to[0];
+            b += e[0] * to[1];
+            c += e[1] * to[0];
+            d += by + e[1] * to[1];
+        }
+        (a * d - b * c).abs().max(1e-3)
     }
     /// The coordinate velocity, and the place, of something that is at `own` and goes at `w` in the isotropic coordinates in which hole `k` is at rest.
     pub fn beside(&self, k: usize, own: [f64; 2], w: [f64; 2]) -> ([f64; 2], [f64; 2]) {

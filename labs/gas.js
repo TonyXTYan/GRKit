@@ -17,7 +17,7 @@ await gr.load();
 
 const LOBE = 0.9; // of its Roche lobe is how far a small disc reaches at first, as in the lab where two holes merge
 const TRUST = 8; // GM/c² between the holes, below which their space is an illustration
-const SIZES = { js: [270, 180], webgpu: [768, 512] }; // points of a map
+const SIZES = { js: [315, 180], webgpu: [896, 512] }; // points of a map, wide enough that the gas ends before it does
 /** Bodies that come together, from the first on: what a processor and a card begin with and may come to. */
 const BATCHES = { js: [1024, 1024, 2048, 4096, 8192, 16384, 32768], webgpu: [16384, 49152, 65536, 131072, 262144, 524288] };
 const ALONE = typeof document === "undefined" && typeof WorkerGlobalScope === "undefined";
@@ -224,7 +224,7 @@ class Flowing {
     this.facts = gr.fall(this.asked, true);
     this.first = gr.fallHoles(0).apart;
     this.end = this.facts.long;
-    if (p.by === "js" || (ALONE && !globalThis.navigator?.gpu)) this.#alone();
+    if (p.by === "js" || !globalThis.navigator?.gpu) this.#alone();
   }
   /** GRKit has one run at a time, and another view may have begun its own. Then this one is taken up again, and if it is gone it begins anew. */
   #mine() {
@@ -529,8 +529,8 @@ function flows(frame) {
   if (!near) return "";
   const rounds = (t * facts.omega) / (2 * Math.PI);
   if (merged(frame)) return "One hole is left. The gas near it has no second one to be stirred by any more, and begins to fill the gap by its friction.";
-  if (rounds < 0.6) return "The same start as for gas that only falls. Now it also pushes and rubs.";
-  if (rounds < 3) return "The tides drive shocks through the small discs, the bright arms, and the gas drains into the holes within a round or two. Without pressure it stayed.";
+  if (rounds < 0.6) return "The gas starts out in even circles. Now both holes begin to pull at it, and it pushes and rubs.";
+  if (rounds < 3) return "The tides drive shocks through the small discs, the bright arms, and the gas drains into the holes within a round or two. If it only fell, it would stay.";
   if (!held && apart < 0.6 * first) return "The holes close in faster than friction can bring the ring after them.";
   return "Each hole draws a stream from the ring. It swings round the hole, most of it falls in, and the rest crosses over to the other one. Bright lines are shocks.";
 }
@@ -560,7 +560,7 @@ function fluid(frame, say, p) {
     figure: [percent(Math.max(1 - left, 0)), "of all the gas is inside the holes"],
     key: frame.sky
       ? `How bright it is goes by the heat that friction leaves in it.${by === "js" ? " GRKit does all of this itself here, in double precision. A graphics card shows it finer and much sooner." : ""}`
-      : `How bright it is goes by the logarithm of how much gas there is.${by === "js" ? " A graphics card would show it on a finer grid, and sooner." : ""}`,
+      : `How bright it is goes by the logarithm of how much gas there is.${by === "js" ? " A graphics card would show it on a finer grid and many times sooner. Gas that only falls keeps up without one: you find it under The gas." : ""}`,
     rows: [
       to - t > 5 ? ["The gas has come to", `$${Math.round(t)}$ of $${Math.round(to)}\\,GM/c^3$`] : null,
       frame.to ? ["The gas is on its way", `to $${Math.round(frame.to[1])}\\,GM/c^3$, which its light needs, and has come to $${Math.round(frame.to[0])}$`] : null,
@@ -592,9 +592,13 @@ export default define({
   limit: 1000,
   groups: [["gas", "The gas"], ["holes", "The holes"], ["view", "Your view"], ["light", "Its light"]],
   modes: "seen",
+  // What a link means that doesn't say it: on its first day the lab began with gas that only falls, and links left that out. Every link says it now
+  unsaid: { gas: "falls" },
+  // 3D has always been of the fluid, also where a link says only that
+  former: { seen: { eye: { seen: "eye", gas: "fluid" } } },
   params: {
-    seen: choice("Seen", [["above", "From above"], ["eye", "In 3D"]], "above", { group: "view", note: "In 3D is as an eye near the holes sees it: by the gas's own light, on its way past both holes. It takes gas that pushes and rubs, because what only falls gives no light. Without a graphics card GRKit works it out by itself, slowly." }),
-    gas: choice("The gas", [["falls", "Only falls"], ["fluid", "Pushes and rubs"]], "falls", { group: "gas", when: (p) => p.seen !== "eye", note: "Gas that pushes back has pressure and friction. It has to go through every moment in turn, so the clock waits for it, and without a graphics card the grid is coarse." }),
+    seen: choice("Seen", [["above", "From above"], ["eye", "In 3D"]], "above", { group: "view", brings: (v) => (v === "eye" ? { gas: "fluid" } : {}), note: "In 3D is as an eye near the holes sees it: by the gas's own light, on its way past both holes. From above it is the same gas at the same moment. If you have picked gas that only falls, it starts to push and rub here, because without friction it gives no light. Without a graphics card GRKit works it out by itself, slowly." }),
+    gas: choice("The gas", [["fluid", "Pushes and rubs"], ["falls", "Only falls"]], "fluid", { group: "gas", when: (p) => p.seen !== "eye", note: "Gas that pushes back has pressure and friction. It has to go through every moment in turn, so the clock waits for it, and without a graphics card the grid is coarse and it goes slowly. Let it only fall, and you see what gravity does by itself." }),
     way: choice("The gas goes round", [["with", "With them"], ["against", "Against them"]], "with", { group: "gas" }),
     hot: range("Its temperature", [...HOT, 100], 5000, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${Math.round(v / 100) * 100} K`, note: "Of gas as dense as at the start, at the heavier hole's last stable orbit. How much hotter or cooler the rest is follows from the friction. The number itself is chosen: real gas this close to a hole is far hotter, and shines in the ultraviolet or in X-rays." }),
     bright: range("How bright it is shown", [0.1, 30, 0.01], 2.5, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${v.toFixed(v < 0.995 ? 2 : 1)}×`, note: "Like the exposure of a photograph." }),
@@ -623,11 +627,11 @@ export default define({
     by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card works in single precision, and GRKit's own code in double. Both show the same: bodies that only fall to about a hundredth of the gas, and the light in 3D to 0.3%. The card does that many times a second. GRKit needs half a minute for the first picture." }),
   },
   presets: {
-    "In 3D, by its own light": { seen: "eye", ratio: 1, orbit: "falling", way: "with", tilt: 65, near: 90, wide: 42, bend: "on", colour: "on", beam: "on", late: "on" },
-    "In 3D, near the edge": { seen: "eye", tilt: 82, near: 110, wide: 36 },
-    "In 3D, as if light were simple": { seen: "eye", bend: "off", colour: "off", beam: "off", late: "off" },
-    "With pressure": { seen: "above", gas: "fluid", ratio: 1, orbit: "falling", way: "with", half: 40, middle: "both", turning: "off", gap: 1.2 },
-    "Two alike": { seen: "above", gas: "falls", ratio: 1, orbit: "falling", way: "with", half: 46, middle: "both", turning: "off", gap: 1.2 },
+    "Two alike, from above": { seen: "above", gas: "fluid", ratio: 1, orbit: "falling", way: "with", half: 46, middle: "both", turning: "off", gap: 1.2 },
+    "In 3D, by its own light": { seen: "eye", gas: "fluid", ratio: 1, orbit: "falling", way: "with", tilt: 65, near: 90, wide: 42, bend: "on", colour: "on", beam: "on", late: "on" },
+    "In 3D, near the edge": { seen: "eye", gas: "fluid", tilt: 82, near: 110, wide: 36 },
+    "In 3D, as if light were simple": { seen: "eye", gas: "fluid", bend: "off", colour: "off", beam: "off", late: "off" },
+    "Gravity alone: gas that only falls": { seen: "above", gas: "falls", ratio: 1, orbit: "falling", way: "with", half: 46, middle: "both", turning: "off", gap: 1.2 },
     "Beside one of them": { seen: "above", ratio: 1, half: 10, middle: "heavier", turning: "on" },
     "Turning with them": { seen: "above", half: 30, middle: "both", turning: "on" },
     "Four to one": { seen: "above", ratio: 4, half: 46, middle: "both" },
@@ -637,7 +641,7 @@ export default define({
   units: HOLE,
   clock: { unit: "$GM/c^3$", real: { unit: "$GM/c^3$", of: "time", per: () => 1 }, pace: (p, run) => run.pace, step: 40, rest: 2 },
   scrub: { step: 2, label: "Time", text: (t) => `$${Math.round(t)}\\,GM/c^3$` },
-  still: 620,
+  still: 250,
   simulate: (p) => (flowing(p) ? new Flowing(p) : new Gas(p)),
   readings: ({ t, apart, where, near, count }) => ({ t, apart, count, where, near }),
   pictures: {
@@ -651,7 +655,7 @@ export default define({
   words: [
     STORY,
     "Each hole pulls at the other one's gas. The discs themselves hardly notice each other: even a well-fed one weighs less than a hundred-millionth of its hole.",
-    "Gas that only falls has no pressure, so its streams pass through each other where real ones collide and heat up. Under The gas you can let it push and rub, and then see it in 3D by its own light. Pairs of some tens of Suns, like the ones whose waves have been heard, probably have no gas left at all. Pairs of millions of Suns in the middle of galaxies may.",
+    "The gas pushes back and rubs, so its streams collide and heat up. From above and in 3D you see the same gas: once by how much there is of it, and once by its own light. Under The gas you can let it only fall, and see what gravity does by itself. Pairs of some tens of Suns, like the ones whose waves have been heard, probably have no gas left at all. Pairs of millions of Suns in the middle of galaxies may.",
   ],
   tell(frame, p, say) {
     const { where, apart, facts, count, by } = frame;
@@ -681,13 +685,13 @@ export default define({
     };
   },
   notes: [
-    ["What is computed", "Every body is a test particle on a geodesic of the space round both holes, in the plane of their orbit. Round one hole that is Schwarzschild's exact solution. Each body takes steps of its own by Runge and Kutta's rule of fourth order, a tenth of a radian of the nearest circular orbit at most."],
+    ["What is computed", "The gas is a fluid on a grid whose cells are finest round the holes. What leaves a cell enters the next one. Its momentum changes as that of a falling body does, and by pressure and friction besides. The temperature is not worked out but given: everywhere the gas is as high as you set it, a tenth of its distance from the nearer hole unless you change it, as if all heat from shocks left at once. Friction is Shakura and Sunyaev's. It is a flat picture of something that has a height."],
     ["The space round two holes", "Nobody has a formula for it. Here each hole is put into the field of the other one, where clocks go slower, rulers are longer and space is dragged along. That solves Einstein's equations to about a thousandth of the curvature near the holes at the beginning, twenty times better than if their two fields are just added up, and that difference decides: added up, the small discs would fall apart at once. Nearer than about $8\\,GM/c^2$ to each other it is an illustration. The orbit is that of the lab where two black holes merge, without spin."],
     ["Why the small discs wear down", "A circle round one hole lasts only out to about 0.27 of the distance to an equal one: beyond, the tides pull bodies off it. Inwards it lasts to the last stable orbit, $6\\,Gm/c^2$ round a hole of mass $m$. As the holes close in the two edges meet, for equal holes at about $11\\,GM/c^2$, and nothing can go round any more. In simulations with real gas small discs hold out a little longer, because pressure and the gas that streams in keep filling them."],
-    ["Why there is a gap", "Round both holes a circle lasts only from about twice their distance on. Nearer in, each pass of a hole tugs at a body at the same places of its orbit, and it is flung out or falls in. As the holes fall together their gap would shrink, but this gas has nothing that would bring it inwards, so the ring stays where it was."],
+    ["Why there is a gap", "Round both holes a circle lasts only from about twice their distance on. Nearer in, each pass of a hole tugs at a body at the same places of its orbit, and it is flung out or falls in. As the holes fall together their gap would shrink, but gas that only falls has nothing that would bring it inwards, so the ring stays where it was. Friction does bring it in, far slower than the holes fall together at the end."],
     ["How much gas weighs", "A disc holds what is fed to it in the time that it takes to drift through. For a million Suns fed at a tenth of the most that their own light allows, that comes to between $10^{-10}$ and $10^{-8}$ of the hole's mass. So the gas pulls at nothing here, and one run holds for any amount of it."],
-    ["What it was checked against", "Orbits round one hole agree with GRKit's closed form to a ten-thousandth of a radian a round. With the holes held apart each body keeps Jacobi's constant to seven digits. Far from light's speed the widest and the narrowest stable circles are those that Holman and Wiegert found in 1999 for planets of double stars, for three ratios of the masses. The graphics card, in single precision, and the processor, in double, agree on the gas of every place to about a hundredth, and most of that is how they blur it."],
-    ["Gas that pushes and rubs", "The same gas as a fluid, on a grid whose cells are finest round the holes. What leaves a cell enters the next one. Its momentum changes as that of a falling body does, and by pressure and friction besides. The temperature is not worked out but given: everywhere the gas is as high as you set it, a tenth of its distance from the nearer hole at first, as if all heat from shocks left at once. Friction is Shakura and Sunyaev's. It is a flat picture of something that has a height."],
+    ["Gas that only falls", "Every body is a test particle on a geodesic of the space round both holes, in the plane of their orbit. Round one hole that is Schwarzschild's exact solution. Each body takes steps of its own by Runge and Kutta's rule of fourth order, a tenth of a radian of the nearest circular orbit at most."],
+    ["What the falling gas was checked against", "Orbits round one hole agree with GRKit's closed form to a ten-thousandth of a radian a round. With the holes held apart each body keeps Jacobi's constant to seven digits. Far from light's speed the widest and the narrowest stable circles are those that Holman and Wiegert found in 1999 for planets of double stars, for three ratios of the masses. The graphics card, in single precision, and the processor, in double, agree on the gas of every place to about a hundredth, and most of that is how they blur it."],
     ["Why the small discs drain", "There is little room for them: inwards the last stable orbit, outwards the tides. In that strip the tides drive spiral shocks, which rob the gas of its angular momentum. Two thirds are gone after 300 $GM/c^3$, two thirds of a round, with 256, 384 and 512 cells alike. After that each hole has what the streams bring. A thinner and cooler disc would last longer."],
     ["What the fluid was checked against", "Riemann's shock tube and Lynden-Bell and Pringle's spreading ring, both in closed form, and a disc round one hole that has to stay as it is. For the pair, eleven codes that were run on one set-up by Duffell and others in 2024: after one round the gas outside turns the pair by $-0.0070$ where they have $-0.0072\\pm0.0001$, and from the eighth round to the tenth by $-0.0047$ where they have $-0.0046\\pm0.0001$."],
     ["The light of the gas", "Friction takes motion from the gas and leaves heat, $\\tfrac12\\nu\\sigma_{ij}\\sigma_{ij}$ for each unit of its mass and of time, which goes out as light at once. So where a stream is sheared it shines, and how hot it is follows from $T^4\\propto$ that heat. Where there is little gas it is hotter than a black body that gives out as much, because it lets light through. Heat that shocks leave besides is not counted."],
