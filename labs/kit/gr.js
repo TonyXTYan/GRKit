@@ -463,9 +463,9 @@ export const spectrumOf = (n = 240) => out(x.gr_wave_spectrum(n));
 export const noiseOf = (k, from, to, n) => out(x.gr_wave_noise(k, from, to, n));
 
 // --- clouds of gas that hold themselves together and collide: crates/grkit-web/src/clouds.rs. G = c = 1, and a length of 1 is whatever a radius of 1 stands for ------------------
-/** The same as in clouds.rs and ball.rs of grkit-methods and in clouds.rs of grkit-web: blocks to a side whose masses give the potential at the edge, the share of the longest step that is taken, rounds of smoothing before and after
+/** The same as in clouds.rs and ball.rs of grkit-methods and in clouds.rs of grkit-web: blocks to a side whose masses give the potential at the edge, the share of the longest step that is taken and how long one is at most beside gravity, rounds of multigrid for each stage of a step, rounds of smoothing before and after
  *  a coarser grid, cells and rounds of the coarsest one, the least pressure at a face over that of its cell, rows of a ball's shape, and how far a ray goes at once and where it ends. */
-export const CLOUDS = { blocks: 8, pace: 0.8, smooth: [1, 1], last: [10, 10], thin: 0.05, rows: 2001, stride: 0.75, opaque: 0.005 };
+export const CLOUDS = { blocks: 8, pace: 0.8, haste: 4, rounds: 2, smooth: [1, 1], last: [10, 10], thin: 0.05, rows: 2001, stride: 0.75, opaque: 0.005 };
 /** Two clouds of the masses `m` and the radii `r` that come together: `near` is how close their middles would come as points, over the sum of the radii, and `fast` their speed over that of falling from rest far away. The calls
  *  below are about the last ones. Null if there are no such clouds. */
 export function meeting({ m, r, gamma, near, fast }) {

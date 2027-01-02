@@ -5,7 +5,7 @@
 import * as gr from "../kit/gr.js";
 
 const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
-const { blocks: BLOCKS, pace: PACE, smooth: SMOOTH, last: LAST, thin: THIN } = gr.CLOUDS;
+const { blocks: BLOCKS, pace: PACE, haste: HASTE, rounds: ROUNDS, smooth: SMOOTH, last: LAST, thin: THIN } = gr.CLOUDS;
 const ALL = BLOCKS ** 3;
 const ROW = 12; // numbers of a block
 const ASK = `
@@ -154,7 +154,7 @@ var<workgroup> parts: array<Block, 64>;
     let moving = .5 * w.w.x * dot(v, v);
     it.at += w.w.x * vec4f(x, 1.);
     it.sums += vec4f(0., b[i].y, moving, b[i].x - moving);
-    it.sums.x = max(it.sums.x, v.x + v.y + v.z + 3. * sqrt(ask.gamma * w.q.x / w.w.x));
+    it.sums.x = max(it.sums.x, max(v.x + v.y + v.z + 3. * sqrt(ask.gamma * w.q.x / w.w.x), ${float(HASTE * Math.sqrt(4 * Math.PI))} * ask.h * sqrt(w.w.x)));
     it.more.x += .5 * w.w.x * phi[i];
     it.more.y = max(it.more.y, w.w.x);
     it.more.z = max(it.more.z, w.q.x / w.w.x);
@@ -492,6 +492,9 @@ export class Clouds {
       smooth(k, SMOOTH[1]);
     }
   }
+  #solve(run, rounds = ROUNDS) {
+    for (let k = 0; k < rounds; k++) this.#round(run);
+  }
   #counts(run) {
     run("count", this.groups.count, BLOCKS);
   }
@@ -521,7 +524,7 @@ export class Clouds {
       run("weigh", this.groups.start, this.n / 4);
       this.#counts(run);
       this.#edge(run);
-      for (let k = 0; k < rounds; k++) this.#round(run);
+      this.#solve(run, rounds);
       this.#counts(run);
     });
   }
@@ -541,11 +544,11 @@ export class Clouds {
         for (let k = 0; k < Math.min(left, 4); k++) {
           run("tick", clock, 1);
           run("first", one, m);
-          this.#round(run);
+          this.#solve(run);
           run("second", two, m);
           this.#counts(run);
           this.#edge(run);
-          this.#round(run);
+          this.#solve(run);
         }
       });
     }

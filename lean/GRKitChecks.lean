@@ -5,6 +5,7 @@ import GRKitChecks.Captured
 import GRKitChecks.Carlson
 import GRKitChecks.CarlsonSeries
 import GRKitChecks.CertifiedArrival
+import GRKitChecks.Clouds
 import GRKitChecks.Conventions
 import GRKitChecks.Elliptic
 import GRKitChecks.Falling

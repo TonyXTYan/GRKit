@@ -14,7 +14,7 @@
 //!   `Pᵢ₊₁ − Pᵢ = −½(ρᵢ + ρᵢ₊₁)(φᵢ₊₁ − φᵢ)` nothing moves, to rounding.
 //! - **The gas can't pull itself along.** The pull on a cell is `−ρᵢ(φᵢ₊₁ − φᵢ₋₁)/2h`, with `φ` from Poisson's equation on the same cells, and its sum over all gas is nothing but for what comes in over the edge.
 //! - **Energy.** What gravity does for a cell goes by the gas that really went through its faces, `−½Σ F (φᵢ₊₁ − φᵢ)/h`, so that kinetic, inner and gravity's energy add up to the same as time goes on, to the error of the steps in time.
-//! - **Gravity** by multigrid, from the last step's answer on: one round of it for each stage of a step. At the edge of the grid the potential is that of [`BLOCKS`]³ blocks of gas, each as if all of it were at its centre of mass.
+//! - **Gravity** by multigrid, from the last step's answer on: [`ROUNDS`] rounds of it for each stage of a step. At the edge of the grid the potential is that of [`BLOCKS`]³ blocks of gas, each as if all of it were at its centre of mass.
 //!
 //! `labs/parts/clouds-gpu.js` is the same in single precision on a graphics card.
 
@@ -22,6 +22,10 @@
 pub const BLOCKS: usize = 8;
 /// The share of the longest stable step that is taken.
 pub const PACE: f64 = 0.8;
+/// And a step is never longer than [`PACE`] over so many times `√(4πρ)`, the rate at which gas that dense falls together. Only cold gas at rest comes near that.
+pub const HASTE: f64 = 4.0;
+/// Rounds of multigrid for each stage of a step. One would do for the gas, but with two the energy is kept ten times better.
+pub const ROUNDS: usize = 2;
 /// Rounds of smoothing before going to a coarser grid, and after coming back from it.
 pub const SMOOTH: [usize; 2] = [1, 1];
 /// The coarsest grid has at most so many cells to a side, and is solved by so many rounds that go too far each time (successive over-relaxation), by the factor that suits its size.
@@ -238,17 +242,21 @@ impl Gas {
     pub fn unsettled(&self) -> f64 {
         self.poisson.left(&self.phi, self.wide())
     }
-    /// The longest step that is taken: [`PACE`] of the time in which the fastest wave crosses a cell, the three axes added up.
+    /// The longest step that is taken: [`PACE`] of the time in which the fastest wave crosses a cell, the three axes added up, or what [`HASTE`] leaves.
     pub fn pace(&self) -> f64 {
+        let h = self.wide();
         let most = self
             .cells
             .iter()
             .map(|u| {
                 let w = prim(u, self.gamma, self.least);
-                w[1].abs() + w[2].abs() + w[3].abs() + 3.0 * (self.gamma * w[4] / w[0]).sqrt()
+                let sound = (self.gamma * w[4] / w[0]).sqrt();
+                let falls = h * HASTE * (4.0 * core::f64::consts::PI * w[0]).sqrt();
+                let waves = w[1].abs() + w[2].abs() + w[3].abs() + 3.0 * sound;
+                waves.max(if self.pulls { falls } else { 0.0 })
             })
             .fold(0.0, f64::max);
-        PACE * self.wide() / most
+        PACE * h / most
     }
     /// One step of `dt`. Before the first one the potential has to be [settled](Gas::settle).
     pub fn step(&mut self, dt: f64) {
@@ -262,7 +270,9 @@ impl Gas {
                 if keep > 0.0 {
                     self.poisson.rim(&self.cells, h, self.half); // it hardly changes in a step
                 }
-                self.poisson.round(&mut self.phi, h);
+                for _ in 0..ROUNDS {
+                    self.poisson.round(&mut self.phi, h);
+                }
             }
         }
         self.t += dt;
