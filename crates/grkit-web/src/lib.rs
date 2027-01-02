@@ -862,8 +862,7 @@ pub extern "C" fn gr_fall(
     rounds: f64,
     held: u32,
     against: u32,
-    heavy: f64,
-    light: f64,
+    lobe: f64,
     from: f64,
     to: f64,
 ) -> usize {
@@ -872,7 +871,7 @@ pub extern "C" fn gr_fall(
         rounds,
         held: held != 0,
         against: against != 0,
-        share: [heavy, light],
+        lobe,
         ring: [from, to],
     });
     let n = match &run {

@@ -35,8 +35,8 @@ pub struct Asked {
     pub held: bool,
     /// Whether the gas goes round against the orbit.
     pub against: bool,
-    /// Outer edges of the small discs in separations, the heavier hole's first.
-    pub share: [f64; 2],
+    /// How far the small discs reach at first, in the Roche lobes of their holes.
+    pub lobe: f64,
     /// Both edges of the ring, in separations.
     pub ring: [f64; 2],
 }
@@ -137,7 +137,9 @@ impl Run {
             None => AFTER - from,
         };
         let it = held.map_or(Pair::Falling(&pair), Pair::Held);
-        let start = Start::new(&it, from, asked.share, asked.ring, asked.against);
+        let share =
+            [asked.ratio, 1.0 / asked.ratio].map(|q| asked.lobe * grkit_methods::gas::roche(q));
+        let start = Start::new(&it, from, share, asked.ring, asked.against);
         Some(Run {
             asked,
             start,

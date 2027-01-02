@@ -11,7 +11,7 @@ import { HOLE } from "./parts/units.js";
 
 await gr.load();
 
-const ROCHE = 0.34; // separations that a small disc round one of two equal holes reaches out to at first, as in the lab where they merge: nine tenths of its Roche lobe
+const LOBE = 0.9; // of its Roche lobe is how far a small disc reaches at first, as in the lab where two holes merge
 const TRUST = 8; // GM/c² between the holes, below which their space is an illustration
 const SIZES = { js: [270, 180], webgpu: [768, 512] }; // points of a map
 /** Bodies that come together, from the first on: what a processor and a card begin with and may come to. */
@@ -23,10 +23,9 @@ const RESTING = 120; // and a stretch of work once it stands still
 
 const LEAP = 40; // GM/c³ that all bodies go at once
 
-const lobe = (q) => (0.49 * Math.cbrt(q) ** 2) / (0.6 * Math.cbrt(q) ** 2 + Math.log(1 + Math.cbrt(q)));
 const asked = (p) => ({
   ratio: p.ratio, rounds: p.rounds, held: p.orbit === "held", against: p.way === "against",
-  share: [p.ratio, 1 / p.ratio].map((q) => (ROCHE * lobe(q)) / lobe(1)), ring: [p.gap, Math.max(p.gap + 0.5, 4)],
+  lobe: LOBE, ring: [p.gap, Math.max(p.gap + 0.5, 4)],
 });
 const sightOf = (p, by) => ({ middle: p.middle, turning: p.turning === "on", half: p.half, size: SIZES[by] });
 
@@ -327,7 +326,10 @@ function paint(data, { map }, theme) {
     data[j + 3] = 255;
   }
 }
-const LIMITS = ["Gas that only falls: no pressure, so no shocks.", "Space round two holes is approximate, and an illustration once they are within 8 GM/c²."];
+const LIMITS = {
+  wide: ["Gas that only falls: no pressure, so no shocks.", "Space round two holes is approximate, and an illustration once they are within 8 GM/c²."],
+  small: ["It only falls: no pressure, no shocks.", "Space: approximate, below 8 GM/c² an illustration."],
+};
 function draw(c, state) {
   const { frame, params, theme, w, keep } = state;
   const f = lie(state);
@@ -381,7 +383,7 @@ function draw(c, state) {
   tag(`${nice} GM/c²`, x, y - 9, theme.ink);
   const top = small ? 15 : 22;
   c.font = `${small ? 11 : 12.5}px ${SANS}`;
-  (small ? LIMITS.slice(0, 1) : LIMITS).forEach((text, k) => tag(text, x, top + 18 * k, k && !frame.held && apart < TRUST ? theme.ink : theme.soft));
+  LIMITS[small ? "small" : "wide"].forEach((text, k) => tag(text, x, top + (small ? 15 : 18) * k, k && !frame.held && apart < TRUST ? theme.ink : theme.soft));
 }
 function down(p, state) {
   state.keep.hand = { y: p.y, half: state.params.half };
