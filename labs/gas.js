@@ -95,9 +95,9 @@ class Gas {
     }
     this.#use(on);
   }
-  /** GRKit has one run at a time. If another picture has begun one meanwhile, this one begins anew. */
+  /** GRKit has one run at a time. Another picture may have begun its own meanwhile, and then this one is taken up again. If it is gone it begins anew. */
   #mine() {
-    if (gr.fallFacts() === this.facts) return;
+    if (gr.fallAgain(this.facts)) return;
     this.facts = gr.fall(this.asked, true);
     if (this.on?.by !== "js") return; // a card has its bodies for itself
     this.ready_ = 0;
@@ -208,9 +208,9 @@ class Flowing {
     this.end = this.facts.long;
     if (p.by === "js" || (ALONE && !globalThis.navigator?.gpu)) this.#alone();
   }
-  /** GRKit has one run at a time, and another view may have begun its own. */
+  /** GRKit has one run at a time, and another view may have begun its own. Then this one is taken up again, and if it is gone it begins anew. */
   #mine() {
-    if (gr.fallFacts() === this.facts) return;
+    if (gr.fallAgain(this.facts)) return;
     this.facts = gr.fall(this.asked, true);
     if (!this.own) return; // a card has its gas for itself
     gr.fluid(COARSE, this.p.thick, this.p.alpha);
@@ -302,7 +302,8 @@ class Flowing {
     this.#mine();
     const { facts, p } = this;
     if (this.own && !this.shown) {
-      if (this.t < this.at - this.dt) {
+      const off = () => Math.round((this.t - this.at) / this.dt);
+      if (off() < 0) { // it only goes forward
         gr.fluid(COARSE, p.thick, p.alpha);
         this.at = 0;
       }
@@ -310,7 +311,7 @@ class Flowing {
       this.begun ??= look().near;
       const from = performance.now();
       const most = ALONE ? Infinity : this.rest ? RESTING : 24;
-      let left = Math.round((this.t - this.at) / this.dt);
+      let left = off();
       while (left > 0 && performance.now() - from < most) {
         const some = Math.min(left, ALONE ? left : 2);
         this.at = gr.fluidGo(this.dt, some);
