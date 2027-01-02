@@ -186,3 +186,24 @@ fn a_ball_of_times_across_the_end_is_undecided() {
     assert!(pair.nested(ball(a, -3)).0[0].at[0].nan, "{a}");
     assert!(!pair.nested(ball(-100.3, -40)).0[0].at[0].nan);
 }
+
+/// The products of what a held pair is given by are the ball's own, and not rounded before.
+#[test]
+fn a_held_pair_has_its_products_in_the_ball() {
+    use grkit_metric::real::Real;
+    use grkit_prec::Ball;
+    type B = Ball<4>;
+    let c = Coalescence::new(1.7, 0.0, 0.0, 6.0, 80.0).unwrap();
+    let held = Held::at(&c, c.start);
+    let b = <B as Real>::cst;
+    let it = Pair::Held(held).nested(b(c.start)).0;
+    // nothing, or not told from it
+    let zero = |v: B| !v.nan && [v, -v].iter().all(|u| u.at_least(b(0.0)) != Some(false));
+    // both holes are apart as far as it says, m₁ + m₂ being what the two given numbers add up to
+    let (dx, dy) = (it[1].at[0] - it[0].at[0], it[1].at[1] - it[0].at[1]);
+    let d = b(held.apart) * (b(held.m[0]) + b(held.m[1]));
+    assert!(zero(dx * dx + dy * dy - d * d));
+    for h in it {
+        assert!(zero(h.turn + b(held.omega) * b(held.omega)));
+    }
+}
