@@ -1,0 +1,139 @@
+//! Gas round two holes that fall together: discs in the plane of their orbit. Approximate, and a picture to go with [`crate::coalescence`].
+//!
+//! Nothing here follows a fluid. What is taken from elsewhere is where gas can go round at all, and the rest follows from the metric:
+//!
+//! - **A small disc round each hole**, from the last stable orbit of that hole alone out to where the other one's tides tear gas away. That edge is taken as
+//!   [`TIDES`] of the [Roche lobe](roche) (Frank, King & Raine 2002, §5.11), a share of the separation, so it closes in with the orbit. Once it is inside of the last
+//!   stable orbit nothing can go round any more, and the small disc is gone: for equal masses without spin that is at a separation of 8.8 M. Simulations in full general relativity
+//!   have the small discs go at about 8.7 M (Paschalidis, Bright, Ruiz & Gold 2021, arXiv:2102.06712, who take half the Hill radius: 0.35 of the separation where this has 0.34).
+//! - **A ring round both**, outside of a gap of [`GAP`] separations that the holes keep clear (MacFadyen & Milosavljević 2008; Noble et al. 2012, arXiv:1204.1073). Its edge stays
+//!   where it was at the beginning: gas drifts inwards on the time `r^{3/2}/(1.5 α (H/r)²)`, which for α = 0.1 and H/r = 0.1 is about 80,000 M at r = 25 M, and the fall from there takes about 1,400 M.
+//!   Noble et al. see the edge fall behind like that. A thinner disc would have been left behind earlier, and further out.
+//! - **Its motion** is a circle round its own hole as if that were alone, `Ω = √m/(r^{3/2} + a√m)`, carried along with the hole's velocity. The ring goes round the middle by the total mass.
+//! - **The shift** `g = ν_seen/ν_emitted` of its light is that of two four-velocities and one photon in the metric of both holes. So it holds the pull of both, and their motion.
+//!
+//! Discs and ring are flat, or have a thickness that is put in as a [`Layer`], with no account of what would hold it up.
+//!
+//! Left out: streams between the ring and the holes, gas that plunges, heat from the tides, the other hole's pull on a small disc's orbits, and the kick and the
+//! loss of mass at the merger. Pairs of a few tens of Suns are expected to have no gas at all by then.
+
+use crate::coalescence::{Coalescence, Two};
+use grkit_metric::KerrNewman;
+
+/// How much of its Roche lobe a small disc fills.
+pub const TIDES: f64 = 0.9;
+/// Radius of the gap in the ring, in separations.
+pub const GAP: f64 = 2.0;
+/// Outer edge of the ring against its inner one. It has to end somewhere, and this is only where the picture ends it.
+pub const WIDE: f64 = 2.0;
+/// A ray does not see gas closer to the eye than this, M: for an eye in the very plane of the ring.
+pub const CLOSE: f64 = 0.1;
+
+/// How many [scale heights](Layer::high) above and below the plane there is still gas of a [`Layer`].
+pub const SIGMAS: f64 = 3.0;
+
+/// Gas that has a thickness, for [`Coalescence::trace_through`]. Above and below the plane it goes round as fast as in it at the same distance from its hole.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layer {
+    /// The height over the radius at which there is `e^{−1/2}` of the gas in the plane.
+    pub high: f64,
+    /// At how many points of each step of a ray it is looked up.
+    pub parts: usize,
+}
+
+/// The radius of the sphere as large as the Roche lobe round a body of `q` times the other one's mass, over the separation (Eggleton 1983, good to 1%).
+pub fn roche(q: f64) -> f64 {
+    let c = libm::cbrt(q);
+    0.49 * c * c / (0.6 * c * c + libm::log(1.0 + c))
+}
+
+/// Where there is gas.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Gas {
+    /// Radii of the last stable orbits round each hole with the orbit's sense, M, in Boyer and Lindquist's radius.
+    pub inner: [f64; 2],
+    /// Outer edges of the small discs, over the separation at that time.
+    pub share: [f64; 2],
+    /// From where to where the ring reaches, M from the middle.
+    pub ring: [f64; 2],
+}
+
+/// A point of the gas that a ray shows.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lit {
+    /// 0 and 1 for the small disc round the heavier and the lighter hole, 2 for the ring.
+    pub which: usize,
+    /// Radius from its own hole or from the middle, M.
+    pub r: f64,
+    /// Azimuth there, as its own hole has it.
+    pub phi: f64,
+    /// The height above the plane of the orbit over that radius, which is 0 for gas without a thickness.
+    pub rise: f64,
+    /// The outer edge of that gas at that time, M.
+    pub outer: f64,
+    /// When the light set out, M.
+    pub t: f64,
+    /// Frequency as it is seen over that as it was sent out.
+    pub g: f64,
+}
+
+impl Gas {
+    /// The gas of a binary from its [`start`](Coalescence::start) on.
+    pub fn new(c: &Coalescence) -> Gas {
+        let m = &c.model;
+        let last =
+            |m: f64, chi: f64| KerrNewman::kerr(m, libm::fabs(chi) * m).isco_kerr(chi >= 0.0);
+        let ([x, y], _) = c.separation(c.start);
+        let gap = GAP * libm::hypot(x, y);
+        Gas {
+            inner: [last(m.m1, m.chi1), last(m.m2, m.chi2)],
+            share: [TIDES * roche(m.m1 / m.m2), TIDES * roche(m.m2 / m.m1)],
+            ring: [gap, WIDE * gap],
+        }
+    }
+    /// The separation at which the small disc round hole `k` is gone.
+    pub fn gone(&self, k: usize) -> f64 {
+        self.inner[k] / self.share[k]
+    }
+
+    /// The gas at the point `x` while the holes are at `two`: which, its radius, its azimuth, its height over that radius and its coordinate velocity. That of a [`Layer`] is less and less away from
+    /// the orbit's plane, and this tells only whose it is.
+    pub fn at(&self, two: &Two, x: [f64; 3]) -> Option<(usize, f64, f64, f64, [f64; 2])> {
+        let apart = libm::hypot(two.at[1][0] - two.at[0][0], two.at[1][1] - two.at[0][1]);
+        for k in 0..2 {
+            let (v, m, a) = (two.v[k], two.m[k], two.a[k]);
+            let d = [x[0] - two.at[k][0], x[1] - two.at[k][1]];
+            let gamma = 1.0 / libm::sqrt(1.0 - v[0] * v[0] - v[1] * v[1]);
+            let q = gamma * gamma / (gamma + 1.0) * (v[0] * d[0] + v[1] * d[1]);
+            let own = [d[0] + q * v[0], d[1] + q * v[1]];
+            // Boyer and Lindquist's radius, as the metric has it
+            let e = own[0] * own[0] + own[1] * own[1] + x[2] * x[2] - a * a;
+            let r2 = 0.5 * (e + libm::sqrt(e * e + 4.0 * a * a * x[2] * x[2]));
+            if !(r2 >= self.inner[k] * self.inner[k]) {
+                continue;
+            }
+            let r = libm::sqrt(r2);
+            if r > self.share[k] * apart {
+                continue;
+            }
+            let root = libm::sqrt(m);
+            let omega = root / (r * libm::sqrt(r) + a * root);
+            let w = [-omega * own[1], omega * own[0]];
+            // the hole's velocity and this one, added as velocities are
+            let along = v[0] * w[0] + v[1] * w[1];
+            let c = 1.0 + gamma / (gamma + 1.0) * along;
+            let by = 1.0 / (1.0 + along);
+            let u = [
+                by * (w[0] / gamma + c * v[0]),
+                by * (w[1] / gamma + c * v[1]),
+            ];
+            return Some((k, r, libm::atan2(own[1], own[0]), x[2] / r, u));
+        }
+        let r = libm::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
+        (r >= self.ring[0] && r <= self.ring[1]).then(|| {
+            let omega = 1.0 / (r * libm::sqrt(r));
+            let u = [-omega * x[1], omega * x[0]];
+            (2, r, libm::atan2(x[1], x[0]), x[2] / r, u)
+        })
+    }
+}

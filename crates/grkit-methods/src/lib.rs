@@ -28,6 +28,7 @@
 
 pub mod binary;
 pub mod coalescence;
+pub mod gas;
 pub mod json;
 pub mod lens;
 pub mod method;

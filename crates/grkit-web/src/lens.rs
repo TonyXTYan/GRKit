@@ -140,6 +140,113 @@ impl Eye {
     }
 }
 
+/// `ln` of the smallest angle from the shadow's edge in [`Eye::ways`], on either side of it, as a share of the whole.
+pub const DEEP_WAY: f64 = -12.0;
+/// How far round the hole [`Eye::ways`] goes: a disc's plane is crossed every half turn, so three times at most.
+pub const ROUND: f64 = 3.0 * PI;
+/// `1/r` beyond which a way is not followed: deep inside the horizon.
+const INSIDE: f64 = 64.0;
+
+impl Eye {
+    /// `θ` of row `i` of the `2n` of [`ways`](Eye::ways): `n` from the middle of the hole to the shadow's edge, then `n` from the edge to straight
+    /// behind, both evenly in the logarithm of the distance from the edge.
+    pub fn theta_way(&self, i: usize, n: usize) -> f64 {
+        let edge = self.edge();
+        let s = |i: usize| exp(DEEP_WAY * i as f64 / (n - 1) as f64);
+        if i < n {
+            edge * (1.0 - s(i))
+        } else {
+            edge + (PI - edge) * s(2 * n - 1 - i)
+        }
+    }
+    /// For the rays of the same rows, how far each has turned about the hole where it comes within the radius `to`, where within `from`, where it comes closest, and where it is out of
+    /// `to` again, in the closed form. An eye within `to` begins at 0. A ray that stays out of a radius has the closest for it, and one that ends in the hole has where it comes within `from` for the last two.
+    pub fn stops(&self, n: usize, from: f64, to: f64) -> Vec<[f64; 4]> {
+        (0..2 * n)
+            .map(|i| {
+                let theta = self.theta_way(i, n);
+                let b = self.hole.impact_parameter(self.r, sin(theta));
+                let way = |r: f64| self.hole.sweep_between(b, r.min(self.r), self.r);
+                if i == 0 || i + 1 == 2 * n {
+                    return [0.0; 4];
+                }
+                if theta < self.edge() {
+                    let last = way(from);
+                    return [way(to), last, last, last];
+                }
+                if cos(theta) <= 0.0 {
+                    let away = if to > self.r {
+                        self.hole.sweep_between(b, self.r, to)
+                    } else {
+                        0.0
+                    };
+                    return [0.0, 0.0, 0.0, away];
+                }
+                let low = self.hole.periapsis(b);
+                let turned = self.hole.sweep_from_periapsis(b, self.r);
+                let leg = |r: f64| {
+                    if r > low {
+                        self.hole.sweep_from_periapsis(b, r)
+                    } else {
+                        0.0
+                    }
+                };
+                [
+                    turned - leg(to.min(self.r)),
+                    turned - leg(from),
+                    turned,
+                    turned + leg(to),
+                ]
+            })
+            .collect()
+    }
+    /// The ways of all rays: `sin θ / r` for each [`theta_way`](Eye::theta_way) (rows) at `m` azimuths about the hole, from 0, where the eye is, evenly to
+    /// [`ROUND`]. The ray seen at `θ` is at the radius `r` when it has turned through `φ`, and there lies what it shows.
+    ///
+    /// With `u = 1/r` a ray obeys `u″ = 3u² − u`, from `u = 1/r₀` and `u′ = cot θ √(1 − 2/r₀)/r₀` on. Each step is the Taylor series of that in `φ`. `sin θ/r` and not
+    /// `1/r`, because that stays smooth down to `θ = 0`: if light went straight it were `sin(θ + φ)/r₀`. Past the horizon a way stays at [`INSIDE`]. Where the ray has left
+    /// for the sky the equation goes on below zero, so that a value between two rows is right up to there.
+    pub fn ways(&self, n: usize, m: usize) -> Vec<f64> {
+        const ORDER: usize = 9;
+        let h = ROUND / (m - 1) as f64;
+        let k = self.hole.static_rate(self.r) / self.r;
+        let mut out = Vec::with_capacity(2 * n * m);
+        for i in 0..2 * n {
+            let theta = self.theta_way(i, n);
+            let (s, c) = (sin(theta), cos(theta));
+            if i == 0 || i + 1 == 2 * n {
+                // straight in or out: what is left of it when θ → 0 or π
+                out.extend((0..m).map(|j| k * c.signum() * sin(h * j as f64)));
+                continue;
+            }
+            let (mut u, mut v) = (1.0 / self.r, k * c / s);
+            for _ in 0..m {
+                out.push(s * u);
+                if u >= INSIDE {
+                    (u, v) = (INSIDE, 0.0);
+                    continue;
+                }
+                let mut a = [0.0; ORDER + 1];
+                (a[0], a[1]) = (u, v);
+                for q in 0..ORDER - 1 {
+                    let square: f64 = (0..=q).map(|j| a[j] * a[q - j]).sum();
+                    a[q + 2] = (3.0 * square - a[q]) / ((q + 1) * (q + 2)) as f64;
+                }
+                (u, v) = (0..=ORDER).rev().fold((0.0, 0.0), |(u, v), q| {
+                    (
+                        u * h + a[q],
+                        if q > 0 { v * h + q as f64 * a[q] } else { v },
+                    )
+                });
+                if !(u < INSIDE) || u < -INSIDE {
+                    (u, v) = (INSIDE, 0.0);
+                }
+            }
+        }
+        out
+    }
+}
+
 /// The radius of the ring by the textbook formula for a thin lens and a source far behind it, `√(4M/D)`.
 pub fn thin_ring(r: f64) -> f64 {
     sqrt(4.0 / r)

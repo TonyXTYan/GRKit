@@ -5,6 +5,8 @@
 
 import * as gr from "../kit/gr.js";
 import { SAMPLERS, SKY, TONE, drawn } from "./card.js";
+import { CLOSE, CLUMPED, GLOW } from "./gas.js";
+import { COLUMN, DEPTH, EDGE, ENDS, LEANS, MAPS, OVER, PAIR, SIGMAS, TWIST, mapsAt } from "./haze.js";
 
 const ROW = 1024; // samples of the way in a row of its texture
 /** Steps of a ray as a share of the way to the nearer hole, as `fine` is for gr.mergerLook. */
@@ -12,7 +14,9 @@ export const STEPS = { long: 0.3, usual: 0.2, short: 0.1 };
 /** The shape of GRKit's own pictures, which fill a window: the window's lesser side is the view's as long as its shape lies between a square and this. */
 export const SHAPE = 1.5;
 
-/** `test`: 1 gives out the direction in which a ray left, or zeros for a hole, instead of a colour. */
+const { CLUMPS } = gr.GAS;
+const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+/** `test`: 3 gives out what a ray gathers in gas with a thickness, 1 gives out the direction in which a ray left, or zeros for a hole, or for gas its radius, shift and clumps, instead of a colour, and 2 gives out which of these it was. */
 export const fragment = (test = 0) => `#version 300 es
 precision highp float;
 precision highp int;
@@ -24,6 +28,14 @@ uniform vec3 left;                   // the same of the one that is left
 uniform float fine;                  // STEPS
 uniform float share, span, base, frac_, step_; // how far they have joined at the eye's time, and where that is in the way
 uniform sampler2D way;
+uniform bool gas, shifted;           // gas.rs of grkit-methods: small discs round both holes, and a ring round all
+uniform vec2 inner, outer, ring;     // the discs' inner edges, the outer ones over the separation, and both of the ring's
+uniform float high;                  // the scale height of the gas over its radius, or 0 for flat gas
+uniform sampler2D fields;            // mapsAt
+uniform vec3 low;                    // where the tables of the temperature begin
+uniform float hot;
+uniform sampler2D warm;
+uniform vec4 clumps[${3 * CLUMPS}];
 ${SAMPLERS}
 out vec4 colour;
 const float PI = 3.14159265358979, SKY = 150., OLDEST = 260., HANGS = 60.;
@@ -99,22 +111,117 @@ void flow(Two h, vec3 x, vec3 p, out vec3 dx, out vec3 dp) {
   dx = u / u0;
   dp = (pull(s, u0, u) + pull(t, u0, u)) / u0;
 }
-/* where the light came from that arrives from the direction d of the eye's; false for out of a hole */
-bool follow(vec3 d, out vec3 from) {
+${CLUMPED}/* the squared temperature of one of the three at the radius r */
+float warmth(int k, float r) {
+  float from = k == 2 ? ring.x : inner[k], u = clamp((sqrt(from / r) - low[k]) / (1. - low[k]), 0., 1.) * ${(gr.WARM - 1).toFixed(1)};
+  int i = min(int(u), ${gr.WARM - 2});
+  return mix(texelFetch(warm, ivec2(i, k), 0).r, texelFetch(warm, ivec2(i + 1, k), 0).r, u - float(i));
+}
+/* the gas at x while the holes are at h: which, or -1, its radius, azimuth and rate of turning, and how fast it goes */
+int among(Two h, vec3 x, out vec3 place, out vec3 v) {
+  float apart = length(h.at[1] - h.at[0]);
+  for (int k = 0; k < 2; k++) {
+    vec2 u = h.v[k], d = x.xy - h.at[k];
+    float gamma = inversesqrt(1. - dot(u, u)), root = sqrt(h.m[k]);
+    vec2 own = d + gamma * gamma / (gamma + 1.) * dot(u, d) * u;
+    float e = dot(own, own) + x.z * x.z - h.a[k] * h.a[k], az = h.a[k] * x.z, r = sqrt(.5 * (e + sqrt(e * e + 4. * az * az)));
+    if (r < inner[k] || r > outer[k] * apart) continue;
+    float omega = root / (r * sqrt(r) + h.a[k] * root);
+    vec2 w = omega * vec2(-own.y, own.x);
+    float along = dot(u, w);
+    v = vec3((w / gamma + (1. + gamma / (gamma + 1.) * along) * u) / (1. + along), 0.);
+    place = vec3(r, atan(own.y, own.x), omega);
+    return k;
+  }
+  float r = length(x);
+  if (r < ring.x || r > ring.y) return -1;
+  float omega = 1. / (r * sqrt(r));
+  v = omega * vec3(-x.y, x.x, 0.);
+  place = vec3(r, atan(x.y, x.x), omega);
+  return 2;
+}
+/* the light of the momentum p at x, for whoever is there: both terms of the metric and what they make of p, its p_t, and how fast the time of the coordinates goes along it */
+struct Near { vec3 p; float f, g; vec4 s, t; float pt, goes; };
+Near near(Two h, vec3 x, vec3 p) {
+  Term s = term(h.at[0], h.v[0], h.m.x, h.a.x, x), t = term(h.at[1], h.v[1], h.m.y, h.a.y, x);
+  float c = dot(s.l, t.l) - s.l0 * t.l0, ff = s.f * t.f, d = 1. / (1. - c * c * ff);
+  float fa = s.f * d, fb = t.f * d, fc = c * ff * d, pa = dot(s.l, p), pb = dot(t.l, p);
+  float qa = 1. + fa * s.l0 * s.l0 + fb * t.l0 * t.l0 - 2. * fc * s.l0 * t.l0;
+  float qb = fa * pa * s.l0 + fb * pb * t.l0 - fc * (pa * t.l0 + pb * s.l0);
+  float qc = fa * pa * pa + fb * pb * pb - 2. * fc * pa * pb - dot(p, p);
+  float pt = (qb - sqrt(qb * qb - qa * qc)) / qa, ga = pa - s.l0 * pt, gb = pb - t.l0 * pt;
+  return Near(p, s.f, t.f, vec4(s.l, s.l0), vec4(t.l, t.l0), pt, -pt + (fa * ga - fc * gb) * s.l0 + (fb * gb - fc * ga) * t.l0);
+}
+/* the frequency that something with the velocity v has for that light */
+float pitch(Near n, vec3 v) {
+  float one = dot(n.s, vec4(v, 1.)), two_ = dot(n.t, vec4(v, 1.));
+  return -(n.pt + dot(n.p, v)) / sqrt(1. - dot(v, v) - n.f * one * one - n.g * two_ * two_);
+}
+/* the cubic through a and b with the rates da and db, at u from 0 to 1 */
+vec3 cubic(vec3 a, vec3 b, vec3 da, vec3 db, float u) {
+  vec3 d = b - a;
+  return a + u * (da + u * (3. * d - 2. * da - db + u * (da + db - 2. * d)));
+}
+/* where between two ends of a step the ray goes through the plane */
+float through(float a, float b, float da, float db) {
+  float d = b - a, c2 = 3. * d - 2. * da - db, c3 = da + db - 2. * d, u = -a / d;
+  for (int k = 0; k < 4; k++) {
+    float next = u - (a + u * (da + u * (c2 + u * c3))) / (da + u * (2. * c2 + u * 3. * c3));
+    if (!(next >= 0. && next <= 1.)) break;
+    u = next;
+  }
+  return u;
+}
+/* what gas with a thickness adds to a ray that goes from x to y in the time h, s after the eye's: light, the same times its warmth, and what is let through, as gather in gas.rs of grkit-web.
+   The metric and the momentum are those in the middle of the step, where the holes are at mid */
+void gather(inout vec3 it, Two mid, float s, float h, float large, vec3 x, vec3 y, vec3 dx, vec3 dy, vec3 p, vec3 q, vec3 dp, vec3 dq) {
+  Near light = near(mid, cubic(x, y, dx, dy, .5), cubic(p, q, dp, dq, .5));
+  float back = s + length(at);
+  for (int n = 0; n < ${PAIR.parts}; n++) {
+    float u = (float(n) + .5) / ${float(PAIR.parts)};
+    vec3 z = cubic(x, y, dx, dy, u), v, place;
+    Two then = mid; // in a part of a step they go straight on
+    then.at[0] += (u - .5) * h * mid.v[0];
+    then.at[1] += (u - .5) * h * mid.v[1];
+    int k = among(then, z, place, v);
+    if (k < 0 || distance(z, at) < ${CLOSE}) continue;
+    float r = place.x, rises = z.z / r, height = rises / high;
+    if (abs(height) > ${float(SIGMAS)}) continue;
+    float from = k == 2 ? ring.x : inner[k], to = k == 2 ? ring.y : outer[k] * length(mid.at[1] - mid.at[0]);
+    float much = smoothstep(from, ${float(PAIR.soft[0])} * from, r) * (1. - smoothstep(${float(PAIR.soft[1])} * to, to, r)), nu = pitch(light, v);
+    if (!(much > 0. && nu > 0.)) continue;
+    // where that is on its map, which is for the time when light had to set out from the middle
+    float row = (log(r / from) + ${float(EDGE)} + ${float(LEANS)} * rises) / (${float(2 * EDGE)} - 2. * log(low[k]));
+    float dense = textureLod(fields, vec2((place.y + ${float(TWIST)} * rises - place.z * (back + u * h)) * ${float(1 / (2 * Math.PI))}, (float(k) + clamp(row, ${0.5 / MAPS.h}, ${1 - 0.5 / MAPS.h})) / 3.), 0.).r;
+    float depth = ${float(DEPTH / COLUMN / PAIR.parts)} * much * dense * (exp(-.5 * height * height) - ${float(ENDS)}) * abs(h) * nu / (light.goes * high * r);
+    float let_ = exp(-depth), t = sqrt(max(warmth(k, r), 0.)) / (shifted ? large * nu : 1.), given = it.z * (1. - let_) * t * t * t * t;
+    it = vec3(it.xy + given * vec2(1., t), it.z * let_);
+  }
+}
+/* where the light came from that arrives from the direction d of the eye's: 0 for out of a hole, 1 for the sky, with the direction there, and 2, 3 or 4 for gas, with its radius, shift and clumps */
+int follow(vec3 d, out vec3 from, out vec3 haze) {
+  float large = 1.;
   vec3 x = at, p = lower[0] - d.x * lower[1] - d.y * lower[2] - d.z * lower[3];
   float s = 0.;
   Two now = two(0.);
   float far = length(at);
   from = vec3(0.);
+  haze = vec3(0., 0., 1.);
+  bool known = false; // the rates at the beginning of a step, from the end of the last one
+  vec3 nx, np;
   for (int i = 0; i < 1500; i++) {
     float da = length(x - vec3(now.at[0], 0.)), db = length(x - vec3(now.at[1], 0.));
     float k = s < -far - HANGS ? 2. : 1.; // what has hung about close to a hole for long does not come away any more
-    if (da < k * now.edge.x || db < k * now.edge.y || s < -far - OLDEST) return false;
+    if (da < k * now.edge.x || db < k * now.edge.y || s < -far - OLDEST) return 0;
     vec3 x1, p1, x2, p2, x3, p3, x4, p4;
-    flow(now, x, p, x1, p1);
+    if (known) {
+      x1 = nx;
+      p1 = np;
+    } else flow(now, x, p, x1, p1);
+    known = false;
     if (dot(x, x) > SKY * SKY && dot(x, x1) < 0.) {
       from = -normalize(x1);
-      return true;
+      return 1;
     }
     float h = -fine * min(da, db);
     Two mid = two(s + .5 * h);
@@ -122,18 +229,51 @@ bool follow(vec3 d, out vec3 from) {
     flow(mid, x + .5 * h * x2, p + .5 * h * p2, x3, p3);
     now = two(s + h);
     flow(now, x + h * x3, p + h * p3, x4, p4);
-    x += h / 6. * (x1 + 2. * (x2 + x3) + x4);
-    p = normalize(p + h / 6. * (p1 + 2. * (p2 + p3) + p4));
+    vec3 y = x + h / 6. * (x1 + 2. * (x2 + x3) + x4), q = p + h / 6. * (p1 + 2. * (p2 + p3) + p4);
+    if (gas && high > 0.) {
+      // no gas is further from its hole than from the middle and half of the way between both holes
+      float lowest = x.z * y.z < 0. ? 0. : min(abs(x.z), abs(y.z));
+      vec2 out_ = vec2(length(x), length(y));
+      float apart = length(now.at[1] - now.at[0]);
+      bool round_ = min(out_.x, out_.y) + .5 * h < ring.y && max(out_.x, out_.y) - .5 * h > ring.x; // h is less than nothing
+      bool beside = min(da, db) + h < max(outer.x, outer.y) * apart;
+      if ((round_ || beside) && lowest < ${float(SIGMAS)} * high * (max(out_.x, out_.y) + apart)) {
+        flow(now, y, q, nx, np);
+        known = true;
+        gather(haze, mid, s, h, large, x, y, h * x1, h * nx, p, q, h * p1, h * np);
+        if (haze.z < ${PAIR.opaque}) return 0;
+      }
+    } else if (gas && x.z * y.z < 0.) {
+      vec3 dy, dq, v;
+      flow(now, y, q, dy, dq);
+      float u = through(x.z, y.z, h * x1.z, h * dy.z);
+      vec3 z = vec3(cubic(x, y, h * x1, h * dy, u).xy, 0.);
+      vec3 place;
+      if (distance(z, at) > ${CLOSE}) {
+        Two then = two(s + u * h);
+        int k = among(then, z, place, v);
+        float g = k < 0 ? 0. : 1. / pitch(near(then, z, large * cubic(p, q, h * p1, h * dq, u)), v);
+        if (g > 0.) {
+          from = vec3(place.x, g, clumped(${CLUMPS} * k, log(place.x), place.y, s + u * h));
+          return 2 + k;
+        }
+      }
+    }
+    x = y;
+    float long_ = length(q);
+    large *= long_;
+    p = q / long_;
+    np /= long_;
     s += h;
-    if (!(dot(x, x) < 1e6 && dot(p, p) < 2.)) return false;
+    if (!(dot(x, x) < 1e6 && dot(p, p) < 2.)) return 0;
   }
-  return false;
+  return 0;
 }
-${SKY}${TONE}void main() {
+${SKY}${TONE}${GLOW}${OVER}void main() {
   vec2 q = ((gl_FragCoord.xy - corner) / size * 2. - 1.) * half_;
-  vec3 from;
-  bool open = follow(normalize(ahead + q.x * right + q.y * up), from);
-  ${["colour = vec4(open ? tone(sky(from, 1.)) : vec3(0.), 1.);", "colour = vec4(from, 1.);"][test]}
+  vec3 from, haze;
+  int what = follow(normalize(ahead + q.x * right + q.y * up), from, haze);
+  ${["colour = vec4(what == 0 ? vec3(0.) : what == 1 ? tone(sky(from, 1.)) : gasLight(warmth(what - 2, from.x), from.y, from.z), 1.);\n  if (haze.z < 1.) colour.rgb = over(haze, colour.rgb);", "colour = vec4(from, 1.);", "colour = vec4(vec3(what), 1.);", "colour = vec4(haze, 1.);"][test]}
 }`;
 
 /** The holes' way as a texture. */
@@ -145,7 +285,7 @@ export function wayOf() {
   return { from, step, count: rows.length / 4, w: ROW, h, data };
 }
 /** The uniforms of a view `w` by `h` on `{ binary, t, tilt, turn, far, half, fine }`, `t` being the moment of the binary's signal: what the lab and the check both set. */
-export function uniforms({ binary, half, fine, ...eye }, { w, h }, way) {
+export function uniforms({ binary, half, fine, gas = null, ...eye }, { w, h }, way) {
   gr.merger(binary);
   const s = gr.mergerScene(eye);
   const u = (s.t - way.from) / way.step;
@@ -153,7 +293,20 @@ export function uniforms({ binary, half, fine, ...eye }, { w, h }, way) {
   const span = s.blend[1] - s.blend[0];
   const unit = Math.max(w / SHAPE, h);
   const { at, ahead, right, up, lower, m, a, edge, left } = s;
-  return { half: [(half * w) / unit, (half * h) / unit], set: { fine, at, ahead, right, up, lower, m, a, edge, left, share: (s.t - s.blend[0]) / span, span, base, frac_: u - base, step_: way.step } };
+  // the maps of thick gas are for the time when light had to set out from the middle
+  const fields = gas?.high ? mapsAt(gr.mergerGas(), s.t - Math.hypot(...s.at)) : null;
+  return { fields, half: [(half * w) / unit, (half * h) / unit], set: { fine, at, ahead, right, up, lower, m, a, edge, left, share: (s.t - s.blend[0]) / span, span, base, frac_: u - base, step_: way.step, ...gasAt(gas, s.t) } };
+}
+
+/** What a shader is told of the gas of the binary that is there, `gas` being null or `{ hot, shifted, high }`, when the eye's time is `t`. */
+function gasAt(gas, t) {
+  if (!gas) return { gas: false };
+  const { inner, share, ring, low, clumps } = gr.mergerGas();
+  const turned = Array.from({ length: clumps.length / 4 }, (_, k) => {
+    const [l, turn, round, bright] = clumps.subarray(4 * k, 4 * k + 4);
+    return [l, (turn + round * t) % (2 * Math.PI), round, bright];
+  });
+  return { gas: true, shifted: gas.shifted, hot: gas.hot, high: gas.high ?? 0, inner, outer: share, ring, low, clumps: turned };
 }
 
 let last = null;
@@ -178,9 +331,33 @@ const MERGER = {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, it.w, it.h, 0, gl.RGBA, gl.FLOAT, it.data);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
     gl.uniform1i(card.where("way"), unit);
-    laid = { ...it, data: null, card, key, texture };
+    gl.activeTexture(gl.TEXTURE0 + unit + 1);
+    if (laid?.card === card) gl.deleteTexture(laid.warm);
+    const warm = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, warm);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, gr.WARM, 3, 0, gl.RED, gl.FLOAT, gr.mergerGas().tables);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    gl.uniform1i(card.where("warm"), unit + 1);
+    gl.activeTexture(gl.TEXTURE0 + unit + 2);
+    if (laid?.card === card) gl.deleteTexture(laid.fields);
+    const fields = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, fields);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, MAPS.w, 3 * MAPS.h, 0, gl.RED, gl.FLOAT, null);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(card.where("fields"), unit + 2);
+    laid = { warm, fields, unit: unit + 2, ...it, data: null, card, key, texture };
   },
-  uniforms: (scene, window) => uniforms(scene, window, laid),
+  uniforms(scene, window) {
+    const it = uniforms(scene, window, laid);
+    if (it.fields) {
+      const { gl } = laid.card;
+      gl.activeTexture(gl.TEXTURE0 + laid.unit);
+      gl.bindTexture(gl.TEXTURE_2D, laid.fields);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MAPS.w, 3 * MAPS.h, gl.RED, gl.FLOAT, it.fields);
+    }
+    return it;
+  },
 };
 /** One window `{ x, y, w, h }` on such a scene, as drawn() in card.js gives it. `card` is the one of merger-gpu.js, or null for WebGL 2. */
 export const windowOn = (state, window, scene, card) => drawn(MERGER, state, [window], scene, card);

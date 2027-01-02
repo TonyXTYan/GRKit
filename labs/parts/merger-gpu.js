@@ -4,12 +4,20 @@
 // labs/tools/check_merger_gpu.mjs holds both against GRKit in double precision. The pixels come back to the page as numbers, a picture later, and not by way of a
 // canvas of WebGPU's own: a browser without a graphics card cannot show such a canvas, and so nobody could try this one without a card.
 
+import * as gr from "../kit/gr.js";
 import { CLOUDS, HEAT, MOVING, RESTING, SLICE, STARS, clouds, stock } from "./card.js";
+import { BRIGHT, CLOSE } from "./gas.js";
+import { COLUMN, DEPTH, EDGE, ENDS, LEANS, MAPS, PAIR, SIGMAS, TWIST } from "./haze.js";
 import { uniforms, wayFor } from "./merger-view.js";
 
 const NET = 4; // pixels between rays of the net
 const SMOOTH = 1e-3; // radians by which four neighbours of the net may miss a parabola: the cubic misses the ray by far less
+const EVEN = 0.03; // and by which what they gather in thick gas may miss one, the light of the hottest gas being 1
 const FIRST = 0.4; // of the screen's pixels each way, until it is known how fast the card is
+
+const NEAR = 1.25; // times the outer edge of some gas: a ray that goes through the plane of the orbit no further out than this is followed for itself
+const { CLUMPS, WIDTH, SHORT, LEAN, BASE } = gr.GAS;
+const ROWS = gr.WARM / 4; // of a table of the temperature, four numbers each
 
 const HEAD = `struct Told {
   at: vec4f, ahead: vec4f, right: vec4f, up: vec4f, // of the eye, and with them: fine, share, span, base
@@ -18,6 +26,25 @@ const HEAD = `struct Told {
   size: vec4f,                                      // pixels of the window, and the first row and the rows of the part of it that is asked for
 }
 @group(0) @binding(0) var<uniform> U: Told;
+`;
+const GAS = `struct Gas {
+  edges: vec4f, // inner edges of the small discs, and the outer ones over the separation
+  ring: vec4f,  // both edges of the ring, the temperature of the hottest gas, and 1 if its light is shifted
+  low: vec4f,   // where the tables begin, and 1 if there is any gas, or 2 for an eye close to its plane
+  high: vec4f,  // the scale height of the gas over its radius, or 0 for flat gas
+  clumps: array<vec4f, ${3 * CLUMPS}>,
+  warm: array<vec4f, ${3 * ROWS}>,
+}
+@group(0) @binding(7) var<storage, read> G: Gas;
+fn warm(i: i32) -> f32 { return G.warm[i / 4][i % 4]; }
+/* the squared temperature of one of the three at the radius r */
+fn warmth(k: i32, r: f32) -> f32 {
+  let inner = select(G.edges[k], G.ring.x, k == 2);
+  let low = G.low[k];
+  let u = clamp((sqrt(inner / r) - low) / (1. - low), 0., 1.) * ${gr.WARM - 1}.;
+  let i = min(i32(u), ${gr.WARM - 2});
+  return max(mix(warm(${gr.WARM} * k + i), warm(${gr.WARM} * k + i + 1), u - f32(i)), 0.);
+}
 `;
 const RAYS = `@group(0) @binding(1) var<storage, read> way: array<vec4f>;
 struct Two { a: vec2f, b: vec2f, va: vec2f, vb: vec2f, m: vec2f, s: vec2f, edge: vec2f }
@@ -108,66 +135,249 @@ fn flow(h: Two, x: vec3f, p: vec3f) -> Flow {
   let u = p - wa * s.l - wb * t.l;
   return Flow(u / u0, (pull(s, u0, u) + pull(t, u0, u)) / u0);
 }
-/* where the light came from that arrives at the pixel, with 1 behind it, or zeros for out of a hole */
+struct Lit { k: i32, r: f32, phi: f32, omega: f32, v: vec3f }
+/* the gas at x: which, or -1 for none, and -2 for none but some close by */
+fn among(h: Two, at: vec3f) -> Lit {
+  let x = at.xy;
+  let apart = length(h.b - h.a);
+  var close = -1;
+  for (var k = 0; k < 2; k++) {
+    let u = select(h.vb, h.va, k == 0);
+    let d = x - select(h.b, h.a, k == 0);
+    let gamma = inverseSqrt(1. - dot(u, u));
+    let root = sqrt(h.m[k]);
+    let own = d + gamma * gamma / (gamma + 1.) * dot(u, d) * u;
+    let e = dot(own, own) + at.z * at.z - h.s[k] * h.s[k];
+    let az = h.s[k] * at.z;
+    let r = sqrt(.5 * (e + sqrt(e * e + 4. * az * az)));
+    let outer = G.edges[2 + k] * apart;
+    if (r < ${NEAR} * outer) { close = -2; }
+    if (r < G.edges[k] || r > outer) { continue; }
+    let omega = root / (r * sqrt(r) + h.s[k] * root);
+    let w = omega * vec2f(-own.y, own.x);
+    let along = dot(u, w);
+    return Lit(k, r, atan2(own.y, own.x), omega, vec3f((w / gamma + (1. + gamma / (gamma + 1.) * along) * u) / (1. + along), 0.));
+  }
+  let r = length(at);
+  if (G.low.w > 1.5 || (r > G.ring.x / ${NEAR} && r < G.ring.y * ${NEAR})) { close = -2; }
+  if (r < G.ring.x || r > G.ring.y) { return Lit(close, r, 0., 0., vec3f(0.)); }
+  let omega = 1. / (r * sqrt(r));
+  return Lit(2, r, atan2(x.y, x.x), omega, omega * vec3f(-x.y, x.x, 0.));
+}
+/* the light of the momentum p at x, for whoever is there: both terms of the metric and what they make of p, its p_t, and how fast the time of the coordinates goes along it */
+struct Near { p: vec3f, f: f32, s: vec4f, t: vec4f, g: f32, pt: f32, goes: f32 }
+fn near(h: Two, x: vec3f, p: vec3f) -> Near {
+  let s = term(h.a, h.va, h.m.x, h.s.x, x);
+  let t = term(h.b, h.vb, h.m.y, h.s.y, x);
+  let c = dot(s.l, t.l) - s.l0 * t.l0;
+  let ff = s.f * t.f;
+  let d = 1. / (1. - c * c * ff);
+  let fa = s.f * d;
+  let fb = t.f * d;
+  let fc = c * ff * d;
+  let pa = dot(s.l, p);
+  let pb = dot(t.l, p);
+  let qa = 1. + fa * s.l0 * s.l0 + fb * t.l0 * t.l0 - 2. * fc * s.l0 * t.l0;
+  let qb = fa * pa * s.l0 + fb * pb * t.l0 - fc * (pa * t.l0 + pb * s.l0);
+  let qc = fa * pa * pa + fb * pb * pb - 2. * fc * pa * pb - dot(p, p);
+  let pt = (qb - sqrt(qb * qb - qa * qc)) / qa;
+  let ga = pa - s.l0 * pt;
+  let gb = pb - t.l0 * pt;
+  return Near(p, s.f, vec4f(s.l, s.l0), vec4f(t.l, t.l0), t.f, pt, -pt + (fa * ga - fc * gb) * s.l0 + (fb * gb - fc * ga) * t.l0);
+}
+/* the frequency that something with the velocity v has for that light */
+fn pitch(n: Near, v: vec3f) -> f32 {
+  let one = dot(n.s, vec4f(v, 1.));
+  let two_ = dot(n.t, vec4f(v, 1.));
+  return -(n.pt + dot(n.p, v)) / sqrt(1. - dot(v, v) - n.f * one * one - n.g * two_ * two_);
+}
+/* how thick the clumps make the gas of the kind k, on its map in haze.js */
+fn dense(k: i32, phi: f32, v: f32) -> f32 {
+  let y = clamp(v * ${MAPS.h}. - .5, 0., ${MAPS.h - 1.001});
+  let x = phi * ${MAPS.w / (2 * Math.PI)} - .5;
+  let j = i32(y);
+  let i = i32(floor(x)) & ${MAPS.w - 1};
+  let b = (i + 1) & ${MAPS.w - 1};
+  let row = (k * ${MAPS.h} + j) * ${MAPS.w};
+  let u = x - floor(x);
+  return mix(mix(fields[row + i], fields[row + b], u), mix(fields[row + ${MAPS.w} + i], fields[row + ${MAPS.w} + b], u), y - f32(j));
+}
+fn clumped(first: i32, l: f32, phi: f32, s: f32) -> f32 {
+  var sum = f32(${BASE});
+  for (var k = first; k < first + ${CLUMPS}; k++) {
+    let c = G.clumps[k];
+    let d = l - c.x;
+    if (abs(d) < ${3 * WIDTH}) { sum += c.w * exp(${SHORT}. * (cos(phi - c.y - c.z * s + ${LEAN}. * d) - 1.) - d * d * ${1 / WIDTH ** 2}); }
+  }
+  return sum;
+}
+/* the cubic through a and b with the rates da and db, at u from 0 to 1 */
+fn cubic(a: vec3f, b: vec3f, da: vec3f, db: vec3f, u: f32) -> vec3f {
+  let d = b - a;
+  return a + u * (da + u * (3. * d - 2. * da - db + u * (da + db - 2. * d)));
+}
+/* where between two ends of a step the ray goes through the plane */
+fn through(a: f32, b: f32, da: f32, db: f32) -> f32 {
+  let d = b - a;
+  let c2 = 3. * d - 2. * da - db;
+  let c3 = da + db - 2. * d;
+  var u = -a / d;
+  for (var k = 0; k < 4; k++) {
+    let next = u - (a + u * (da + u * (c2 + u * c3))) / (da + u * (2. * c2 + u * 3. * c3));
+    if (!(next >= 0. && next <= 1.)) { break; }
+    u = next;
+  }
+  return u;
+}
+/* what the last ray gathered in gas with a thickness: light, the same times its warmth, and what is let through */
+var<private> haze: vec4f;
+/* what such gas adds to a ray that goes from x to y in the time h, s after the eye's, as gather in gas.rs of grkit-web. The metric and the momentum are those in the middle of the step, where the holes are at mid */
+fn gather(mid: Two, s: f32, h: f32, large: f32, x: vec3f, y: vec3f, dx: vec3f, dy: vec3f, p: vec3f, q: vec3f, dp: vec3f, dq: vec3f) {
+  let high = G.high.x;
+  let light = near(mid, cubic(x, y, dx, dy, .5), cubic(p, q, dp, dq, .5));
+  let back = s + length(U.at.xyz);
+  for (var n = 0; n < ${PAIR.parts}; n++) {
+    let u = (f32(n) + .5) / ${PAIR.parts}.;
+    let z = cubic(x, y, dx, dy, u);
+    var now = mid; // in a part of a step they go straight on
+    now.a += (u - .5) * h * mid.va;
+    now.b += (u - .5) * h * mid.vb;
+    let it = among(now, z);
+    if (it.k < 0 || distance(z, U.at.xyz) < ${CLOSE}) { continue; }
+    let k = it.k;
+    let r = it.r;
+    let rises = z.z / r;
+    let height = rises / high;
+    if (abs(height) > ${SIGMAS}.) { continue; }
+    let inner = select(G.edges[k], G.ring.x, k == 2);
+    let outer = select(G.edges[2 + k] * length(mid.b - mid.a), G.ring.y, k == 2);
+    let much = smoothstep(inner, ${PAIR.soft[0]} * inner, r) * (1. - smoothstep(${PAIR.soft[1]} * outer, outer, r));
+    let nu = pitch(light, it.v);
+    if (!(much > 0. && nu > 0.)) { continue; }
+    // where that is on its map, which is for the time when light had to set out from the middle
+    let row = (log(r / inner) + ${EDGE} + ${LEANS} * rises) / (${2 * EDGE} - 2. * log(G.low[k]));
+    let clumps = dense(k, it.phi + ${TWIST} * rises - it.omega * (back + u * h), row);
+    let depth = ${DEPTH / COLUMN / PAIR.parts} * much * clumps * (exp(-.5 * height * height) - ${ENDS}) * abs(h) * nu / (light.goes * high * r);
+    let through_ = exp(-depth);
+    let t = sqrt(warmth(k, r)) / select(1., large * nu, G.ring.w > .5);
+    let given = haze.z * (1. - through_) * t * t * t * t;
+    haze = vec4f(haze.xy + given * vec2f(1., t), haze.z * through_, 0.);
+  }
+}
+/* where the light came from that arrives at the pixel, with 1 behind it, or 1.5 if it went by close to flat gas, or through thick gas; or zeros for out of a hole, with .25 if it went through thick gas; or for flat gas its radius, shift and
+   clumps, and 2, 3 or 4 */
 fn follow(pixel: vec2f) -> vec4f {
-  let q = ((pixel + .5) / U.size.xy * 2. - 1.) * U.edge.zw * vec2f(1., -1.);
-  let d = normalize(U.ahead.xyz + q.x * U.right.xyz + q.y * U.up.xyz);
+  let screen = ((pixel + .5) / U.size.xy * 2. - 1.) * U.edge.zw * vec2f(1., -1.);
+  let d = normalize(U.ahead.xyz + screen.x * U.right.xyz + screen.y * U.up.xyz);
   var x = U.at.xyz;
   var p = U.lower[0].xyz - d.x * U.lower[1].xyz - d.y * U.lower[2].xyz - d.z * U.lower[3].xyz;
   var s = 0.;
   var now = two(0.);
   let far = length(x);
+  var large = 1.;
+  var sky = 1.;
+  haze = vec4f(0., 0., 1., 0.);
+  var known = false; // the rates at the beginning of a step, from the end of the last one
+  var next: Flow;
   for (var i = 0; i < 1500; i++) {
     let da = length(x - vec3f(now.a, 0.));
     let db = length(x - vec3f(now.b, 0.));
     let k = select(1., 2., s < -far - 60.); // what has hung about close to a hole for long does not come away any more
-    if (da < k * now.edge.x || db < k * now.edge.y || s < -far - 260.) { return vec4f(0.); }
-    let one = flow(now, x, p);
-    if (dot(x, x) > 22500. && dot(x, one.dx) < 0.) { return vec4f(-normalize(one.dx), 1.); }
+    if (da < k * now.edge.x || db < k * now.edge.y || s < -far - 260.) { break; }
+    var one = next;
+    if (!known) { one = flow(now, x, p); }
+    known = false;
+    if (dot(x, x) > 22500. && dot(x, one.dx) < 0.) { return vec4f(-normalize(one.dx), select(sky, 1.5, haze.z < 1.)); }
     let h = -U.at.w * min(da, db);
     let mid = two(s + .5 * h);
     let b = flow(mid, x + .5 * h * one.dx, p + .5 * h * one.dp);
     let c = flow(mid, x + .5 * h * b.dx, p + .5 * h * b.dp);
     now = two(s + h);
     let e = flow(now, x + h * c.dx, p + h * c.dp);
-    x += h / 6. * (one.dx + 2. * (b.dx + c.dx) + e.dx);
-    p = normalize(p + h / 6. * (one.dp + 2. * (b.dp + c.dp) + e.dp));
+    let y = x + h / 6. * (one.dx + 2. * (b.dx + c.dx) + e.dx);
+    let q = p + h / 6. * (one.dp + 2. * (b.dp + c.dp) + e.dp);
+    if (G.high.x > 0.) {
+      // no gas is further from its hole than from the middle and half of the way between both holes
+      let lowest = select(min(abs(x.z), abs(y.z)), 0., x.z * y.z < 0.);
+            let out = vec2f(length(x), length(y));
+      let apart = length(now.b - now.a);
+      let inmost = min(out.x, out.y) + .5 * h; // h is less than nothing
+      let round_ = inmost < G.ring.y && max(out.x, out.y) - .5 * h > G.ring.x;
+      let beside = min(da, db) + h < max(G.edges.z, G.edges.w) * apart;
+      if ((round_ || beside) && lowest < ${SIGMAS}. * G.high.x * (max(out.x, out.y) + apart)) {
+        next = flow(now, y, q);
+        known = true;
+        gather(mid, s, h, large, x, y, h * one.dx, h * next.dx, p, q, h * one.dp, h * next.dp);
+        if (haze.z < ${PAIR.opaque}) { return vec4f(0., 0., 0., .25); }
+      }
+    } else if (G.low.w > .5 && x.z * y.z < 0.) {
+      let end = flow(now, y, q);
+      let u = through(x.z, y.z, h * one.dx.z, h * end.dx.z);
+      let z = vec3f(cubic(x, y, h * one.dx, h * end.dx, u).xy, 0.);
+      if (distance(z, U.at.xyz) > ${CLOSE}) {
+        let then = two(s + u * h);
+        let it = among(then, z);
+        if (it.k == -2) { sky = 1.5; }
+        if (it.k >= 0) {
+          let g = 1. / pitch(near(then, z, large * cubic(p, q, h * one.dp, h * end.dp, u)), it.v);
+          if (g > 0.) { return vec4f(it.r, g, clumped(${CLUMPS} * it.k, log(it.r), it.phi, s + u * h), f32(2 + it.k)); }
+        }
+      }
+    }
+    x = y;
+    let long = length(q);
+    large *= long;
+    p = q / long;
+    next.dp /= long;
     s += h;
-    if (!(dot(x, x) < 1e6 && dot(p, p) < 2.)) { return vec4f(0.); }
+    if (!(dot(x, x) < 1e6 && dot(p, p) < 2.)) { break; }
   }
-  return vec4f(0.);
+  return vec4f(0., 0., 0., select(0., .25, haze.z < 1.));
 }
 `;
 const net = (access) => `@group(0) @binding(2) var<storage, ${access}> net: array<vec4f>;\n`;
 const LIGHT = "@group(0) @binding(3) var<storage, read_write> light: array<vec4f>;\n";
+const HAZE = "@group(0) @binding(8) var<storage, read_write> hazes: array<vec4f>; // for the pixels whose ray went through gas with a thickness\n";
+const FIELDS = "@group(0) @binding(9) var<storage, read> fields: array<f32>;\n"; // mapsAt
+const airs = (access) => `@group(0) @binding(10) var<storage, ${access}> airs: array<vec4f>;\n`; // what the rays of the net gathered
 const LEFT = "struct Left { n: atomic<u32>, at: array<u32> }\n@group(0) @binding(4) var<storage, read_write> left: Left;\n";
 /** The programs of the card, in the order in which they run. */
 export const CODE = {
   /** The net. Its first ray lies one step outside the window. */
-  net: `${HEAD}${RAYS}${net("read_write")}@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  net: `${HEAD}${GAS}${FIELDS}${RAYS}${net("read_write")}${airs("read_write")}@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let wide = vec2u(vec2f(U.lower[2].w, U.lower[3].w));
   if (any(id.xy >= wide)) { return; }
-  net[id.y * wide.x + id.x] = follow((vec2f(id.xy) - 1.) * ${NET}.);
+  let k = id.y * wide.x + id.x;
+  net[k] = follow((vec2f(id.xy) - 1.) * ${NET}.);
+  if (G.high.x > 0.) { airs[k] = haze; }
 }`,
   /** The pixels between, or their numbers where they need rays of their own. */
-  fill: `${HEAD}${net("read")}${LIGHT}${LEFT}fn cube(t: f32) -> vec4f { return vec4f(-t * (t - 1.) * (t - 2.) / 6., (t + 1.) * (t - 1.) * (t - 2.) / 2., -(t + 1.) * t * (t - 2.) / 2., (t + 1.) * t * (t - 1.) / 6.); }
+  fill: `${HEAD}${GAS}${net("read")}${airs("read")}${LIGHT}${HAZE}${LEFT}fn cube(t: f32) -> vec4f { return vec4f(-t * (t - 1.) * (t - 2.) / 6., (t + 1.) * (t - 1.) * (t - 2.) / 2., -(t + 1.) * t * (t - 2.) / 2., (t + 1.) * t * (t - 1.) / 6.); }
 fn third(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> f32 { return length((d - a - 3. * (c - b)).xyz); }
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let size = vec2u(U.size.xy);
   let first = id.xy * ${NET}u;
   if (any(first >= size)) { return; }
   let wide = u32(U.lower[2].w);
+  let thick = G.high.x > 0.;
   var at: array<vec4f, 16>;
+  var gas: array<vec4f, 16>;
   var open = 1.;
+  var dark = 1.;
   for (var j = 0u; j < 4u; j++) {
     for (var i = 0u; i < 4u; i++) {
       at[4u * j + i] = net[(id.y + j) * wide + id.x + i];
-      open *= at[4u * j + i].w;
+      let w = at[4u * j + i].w;
+      open *= select(0., 1., w == 1. || (thick && w == 1.5)); // and not where there is flat gas, or some close by
+      dark *= select(0., 1., thick && w < .5);
+      if (thick) { gas[4u * j + i] = airs[(id.y + j) * wide + id.x + i]; }
     }
   }
   var off = 0.;
   for (var k = 0u; k < 4u; k++) { off = max(off, max(third(at[4u * k], at[4u * k + 1u], at[4u * k + 2u], at[4u * k + 3u]), third(at[k], at[k + 4u], at[k + 8u], at[k + 12u]))); }
-  let smooth_ = open > .5 && off < ${SMOOTH};
+  var uneven = 0.;
+  if (thick) { for (var k = 0u; k < 4u; k++) { uneven = max(uneven, max(third(gas[4u * k], gas[4u * k + 1u], gas[4u * k + 2u], gas[4u * k + 3u]), third(gas[k], gas[k + 4u], gas[k + 8u], gas[k + 12u]))); } }
+  let smooth_ = ((open > .5 && off < ${SMOOTH}) || dark > .5) && uneven < ${EVEN};
   for (var j = 0u; j < ${NET}u; j++) {
     let y = cube(f32(j) / ${NET}.);
     for (var i = 0u; i < ${NET}u; i++) {
@@ -176,11 +386,17 @@ fn third(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> f32 { return length((d - a -
       let k = here.y * size.x + here.x;
       if (i + j == 0u) {
         light[k] = at[5];
+        if (thick) { hazes[k] = gas[5]; }
       } else if (smooth_) {
         let x = cube(f32(i) / ${NET}.);
         var sum = vec3f(0.);
         for (var m = 0u; m < 4u; m++) { sum += y[m] * (x[0] * at[4u * m] + x[1] * at[4u * m + 1u] + x[2] * at[4u * m + 2u] + x[3] * at[4u * m + 3u]).xyz; }
-        light[k] = vec4f(normalize(sum), 1.);
+        light[k] = select(vec4f(0., 0., 0., .25), vec4f(normalize(sum), 1.5 - .5 * f32(!thick)), open > .5);
+        if (thick) {
+          var air = vec3f(0.);
+          for (var m = 0u; m < 4u; m++) { air += y[m] * (x[0] * gas[4u * m] + x[1] * gas[4u * m + 1u] + x[2] * gas[4u * m + 2u] + x[3] * gas[4u * m + 3u]).xyz; }
+          hazes[k] = vec4f(max(air.xy, vec2f(0.)), clamp(air.z, 0., 1.), 0.);
+        }
       } else {
         left.at[atomicAdd(&left.n, 1u)] = k;
       }
@@ -190,21 +406,25 @@ fn third(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> f32 { return length((d - a -
   /** How many groups of 64 that comes to. */
   count: `${LEFT}@group(0) @binding(5) var<storage, read_write> groups: array<u32, 3>;
 @compute @workgroup_size(1) fn main() { groups = array<u32, 3>((atomicLoad(&left.n) + 63u) / 64u, 1u, 1u); }`,
-  rest: `${HEAD}${RAYS}${LIGHT}${LEFT}@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+  rest: `${HEAD}${GAS}${FIELDS}${RAYS}${LIGHT}${HAZE}${LEFT}@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= atomicLoad(&left.n)) { return; }
   let k = left.at[id.x];
   let wide = u32(U.size.x);
   light[k] = follow(vec2f(f32(k % wide), f32(k / wide)));
+  if (G.high.x > 0.) { hazes[k] = haze; }
 }`,
   /** Instead of all that a ray for each pixel of some rows. */
-  every: `${HEAD}${RAYS}${LIGHT}@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  every: `${HEAD}${GAS}${FIELDS}${RAYS}${LIGHT}${HAZE}@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let wide = vec2u(u32(U.size.x), u32(U.size.w));
   if (any(id.xy >= wide)) { return; }
-  light[id.y * wide.x + id.x] = follow(vec2f(id.xy) + vec2f(0., U.size.z));
+  let k = id.y * wide.x + id.x;
+  light[k] = follow(vec2f(id.xy) + vec2f(0., U.size.z));
+  if (G.high.x > 0.) { hazes[k] = haze; }
 }`,
   /** The sky in the direction of each ray, as SKY and TONE of card.js have it. */
-  paint: `${HEAD}@group(0) @binding(3) var<storage, read> light: array<vec4f>;
+  paint: `${HEAD}${GAS}@group(0) @binding(3) var<storage, read> light: array<vec4f>;
 @group(0) @binding(6) var<storage, read_write> pixels: array<u32>;
+@group(0) @binding(8) var<storage, read> hazes: array<vec4f>;
 @group(1) @binding(0) var clouds: texture_2d<f32>;
 @group(1) @binding(1) var cells: texture_2d<f32>;
 @group(1) @binding(2) var stars: texture_2d<f32>;
@@ -264,13 +484,28 @@ fn tone(c: vec3f) -> vec3f {
   if (top > 1.) { q = clamp(full + (q - full) * clamp((full - 1.) / (full - top - 1e-6), 0., 1.), vec3f(0.), vec3f(1.)); }
   return select(12.92 * q, 1.055 * pow(max(q, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, q >= vec3f(.0031308));
 }
+/* the light of gas of the kind k at the radius r, as GLOW in gas.js has it */
+fn gas(k: i32, r: f32, g: f32, clump: f32) -> vec3f {
+  let t = G.ring.z * sqrt(warmth(k, r)) * select(1., g, G.ring.w > .5);
+  if (t < ${HEAT.from}.) { return vec3f(0.); }
+  let all = t / G.ring.z;
+  let c = 1. - exp(-f32(${BRIGHT}) * clump * pow(all, 4.) * max(black(t).rgb, vec3f(0.)));
+  return select(12.92 * c, 1.055 * pow(max(c, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, c >= vec3f(.0031308));
+}
+/* light gathered in gas over what there is behind it, as OVER in haze.js has it */
+fn over(it: vec3f, behind: vec3f) -> vec3f {
+  let line = select(behind / 12.92, pow((behind + .055) / 1.055, vec3f(2.4)), behind >= vec3f(.04045));
+  let c = 1. - exp(-f32(${BRIGHT}) * it.x * max(black(G.ring.z * it.y / max(it.x, 1e-9)).rgb, vec3f(0.))) * (1. - it.z * line);
+  return select(12.92 * c, 1.055 * pow(max(c, vec3f(1e-9)), vec3f(1. / 2.4)) - .055, c >= vec3f(.0031308));
+}
 @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let wide = vec2u(u32(U.size.x), u32(U.size.w));
   if (any(id.xy >= wide)) { return; }
   let k = id.y * wide.x + id.x;
   let came = light[k];
   var c = vec3f(0.);
-  if (came.w > .5) { c = tone(sky(came.xyz)); }
+  if (came.w > 1.75) { c = gas(i32(came.w + .5) - 2, came.x, came.y, came.z); } else if (came.w > .5) { c = tone(sky(came.xyz)); }
+  if (G.high.x > 0. && (came.w == 1.5 || came.w == .25) && hazes[k].z < 1.) { c = over(hazes[k].xyz, c); }
   pixels[k] = pack4x8unorm(vec4f(c, 1.));
 }`,
 };
@@ -283,6 +518,17 @@ export function told({ half, set: s }, w, h, from = 0, rows = h) {
     ...s.at, s.fine, ...s.ahead, s.share, ...s.right, s.span, ...s.up, s.base, ...[s.frac_, s.step_, i, j].flatMap((v, k) => [...s.lower[k], v]),
     ...s.m, ...s.a, ...s.edge, ...half, ...s.left, 0, w, h, from, rows,
   ]);
+}
+
+/** The numbers of Gas. */
+function gasOf({ set: s }) {
+  const all = new Float32Array(16 + 4 * (3 * CLUMPS + 3 * ROWS));
+  if (!s.gas) return all;
+  // an eye so close to the plane sees the gas as a line, which a net of rays would miss
+  const flat = !s.high && Math.abs(s.at[2]) < 0.12 * Math.hypot(...s.at);
+  all.set([...s.inner, ...s.outer, ...s.ring, s.hot, Number(s.shifted), ...s.low, flat ? 2 : 1, s.high, 0, 0, 0, ...s.clumps.flat()]);
+  all.set(gr.mergerGas().tables, 16 + 12 * CLUMPS);
+  return all;
 }
 
 /** Does all of it on a device, for the lab and for its check alike. */
@@ -327,19 +573,26 @@ export class Tracer {
     const numbers = told(given, w, h, from, rows);
     const U = this.buffer("told", numbers.byteLength, UNIFORM);
     this.device.queue.writeBuffer(U, 0, numbers);
+    const air = gasOf(given);
+    const G = this.buffer("gas", air.byteLength, STORAGE);
+    this.device.queue.writeBuffer(G, 0, air);
     const way = { buffer: this.buffers.way, size: this.rows };
+    const maps = this.buffer("fields", 4 * 3 * MAPS.w * MAPS.h, STORAGE);
+    if (given.fields) this.device.queue.writeBuffer(maps, 0, given.fields);
     const light = this.buffer("light", 16 * w * rows, STORAGE | COPY_SRC);
+    const hazes = this.buffer("hazes", given.set.high ? 16 * w * rows : 16, STORAGE | COPY_SRC);
     const run = (...all) => this.#run(encoder, ...all);
-    if (every) return run("every", { 0: U, 1: way, 3: light }, [w, rows].map((n) => Math.ceil(n / 8)));
+    if (every) return run("every", { 0: U, 1: way, 3: light, 7: G, 8: hazes, 9: maps }, [w, rows].map((n) => Math.ceil(n / 8)));
     const wide = netOf(w, h);
     const net = this.buffer("net", 16 * wide[0] * wide[1], STORAGE);
+    const air_ = this.buffer("airs", given.set.high ? 16 * wide[0] * wide[1] : 16, STORAGE);
     const left = this.buffer("left", 4 + 4 * w * h, STORAGE | COPY_SRC);
     const groups = this.buffer("groups", 12, STORAGE | INDIRECT);
     encoder.clearBuffer(left, 0, 4);
-    run("net", { 0: U, 1: way, 2: net }, wide.map((n) => Math.ceil(n / 8)));
-    run("fill", { 0: U, 2: net, 3: light, 4: left }, [w, h].map((n) => Math.ceil(n / NET / 8)));
+    run("net", { 0: U, 1: way, 2: net, 7: G, 9: maps, 10: air_ }, wide.map((n) => Math.ceil(n / 8)));
+    run("fill", { 0: U, 2: net, 3: light, 4: left, 7: G, 8: hazes, 10: air_ }, [w, h].map((n) => Math.ceil(n / NET / 8)));
     run("count", { 4: left, 5: groups }, [1]);
-    run("rest", { 0: U, 1: way, 3: light, 4: left }, groups);
+    run("rest", { 0: U, 1: way, 3: light, 4: left, 7: G, 8: hazes, 9: maps }, groups);
   }
   /** Which textures the sky is painted from, once. */
   stars({ clouds, cells, stars, heat }) {
@@ -354,9 +607,9 @@ export class Tracer {
   }
   /** Paints what "light" holds, into the buffer "pixels", four bytes each. */
   paint(encoder, w, rows) {
-    const { told, light } = this.buffers;
+    const { told, light, gas, hazes } = this.buffers;
     const pixels = this.buffer("pixels", 4 * w * rows, GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC);
-    this.#run(encoder, "paint", { 0: told, 3: light, 6: pixels }, [w, rows].map((n) => Math.ceil(n / 8)), this.painted);
+    this.#run(encoder, "paint", { 0: told, 3: light, 6: pixels, 7: gas, 8: hazes }, [w, rows].map((n) => Math.ceil(n / 8)), this.painted);
   }
   /** Follows and paints, and gives `{ pixels, rays }`: RGBA row by row from the top, and how many rays that took. */
   async picture(given, w, h, how = {}) {

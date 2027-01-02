@@ -22,10 +22,10 @@ functions that have no row yet.
 
 | | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|---|
-| without `grkit-exotic` and `grkit-web` | 259 | 26 | 58 | 76% | 136 | 136 |
+| without `grkit-exotic` and `grkit-web` | 259 | 26 | 61 | 75% | 136 | 139 |
 | `grkit-exotic` | 0 | 1 | 24 | 0% | 19 | 34 |
-| `grkit-web` | 3 | 1 | 23 | 11% | 23 | 11 |
-| all | 262 | 28 | 105 | 66% | 181 | 182 |
+| `grkit-web` | 3 | 1 | 27 | 10% | 31 | 15 |
+| all | 262 | 28 | 112 | 65% | 186 | 188 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
@@ -33,7 +33,7 @@ loops and GPU previews, where a test is the right check. Coverage is proved / (p
 low value: double-double arithmetic, for which the kit claims no bound; drivers of adaptive integrators; two weak-deflection
 series; following a ray or a body, whose conserved quantities are proved and whose steps are not. The 23 of `grkit-exotic`
 (pictures of white holes and warp bubbles) are new: derived in SymPy, with no Lean proof yet. The 32 of `grkit-waves` (gravitational waves past the Earth) are new
-too: the main ones are derived in SymPy (`WAV`) and the detectors compared with LALSuite. Of the 23 of `grkit-web`, 18 put functions from the crates above together for the labs on
+too: the main ones are derived in SymPy (`WAV`) and the detectors compared with LALSuite. Of the 27 of `grkit-web`, 22 put functions from the crates above together for the labs on
 the site, and are held against closed forms and quadratures. The other five are the energy generator's, derived in SymPy (`GEN` in `oracle/cas/`).
 
 ## What is proved

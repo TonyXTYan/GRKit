@@ -18,6 +18,7 @@ grkit-methods = { path = "../grkit-methods" }
 grkit-metric.workspace = true
 grkit-num.workspace = true
 grkit-prec = { path = "../grkit-prec" }
+grkit-render = { path = "../grkit-render" }
 grkit-schwarzschild.workspace = true
 grkit-warp = { path = "../grkit-warp" }
 grkit-waves = { path = "../grkit-waves" }

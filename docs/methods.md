@@ -377,7 +377,14 @@ Neither ∂_t g nor the holes' accelerations come in. For two terms g⁻¹ is cl
 
 **Not a solution** from about 10 M apart to 30 M after the peak: at 10 M the residual is already 13% of the curvature (section 5). What the picture shows there is an illustration.
 
-## 12. Next steps (not started)
+## 12. A picture: gas round two holes (`gas.rs`)
+
+Discs in the plane of section 11's orbit, one round each hole and a ring round both. No fluid is followed. Where gas can go round comes from the last stable orbit of each hole alone, from 0.9 of its Roche lobe (Eggleton 1983; Frank, King and Raine 2002, §5.11) and from a gap of two separations
+(Noble et al. 2012). `trace_gas` finds where a ray goes through the plane by the cubic Hermite polynomial over the step, and gives the radius, the azimuth, the time and the shift $g=(p\cdot u_{\mathrm{eye}})/(p\cdot u_{\mathrm{gas}})$. The gas's velocity is Kepler's round its own hole, boosted with it, and its
+clock that of the whole metric. `trace` itself is unchanged, bit for bit. `trace_through` is for gas with a thickness: it looks the layer up at some points of each step and tells
+whoever asked of each bit of gas and of the length $\nu_{\mathrm{gas}}\,d\lambda$ of the ray's way through it. The assumptions, what is left out and all checks are in [labs.md](labs.md#gas-round-two-holes).
+
+## 13. Next steps (not started)
 
 - Higher-order spin terms in TaylorT4, and modes beyond (2, ±2) in the signal of section 10.
 - A measured error for the merger band: compare the superposed metric's vacuum residual along the rendered rays.
