@@ -4,3 +4,6 @@
 @media (min-width: 1000px) {
   .split:not(.apart) .grouped .group { min-height: 232px; }
 }
+
+/* What the buttons on a picture ask stands on the picture itself, which can be dark on a light page. */
+.qmkit-buttons .qmkit-ask { flex: none; padding: 4px 8px; margin-right: 0; border-radius: 6px; color: var(--ink); background: var(--veil); opacity: 1; }
