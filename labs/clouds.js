@@ -310,11 +310,12 @@ class Meeting {
   #alike() {
     this.#mine();
     if (this.t < this.now.t * (1 - 1e-9)) this.#again();
-    const at = this.now.t < this.t ? this.#goOwn(this.t, ALONE ? Infinity : this.rest ? RESTING : 40) : this.now.t;
+    const still = ALONE && !this.playing; // a program that wants one picture, and nobody who waits
+    const at = this.now.t < this.t ? this.#goOwn(this.t, still ? Infinity : this.rest ? RESTING : 40) : this.now.t;
     const left = at < this.t * (1 - 1e-9);
     if (this.playing && left) this.t = at;
     const { p, now } = this;
-    const views = ALONE ? OWN.views.slice(-1) : OWN.views;
+    const views = still ? OWN.views.slice(-1) : OWN.views;
     const key = JSON.stringify([eyeOf(p), lookOf(p), now.t, now.mass]);
     if (this.seen?.key !== key) this.seen = { key, next: 0 };
     const size = views[this.seen.next];
