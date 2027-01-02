@@ -4,6 +4,7 @@ Copyright (c) 2027 Tony Yan.
 import Mathlib.Algebra.BigOperators.Intervals
 import Mathlib.Algebra.Order.Group.MinMax
 import Mathlib.Analysis.Real.Sqrt
+import Mathlib.Analysis.SpecialFunctions.Exp
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Linarith
@@ -44,7 +45,9 @@ theorem hll_consistent {sl sr f u : ℝ} (h : sl < sr) : hll sl sr f f u u = f :
 
 /-- At the two ends it passes over into the flow of one side, which the code takes from there on. -/
 theorem hll_upwind {s fl fr ul ur : ℝ} (h : s ≠ 0) : hll 0 s fl fr ul ur = fl ∧ hll (-s) 0 fl fr ul ur = fr := by
-  constructor <;> unfold hll <;> field_simp <;> ring
+  constructor
+  · unfold hll; rw [div_eq_iff (by simpa using h)]; ring
+  · unfold hll; rw [div_eq_iff (by simpa using h)]; ring
 
 /-- `limited`, for two differences that go the same way up -/
 noncomputable def up (a b : ℝ) : ℝ := min (min (3 / 2 * a) (3 / 2 * b)) ((a + b) / 2)
@@ -86,12 +89,11 @@ theorem tube_shock {d e : ℝ} (hd : 0 < d) (he : 0 < e) :
 
 /-- The wave that thins gas with the density 1: `D = e^{−(s + 1)}`, `v = s + 1` as functions of `s = x/t` solve `(v − s) D' + D v' = 0` and `(v − s) v' + D'/D = 0`. -/
 theorem tube_speeds (s : ℝ) :
-    let D := exp (-(s + 1))
+    let D := Real.exp (-(s + 1))
     (s + 1 - s) * (-D) + D * 1 = 0 ∧ (s + 1 - s) * 1 + -D / D = 0 := by
   intro D
-  have h : D ≠ 0 := (exp_pos _).ne'
-  constructor
-  · ring
-  · field_simp; ring
+  have h : D ≠ 0 := (Real.exp_pos _).ne'
+  have h' : -D / D = -1 := by rw [neg_div, div_self h]
+  exact ⟨by ring, by rw [h']; ring⟩
 
 end GRKitChecks.Fluid

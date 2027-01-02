@@ -191,7 +191,7 @@ function through(work, value) {
 // --- gas with pressure: the same start on a grid, in parts/fluid-gpu.js. It has to go through every moment in turn, so the clock waits for it -----
 const CELLS = [256, 384, 512, 768, 1024]; // to a side
 const WHOLE = 90; // seconds that a card may take for all of it
-const COARSE = 96; // cells where there is no window to wait at, as for a picture in Node
+const COARSE = 96; // cells for a processor, which would take a quarter of an hour for more
 class Flowing {
   t = 0;
   shown = null;
@@ -202,7 +202,7 @@ class Flowing {
     this.facts = gr.fall(this.asked, true);
     this.first = gr.fallHoles(0).apart;
     this.end = this.facts.long;
-    if (!globalThis.navigator?.gpu && ALONE) {
+    if (p.by === "js" || (ALONE && !globalThis.navigator?.gpu)) {
       this.own = gr.fluid(COARSE, p.thick, p.alpha);
       this.dt = 0.4 * this.own.least;
       this.at = 0;
@@ -299,9 +299,16 @@ class Flowing {
       }
       const look = () => gr.fluidLook(sightOf(p, "js"));
       this.begun ??= look().near;
-      const steps = Math.round((this.t - this.at) / this.dt);
-      if (steps > 0) this.at = gr.fluidGo(this.dt, steps);
-      this.shown = { ...look(), by: "js", at: this.at, cells: COARSE, begun: this.begun };
+      const from = performance.now();
+      const most = ALONE ? Infinity : this.rest ? RESTING : 24;
+      let left = Math.round((this.t - this.at) / this.dt);
+      while (left > 0 && performance.now() - from < most) {
+        const some = Math.min(left, ALONE ? left : 2);
+        this.at = gr.fluidGo(this.dt, some);
+        left -= some;
+      }
+      if (this.playing && left > 0) this.t = this.at;
+      this.shown = { ...look(), more: left > 0 && !this.playing, by: "js", at: this.at, cells: COARSE, begun: this.begun };
     }
     const t = this.shown?.at ?? 0;
     const sight = sightOf(p, this.shown?.by ?? "js");
@@ -328,9 +335,9 @@ function flows(frame) {
   const rounds = (t * facts.omega) / (2 * Math.PI);
   if (merged(frame)) return "One hole is left. The gas near it has no second one to be stirred by any more, and begins to fill the gap by its friction.";
   if (rounds < 0.6) return "The same start as for gas that only falls. Now it also pushes and rubs.";
-  if (rounds < 3) return "Streams from the ring run into the gas round each hole and into each other. Where they meet there are shocks, the bright lines.";
-  if (!held && apart < 0.6 * first) return "The holes close in faster than the ring can follow. The streams get thinner, but they never quite stop.";
-  return "Each hole draws a stream from the ring, and it feeds the disc round that hole. A bridge of gas joins the two.";
+  if (rounds < 3) return "The tides drive shocks through the small discs, the bright arms, and the gas drains into the holes within a round or two. Without pressure it stayed.";
+  if (!held && apart < 0.6 * first) return "The holes close in faster than friction can bring the ring after them.";
+  return "Each hole draws a stream from the ring. It swings round the hole, most of it falls in, and the rest crosses over to the other one. Bright lines are shocks.";
 }
 function story(frame) {
   if (frame.fluid) return flows(frame);
@@ -388,7 +395,7 @@ export default define({
     rounds: range("Begins", [6, 40, 1], 20, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "More rounds are a wider start. The holes of the other lab about them begin at 8." }),
     many: choice("Bodies", [["auto", "As many as there is time for"], ["few", "Few"], ["some", "Some"]], "auto", { advanced: true, note: "They come in batches, which need nothing of each other. So it begins at once with few, and more join in as they catch up. While the picture stands still they go on coming." }),
     thick: range("The gas is as high as", [0.07, 0.2, 0.01], 0.1, { advanced: true, off: (p) => p.gas !== "fluid", text: (v) => `${v.toFixed(2)} of its distance from the hole`, note: "Warm gas is high, and its sound is fast. Gas that loses its heat well would be ten times flatter than any grid here can follow." }),
-    alpha: range("It rubs with α =", [0.01, 0.3, 0.01], 0.1, { advanced: true, log: true, off: (p) => p.gas !== "fluid", text: (v) => v.toFixed(2), note: "Real gas rubs by magnetic fields. Shakura and Sunyaev put all of that into one number." }),
+    alpha: range("It rubs by", [0.01, 0.3, 0.01], 0.1, { advanced: true, log: true, off: (p) => p.gas !== "fluid", text: (v) => `$\\alpha=${v.toFixed(2)}$`, note: "Real gas rubs by magnetic fields. Shakura and Sunyaev put all of that into one number." }),
     cells: choice("Cells each way", [["auto", "As many as the card does in a minute and a half"], ["256", "256"], ["512", "512"], ["768", "768"], ["1024", "1024"]], "auto", { advanced: true, off: (p) => p.gas !== "fluid", note: "They are finest round the holes. With few of them the small discs are washed out." }),
     by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card does it in single precision for up to a million bodies. Both give the same picture, to about a hundredth of the gas." }),
   },
@@ -454,7 +461,10 @@ export default define({
     ["Why there is a gap", "Round both holes a circle lasts only from about twice their distance on. Nearer in, each pass of a hole tugs at a body at the same places of its orbit, and it is flung out or falls in. As the holes fall together their gap would shrink, but this gas has nothing that would bring it inwards, so the ring stays where it was."],
     ["How much gas weighs", "A disc holds what is fed to it in the time that it takes to drift through. For a million Suns fed at a tenth of the most that their own light allows, that comes to between $10^{-10}$ and $10^{-8}$ of the hole's mass. So the gas pulls at nothing here, and one run holds for any amount of it."],
     ["What it was checked against", "Orbits round one hole agree with GRKit's closed form to a ten-thousandth of a radian a round. With the holes held apart each body keeps Jacobi's constant to seven digits. Far from light's speed the widest and the narrowest stable circles are those that Holman and Wiegert found in 1999 for planets of double stars, for three ratios of the masses. The graphics card, in single precision, and the processor, in double, agree on the gas of every place to about a hundredth, and most of that is how they blur it."],
-    ["What is left out", "Pressure, heat, friction and magnetic fields, and so shocks, and the slow drift by which real gas feeds the holes. The holes' spins. That gas may be tilted against the orbit. And the picture shows where everything is at one moment: light would bring news of the far side later than of the near one."],
+    ["Gas that pushes and rubs", "The same gas as a fluid, on a grid whose cells are finest round the holes. What leaves a cell enters the next one. Its momentum changes as that of a falling body does, and by pressure and friction besides. The temperature is not worked out but given: everywhere the gas is as high as you set it, a tenth of its distance from the nearer hole at first, as if all heat from shocks left at once. Friction is Shakura and Sunyaev's. It is a flat picture of something that has a height."],
+    ["Why the small discs drain", "There is little room for them: inwards the last stable orbit, outwards the tides. In that strip the tides drive spiral shocks, which take the gas its angular momentum. Two thirds are gone after 300 $GM/c^3$, two thirds of a round, with 256, 384 and 512 cells alike. After that each hole has what the streams bring. A thinner and cooler disc would last longer."],
+    ["What the fluid was checked against", "Riemann's shock tube and Lynden-Bell and Pringle's spreading ring, both in closed form, and a disc round one hole that has to stay as it is. For the pair, eleven codes that were run on one set-up by Duffell and others in 2024: after one round the gas outside turns the pair by $-0.0070$ where they have $-0.0072\\pm0.0001$, and from the eighth round to the tenth by $-0.0047$ where they have $-0.0046\\pm0.0001$."],
+    ["What is left out", "Of gas that only falls: pressure, heat and friction, and so shocks, and the slow drift by which real gas feeds the holes. Of the fluid: its height, its own heat and light. Of both: magnetic fields and the holes' spins. That gas may be tilted against the orbit. And the picture shows where everything is at one moment: light would bring news of the far side later than of the near one."],
   ],
 });
 

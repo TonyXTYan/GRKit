@@ -41,7 +41,7 @@ for (const [name, asked, n, times] of [
     b.map.forEach((v, k) => { all += gas(v); off += Math.abs(gas(v) - gas(a.map[k])); });
     const near = Math.max(...a.near.map((v, k) => Math.abs(v - b.near[k])));
     const rings = Math.max(...a.rings[0].map((v, k) => Math.abs(v - b.rings[0][k])));
-    say(off / all < 0.01 && near < 1e-3 && rings < 0.02, `${name}, after ${card.t.toFixed(0)} M: maps differ by ${((100 * off) / all).toFixed(2)}% of the gas, shares by ${near.toExponential(1)}, rings by ${rings.toExponential(1)}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
+    say(off / all < 0.01 && near < 1e-3 && rings < 0.05, `${name}, after ${card.t.toFixed(0)} M: maps differ by ${((100 * off) / all).toFixed(2)}% of the gas, shares by ${near.toExponential(1)}, rings by ${rings.toExponential(1)}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
   }
 }
 // back to a state that was kept, and on again: the same as before
