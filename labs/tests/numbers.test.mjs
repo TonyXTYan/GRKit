@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import "./page.mjs";
 import { demos, find } from "../all.js";
+import { settle } from "../kit/define.js";
 import { Recorder, themes } from "../kit/draw.js";
 import { between } from "../parts/trip-chart.js";
 import * as gr from "../kit/gr.js";
@@ -1255,7 +1256,7 @@ test("message: a long list still arrives when the memory has to grow for it", ()
 
 // --- gas round two holes. How it moves is checked in crates/grkit-methods/tests, against closed forms; here it is whether the lab shows what comes out of that
 const gasAt = (params, t) => {
-  const run = new Run(find("gas"), { many: "few", by: "js", ...params }, { seed: 1 });
+  const run = new Run(find("gas"), { gas: "falls", many: "few", by: "js", ...params }, { seed: 1 });
   run.seek(t);
   return run;
 };
@@ -1392,6 +1393,23 @@ test("gas: without a graphics card GRKit shows the 3D view itself, coarse at fir
   }
   assert.ok(through <= 1e-9);
   assert.ok(Math.abs(light / all - 1) < 0.25, `as bright when it is thin: ${light / all}`);
+});
+
+test("gas: both views show the same gas at the same moment, and an eye never gets gas that only falls", () => {
+  const demo = find("gas");
+  assert.equal(settle(demo).gas, "fluid", "it begins as a fluid");
+  const falls = settle(demo, { gas: "falls" });
+  const seen = settle(demo, { seen: "eye" }, falls);
+  assert.equal(seen.gas, "fluid", "to shine it has to rub");
+  assert.equal(settle(demo, { seen: "above" }, seen).gas, "fluid", "and from above it is still the gas that was seen");
+  const [above, eye] = ["above", "eye"].map((it) => {
+    const run = gasAt({ gas: "fluid", seen: it }, 12);
+    for (let i = 0; i < 400 && Math.abs(run.frame.at - 12) > 0.3; i++) run.seek(12);
+    return run.frame;
+  });
+  assert.ok(above.fluid && eye.fluid && eye.sky && !above.sky);
+  for (const { at } of [above, eye]) assert.ok(Math.abs(at - 12) <= 0.3, `to a step of the gas: ${at}`);
+  above.near.forEach((v, k) => near(eye.near[k], v, 5e-4)); // what an eye gets is counted every few steps, and evenly in between
 });
 
 test("gas: a run that had to make room for others goes on from where it was, and a fluid goes back even by one step", () => {

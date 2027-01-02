@@ -1,7 +1,7 @@
 # Gas round two black holes, computed
 
 - **Date:** 2 Jan 2027
-- **Status:** gas that only falls, and a fluid with pressure and friction: both built, in review. A view in 3D by the gas's own light, through the merger lab's rays: built, in review (Tony, 2 Jan 2027: "can we have a 3d view too? how about all the doppler, brightness, lensing etc effects?").
+- **Status:** gas that only falls, and a fluid with pressure and friction: both built and live. A view in 3D by the gas's own light, through the merger lab's rays: built and live (Tony, 2 Jan 2027: "can we have a 3d view too? how about all the doppler, brightness, lensing etc effects?").
 
 **Asked:** "shall we add a numerical option for the binary merger where the accresction disks pull each other too? let's plan about the numerical diffculties, if it's computationally intensive, we should spin this off into a new lab" (Tony, 2 Jan 2027).
 
@@ -18,6 +18,8 @@
 - Gas that left the square grid at a corner came in again over a side, because the cells outside were copies of those inside. Nothing comes in now, and what leaves is counted.
 - GRKit does the whole 3D view by itself in double precision (`trace_sheet`, `Film`). That found an error that made-up films had not: with the holes held apart, the card took the eye's turn for that of the holes, and the light was 5 to 13% off.
 - The graphics card's maps are blurred and packed there: to bring the counts back and do it in JavaScript took 140 ms a picture.
+
+- From above the lab began with gas that only falls, and in 3D it is always the fluid (Tony, 2 Jan 2027: "it seems this lab's 2D and 3D runs on different engines?"). Now it begins as the fluid, both views show one run, and gas that only falls is a comparison. A pick of 3D brings the fluid with it.
 
 **Open**
 

@@ -207,3 +207,39 @@ fn a_held_pair_has_its_products_in_the_ball() {
         assert!(zero(h.turn + b(held.omega) * b(held.omega)));
     }
 }
+
+#[test]
+fn what_is_drawn_finds_its_way_back_and_its_stretch_is_that_of_a_small_square() {
+    let c = Coalescence::new(1.4, 0.0, 0.0, 20.0, 80.0).unwrap();
+    let mut seed = 5;
+    for t in [c.start, 0.4 * c.start] {
+        let two = Pair::Falling(&c).nested(t);
+        let mut far = 0;
+        for _ in 0..2000 {
+            let y = [0, 1].map(|_| 60.0 * random(&mut seed) - 30.0);
+            let (x, larger) = two.undrawn(y);
+            // from twice the horizon on: nearer to a hole nothing is shown of the gas
+            if two.0.iter().any(|h| h.far(x[0], x[1]).0 < 2.0 * h.m) {
+                continue;
+            }
+            far += 1;
+            let z = two.drawn(x);
+            assert!((z[0] - y[0]).hypot(z[1] - y[1]) < 3e-3, "{z:?} for {y:?}");
+            let h = 1e-4;
+            let d = |dx: f64, dy: f64| {
+                let (a, b) = (
+                    two.drawn([x[0] + dx, x[1] + dy]),
+                    two.drawn([x[0] - dx, x[1] - dy]),
+                );
+                [(a[0] - b[0]) / (2.0 * h), (a[1] - b[1]) / (2.0 * h)]
+            };
+            let (u, v) = (d(h, 0.0), d(0.0, h));
+            let square = u[0] * v[1] - u[1] * v[0];
+            assert!(
+                (larger / square - 1.0).abs() < 1e-7,
+                "{larger} and {square} at {x:?}"
+            );
+        }
+        assert!(far > 1800, "{far}");
+    }
+}

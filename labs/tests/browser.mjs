@@ -193,8 +193,9 @@ const HANDS = {
     await page.waitForTimeout(1500);
     const far = async () => parseFloat((await row(page, "Between the holes")).match(/([\d.]+)/)[1]);
     assert.ok((await far()) > 10 && (await far()) < 20, `${await far()} GM/c² between them`);
-    const bodies = await row(page, "Bodies");
-    assert.match(bodies, /[\d,]+, by the (processor|graphics card)/);
+    // it begins as a fluid on a grid, by a graphics card or coarser without one
+    const fluid = await row(page, "Cells");
+    assert.match(fluid, /\d+ by \d+, by the (processor|graphics card)/);
     const shown = page.locator('.demo input[data-param="half"]').first();
     const before = await shown.inputValue();
     await drag(page, [0.5, 0.7], [0.5, 0.45]);
@@ -204,12 +205,11 @@ const HANDS = {
     const held = await far();
     await page.waitForTimeout(800);
     assert.equal(await far(), held, "they stay apart");
-    // as a fluid it comes on a grid, by a graphics card or coarser without one
-    await page.getByLabel("Something to try").selectOption("With pressure");
-    const cells = page.locator(".demo dl div").filter({ hasText: "Cells" }).first();
-    await cells.waitFor();
-    const fluid = await row(page, "Cells");
-    assert.match(fluid, /\d+ by \d+, by the (processor|graphics card)/);
+    // gas that only falls comes as bodies
+    await page.getByLabel("Something to try").selectOption("Gravity alone: gas that only falls");
+    await page.locator(".demo dl div").filter({ hasText: "Bodies" }).first().waitFor();
+    const bodies = await row(page, "Bodies");
+    assert.match(bodies, /[\d,]+, by the (processor|graphics card)/);
     // in 3D by a card, and where there is none by GRKit itself
     await page.getByLabel("Something to try").selectOption("In 3D, by its own light");
     await page.locator(".demo dl div").filter({ hasText: "Rays of light" }).first().waitFor();
