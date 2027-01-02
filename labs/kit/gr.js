@@ -274,6 +274,8 @@ export function fall({ ratio, rounds, held = false, against = false, lobe, ring 
   run = key;
   return (runs = n.length ? { key, id: ++count, from: n[0], long: n[1], omega: n[2], discs: [[n[3], n[4]], [n[5], n[6]]], ring: [n[7], n[8]], area: [...n.slice(9, 12)], beside: [...n.slice(12)] } : null);
 }
+/** What `fall()` gave for the run that goes on. */
+export const fallFacts = () => runs;
 /** Takes up the run again that gave `facts`, with all that had become of its bodies and its fluid. Three are kept beside the one that goes on. False if this one is gone: then there is none until the next `fall()`. */
 export function fallAgain(facts) {
   if (facts === runs) return true;
