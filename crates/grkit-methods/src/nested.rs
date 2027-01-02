@@ -153,13 +153,19 @@ impl Pair<'_> {
                 let Two { m, .. } = it.two(t);
                 let ([x, y], [vx, vy]) = it.separation(t);
                 let r2 = x * x + y * y;
-                if r2.val() < 1e-12 {
+                // both in one place, or not a number where that can't be told of all that a ball holds
+                let one = match r2.at_least(c(1e-12)) {
+                    Some(true) => None,
+                    Some(false) => Some(0.0),
+                    None => Some(f64::NAN),
+                };
+                if let Some(o) = one {
                     return Track {
-                        at: [[c(0.0); 2]; 2],
-                        v: [[c(0.0); 2]; 2],
+                        at: [[c(o); 2]; 2],
+                        v: [[c(o); 2]; 2],
                         m,
-                        d: c(0.0),
-                        w2: c(0.0),
+                        d: c(o),
+                        w2: c(o),
                     };
                 }
                 let s = r2.sqrt();

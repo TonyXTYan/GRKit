@@ -83,4 +83,36 @@ while (card.go(t / 2));
 while (card.go(t));
 const after = (await card.look(sight)).map;
 say(before.every((v, k) => v === after[k]), "there and back again it is the same");
+{
+  // a moment that is nearest to the step where it is, if a little before it: nothing to do, and no way back
+  const { done, dt } = card;
+  const left = card.go((done - 0.4) * dt);
+  say(left === 0 && card.done === done, "asked for the moment where it is, it stays there");
+}
+// two views in one place, as where a page has the lab without workers: each keeps the gas of its own run, and the second asks for as many cells as the first
+Object.defineProperty(globalThis, "navigator", { value: { gpu: { requestAdapter: async () => ({ requestDevice: async () => device, info: {} }) } }, configurable: true });
+globalThis.WorkerGlobalScope = class {};
+const { Run } = await import("../kit/run.js");
+const { default: gas } = await import("../gas.js");
+(await import("../kit/known.js")).know(gas);
+const view = (ratio, cells = "256") => new Run(gas, { gas: "fluid", ratio, cells }, { seed: 1 });
+const shown = async (run) => {
+  do {
+    run.seek(12);
+    await run.ready;
+  } while (run.frame.more);
+  return run.frame;
+};
+const [alone, other] = [await shown(view(1)), await shown(view(4))];
+const both = await Promise.all([view(1), view(4)].map(shown));
+const same = [alone, other].map((a, i) => Math.max(...a.near.map((v, k) => Math.abs(v - both[i].near[k]))));
+say(alone.by === "webgpu" && Math.max(...same) === 0, `two views that begin together keep their own gas: shares within ${same.map((v) => v.toExponential(1)).join(" and ")} of each alone`);
+const cells = [];
+for (let i = 0; i < 2; i++) {
+  const run = view(1, "auto");
+  run.seek(1);
+  await run.ready;
+  cells.push(run.frame.cells);
+}
+say(cells[0] === cells[1], `a first and a second view take ${cells.join(" and ")} cells each way`);
 process.exit(bad ? 1 : 0);

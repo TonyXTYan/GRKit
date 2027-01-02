@@ -87,7 +87,9 @@ class Gas {
     if (p.by === "js" || !globalThis.navigator?.gpu) this.#use(new Own());
   }
   #use(on) {
+    this.#mine(); // the bodies begin in this run, and another view may have begun its own while the card was asked for
     this.on = on;
+    on.mine = () => this.#mine();
     this.sizes = BATCHES[on.by ?? "webgpu"].slice(0, MANY[this.p.many] ?? 99);
     this.on.add(this.sizes[0]);
   }
@@ -152,6 +154,7 @@ class Gas {
     this.took = spent();
     let more = false;
     for (;;) {
+      this.#mine();
       // one more batch than takes part, if there is time for it: it has to come from the beginning
       const k = this.ready_;
       if (k >= this.sizes.length) break;
@@ -162,6 +165,7 @@ class Gas {
       if (on.batches.length === k) on.add(this.sizes[k]);
       const left = on.go(on.batches[k], t, on.by === "js" ? Math.max(Math.round(20000 / this.sizes[k]), 1) : 16);
       if (on.by === "webgpu") yield on.device.queue.onSubmittedWorkDone();
+      this.#mine();
       if (!left) {
         on.batches[k].t = t;
         this.ready_ = k + 1;
@@ -214,23 +218,37 @@ class Flowing {
     this.facts = gr.fall(this.asked, true);
     this.first = gr.fallHoles(0).apart;
     this.end = this.facts.long;
-    if (p.by === "js" || (ALONE && !globalThis.navigator?.gpu)) {
-      this.own = gr.fluid(COARSE, p.thick, p.alpha);
-      this.dt = 0.4 * this.own.least;
-      this.at = 0;
-    }
+    if (p.by === "js" || (ALONE && !globalThis.navigator?.gpu)) this.#alone();
   }
-  /** A card that is asked how fast it is, and gets as many cells as it can take through all of it in time. Null where there is none. */
+  /** GRKit has one run at a time, and another view may have begun its own. */
+  #mine() {
+    if (gr.fallFacts() === this.facts) return;
+    this.facts = gr.fall(this.asked, true);
+    if (!this.own) return; // a card has its gas for itself
+    gr.fluid(COARSE, this.p.thick, this.p.alpha);
+    this.at = 0;
+    this.shown = null;
+  }
+  /** GRKit itself goes on, on a coarse grid. */
+  #alone() {
+    const { thick, alpha } = this.p;
+    this.#mine();
+    this.own = gr.fluid(COARSE, thick, alpha);
+    this.dt = 0.4 * this.own.least;
+    this.at = 0;
+  }
+  /** A card that is asked how fast it is, and gets as many cells as it can take through all of it in time. Without one GRKit goes on by itself. */
   async #find() {
     const it = await device();
     const on = it && (await Fluid.make(it).catch((e) => console.warn(`The graphics card does not do this. ${e.message}`)));
-    if (!on) return (this.without = true);
+    if (!on) return this.#alone();
+    on.mine = () => this.#mine();
     on.calm = this.asked.held ? Infinity : CALM;
     const { thick, alpha, cells } = this.p;
     let n = Number(cells);
     if (!n) {
+      on.begin(256, thick, alpha); // which says how long a step is
       if (!Flowing.rate) {
-        on.begin(256, thick, alpha);
         on.go(1e9, 4); // brings the program
         await it.queue.onSubmittedWorkDone();
         let [steps, took] = [0, 0];
@@ -241,20 +259,17 @@ class Flowing {
           took = performance.now() - from;
         }
         Flowing.rate = (1000 * steps * 256 ** 2) / took;
-        on.begin(256, thick, alpha);
       }
       // a step is as long as the cells are wide: n² cells, and n times the steps
-      const whole = (this.facts.long / (on.dt ?? 1)) * 256 ** 2;
+      const whole = (this.facts.long / on.dt) * 256 ** 2;
       n = CELLS.findLast((n) => (whole * (n / 256) ** 3) / Flowing.rate < WHOLE) ?? CELLS[0];
     }
     on.begin(n, thick, alpha);
     this.begun = (await on.look(sightOf(this.p, "webgpu"))).near;
     this.on = on;
   }
-  get spare() {
-    return (this.gas ??= new Gas(this.p));
-  }
   get pace() {
+    this.#mine();
     const { omega } = gr.fallHoles(this.t);
     return (2 * Math.PI) / Math.max(omega, this.facts.omega) / (1.9 * Math.min(Math.sqrt(Math.max(omega / this.facts.omega, 1)), 3));
   }
@@ -263,7 +278,6 @@ class Flowing {
     this.p = p;
     this.rest = 0;
     this.shown = null;
-    if (this.without) this.spare.set(p, changed);
     return true;
   }
   advance(by) {
@@ -271,25 +285,20 @@ class Flowing {
     this.playing = true;
     this.rest = 0;
     this.shown = null;
-    if (this.without) this.spare.advance(this.t - this.spare.t);
   }
   seek(t) {
     this.rest = t === this.t ? this.rest + 1 : 0;
     this.t = t;
     this.playing = false;
     this.shown = null;
-    if (this.without) this.spare.seek(t);
   }
   async #work() {
-    if (gr.fallFacts() !== this.facts) this.facts = gr.fall(this.asked, true);
+    this.#mine();
     const { on, p } = this;
     const eye = p.seen === "eye";
     if (eye) this.light ??= await Light.make(on.device).catch((e) => void console.warn(`The graphics card does not do this. ${e.message}`));
-    if (eye && !this.light) {
-      this.without = true;
-      this.spare.seek(this.t);
-      return this.spare.pending;
-    }
+    if (eye && !this.light) return this.#alone();
+    this.#mine();
     on.watch(eye ? 1.02 * this.facts.ring[1] : 0);
     const device = on.device;
     const most = this.rest ? RESTING : 24;
@@ -323,7 +332,7 @@ class Flowing {
   async #see(t, left) {
     const { on, p, asked, light } = this;
     const key = JSON.stringify([t, eyeOf(p), lookOf(p), on.film.first, on.film.newest]);
-    const draw = (w, h, how) => light.picture(on, asked, t, eyeOf(p), lookOf(p), w, h, how);
+    const draw = (w, h, how) => (this.#mine(), light).picture(on, asked, t, eyeOf(p), lookOf(p), w, h, how);
     const still = this.rest && !left && !this.playing;
     if (!still || this.sky?.key !== key) {
       const [w, h] = VIEW.map((v) => Math.round((v * (this.share ??= 0.5)) / 4) * 4);
@@ -352,17 +361,15 @@ class Flowing {
     if (!this.sky.whole && !this.playing) this.shown.more = true;
   }
   get pending() {
-    if (this.without) return this.spare.pending;
     if (this.shown || this.own) return null;
-    if (!this.on) return (this.finding ??= this.#find()).then(() => (this.without ? (this.spare.seek(this.t), this.spare.pending) : this.#work()));
+    if (!this.on) return (this.finding ??= this.#find()).then(() => (this.own ? null : this.#work()));
     return this.#work();
   }
   frame() {
-    if (this.without) return { ...this.spare.frame(), without: true };
+    this.#mine();
     const { facts, p } = this;
     if (this.own && !this.shown) {
-      if (gr.fallFacts() !== facts || this.t < this.at - this.dt) {
-        this.facts = gr.fall(this.asked, true);
+      if (this.t < this.at - this.dt) {
         gr.fluid(COARSE, p.thick, p.alpha);
         this.at = 0;
       }
@@ -386,7 +393,6 @@ class Flowing {
   destroy() {
     this.on?.destroy();
     this.light?.destroy();
-    this.gas?.destroy();
   }
 }
 
@@ -398,7 +404,6 @@ const merged = ({ from, t, held }) => !held && from + t > 0;
 /** What is left of each small disc beside its own hole. */
 const own = ({ where }) => [where[0][0], where[1][1]];
 
-const NEEDS = "Gas that pushes and rubs, and the view in 3D, need a graphics card, and this browser lends the lab none. So here is gas that only falls, from above.";
 /** The same of a fluid. */
 function flows(frame) {
   const { t, near, apart, first, held, facts } = frame;
@@ -412,7 +417,6 @@ function flows(frame) {
 }
 function story(frame) {
   if (frame.fluid) return flows(frame);
-  if (frame.without) return NEEDS;
   const { t, where, apart, first, held, facts } = frame;
   if (!where) return "";
   const left = Math.max(...own(frame));
@@ -426,7 +430,7 @@ function story(frame) {
   return "A gap has opened. Inside it each hole keeps a small disc, squeezed by the other one's tides, and only few bodies cross from one to the other.";
 }
 
-function fluid(frame, say) {
+function fluid(frame, say, p) {
   const { near, begun, apart, cells, by, t, asked: to } = frame;
   if (!near) return { story: "" };
   const gone = merged(frame);
@@ -435,7 +439,9 @@ function fluid(frame, say) {
   return {
     story: flows(frame),
     figure: [percent(1 - left), "of all the gas is inside the holes"],
-    key: frame.sky ? "How bright it is goes by the heat that friction leaves in it." : "How bright it is goes by the logarithm of how much gas there is.",
+    key: frame.sky
+      ? "How bright it is goes by the heat that friction leaves in it."
+      : `${p.seen === "eye" ? "The view in 3D needs a graphics card, and this browser lends the lab none. So here is the same gas from above, on a coarse grid. " : ""}How bright it is goes by the logarithm of how much gas there is.${by === "js" && p.seen !== "eye" ? " A graphics card would show it on a finer grid, and sooner." : ""}`,
     rows: [
       to - t > 5 ? ["The gas has come to", `$${Math.round(t)}$ of $${Math.round(to)}\\,GM/c^3$`] : null,
       ["Between the holes", gone ? "nothing: they are one" : say(apart, "length", long(apart))],
@@ -460,7 +466,7 @@ export default define({
   modes: "seen",
   params: {
     seen: choice("Seen", [["above", "From above"], ["eye", "In 3D"]], "above", { group: "view", note: "In 3D is as an eye near the holes sees it: by the gas's own light, on its way past both holes. That takes a graphics card, and gas that pushes and rubs, because what only falls gives no light." }),
-    gas: choice("The gas", [["falls", "Only falls"], ["fluid", "Pushes and rubs"]], "falls", { group: "gas", when: (p) => p.seen !== "eye", note: "Gas that pushes back has pressure and friction. That takes a graphics card, which has to go through every moment in turn, so the clock waits for it." }),
+    gas: choice("The gas", [["falls", "Only falls"], ["fluid", "Pushes and rubs"]], "falls", { group: "gas", when: (p) => p.seen !== "eye", note: "Gas that pushes back has pressure and friction. It has to go through every moment in turn, so the clock waits for it, and without a graphics card the grid is coarse." }),
     way: choice("The gas goes round", [["with", "With them"], ["against", "Against them"]], "with", { group: "gas" }),
     hot: range("Its temperature", [...HOT, 100], 5000, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${Math.round(v / 100) * 100} K`, note: "Of gas as dense as at the start, at the heavier hole's last stable orbit. How much hotter or cooler the rest is follows from the friction. The number itself is chosen: real gas this close to a hole is far hotter, and shines in the ultraviolet or in X-rays." }),
     bright: range("How bright it is shown", [0.1, 30, 0.01], 2.5, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${v.toFixed(v < 0.995 ? 2 : 1)}×`, note: "Like the exposure of a photograph." }),
@@ -519,7 +525,7 @@ export default define({
   ],
   tell(frame, p, say) {
     const { where, apart, facts, count, by } = frame;
-    if (frame.fluid) return fluid(frame, say);
+    if (frame.fluid) return fluid(frame, say, p);
     if (!where) return { story: "" };
     const gone = merged(frame);
     const len = (v) => say(v, "length", long(v));

@@ -157,3 +157,32 @@ fn it_ends_as_one_hole_of_the_last_mass() {
     let (n, p) = ((1.0 - q) / (1.0 + q), (1.0 + q).powi(4));
     assert!((g[0][0] + n * n).abs() < 1e-9 && (g[1][1] - p).abs() < 1e-9 && g[0][1].abs() < 1e-9);
 }
+
+/// Where a ball of times holds both, holes that are apart and the one that they become, nothing is said.
+#[test]
+fn a_ball_of_times_across_the_end_is_undecided() {
+    use grkit_metric::real::Real;
+    use grkit_prec::mag::Mag;
+    use grkit_prec::Ball;
+    type B = Ball<4>;
+    let c = Coalescence::new(1.0, 0.0, 0.0, 6.0, 400.0).unwrap();
+    let apart = |t: f64| {
+        let ([x, y], _) = c.separation(t);
+        x * x + y * y
+    };
+    // when they are a millionth apart
+    let (mut a, mut b) = (0.0, 400.0);
+    assert!(apart(a) > 1e-12 && apart(b) < 1e-12);
+    for _ in 0..60 {
+        let m = 0.5 * (a + b);
+        if apart(m) > 1e-12 {
+            a = m
+        } else {
+            b = m
+        }
+    }
+    let ball = |t: f64, log2: i64| <B as Real>::cst(t).inflate_mag(&Mag::pow2(log2));
+    let pair = Pair::Falling(&c);
+    assert!(pair.nested(ball(a, -3)).0[0].at[0].nan, "{a}");
+    assert!(!pair.nested(ball(-100.3, -40)).0[0].at[0].nan);
+}
