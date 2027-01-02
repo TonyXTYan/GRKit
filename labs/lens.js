@@ -91,6 +91,15 @@ class Lens {
   }
 }
 
+/** The same picture, which can ask to be drawn once more though nothing has changed: `state.again()`. */
+const asking = (picture) => ({
+  ...picture,
+  live(element, again) {
+    const made = picture.live(element);
+    let keep = {};
+    return { ...made, draw: (state) => made.draw({ ...state, again, keep: (keep = state.keep) }), destroy: () => (clearTimeout(keep.sky?.wait), made.destroy()) };
+  },
+});
 export default define({
   name: "lens",
   title: "A black hole lens",
@@ -101,7 +110,7 @@ export default define({
   params: {
     distance: range("Your distance from the hole", [8, 120, 1], 40, { of: "length", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
     light: choice("Light goes", [["bent", "Where gravity bends it"], ["straight", "Straight on"]], "bent", { look: true }),
-    gas: choice("Gas round it", [["none", "None"], ["thick", "A thick disc, seen into"], ["disc", "A thin disc"]], "none"),
+    gas: choice("Gas round it", [["none", "None"], ["thick", "A thick disc"], ["disc", "A thin disc"]], "none"),
     tilt: range("The disc is seen from", [0, 90, 1], 78, { off: (p) => p.gas === "none", text: (v) => (v < 3 ? "straight above" : v > 87 ? "the side, along it" : `${Math.round(v)}° from straight above`) }),
     sky: choice("Behind it", [["stars", "Stars and galaxies"], ["grid", "A chequered sky"]], "stars", { look: true }),
     drift: choice("The hole", [["on", "Drifts by itself"], ["off", "Stays where you put it"]], "on"),
@@ -130,11 +139,11 @@ export default define({
     x, y, off: off / DEGREE, first: one.theta / DEGREE, second: two.theta / DEGREE, ring: ring / DEGREE, shadow: lens.edge / DEGREE, brighter: (one.spread + two.spread) / Math.sin(off),
   }),
   pictures: {
-    stage: canvas(draw, {
+    stage: asking(canvas(draw, {
       hint: "Drag the hole across the sky.",
       label: "The sky with a black hole in front of it: a black disc, and round it the stars and galaxies bent into arcs and rings. With gas, a glowing ring of it lies round the hole, its far side lifted into an arch over the black disc.",
       hand: gentle({ down, move, up, cancel: up, key, cursor: "grab" }, { takes: () => true, near: onHole }), dense: 2,
-    }),
+    })),
     chart: canvas(chart, { label: "From the side: the two ways that the galaxy's light takes round the hole to you." }),
   },
   words: [
@@ -250,7 +259,7 @@ function draw(c, state) {
   };
 
   /** How much the gas lets through of what is seen in the direction `d`, `theta` from the hole, whose light came from `beta`. */
-  const meets = frame.gas && (frame.gas.high ? gathering : meeting)(frame.gas, scene);
+  const meets = frame.gas && (frame.gas.high ? gathering(frame.gas, scene, 0.2) : meeting(frame.gas, scene)); // a star needs no more than about how much of it comes through
   const clear = (d, theta, beta) => {
     if (!meets) return 1;
     const n = cross(hole, d);

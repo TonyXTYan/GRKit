@@ -510,6 +510,36 @@ fn gathered(c: &Coalescence, it: &Painted, high: f64, eye: &Eye, n: &[f64; 3]) -
     [out.y[8], out.y[9], (-out.y[10]).exp()]
 }
 
+/// Off the plane too the gas has the radius and the height of Boyer and Lindquist, about which a hole that spins has its orbits.
+#[test]
+fn gas_above_the_plane_has_the_metric_s_radius() {
+    let c = Coalescence::new(1.0, 0.85, -0.6, 8.0, 80.0).unwrap();
+    let gas = Gas::new(&c);
+    let mut two = c.two(c.start);
+    two.v = [[0.0; 2]; 2];
+    let apart = (two.at[1][0] - two.at[0][0]).hypot(two.at[1][1] - two.at[0][1]);
+    for k in 0..2 {
+        let a = two.a[k];
+        for rise in [0.0, 0.3, 0.7] {
+            for r in [1.01 * gas.inner[k], 0.99 * gas.share[k] * apart] {
+                let (flat, phi) = (((r * r + a * a) * (1.0 - rise * rise)).sqrt(), 2.0f64);
+                let x = [
+                    two.at[k][0] + flat * phi.cos(),
+                    two.at[k][1] + flat * phi.sin(),
+                    r * rise,
+                ];
+                let (which, seen, turn, height, v) = gas.at(&two, x).unwrap();
+                assert_eq!(which, k);
+                assert!((seen / r - 1.0).abs() < 1e-12 && (height - rise).abs() < 1e-12);
+                assert!((turn - phi).abs() < 1e-12);
+                let root = two.m[k].sqrt();
+                let omega = root / (r * r.sqrt() + a * root);
+                assert!((v[0].hypot(v[1]) / (omega * flat) - 1.0).abs() < 1e-12);
+            }
+        }
+    }
+}
+
 /// Straight through the layer, from above to below, the depth is the one that was asked for.
 #[test]
 fn the_layer_is_as_deep_as_it_says() {

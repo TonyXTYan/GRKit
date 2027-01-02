@@ -106,7 +106,9 @@ impl Gas {
             let gamma = 1.0 / libm::sqrt(1.0 - v[0] * v[0] - v[1] * v[1]);
             let q = gamma * gamma / (gamma + 1.0) * (v[0] * d[0] + v[1] * d[1]);
             let own = [d[0] + q * v[0], d[1] + q * v[1]];
-            let r2 = own[0] * own[0] + own[1] * own[1] + x[2] * x[2] - a * a;
+            // Boyer and Lindquist's radius, as the metric has it
+            let e = own[0] * own[0] + own[1] * own[1] + x[2] * x[2] - a * a;
+            let r2 = 0.5 * (e + libm::sqrt(e * e + 4.0 * a * a * x[2] * x[2]));
             if !(r2 >= self.inner[k] * self.inner[k]) {
                 continue;
             }

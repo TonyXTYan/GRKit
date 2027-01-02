@@ -190,7 +190,7 @@ export default define({
     spin: spin("Spin of the heavier", 0),
     other: spin("Spin of the lighter", 0),
     distance: range("Distance from the Earth", [40, 8000, 1], 440, { group: "holes", log: true, text: (v) => `${round(3.2615638 * v)} million light-years` }),
-    gas: choice("Gas round them", [["none", "None"], ["thick", "Thick discs, seen into"], ["discs", "Thin discs"]], "none", { group: "holes" }),
+    gas: choice("Gas round them", [["none", "None"], ["thick", "Thick discs"], ["discs", "Thin discs"]], "none", { group: "holes" }),
     near: range("How near you hover", [...EYE, 1], 40, { group: "eye", log: true, text: (v, p) => (p ? `${round(v * scales(p).km)} km` : `$${Math.round(v)}\\,GM/c^2$`) }),
     wide: range("Width of your view", [8, 100, 1], 38, { group: "eye", text: (v) => `${Math.round(v)}°` }),
     tilt: range("Seen from", [0, 180, 1], 72, { group: "eye", text: (v) => (v < 3 ? "straight above the orbit" : v > 177 ? "straight below the orbit" : Math.abs(v - 90) < 3 ? "the side, along the orbit" : `${Math.round(v < 90 ? v : 180 - v)}° from straight ${v < 90 ? "above" : "below"}`) }),

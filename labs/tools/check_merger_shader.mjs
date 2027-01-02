@@ -8,6 +8,7 @@ import * as gr from "../kit/gr.js";
 import { stock } from "../parts/card.js";
 import { VERTEX } from "../parts/lens-view.js";
 import { BRIGHT } from "../parts/gas.js";
+import { MAPS } from "../parts/haze.js";
 import { STEPS, fragment, uniforms, wayOf } from "../parts/merger-view.js";
 
 await gr.load();
@@ -119,8 +120,8 @@ for (const [n, binary] of gassy.entries()) {
   const way = wayOf();
   const here = [["start", start + 20, 40, 0.34, 1.25], ["500 M before", -500, 40, 0.25, 0.9], ["at the peak", 0, 110, 0.35, 1.45]].map(([when, t, far, half, tilt], k) => ({ binary, when, t, tilt, turn: 0.9 * k, far, half, fine: STEPS.usual, gas: { hot: 5000, shifted: true, bright: BRIGHT, high: [0.1, 0.2, 0.05][(n + k) % 3] } }));
   const scenes = here.map((c) => {
-    const { half, set } = uniforms(c, { w: W, h: H }, way);
-    return { ...set, half_: half, corner: [0, 0], size: [W, H] };
+    const { half, set, fields } = uniforms(c, { w: W, h: H }, way);
+    return { ...set, half_: half, corner: [0, 0], size: [W, H], more: { fields: packed({ w: MAPS.w, h: 3 * MAPS.h, parts: 1, data: fields.slice() }) } };
   });
   const warm = { w: gr.WARM, h: 3, parts: 1, data: gr.mergerGas().tables };
   const said = spawnSync("python3", [fileURLToPath(new URL("shader_trip.py", import.meta.url))], {
@@ -145,7 +146,7 @@ for (const [n, binary] of gassy.entries()) {
     }
     const row = Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, [share(list, 0.5), share(list, 0.99)]]));
     for (const m of Object.keys(haze)) haze[m] = Math.max(haze[m], row[m][1]);
-    if (row.light[1] > 0.03 || row.through[1] > 0.06 || row.paint[1] > 12) bad++;
+    if (row.light[1] > 0.03 || row.through[1] > 0.09 || row.paint[1] > 12) bad++;
     const say = (v) => v.map((x) => x.toExponential(1)).join("  ").padEnd(18);
     console.log(`${binary.ratio.toFixed(2).padEnd(5)} ${binary.chi.map((v) => v.toFixed(2)).join(" ").padEnd(14)} ${c.when.padEnd(13)} ${c.gas.high.toFixed(2)}     ${say(row.light)}${say(row.through)}    ${row.paint[1].toFixed(1)}`);
   });

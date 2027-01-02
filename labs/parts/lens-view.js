@@ -128,6 +128,8 @@ export function tableOn(gl, texture, beta) {
   for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
 }
 
+const MOVING = 14; // milliseconds that a picture may take on the card: where it takes longer, it gets fewer pixels
+const SETTLED = 300; // milliseconds without another picture, after which one with all of its pixels is made
 /** The card's part. One for all pictures on a page, because a page may have only a few of these; each picture is copied off it at once. */
 class Card {
   static #one;
@@ -167,20 +169,22 @@ class Card {
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, wrap, gl.CLAMP_TO_EDGE);
     // the tables of the gas: laid down when they are first asked for
-    this.more = Object.fromEntries(["ways", "disc", "heat", "fields", "stops"].map((name, k) => [name, { unit: 3 + k, texture: gl.createTexture() }]));
+    this.more = Object.fromEntries(["ways", "disc", "heat", "fields", "stops", "along", "about"].map((name, k) => [name, { unit: 3 + k, texture: gl.createTexture() }]));
     this.lay("heat", HEAT.n, 1, gl.RGBA32F, gl.RGBA, heat());
-    ["table", "band", "patches", "ways", "disc", "heat", "fields", "stops"].forEach((name, k) => gl.uniform1i(this.where(name), k));
+    ["table", "band", "patches", "ways", "disc", "heat", "fields", "stops", "along", "about"].forEach((name, k) => gl.uniform1i(this.where(name), k));
     for (const [name, key] of [["at", "at"], ["right", "right"], ["up", "up"]]) gl.uniform3fv(this.where(`${name}[0]`), GALAXIES.flatMap((g) => g[key]));
     gl.uniform1fv(this.where("span[0]"), GALAXIES.map((g) => g.half));
   }
-  /** One of those tables, `w` by `h`. */
-  lay(name, w, h, inside, format, data) {
+  /** One of those tables, `w` by `h`. The card reads between its numbers by itself where it is `soft`: that is for numbers of 16 bits alone. */
+  lay(name, w, h, inside, format, data, soft = false) {
     const { gl } = this;
     const { unit, texture } = this.more[name];
     gl.activeTexture(gl.TEXTURE0 + unit);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, inside, w, h, 0, format, gl.FLOAT, data);
-    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, soft ? gl.LINEAR : gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, name === "fields" ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
   /** What the gas needs: `null` for none. */
   #gas(disc) {
@@ -194,7 +198,9 @@ class Card {
     for (const name of ["from", "to", "hot"]) gl.uniform1f(this.where(name), disc[name]);
     gl.uniform1f(this.where("high"), disc.high ?? 0);
     if (disc.high) {
-      this.lay("fields", MAP.w, MAP.h, gl.R32F, gl.RED, disc.map);
+      this.lay("fields", MAP.w, MAP.h, gl.R16F, gl.RED, disc.map, true);
+      if (this.along !== ways) this.lay("along", gr.WAYS.columns, 2 * gr.WAYS.rows, gl.R16F, gl.RED, (this.along = ways), true);
+      if (this.about !== rows) this.lay("about", gr.WAYS.disc, 1, gl.RGBA16F, gl.RGBA, (this.about = rows), true);
       if (this.stops !== disc.stops) this.lay("stops", 2 * gr.WAYS.rows, 1, gl.RGBA32F, gl.RGBA, (this.stops = disc.stops));
     }
     gl.uniform1f(this.where("far"), disc.r);
@@ -202,7 +208,28 @@ class Card {
     gl.uniform1i(this.where("shifted"), Number(disc.shifted));
     gl.uniform4fv(this.where("clumps[0]"), disc.clumps);
   }
-  draw(width, height, { lens, hole, side, half, edge, straight, grid, disc }) {
+  share = 1; // of the pixels each way
+  #turn = 0;
+  #thick = false;
+  /** As many pixels as the card manages, or all of them where it is `sharp`. */
+  draw(wide, high, scene, sharp = false) {
+    const { gl } = this;
+    const thick = Boolean(scene.disc?.high);
+    if (thick && !this.#thick) [this.share, this.#turn] = [Math.min(this.share, 0.5), 0]; // not known yet how long that takes
+    this.#thick = thick;
+    const share = sharp ? 1 : this.share;
+    const [width, height] = [wide, high].map((v) => Math.max(Math.round(v * share), 1));
+    const from = performance.now();
+    const picture = this.#draw(width, height, scene);
+    // now and then it waits for the card, to see how long it takes
+    if (picture && !sharp && this.#turn++ % 12 === 1) {
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+      const took = Math.max(performance.now() - from, 0.5);
+      this.share = Math.min(Math.max(this.share * Math.min(Math.sqrt(MOVING / took), 1.6), 0.3), 1);
+    }
+    return picture;
+  }
+  #draw(width, height, { lens, hole, side, half, edge, straight, grid, disc }) {
     const { gl, canvas } = this;
     if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
     gl.viewport(0, 0, width, height);
@@ -299,12 +326,15 @@ function light(d, band, patches) {
   return c;
 }
 
-/** Puts the sky round the hole on a 2D context, `w` by `h` points. `pixels` is that of kit/draw.js, and `card: false` keeps it to the processor. */
-export function putSky(c, scene, { w, h, ratio, still, keep, pixels, dense = 1.5 }) {
+/** Puts the sky round the hole on a 2D context, `w` by `h` points. `pixels` is that of kit/draw.js, and `again` asks for it to be drawn once more: then a card that had fewer pixels while things moved gives all of them. */
+export function putSky(c, scene, { w, h, ratio, still, keep, pixels, again, dense = 1.5 }) {
   const card = still || typeof document === "undefined" ? null : Card.get();
   if (card) {
     const k = Math.min(ratio, dense);
-    const picture = card.draw(Math.max(Math.round(w * k), 1), Math.max(Math.round(h * k), 1), scene);
+    clearTimeout(keep.wait);
+    const picture = card.draw(Math.max(Math.round(w * k), 1), Math.max(Math.round(h * k), 1), scene, keep.sharp);
+    if (again && !keep.sharp && card.share < 1) keep.wait = setTimeout(() => ((keep.sharp = true), again()), SETTLED);
+    keep.sharp = false;
     if (picture) {
       c.drawImage(picture, 0, 0, w, h);
       return "card";

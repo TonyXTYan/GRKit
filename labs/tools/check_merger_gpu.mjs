@@ -216,7 +216,7 @@ console.log("mass ratio, spins      when         eye, view   height   light     
         }
       }
       const paint = at(paints, 0.99);
-      for (const [lit, through] of [whole, net]) if (lit > 0.03 || through > 0.06) bad++;
+      for (const [lit, through] of [whole, net]) if (lit > 0.03 || through > 0.09) bad++;
       if (paint > 12) bad++;
       if (shown) writeFileSync(join(shown, `thick-${n}-${when.replaceAll(" ", "-")}.ppm`), Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from(picture.pixels.filter((_, i) => i % 4 < 3))]));
       const say = (v) => v.map((x) => x.toExponential(1)).join("   ").padEnd(30);

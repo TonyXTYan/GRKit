@@ -9,7 +9,7 @@ import { demos, find } from "../all.js";
 import { Recorder, themes } from "../kit/draw.js";
 import * as gr from "../kit/gr.js";
 import { gasLight, meeting } from "../parts/gas.js";
-import { DEPTH, gathering, thinned } from "../parts/haze.js";
+import { COLUMN, DEPTH, ENDS, gathering, thinned } from "../parts/haze.js";
 import { Run } from "../kit/run.js";
 import { Station } from "../parts/station.js";
 import { Units } from "../kit/units.js";
@@ -417,6 +417,34 @@ test("lens: gas with a thickness is as deep as it says, and squeezed flat it is 
     seen++;
   }
   assert.ok(seen > 5, `${seen} rays`);
+});
+
+test("lens: by straight light an eye among the gas sees what is ahead of it, and not what is behind", () => {
+  const run = start("lens", { distance: 8, x: 0, y: 0, drift: "off", light: "straight", gas: "thick", tilt: 80 });
+  const { gas, hole } = run.frame;
+  const even = { ...gas, map: gas.map.map(() => 1) };
+  const look = gathering(even, { hole, edge: Math.asin(2 / 8), straight: true }, 8);
+  const dot = (a, b) => a.reduce((sum, v, k) => sum + v * b[k], 0);
+  for (const [theta, turn] of [[0.9, 0.4], [1.4, 2], [1.7, 0.4], [2.2, 2], [2.9, 4]]) {
+    const across = [Math.cos(turn), Math.sin(turn), 0];
+    const d = hole.map((v, k) => v * Math.cos(theta) + across[k] * Math.sin(theta));
+    // ahead, piece by piece: the depth goes with the length, times the frequency that the gas has for the light over that of the eye
+    let depth = 0;
+    const [n, far] = [40000, 40];
+    for (let i = 0; i < n; i++) {
+      const t = ((i + 0.5) * far) / n;
+      const p = d.map((v, k) => t * v - 8 * hole[k]);
+      const r = Math.hypot(...p);
+      const rise = dot(p, gas.axis) / r;
+      if (!(r > 6 && r < gas.to) || t < 0.1 || Math.abs(rise) > 3 * gas.high) continue;
+      const round = [p[1] * gas.axis[2] - p[2] * gas.axis[1], p[2] * gas.axis[0] - p[0] * gas.axis[2], p[0] * gas.axis[1] - p[1] * gas.axis[0]].map((v) => -v * r ** -1.5);
+      // light comes along −d, and its momentum is counted as the lab counts it: that of a ray with the impact parameter r sin θ/√(1 − 2/r_eye) over its energy
+      const slower = ((1 + dot(d, round) / Math.sqrt(1 - 2 / 8)) * Math.sqrt(1 - 2 / 8)) / Math.sqrt((1 - 3 / r) * (1 + rise ** 2 / (r - 3)));
+      depth += (thinned(r, 6, gas.to) * (Math.exp(-0.5 * (rise / gas.high) ** 2) - ENDS) * slower * far) / (n * COLUMN * gas.high * r);
+    }
+    const it = look(d, across, theta, 100);
+    near(-Math.log(it ? it[2] : 1) + 1, DEPTH * depth + 1, 0.01, `${theta} from the hole`);
+  }
 });
 
 test("gas glows as a black body does: sixteen times less at half the temperature, and redder", () => {

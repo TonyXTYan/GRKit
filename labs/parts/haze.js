@@ -25,31 +25,47 @@ export const SIGMAS = 3; // of the layer's height, beyond which there is none
 export const ENDS = Math.exp(-(SIGMAS ** 2) / 2);
 export const COLUMN = 2.4332069; // √(2π) erf(3/√2) − 6 e^(−9/2)
 const SHORTEST = 0.1; // radians about the hole
-const [FINE, LONG, PIECES] = [0.05, 0.03, 64]; // samples of each piece of a ray that lies in the layer: one for so many radians about the hole or so much in ln r, and so many at most
+const [FINE, LONG, PIECES] = [0.08, 0.05, 24]; // samples of each piece of a ray that lies in the layer: one for so many radians about the hole or so much in ln r, and so many at most
 export const CLUMPY = 1.5; // the power to which the clumps are taken, so that they stand out in gas that one sees through
 const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 
 // --- the clumps as a map over ln r and the azimuth ---------------------------------------------------------------------------------------
 export const MAP = { w: 256, h: 112 };
 const { WIDTH, SHORT, LEAN, BASE } = gr.GAS;
-const EDGE = 3 * WIDTH; // by so much more in ln r the map reaches than the gas on either side, where there are no clumps any more: because they lean, gas high up asks for more
+export const EDGE = 3 * WIDTH; // by so much more in ln r the map reaches than the gas on either side, where there are no clumps any more: because they lean, gas high up asks for more
 const TURNS = 2048;
 const falls = Float32Array.from({ length: TURNS }, (_, k) => Math.exp(SHORT * (Math.cos((2 * Math.PI * k) / TURNS) - 1)));
-/** What `clumped` of gas.js gives, at the middle of each field: rows from a little within the inner edge to a little beyond the outer one, evenly in ln r. */
-export function mapOf(clumps, from, to, out = new Float32Array(MAP.w * MAP.h)) {
+/** What `clumped` of gas.js gives, to the power CLUMPY, at the middle of each field: rows from a little within the inner edge to a little beyond the outer one, evenly in ln r. */
+export function mapOf(clumps, from, to, { w, h } = MAP, out = new Float32Array(w * h)) {
   out.fill(BASE);
-  const [low, step] = [Math.log(from) - EDGE, (Math.log(to / from) + 2 * EDGE) / MAP.h];
+  const [low, step] = [Math.log(from) - EDGE, (Math.log(to / from) + 2 * EDGE) / h];
   for (let k = 0; k < clumps.length; k += 4) {
     const first = Math.max(Math.ceil((clumps[k] - 3 * WIDTH - low) / step - 0.5), 0);
-    const last = Math.min(Math.floor((clumps[k] + 3 * WIDTH - low) / step - 0.5), MAP.h - 1);
+    const last = Math.min(Math.floor((clumps[k] + 3 * WIDTH - low) / step - 0.5), h - 1);
     for (let j = first; j <= last; j++) {
       const d = low + (j + 0.5) * step - clumps[k];
       const bright = clumps[k + 3] * Math.exp(-((d / WIDTH) ** 2));
-      let u = ((0.5 / MAP.w + (LEAN * d - clumps[k + 1]) / (2 * Math.PI)) % 1) * TURNS + 2 * TURNS;
-      for (let i = 0; i < MAP.w; i++, u += TURNS / MAP.w) out[j * MAP.w + i] += bright * falls[(u | 0) % TURNS];
+      let u = ((0.5 / w + (LEAN * d - clumps[k + 1]) / (2 * Math.PI)) % 1) * TURNS + 2 * TURNS;
+      for (let i = 0; i < w; i++, u += TURNS / w) out[j * w + i] += bright * falls[(u | 0) % TURNS];
     }
   }
+  for (let i = 0; i < out.length; i++) out[i] **= CLUMPY;
   return out;
+}
+
+/** For the gas of two holes three such maps, one under the other, with less in each. */
+export const MAPS = { w: 128, h: 64 };
+const three = new Float32Array(3 * MAPS.w * MAPS.h);
+/** From `gr.mergerGas()`, at the time `t`. Gas at another time is turned on by the rate that belongs to its radius: nearly that of the clump it is in. */
+export function mapsAt({ inner, ring, low, clumps }, t) {
+  const n = clumps.length / 3;
+  for (let k = 0; k < 3; k++) {
+    const turned = Float64Array.from(clumps.subarray(k * n, (k + 1) * n));
+    for (let i = 0; i < n; i += 4) turned[i + 1] = (turned[i + 1] + turned[i + 2] * t) % (2 * Math.PI);
+    const from = k < 2 ? inner[k] : ring[0];
+    mapOf(turned, from, from / low[k] ** 2, MAPS, three.subarray(k * MAPS.w * MAPS.h, (k + 1) * MAPS.w * MAPS.h));
+  }
+  return three;
 }
 
 let last = {};
@@ -82,16 +98,17 @@ export const OVER = `vec3 over(vec3 it, vec3 behind) {
 `;
 /** GLSL of `gathering`, after DISC of gas.js. `high` is the scale height over the radius, or 0 for the thin disc. */
 export const HAZE = `uniform float high;
-uniform sampler2D fields, stops; // mapOf and gr.lensStops
+uniform sampler2D fields, stops, along, about; // mapOf and gr.lensStops, and the tables of gas.js once more, as the card reads between their rows by itself
 ${THINNED}${OVER}float dense(float v, float phi) {
-  float y = clamp(v * ${float(MAP.h)} - .5, 0., ${float(MAP.h - 1.001)}), x = phi * ${float(MAP.w / (2 * Math.PI))} - .5;
-  int i = int(floor(x)), j = int(y), a = (i + ${4 * MAP.w}) % ${MAP.w}, b = (a + 1) % ${MAP.w};
-  float p = x - floor(x);
-  return pow(mix(mix(texelFetch(fields, ivec2(a, j), 0).r, texelFetch(fields, ivec2(b, j), 0).r, p), mix(texelFetch(fields, ivec2(a, j + 1), 0).r, texelFetch(fields, ivec2(b, j + 1), 0).r, p), y - float(j)), ${float(CLUMPY)});
+  return textureLod(fields, vec2(phi * ${float(1 / (2 * Math.PI))}, v), 0.).r;
+}
+/* 1/r as way() has it, a little less exact */
+float soon(Way w, float phi) {
+  return straight ? sin(phi + w.theta) / (far * w.s) : textureLod(along, vec2(phi * ${float((gr.WAYS.columns - 1) / (ROUND * gr.WAYS.columns))} + ${float(0.5 / gr.WAYS.columns)}, (float(w.row) + w.part + .5) * ${float(0.5 / gr.WAYS.rows)}), 0.).r / w.s;
 }
 vec4 straightStops(float s, float theta, bool lost) {
   vec4 v = asin(min(far * s / vec4(to, from, 1., to), 1.)) - theta;
-  return lost ? vec4(max(v.x, 0.), v.yy, v.y) : vec4(far < to ? 0. : v.x, v.y, .5 * PI - theta, PI - 2. * theta - v.w);
+  return lost ? vec4(max(v.x, 0.), v.yy, v.y) : vec4(far < to ? 0. : v.x, max(v.y, 0.), max(.5 * PI - theta, 0.), PI - 2. * theta - v.w); // away from the hole it is on its way out from the start
 }
 /* light, the same times temperature, and what is let through */
 vec3 gathered(vec3 across, float theta, float gone) {
@@ -116,16 +133,15 @@ vec3 gathered(vec3 across, float theta, float gone) {
     for (int m = 0; m < (lost ? 1 : 2); m++) {
       float a = max(middle - half_w, m == 1 ? 2. * when.z - when.y : when.x), b = min(middle + half_w, m == 1 ? when.w : when.y);
       if (!(b > a)) continue;
-      float ra = short_ ? mix(outer, 1. / from, (a - when.x) / (when.y - when.x)) : way(w, a), rb = short_ ? mix(outer, 1. / from, (b - when.x) / (when.y - when.x)) : way(w, b);
+      float ra = short_ ? mix(outer, 1. / from, (a - when.x) / (when.y - when.x)) : soon(w, a), rb = short_ ? mix(outer, 1. / from, (b - when.x) / (when.y - when.x)) : soon(w, b);
       int pieces = int(clamp(ceil(max((b - a) * ${float(1 / FINE)}, abs(log(max(ra, 1e-4) / max(rb, 1e-4))) * ${float(1 / LONG)})), 4., ${float(PIECES)}));
       float piece = (b - a) / float(pieces);
       for (int n = 0; n < pieces; n++) {
-        float phi = a + (float(n) + .5) * piece, r = 1. / (short_ ? mix(outer, 1. / from, (phi - when.x) / (when.y - when.x)) : way(w, phi));
+        float phi = a + (float(n) + .5) * piece, r = 1. / (short_ ? mix(outer, 1. / from, (phi - when.x) / (when.y - when.x)) : soon(w, phi));
         if (!(r > from && r < to) || length(vec2(r - far * cos(phi), far * sin(phi))) < ${float(CLOSE)}) continue;
         vec3 at = sin(phi) * across - cos(phi) * hole;
-        float rises = dot(at, axis), q = (sqrt(from / r) - low) / (1. - low) * ${float(gr.WAYS.disc - 1)};
-        int i = clamp(int(q), 0, ${gr.WAYS.disc - 2});
-        vec4 here = mix(texelFetch(disc, ivec2(i, 0), 0), texelFetch(disc, ivec2(i + 1, 0), 0), q - float(i));
+        float rises = dot(at, axis), q = (sqrt(from / r) - low) / (1. - low);
+        vec4 here = textureLod(about, vec2(q * ${float((gr.WAYS.disc - 1) / gr.WAYS.disc)} + ${float(0.5 / gr.WAYS.disc)}, .5), 0.);
         float slower = (here.y - here.z * s * turn) * inversesqrt(1. + here.w * rises * rises), height = rises / high;
         float much = thinned(r, from, to) * dense((log(r / from) + ${float(EDGE)} + ${float(LEANS)} * rises) / wide, atan(dot(at, third), dot(at, zero)) + ${float(TWIST)} * rises);
         float depth = ${float(DEPTH / COLUMN)} * much * max(exp(-.5 * height * height) - ${float(ENDS)}, 0.) * r * slower * piece / (high * far * s);
@@ -148,7 +164,7 @@ export function over([light, warm, through], behind, hot) {
 
 /**
  * For the lens: `(d, across, theta, gone)` to what the ray gathers on its way back, `[light, warm, through]`: the light over that of the hottest gas, the same times its temperature over that
- * one's, and how much of what comes from further back is let through; or null for a ray that meets no gas. `finer` times as many samples are for a check.
+ * one's, and how much of what comes from further back is let through; or null for a ray that meets no gas. `finer` times as many samples are for a check, or fewer where only little depends on them.
  */
 export function gathering(disc, scene, finer = 1) {
   const { hole, edge, straight } = scene;
@@ -162,7 +178,7 @@ export function gathering(disc, scene, finer = 1) {
   const bound = Math.min(SIGMAS * high, 0.95);
   const straightStops = (theta) => {
     const [a, b] = [to, from].map((v) => Math.asin(Math.min((far * Math.sin(theta)) / v, 1)) - theta);
-    return theta < edge ? [Math.max(a, 0), b, b, b] : [far < to ? 0 : a, b, Math.PI / 2 - theta, Math.PI - 2 * theta - a];
+    return theta < edge ? [Math.max(a, 0), b, b, b] : [far < to ? 0 : a, Math.max(b, 0), Math.max(Math.PI / 2 - theta, 0), Math.PI - 2 * theta - a]; // away from the hole it is on its way out from the start
   };
   const stopsAt = (theta) => {
     const [i, v] = rowOf(theta, edge);
@@ -193,7 +209,7 @@ export function gathering(disc, scene, finer = 1) {
         const b = Math.min(middle + half, m ? away : leaves);
         if (!(b > a)) continue;
         const ends = Math.abs(Math.log(Math.max(along(a), 1e-4) / Math.max(along(b), 1e-4)));
-        const pieces = finer * Math.min(Math.max(Math.ceil(Math.max((b - a) / FINE, ends / LONG)), 4), PIECES);
+        const pieces = Math.max(Math.ceil(finer * Math.min(Math.max(Math.ceil(Math.max((b - a) / FINE, ends / LONG)), 4), PIECES)), 2);
         for (let n = 0; n < pieces; n++) {
           const phi = a + ((n + 0.5) * (b - a)) / pieces;
           const r = 1 / along(phi);
@@ -208,7 +224,7 @@ export function gathering(disc, scene, finer = 1) {
           const slower = (of(1) - of(2) * s * turn) / Math.sqrt(1 + of(3) * rises * rises); // 1/g
           const height = rises / high;
           // how much gas there is: the clumps lean with the height, so that they have a shape from the side too
-          const dense = read(map, (Math.log(r / from) + EDGE + LEANS * rises) / wide, Math.atan2(dot(at, third), dot(at, zero)) + TWIST * rises) ** CLUMPY;
+          const dense = read(map, (Math.log(r / from) + EDGE + LEANS * rises) / wide, Math.atan2(dot(at, third), dot(at, zero)) + TWIST * rises);
           const depth = (DEPTH * thinned(r, from, to) * dense * Math.max(Math.exp(-0.5 * height * height) - ENDS, 0) * r * slower * (b - a)) / (pieces * COLUMN * high * far * s);
           const given = through * (1 - Math.exp(-depth));
           const t = Math.sqrt(Math.max(of(0), 0)) / (shifted ? slower : 1);
