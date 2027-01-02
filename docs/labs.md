@@ -149,7 +149,7 @@ $d\lambda=dt/k^t$, with $k^t$ from the metric of both. The colour is that of a b
 
 **How it is summed.** In the lens the table of the ways gives r for each angle, and a ray is looked up every 0.08 radians about the hole or every 5% in r, wherever it is in the layer, and at most 24 times each time it goes through. In the merger each step of a ray that comes near the layer is looked up at four points on the cubic through its ends, until less than 1% is let through. The cards take the metric once for these four, in the middle of the step, and GRKit for each. The clumps are laid down as a map once for a picture, which the cards read instead of adding 48 of them up at every point. Thick gas is smooth, so that with WebGPU what it gives is read off between rays like the sky.
 
-A picture that takes the card longer than 14 ms gets fewer pixels while things move, in both labs, and all of them once it stands still. On Mesa's software renderer the thick disc takes the lens as long as the thin one, and the merger 1.5 times as long as no gas.
+A picture that takes the card longer than 14 ms gets fewer pixels while things move, in both labs, and all of them once it stands still. On Mesa's software renderer the thick disc takes the lens as long as the thin one, and the merger 1.5 times as long as no gas. At the black disc's edge the gas comes again in rings much thinner than a pixel, so there the lens follows eight rays for a pixel of the thick disc, from its near side to its far side: 90% of those pixels are within 6 of 255 of 36 rays for each, and within 37 with one ray. That costs about a seventh more.
 
 | Claim | Check |
 |---|---|

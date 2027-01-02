@@ -9,6 +9,7 @@ import { HAZE, MAP, gathering, over } from "./haze.js";
 import { HEAT, heat } from "./light.js";
 import { BAND, GALAXIES, PATCH, cross, sky } from "./sky.js";
 
+const RINGS = 8; // rays for a pixel at the edge of the black disc where there is gas round it, on the card only if that has a thickness
 const FLOATS = `precision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler2DArray;\n`;
 export const VERTEX = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4. - 1., 0., 1.); }`;
@@ -82,8 +83,17 @@ void main() {
     return;
   }
   if (high > 0.) {
-    bool dark = follow(gl_FragCoord.xy, true, from, met);
-    colour = vec4(over(met.xyz, dark ? vec3(0.) : light(from)), 1.);
+    // at the black disc's edge, where the gas comes again in rings thinner than a pixel, several rays from its near side to its far side
+    float pixel = 2. * half_.y / size.y;
+    bool thin = !straight && abs(atan(length(cross(hole, d)), dot(hole, d)) - edge) < pixel;
+    vec2 out_ = thin ? normalize(gl_FragCoord.xy - (hole.xy / (hole.z * half_) * .5 + .5) * size) : vec2(0.);
+    int rays = thin ? ${RINGS} : 1;
+    vec3 c = vec3(0.);
+    for (int k = 0; k < rays; k++) {
+      bool dark = follow(gl_FragCoord.xy + out_ * ((float(k) + .5) / float(rays) - .5), true, from, met);
+      c += over(met.xyz, dark ? vec3(0.) : light(from));
+    }
+    colour = vec4(c / float(rays), 1.);
     return;
   }
   // near the gas, whose edges are sharp, four rays for a pixel; its light and that of the sky are worked out once
@@ -273,6 +283,7 @@ function paint(out, width, height, { lens, hole, side, half, edge, straight, gri
     const v = [cb * hole[0] + sb * across[0], cb * hole[1] + sb * across[1], cb * hole[2] + sb * across[2]];
     return on(grid ? lines(v) : light(v, band, patches));
   };
+  const apart = (px, py) => Math.acos(Math.min((px * hole[0] + py * hole[1] + hole[2]) / Math.sqrt(px * px + py * py + 1), 1));
   // the card takes four rays for a pixel where there is gas, and so does a picture that is made once
   const close = meets && fine && !disc.high ? within(disc) : 2;
   for (let j = 0, q = 0; j < height; j++) {
@@ -282,6 +293,15 @@ function paint(out, width, height, { lens, hole, side, half, edge, straight, gri
       if ((px * hole[0] + py * hole[1] + hole[2]) / Math.sqrt(px * px + py * py + 1) > close) {
         const four = [[0.375, 0.125], [0.875, 0.375], [0.625, 0.875], [0.125, 0.625]].map(([a, b]) => seen(i + a, j + b));
         c = [0, 1, 2].map((m) => (four[0][m] + four[1][m] + four[2][m] + four[3][m]) / 4);
+      } else if (disc && !straight && Math.abs(apart(px, py) - edge) < (2 * half[1]) / height) {
+        // rays from the near side of the pixel to its far side, as on the card
+        const [x, y] = [i + 0.5 - (width / 2) * (1 + hole[0] / (hole[2] * half[0])), j + 0.5 - (height / 2) * (1 - hole[1] / (hole[2] * half[1]))];
+        const away = Math.hypot(x, y);
+        c = [0, 0, 0];
+        for (let k = 0; k < RINGS; k++) {
+          const off = ((k + 0.5) / RINGS - 0.5) / away;
+          seen(i + 0.5 + off * x, j + 0.5 + off * y).forEach((v, m) => (c[m] += v / RINGS));
+        }
       } else c = seen(i + 0.5, j + 0.5);
       out[q] = c[0];
       out[q + 1] = c[1];

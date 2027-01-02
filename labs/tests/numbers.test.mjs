@@ -12,6 +12,7 @@ import { between } from "../parts/trip-chart.js";
 import * as gr from "../kit/gr.js";
 import { gasLight, meeting } from "../parts/gas.js";
 import { COLUMN, DEPTH, ENDS, gathering, thinned } from "../parts/haze.js";
+import { paint } from "../parts/lens-view.js";
 import { Run } from "../kit/run.js";
 import { Station } from "../parts/station.js";
 import { Units } from "../kit/units.js";
@@ -584,6 +585,32 @@ test("lens: straight at the hole there is as much gas as right beside it", () =>
     assert.ok(beside[2] < 0.9, `${light}: there is gas in the way`);
     at.forEach((v, k) => near(v + 1, beside[k] + 1, 0.005, `${light}, ${k}`));
   }
+});
+
+// There the gas comes again in rings much thinner than a pixel, which one ray for each pixel now hits and now misses. Held against 36 rays for each.
+test("lens: the rings of gas at the black disc's edge don't break up into dots", () => {
+  const { lens, gas } = start("lens", { distance: 30, x: 0, y: 0, drift: "off", gas: "thick", tilt: 78 }).frame;
+  const [hole, side] = [[0.0123, 0.0071, 1], [1, 0, -0.0123]].map((d) => d.map((v) => v / Math.hypot(...d)));
+  const [n, by, half] = [60, 6, 0.22];
+  const picture = (n) => {
+    const out = new Uint8ClampedArray(4 * n * n);
+    paint(out, n, n, { lens, hole, side, half: [half, half], edge: lens.edge, straight: false, grid: false, disc: gas });
+    return (i, j) => out[4 * (j * n + i)];
+  };
+  const [one, many] = [picture(n), picture(by * n)];
+  const off = [];
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const [x, y] = [((2 * (i + 0.5)) / n - 1) * half, (1 - (2 * (j + 0.5)) / n) * half];
+      if (Math.abs(Math.acos((x * hole[0] + y * hole[1] + hole[2]) / Math.hypot(x, y, 1)) - lens.edge) > (2 * half) / n) continue;
+      let sum = 0;
+      for (let k = 0; k < by * by; k++) sum += many(by * i + (k % by), by * j + Math.floor(k / by));
+      off.push(Math.abs(sum / by ** 2 - one(i, j)));
+    }
+  }
+  off.sort((a, b) => a - b);
+  assert.ok(off.length > 200, `${off.length} pixels`);
+  assert.ok(off[Math.floor(0.9 * off.length)] < 12, `90% of them within ${off[Math.floor(0.9 * off.length)]} of 255`);
 });
 
 test("lens: by straight light an eye among the gas sees what is ahead of it, and not what is behind", () => {
