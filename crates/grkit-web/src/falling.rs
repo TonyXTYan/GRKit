@@ -19,6 +19,11 @@ pub const KEPT: usize = 24;
 /// Gas that belongs to none of the two holes' neighbourhoods, in [`Now::where_`], and the radius of these, in separations: a little within the other hole's reach.
 pub const BESIDE: f64 = 0.34;
 
+/// How many rings the gas is counted in round the middle, and from where to where they reach, M. They are evenly wide in `ln r`.
+pub const RINGS: usize = 60;
+/// See [`RINGS`].
+pub const REACH: [f64; 2] = [2.0, 160.0];
+
 /// What somebody asks for.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Asked {
@@ -82,8 +87,31 @@ pub struct Now {
     pub map: Vec<f64>,
     /// For each gas the shares of it that are beside hole 0, beside hole 1, elsewhere, in hole 0, in hole 1, and away.
     pub where_: [[f64; 6]; 3],
+    /// For each gas how much there is in each of the [rings](RINGS) round the middle, over what there was everywhere at the start.
+    pub rings: [[f64; RINGS]; 3],
     /// How many bodies went into this.
     pub count: usize,
+}
+
+/// So much gas, over what there was at the start, is where a picture begins to show any, and so much is as bright as it gets.
+pub const TONE: [f64; 2] = [0.02, 12.0];
+impl Now {
+    /// The map in one number for each point: in the upper 12 bits how bright it is, evenly in the logarithm between the two of [`TONE`], and then, 10 bits each, the shares of the
+    /// heavier hole's gas and of the lighter one's.
+    pub fn packed(&self) -> impl Iterator<Item = u32> + '_ {
+        let n = self.map.len() / 3;
+        let gain = 1.0 / libm::log(1.0 + TONE[1] / TONE[0]);
+        (0..n).map(move |k| {
+            let [a, b, c] = [self.map[k], self.map[k + n], self.map[k + 2 * n]];
+            let all = a + b + c;
+            if !(all > 1e-6) {
+                return 0;
+            }
+            let bright = (gain * libm::log(1.0 + all / TONE[0])).min(1.0);
+            let part = |v: f64, n: f64| libm::floor(v * n + 0.5) as u32;
+            (part(bright, 4095.0) << 20) | (part(a / all, 1023.0) << 10) | part(b / all, 1023.0)
+        })
+    }
 }
 
 /// A run: the two holes, and the gas that there is so far.
@@ -139,11 +167,17 @@ impl Run {
     }
     /// `n` more bodies, at the beginning. Gives the number of their batch.
     pub fn add(&mut self, n: usize) -> usize {
-        let first = self.batches.last().map_or(0, |b| b.first + b.bodies.len() as u64);
+        let first = self
+            .batches
+            .last()
+            .map_or(0, |b| b.first + b.bodies.len() as u64);
         let all: Vec<_> = (0..n as u64).map(|i| self.start.body(first + i)).collect();
         self.batches.push(Batch {
             first,
-            fate: all.iter().map(|b| if b.is_some() { 0 } else { 4 }).collect(),
+            fate: all
+                .iter()
+                .map(|b| if b.is_some() { 0 } else { 4 })
+                .collect(),
             bodies: all.into_iter().map(|b| b.unwrap_or([0.0; 4])).collect(),
             block: 0,
             kept: Vec::new(),
@@ -165,7 +199,9 @@ impl Run {
             },
         );
         if batch.kept.is_empty() {
-            batch.kept.push((0, batch.bodies.clone(), batch.fate.clone()));
+            batch
+                .kept
+                .push((0, batch.bodies.clone(), batch.fate.clone()));
         }
         if batch.block > goal {
             // the last state that is not too late
@@ -201,6 +237,9 @@ impl Run {
         let step = 2.0 * sight.half / h as f64;
         let mut map = vec![0.0; 3 * w * h];
         let mut tally = [[0usize; 6]; 3];
+        let mut rings = [[0.0; RINGS]; 3];
+        let by = RINGS as f64 / libm::log(REACH[1] / REACH[0]);
+        let holes = [0, 1].map(|k: usize| space.drawn(space.0[k].at));
         let (mut count, mut partial) = (0, None::<(usize, Block)>);
         let apart = self.apart(t);
         for batch in &self.batches[..n.min(self.batches.len())] {
@@ -225,10 +264,13 @@ impl Run {
                 }
                 let p = space.drawn([b[0], b[1]]);
                 let beside = (0..2).find(|&k| {
-                    let z = space.drawn(space.0[k].at);
-                    libm::hypot(p[0] - z[0], p[1] - z[1]) < BESIDE * apart
+                    libm::hypot(p[0] - holes[k][0], p[1] - holes[k][1]) < BESIDE * apart
                 });
                 tally[which][beside.unwrap_or(2)] += 1;
+                let ring = by * libm::log(libm::hypot(p[0], p[1]) / REACH[0]);
+                if ring >= 0.0 && ring < RINGS as f64 {
+                    rings[which][ring as usize] += 1.0;
+                }
                 let d = [p[0] - middle[0], p[1] - middle[1]];
                 let (x, y) = (
                     d[0] * turn[0] + d[1] * turn[1],
@@ -248,10 +290,17 @@ impl Run {
                 }
             }
         }
-        self.finish(map, tally.map(|t| t.map(|n| n as f64)), count, sight)
+        self.finish(map, tally.map(|t| t.map(|n| n as f64)), rings, count, sight)
     }
     /// Counts of bodies at the points of a map, made into how much gas there is. Few bodies are spread over as much room as each had at the start.
-    pub fn finish(&self, mut map: Vec<f64>, mut tally: [[f64; 6]; 3], count: usize, sight: &Sight) -> Now {
+    pub fn finish(
+        &self,
+        mut map: Vec<f64>,
+        mut tally: [[f64; 6]; 3],
+        mut rings: [[f64; RINGS]; 3],
+        count: usize,
+        sight: &Sight,
+    ) -> Now {
         let [w, h] = sight.size;
         let step = 2.0 * sight.half / h as f64;
         for which in 0..3 {
@@ -265,9 +314,16 @@ impl Run {
             part.iter_mut().for_each(|v| *v *= by);
             smooth(part, [w, h], SPREAD * libm::sqrt(room) / step);
             tally[which].iter_mut().for_each(|n| *n /= all);
+            let wide = libm::pow(REACH[1] / REACH[0], 1.0 / RINGS as f64);
+            let mut r = REACH[0];
+            for n in &mut rings[which] {
+                *n *= room / (core::f64::consts::PI * r * r * (wide * wide - 1.0));
+                r *= wide;
+            }
         }
         Now {
             map,
+            rings,
             where_: tally,
             count,
         }
@@ -283,39 +339,104 @@ fn onwards(block: &Block, b: &mut Body) -> u8 {
         None => 0,
     }
 }
-/// Smears a map by a bell curve `wide` points wide, in place and without losing any, but over the edges.
+/// Smears a map by a bell curve `wide` points wide, in place and without losing any, but over the edges. Wide ones are four even smears one after the other, which
+/// come to nearly the same and take no longer however wide they are.
 fn smooth(map: &mut [f64], [w, h]: [usize; 2], wide: f64) {
     if !(wide > 0.35) {
         return;
     }
+    let even = wide > 2.0;
+    // half the width of each of the four: 4 · ((2k + 1)² − 1)/12 is the square of the whole
+    let half = 0.5 * (libm::sqrt(3.0 * wide * wide + 1.0) - 1.0);
+    let k = half as usize;
+    let part = {
+        // the outermost points count by a share, chosen so that the spread is right
+        let k = k as f64;
+        let n = 2.0 * k + 1.0;
+        let inner = n * (n * n - 1.0) / 12.0;
+        let (edge, want) = (2.0 * (k + 1.0) * (k + 1.0), 0.25 * wide * wide);
+        ((want * n - inner) / (edge - 2.0 * want)).clamp(0.0, 1.0)
+    };
     let reach = (3.0 * wide) as usize + 1;
     let mut by: Vec<f64> = (0..=reach)
         .map(|i| libm::exp(-0.5 * (i as f64 / wide) * (i as f64 / wide)))
         .collect();
     let sum = 2.0 * by.iter().sum::<f64>() - by[0];
     by.iter_mut().for_each(|v| *v /= sum);
-    let mut line = vec![0.0; w.max(h)];
+    let pad = if even { 4 * (k + 1) } else { reach };
+    let mut line = vec![0.0; w.max(h) + 2 * pad];
+    let mut next = line.clone();
     for (n, m, along, across) in [(w, h, 1, w), (h, w, w, 1)] {
-        for k in 0..m {
-            line[..n].fill(0.0);
+        for row in 0..m {
+            let at = |i: usize| row * across + i * along;
+            if (0..n).all(|i| map[at(i)] == 0.0) {
+                continue;
+            }
+            line.fill(0.0);
             for i in 0..n {
-                let v = map[k * across + i * along];
-                if v == 0.0 {
-                    continue;
-                }
-                line[i] += v * by[0];
-                for (j, b) in by.iter().enumerate().skip(1) {
-                    if i >= j {
-                        line[i - j] += v * b;
+                line[pad + i] = map[at(i)];
+            }
+            let all = n + 2 * pad;
+            if even {
+                let over = 1.0 / (2.0 * k as f64 + 1.0 + 2.0 * part);
+                for _ in 0..4 {
+                    // a running sum of the 2k + 1 points, and a share of the two beside them
+                    let mut sum: f64 = line[..k.min(all)].iter().sum();
+                    for i in 0..all {
+                        sum += line.get(i + k).unwrap_or(&0.0);
+                        let beside = line.get(i + k + 1).unwrap_or(&0.0)
+                            + if i > k { line[i - k - 1] } else { 0.0 };
+                        next[i] = over * (sum + part * beside);
+                        if i >= k {
+                            sum -= line[i - k];
+                        }
                     }
-                    if i + j < n {
-                        line[i + j] += v * b;
+                    std::mem::swap(&mut line, &mut next);
+                }
+            } else {
+                next[..all].fill(0.0);
+                for i in pad..pad + n {
+                    let v = line[i];
+                    if v == 0.0 {
+                        continue;
+                    }
+                    next[i] += v * by[0];
+                    for (j, b) in by.iter().enumerate().skip(1) {
+                        next[i - j] += v * b;
+                        next[i + j] += v * b;
                     }
                 }
+                std::mem::swap(&mut line, &mut next);
             }
             for i in 0..n {
-                map[k * across + i * along] = line[i];
+                map[at(i)] = line[pad + i].max(0.0);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_smear_keeps_all_of_it_and_is_as_wide_as_it_says() {
+        for wide in [0.5, 1.3, 2.1, 3.0, 4.7, 9.6] {
+            let (w, h) = (121, 91);
+            let mut map = vec![0.0; w * h];
+            map[45 * w + 60] = 1.0;
+            smooth(&mut map, [w, h], wide);
+            let sum: f64 = map.iter().sum();
+            let spread: f64 = map
+                .iter()
+                .enumerate()
+                .map(|(k, v)| v * ((k % w) as f64 - 60.0).powi(2))
+                .sum();
+            assert!((sum - 1.0).abs() < 2e-3, "{wide}: {sum}");
+            assert!(
+                (spread.sqrt() / wide - 1.0).abs() < if wide < 1.0 { 0.1 } else { 0.02 },
+                "{wide}: {}",
+                spread.sqrt()
+            );
         }
     }
 }

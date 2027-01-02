@@ -23,7 +23,7 @@ import { from, proofs } from "./proofs.mjs";
 const labs = fileURLToPath(new URL("..", import.meta.url));
 const DOCS = "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md";
 /** The part of docs/labs.md about each lab: its heading as GitHub makes an address of it. tests/pages.test.mjs checks that it is there. */
-export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", trip: "a-warp-trip", merger: "two-black-holes-merge", message: "draw-a-gravitational-wave", generator: "black-hole-energy-generator", stellar: "stellar-collision" };
+export const GUIDE = { orbits: "black-hole-orbits", lens: "a-black-hole-lens", trip: "a-warp-trip", merger: "two-black-holes-merge", gas: "gas-round-two-black-holes", message: "draw-a-gravitational-wave", generator: "black-hole-energy-generator", stellar: "stellar-collision" };
 /** Every lab with a card: those of all.js, and one whose page is its own. */
 export const cards = [...demos, stellar];
 

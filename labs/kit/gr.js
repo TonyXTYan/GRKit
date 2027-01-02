@@ -242,6 +242,61 @@ export function redshift(mpc) {
   return { z, km };
 }
 
+// --- gas that falls round two holes: crates/grkit-web/src/falling.rs. G = c = 1 and both masses together are 1; the time is 0 at the beginning -----------------------
+/** The same as in falling.rs there and in grkit-methods, and in nested.rs: M of time in a block, how often it is halved at most, a step's share of a radian, the gas that is gone for good or in a hole, and beside one; the rings round the middle, from where to where; how wide the spot of a body is; and what is the faintest and the brightest gas. */
+export const FALL = { block: 4, deepest: 6, turn: 0.1, lost: 2.618033988749895, away: 400, beside: 0.34, rings: 60, reach: [2, 160], spread: 0.7, tone: [0.02, 12] };
+let run = "";
+let runs = null;
+/**
+ * Two holes with the mass ratio `ratio`, 1 or more, from `rounds` rounds before the peak on, and gas round them: small discs out to `share` separations, the heavier hole's first, and a ring from
+ * `ring[0]` to `ring[1]` of them. `held` keeps the holes as far apart as they begin, and `against` sends the gas the other way round. A run begins anew only if something of that changes, or with `anew`. The
+ * calls below are about this one.
+ */
+export function fall({ ratio, rounds, held = false, against = false, share, ring }, anew = false) {
+  const key = `${[ratio, rounds, held, against, share, ring]}`;
+  if (key === run && !anew) return runs;
+  const n = out(x.gr_fall(ratio, rounds, Number(held), Number(against), ...share, ...ring));
+  run = key;
+  return (runs = n.length ? { key, from: n[0], long: n[1], omega: n[2], discs: [[n[3], n[4]], [n[5], n[6]]], ring: [n[7], n[8]], area: [...n.slice(9, 12)] } : null);
+}
+export const fallFacts = () => runs;
+/** Both holes at a time, where they are drawn: `{ holes: [{ x, y, m }, …], apart, omega }`. */
+export function fallHoles(t) {
+  const n = out(x.gr_fall_holes(t));
+  return { holes: [0, 3].map((k) => ({ x: n[k], y: n[k + 1], m: n[k + 2] })), apart: n[6], omega: n[7] };
+}
+/** `n` more bodies, which fall for themselves. Gives the number of their batch, and `fallGo` takes that to a time by no more than `most` blocks: it says how many are left. */
+export const fallAdd = (n) => x.gr_fall_add(n);
+export const fallGo = (batch, t, most = 1e9) => x.gr_fall_go(batch, t, most);
+/** What to put in the middle of a picture from above. */
+export const MIDDLES = ["heavier", "lighter", "both"];
+const looked = (n) => {
+  const all = out(n);
+  const { rings } = FALL;
+  return { count: all[0], where: [0, 1, 2].map((k) => [...all.slice(1 + 6 * k, 7 + 6 * k)]), rings: [0, 1, 2].map((k) => [...all.slice(19 + rings * k, 19 + rings * (k + 1))]) };
+};
+/** What the first `batches` batches show at the time `t`, seen from above: `half` M up and down from `middle`, on `size` points, the picture turning along if `turning` is true. `where` has for each of the
+ *  three gases its shares beside the heavier hole, beside the lighter one, elsewhere, in the one, in the other, and away, and `rings` how much of it there is in rings round the middle, over what there was at first.
+ *  `map` has one number for each point, row by row from the top: 12 bits of how much gas there is, evenly in the logarithm as `gasAt` has it, and 10 each of the shares of the first two gases. */
+export function fallLook(batches, t, { middle, turning, half, size: [w, h] }) {
+  const it = looked(x.gr_fall_look(batches, t, MIDDLES.indexOf(middle), Number(turning), half, w, h));
+  const at = x.gr_pixels();
+  return { ...it, map: new Uint32Array(x.memory.buffer.slice(at, at + 4 * w * h)), w, h };
+}
+/** How much gas the brightness of a point of a map stands for, from 0 to 4095. */
+export const gasAt = (bright) => FALL.tone[0] * ((1 + FALL.tone[1] / FALL.tone[0]) ** (bright / 4095) - 1);
+/** The same without a map, out of counts that a graphics card has made. */
+export function fallFinish(counts) {
+  take(counts);
+  return looked(x.gr_fall_finish());
+}
+export const fallBodies = (first, n) => out(x.gr_fall_bodies(first, n));
+export const fallMoments = (t, long) => out(x.gr_fall_moments(t, long));
+export function fallFrame(t, { middle, turning }) {
+  const n = out(x.gr_fall_frame(t, MIDDLES.indexOf(middle), Number(turning)));
+  return { middle: [n[0], n[1]], turned: [n[2], n[3]] };
+}
+
 // --- the energy generator: crates/grkit-web/src/generator.rs. Lengths in GM/c² of the hole now, energies in mc² of the capsule -----------
 /** For a hole of spin `a`: `{ brink, round, best, from, locked }`. A capsule of angular momentum `brink` goes round at `round` for ever, `best` is
  *  the most that can come back and `from` where it has to be split for that, and `locked` is the share of the hole's mass that nothing takes out. */

@@ -123,28 +123,41 @@ fn drag<T: Real>(q: T) -> (T, T) {
     )
 }
 
+/// Both holes' places, velocities and masses, how far apart they are, and the square of the orbit's rate.
+struct Track<T> {
+    at: [[T; 2]; 2],
+    v: [[T; 2]; 2],
+    m: [T; 2],
+    d: T,
+    w2: T,
+}
 impl Pair<'_> {
-    /// Places, velocities and masses at the time `t`, and the rate of the orbit.
-    fn track<T: Real>(&self, t: T) -> ([[T; 2]; 2], [[T; 2]; 2], [T; 2], T, T) {
+    fn track<T: Real>(&self, t: T) -> Track<T> {
         let c = T::cst;
         match self {
             Pair::Held(h) => {
                 let (s, k) = (c(h.phase) + c(h.omega) * (t - c(h.since))).sin_cos();
                 let shares = [c(-h.m[1] * h.apart), c(h.m[0] * h.apart)];
-                (
-                    shares.map(|r| [r * k, r * s]),
-                    shares.map(|r| [c(0.0) - r * c(h.omega) * s, r * c(h.omega) * k]),
-                    h.m.map(c),
-                    c(h.apart),
-                    c(h.omega * h.omega),
-                )
+                Track {
+                    at: shares.map(|r| [r * k, r * s]),
+                    v: shares.map(|r| [c(0.0) - r * c(h.omega) * s, r * c(h.omega) * k]),
+                    m: h.m.map(c),
+                    d: c(h.apart),
+                    w2: c(h.omega * h.omega),
+                }
             }
             Pair::Falling(it) => {
                 let Two { m, .. } = it.two(t);
                 let ([x, y], [vx, vy]) = it.separation(t);
                 let r2 = x * x + y * y;
                 if r2.val() < 1e-12 {
-                    return ([[c(0.0); 2]; 2], [[c(0.0); 2]; 2], m, c(0.0), c(0.0));
+                    return Track {
+                        at: [[c(0.0); 2]; 2],
+                        v: [[c(0.0); 2]; 2],
+                        m,
+                        d: c(0.0),
+                        w2: c(0.0),
+                    };
                 }
                 let s = r2.sqrt();
                 let by = s / (s + c(1.0));
@@ -152,20 +165,20 @@ impl Pair<'_> {
                 let rate = (x * vx + y * vy) / s / ((s + c(1.0)) * (s + c(1.0)));
                 let omega = (x * vy - y * vx) / r2;
                 let shares = [c(-it.model.m2), c(it.model.m1)];
-                (
-                    shares.map(|k| [k * by * x, k * by * y]),
-                    shares.map(|k| [k * (by * vx + rate * x), k * (by * vy + rate * y)]),
+                Track {
+                    at: shares.map(|k| [k * by * x, k * by * y]),
+                    v: shares.map(|k| [k * (by * vx + rate * x), k * (by * vy + rate * y)]),
                     m,
-                    by * s,
-                    omega * omega,
-                )
+                    d: by * s,
+                    w2: omega * omega,
+                }
             }
         }
     }
     /// The space round both at the time `t`.
     pub fn nested<T: Real>(&self, t: T) -> Nested<T> {
         let c = T::cst;
-        let (at, v, m, d, w2) = self.track(t);
+        let Track { at, v, m, d, w2 } = self.track(t);
         let (one, two) = (c(1.0), c(0.5));
         // 1/d, faded out
         let d2 = d * d;
@@ -312,9 +325,7 @@ impl Nested {
         };
         (
             core::array::from_fn(|i| h.at[i] + (own[i] - q * v[i]) / h.long),
-            core::array::from_fn(|i| {
-                clock * by * (w[i] / gamma + c * v[i]) + h.v[i] - h.shift[i]
-            }),
+            core::array::from_fn(|i| clock * by * (w[i] / gamma + c * v[i]) + h.v[i] - h.shift[i]),
         )
     }
     /// The mass of both for somebody far away, M: less than the sum by what binds them, and more by their motion, `3/2 m v²`.

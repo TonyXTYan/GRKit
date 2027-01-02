@@ -1,6 +1,6 @@
 # The labs on the site
 
-[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has seven labs that run in the reader's own browser. This page says what each computes, how that was
+[tonyxtyan.github.io/GRKit](https://tonyxtyan.github.io/GRKit/#labs) has eight labs that run in the reader's own browser. This page says what each computes, how that was
 checked, and how to put one in a page of your own or write another.
 
 The physics is this library's. `crates/grkit-web` compiles the crates below to WebAssembly (450 KB, 210 KB as it travels), and `labs/kit/gr.js` calls it. No formula of general
@@ -366,6 +366,51 @@ time when the light set out. What comes through the ring is shared between the h
 **Limits.** The orbit is a circle and the spins stand upright on it, so nothing wobbles. The sliders stop at spins of 85% and at ten to one: the model is meant for up to 18, but its one pair of modes says less and less there. Because of that the power is too low by about a quarter at ten to one, while the mass that is sent out in all comes
 from the fit and is not. GW190814's lighter body may have been a neutron star; here it is a hole. Merger, inspiral and ringdown are names by convention: here the merger lasts from the frequency of a test body's last stable orbit, $GM\omega/c^3=2/6^{3/2}$, to 10 GM/c³ after the peak. The horizons from above are those of single holes at rest, drawn where the metric has them. The common horizon forms a little before the peak in simulations, and
 is drawn from the peak on. The sky and its colours are invented, and shown without a shift in frequency.
+
+## Gas round two black holes
+
+What gas does that two holes pull at: bodies that only fall, seen from straight above. `crates/grkit-web/src/falling.rs`, on top of `falling.rs` and `nested.rs` in `grkit-methods` ([methods.md](methods.md) §12), and
+`labs/parts/fall-gpu.js` for a graphics card. The merger lab lays its gas out by published rules. Here its motion is computed.
+
+**Which pulls count.** With both masses together 1, d the distance between the holes and r that from a hole of mass m or from the middle:
+
+| Pull | Size | |
+|---|---|---|
+| the other hole's tide, at the edge of a small disc, r = 0.34 d | $2(m'/m)(r/d)^3$ = 8% of the hole's own pull | shapes the small discs and ends them |
+| both holes, on the ring at r = 2 d | $3m_1m_2(d/r)^2(\tfrac14+\tfrac34\cos2\phi)$: 5% on the average, 19% at most | clears the gap |
+| the gas's own | its mass is the feeding rate times the time to drift through, $10^{-10}$ to $10^{-8}$ of the hole's for a million Suns at a tenth of the Eddington rate (α = 0.1, height over radius 0.1 to 0.01, out to 50 GM/c²) | none: each hole pulls at the other one's gas, but disc does not pull at disc |
+
+**Gas that only falls** has no pressure and no friction. Each body is on a geodesic of its own, by Hamilton's equations in the plane of the orbit. Streams pass through each other where real ones would end in a shock.
+
+**Space round two holes.** Near one hole the other one's field is almost even, $\Phi=m'/d$, which slows clocks and stretches rulers by 3% at d = 16. Adding up two fields, as the merger lab does for its light, leaves that out of the
+hole's own pull, and an error of Φ is as large as the tide. So each hole is put into the field of the other one. In isotropic coordinates
+
+```math
+\psi=1+\sum_k\frac{m_k^\psi}{2r_k},\quad N\psi=1-\sum_k\frac{m_k^N}{2r_k},\qquad m^\psi=\frac{m}{1+\Phi/2},\quad m^N=\frac{m\,(1-\Phi/2)}{(1+\Phi/2)^2},
+```
+
+with a Lorentz transformation for each hole's motion as somebody at rest beside it sees it. Round one hole it is exact, at rest or moving. Its first order is that of post-Newtonian theory.
+
+| Claim | Check |
+|---|---|
+| it solves Einstein's equations better | the Ricci tensor over the whole curvature at 5 Gm/c² from either of two equal holes: 0.0011 at d = 15.9 and 0.0005 at 24.2, so it falls as $d^{-2.1}$. For two fields added up 0.023 and 0.012 (`crates/grkit-methods/tests/nested.rs`) |
+| one hole that moves | the boosted solution written out by hand, 1e-13 (there) |
+| the equations of motion | derivatives of all ten components by dual numbers, 1e-15 (there) |
+| orbits round one hole | the closed form in `grkit-prec`: the turn of a whole round from 8 to 20 GM/c² to 1.2e-4 rad (`crates/grkit-methods/tests/falling.rs`) |
+| steps round two | Jacobi's constant $-p_t-\Omega p_\phi$ with the holes held apart, 2,000 GM/c³: 1e-10 for half of the bodies and 2e-7 for 90% (there); that it is constant is proved in [`Falling.lean`](../lean/GRKitChecks/Falling.lean) |
+| where circles last | [Holman and Wiegert 1999](https://arxiv.org/abs/astro-ph/9809315), stars far from light's speed: round one of two out to $0.464-0.380\mu$ distances, and round both from $1.60+4.12\mu-5.09\mu^2$ on, μ being the other hole's share or the lighter one's. At μ = 0.2, 0.5 and 0.8 for the first and 0.2 and 0.5 for the second the change comes within a tenth of that (there) |
+| the graphics card, in single precision | GRKit in double, three binaries up to 1,500 GM/c³, 4,096 bodies: the same fate for all but 1 in 100 at worst, maps alike but for 0.2% of the gas (`labs/tools/check_fall_gpu.mjs`) |
+
+**What it shows.** Round two equal holes a circle round one of them lasts out to about 0.27 d by Newton, and from 6 Gm/c² on by Einstein. So the room for a small disc closes at about d = 11 GM/c². In [Paschalidis et al. 2021](https://arxiv.org/abs/2102.06712), who have pressure and magnetic fields,
+small discs without spin go at about 8.7. The gap reaches to about twice the distance, and because this gas has nothing that would move it inwards, the ring stays behind when the holes fall together.
+
+**Method.** Each body steps by Runge and Kutta's rule of fourth order, by at most a tenth of a radian of a circle round the nearer hole. All meet every 4 GM/c³. The bodies need nothing of each other, so they come in batches: the lab starts with 16,384 on a graphics card, or 4,096 on
+the processor, and adds more while there is time, up to a million or 65,536. Each is spread over the room that it had at the start. The states at up to 24 moments are kept to go back to.
+
+**Limits.** Pressure, friction, heat and magnetic fields are left out, and with them shocks and the drift that feeds the holes, and the holes' spins. Closer than about 8 GM/c² apart the space round both is an illustration, and what it is corrected by is faded out there. The picture is that of one moment everywhere, and not what would be seen. Distances are drawn so that
+a circle round a lonely hole is 2πr long.
+
+**There is probably no gas** round pairs of some tens of Suns ([Zhang et al. 2016](https://arxiv.org/abs/1604.02537) argue it for GW150914). Pairs of millions of Suns may have it.
 
 ## Draw a gravitational wave
 

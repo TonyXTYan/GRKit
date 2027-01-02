@@ -832,6 +832,153 @@ pub extern "C" fn gr_redshift(mpc: f64) -> usize {
     give([merger::redshift(mpc), mpc * 1e6 * PARSEC * 1e-3])
 }
 
+// --- gas that falls round two holes ----------------------------------------------------------------------------------------
+
+/// A [`falling::Run`]: when it begins against the peak, how long it goes on, the rate of the orbit at the beginning, the edges of both small discs and of the ring, and the
+/// [area](grkit_methods::falling::Start::area) of each gas. The calls below are about this one. No numbers where there is no model of such a pair.
+#[no_mangle]
+pub extern "C" fn gr_fall(
+    ratio: f64,
+    rounds: f64,
+    held: u32,
+    against: u32,
+    heavy: f64,
+    light: f64,
+    from: f64,
+    to: f64,
+) -> usize {
+    let run = falling::Run::new(falling::Asked {
+        ratio,
+        rounds,
+        held: held != 0,
+        against: against != 0,
+        share: [heavy, light],
+        ring: [from, to],
+    });
+    let n = match &run {
+        None => give([]),
+        Some(r) => {
+            let s = &r.start;
+            let omega = libm::sqrt(-r.space(0.0).0[0].turn);
+            give(
+                [r.from, r.long, omega]
+                    .into_iter()
+                    .chain(s.discs.into_iter().flatten())
+                    .chain(s.ring)
+                    .chain((0..3).map(|k| s.area(k))),
+            )
+        }
+    };
+    FALL.with_borrow_mut(|f| *f = run);
+    n
+}
+fn fall<T>(none: T, ask: impl FnOnce(&mut falling::Run) -> T) -> T {
+    FALL.with_borrow_mut(|f| f.as_mut().map_or(none, ask))
+}
+/// Both holes so long after the beginning: where each is drawn, x and y, and its mass. Then how far apart they are, and the rate of their orbit.
+#[no_mangle]
+pub extern "C" fn gr_fall_holes(t: f64) -> usize {
+    fall(0, |r| {
+        let s = r.space(t);
+        let one = |k: usize| {
+            let [x, y] = s.drawn(s.0[k].at);
+            [x, y, s.0[k].m]
+        };
+        let omega = libm::sqrt((-s.0[0].turn).max(0.0));
+        give(one(0).into_iter().chain(one(1)).chain([r.apart(t), omega]))
+    })
+}
+/// [`falling::Run::add`].
+#[no_mangle]
+pub extern "C" fn gr_fall_add(n: u32) -> usize {
+    fall(0, |r| r.add(n as usize))
+}
+/// [`falling::Run::go`].
+#[no_mangle]
+pub extern "C" fn gr_fall_go(batch: u32, t: f64, most: u32) -> usize {
+    fall(0, |r| r.go(batch as usize, t, most as usize))
+}
+fn sight(at: u32, turning: u32, half: f64, w: u32, h: u32) -> falling::Sight {
+    falling::Sight {
+        at: at as usize,
+        turning: turning != 0,
+        half,
+        size: [w as usize, h as usize],
+    }
+}
+fn now(n: falling::Now) -> usize {
+    PIXELS.with_borrow_mut(|p| {
+        p.clear();
+        p.extend(n.packed().flat_map(u32::to_le_bytes));
+    });
+    give(
+        [n.count as f64]
+            .into_iter()
+            .chain(n.where_.into_iter().flatten())
+            .chain(n.rings.into_iter().flatten()),
+    )
+}
+/// [`falling::Run::look`]: how many bodies, the shares of each gas, six each, and its rings. The [map](falling::Now::packed) lies at [`gr_pixels`], four bytes a point.
+#[no_mangle]
+pub extern "C" fn gr_fall_look(
+    batches: u32,
+    t: f64,
+    at: u32,
+    turning: u32,
+    half: f64,
+    w: u32,
+    h: u32,
+) -> usize {
+    fall(0, |r| {
+        now(r.look(batches as usize, t, &sight(at, turning, half, w, h)))
+    })
+}
+/// The same of counts that lie at [`gr_in`], 18 of the fates and the rings, without a map.
+#[no_mangle]
+pub extern "C" fn gr_fall_finish() -> usize {
+    const N: usize = falling::RINGS;
+    let (fates, rings) = IN.with_borrow(|v| {
+        let fates: [[f64; 6]; 3] = std::array::from_fn(|k| std::array::from_fn(|i| v[6 * k + i]));
+        let rings = std::array::from_fn(|k| std::array::from_fn(|i| v[18 + N * k + i]));
+        (fates, rings)
+    });
+    let count = fates.iter().flatten().sum::<f64>() as usize;
+    fall(0, |r| {
+        now(r.finish(Vec::new(), fates, rings, count, &sight(2, 0, 1.0, 0, 0)))
+    })
+}
+/// Bodies `first` to `first + n` at the beginning, four numbers each, for a graphics card. NaN for one that is not there.
+#[no_mangle]
+pub extern "C" fn gr_fall_bodies(first: f64, n: u32) -> usize {
+    fall(0, |r| {
+        let s = r.start;
+        give((0..u64::from(n)).flat_map(|i| s.body(first as u64 + i).unwrap_or([f64::NAN; 4])))
+    })
+}
+/// The moments of the stretch of time of `long` M from `t` on, for the same: for each of them both holes, twelve numbers each.
+#[no_mangle]
+pub extern "C" fn gr_fall_moments(t: f64, long: f64) -> usize {
+    fall(0, |r| {
+        let block = r.block(t, long);
+        give(block.moments().iter().flat_map(|s| {
+            s.0.into_iter().flat_map(|h| {
+                [
+                    h.at[0], h.at[1], h.own[0], h.own[1], h.shift[0], h.shift[1], h.gamma, h.half,
+                    h.lapse, h.turn, h.long, h.m,
+                ]
+            })
+        }))
+    })
+}
+/// What a map needs to be drawn elsewhere: the place in its middle, and the cosine and sine by which it is turned.
+#[no_mangle]
+pub extern "C" fn gr_fall_frame(t: f64, at: u32, turning: u32) -> usize {
+    fall(0, |r| {
+        let (m, c) = sight(at, turning, 1.0, 1, 1).frame(&r.space(t));
+        give([m[0], m[1], c[0], c[1]])
+    })
+}
+
 // --- the energy generator -------------------------------------------------------------------------------------------------
 
 fn capsule(a: f64, l: f64, r: f64, out: u32) -> generator::Capsule {

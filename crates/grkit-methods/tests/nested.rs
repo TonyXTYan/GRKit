@@ -28,10 +28,17 @@ fn the_flow_is_the_geodesic_equation_of_the_whole_metric() {
             for _ in 0..400 {
                 // up to the merger, beyond which both are at rest in one place
                 let t = c.start + (60.0 - c.start) * random(&mut seed);
-                let (r, s) = (2.5 + 40.0 * random(&mut seed).powi(3), TAU * random(&mut seed));
+                let (r, s) = (
+                    2.5 + 40.0 * random(&mut seed).powi(3),
+                    TAU * random(&mut seed),
+                );
                 let (x, y) = (r * s.cos(), r * s.sin());
                 let space = pair.nested(t);
-                if space.0.iter().any(|h| (x - h.at[0]).hypot(y - h.at[1]) < 1.3 * h.m) {
+                if space
+                    .0
+                    .iter()
+                    .any(|h| (x - h.at[0]).hypot(y - h.at[1]) < 1.3 * h.m)
+                {
                     continue;
                 }
                 let p = [0.0; 2].map(|_: f64| 2.0 * random(&mut seed) - 1.0);
@@ -70,8 +77,8 @@ fn one_hole_that_moves_is_exact() {
     space.0[0].shift = [0.3, 0.0];
     space.0[0].gamma = 1.0 / (1.0 - 0.09);
     let gamma = space.0[0].gamma.sqrt();
-    for (x, y) in [(3.0, 1.0), (-1.0, 2.0), (0.4, 0.8)] {
-        let r = (gamma * gamma * x * x + y * y as f64).sqrt();
+    for (x, y) in [(3.0f64, 1.0f64), (-1.0, 2.0), (0.4, 0.8)] {
+        let r = (gamma * gamma * x * x + y * y).sqrt();
         let (q, v) = (0.5 / r, 0.3);
         let (n2, p4) = (((1.0 - q) / (1.0 + q)).powi(2), (1.0 + q).powi(4));
         let g = space.at(&[x, y, 0.0]);

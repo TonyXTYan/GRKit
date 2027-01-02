@@ -79,6 +79,13 @@ impl Block {
     }
 }
 
+/// A number from 0 up to 1 that is always the same for the same `n` (splitmix64).
+fn random(n: u64) -> f64 {
+    let mut z = n.wrapping_add(1).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
+}
 /// The radius in isotropic coordinates of the circle whose length is `2π rho` round a lonely hole of mass `m`.
 pub fn isotropic(m: f64, rho: f64) -> f64 {
     0.5 * (rho - m + libm::sqrt((rho * (rho - 2.0 * m)).max(0.0)))
@@ -141,21 +148,23 @@ impl Start {
         } else {
             i / 4 * 2 + i % 4 - 2
         };
-        // steps by the powers of 1/1.3247…, the root of x³ = x + 1
-        let share = |step: f64| {
-            let u = 0.5 + j as f64 * step;
+        // steps by the powers of 1/1.3247…, the root of x³ = x + 1, and off by about the distance to the next one at random, or the eye would see rows
+        let share = |step: f64, salt: u64| {
+            let u = 0.5
+                + j as f64 * step
+                + 0.5 * (random(2 * j + salt) - 0.5) / libm::sqrt(j as f64 + 1.0);
             u - libm::floor(u)
         };
         let [from, to] = self.edges(which);
         if !(to > from) {
             return None;
         }
-        let u = share(0.754_877_666_246_692_7);
+        let u = share(0.754_877_666_246_692_7, 0);
         let r = libm::sqrt(from * from + u * (to * to - from * from));
         Some(self.circling(
             which,
             r,
-            core::f64::consts::TAU * share(0.569_840_290_998_053_2),
+            core::f64::consts::TAU * share(0.569_840_290_998_053_2, 1),
         ))
     }
     /// The body at the azimuth `phi` on the circle of radius `r` of the gas `which`. Round its hole it goes as if that were alone and at rest. Round both it goes by the pull of both
@@ -186,4 +195,3 @@ impl Start {
         self.space.launch(at, w)
     }
 }
-

@@ -137,7 +137,12 @@ fn stays(m: [f64; 2], outer: bool, r: f64, rounds: usize) -> bool {
             let z = blocks[n % cut].moments().last().unwrap().0[0].at;
             let own = (b[0] - z[0]).hypot(b[1] - z[1]) / d;
             let middle = b[0].hypot(b[1]) / d;
-            !gone && if outer { middle > 1.0 && middle < 8.0 } else { own < 0.8 }
+            !gone
+                && if outer {
+                    middle > 1.0 && middle < 8.0
+                } else {
+                    own < 0.8
+                }
         })
     })
 }
@@ -146,7 +151,13 @@ fn far_from_light_s_speed_the_stable_circles_are_those_of_holman_and_wiegert() {
     // 1999, AJ 117, 621: round one of two on a circle up to 0.464 − 0.380 μ separations, μ being the other's share of the mass, and round both from
     // 1.60 + 4.12 μ − 5.09 μ² on. Their fits are good to some per cent, and stepped by 0.1 for the outer ones.
     std::thread::scope(|scope| {
-        for (mu, outer) in [(0.5, false), (0.2, false), (0.8, false), (0.5, true), (0.2, true)] {
+        for (mu, outer) in [
+            (0.5, false),
+            (0.2, false),
+            (0.8, false),
+            (0.5, true),
+            (0.2, true),
+        ] {
             scope.spawn(move || {
                 let fit = if outer {
                     1.60 + 4.12 * mu - 5.09 * mu * mu
@@ -157,7 +168,10 @@ fn far_from_light_s_speed_the_stable_circles_are_those_of_holman_and_wiegert() {
                 let all: Vec<bool> = (0..=8)
                     .map(|i| stays(m, outer, fit * (0.8 + 0.05 * i as f64), 100))
                     .collect();
-                println!("mu {mu}, {}: fit {fit:.3}, stays from 0.8 to 1.2 of it: {all:?}", if outer { "round both" } else { "round one" });
+                println!(
+                    "mu {mu}, {}: fit {fit:.3}, stays from 0.8 to 1.2 of it: {all:?}",
+                    if outer { "round both" } else { "round one" }
+                );
                 // the change comes within a tenth of the fit
                 let (stable, lost) = if outer { (6, 2) } else { (2, 6) };
                 assert!(all[stable] && !all[lost]);
@@ -185,7 +199,11 @@ fn small_discs_last_while_there_is_room_between_the_last_stable_orbit_and_the_ti
                 block.carry(b).is_none() && (b[0] - z[0]).hypot(b[1] - z[1]) < 0.5 * held.apart
             });
         }
-        println!("{:.1} M apart: {} of {n} are left after ten rounds", held.apart + 1.0, all.len());
+        println!(
+            "{:.1} M apart: {} of {n} are left after ten rounds",
+            held.apart + 1.0,
+            all.len()
+        );
         all.len() as f64 / n as f64
     };
     let (wide, close) = (kept(35.0), kept(6.0));
