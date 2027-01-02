@@ -4,7 +4,7 @@ import sympy as sp
 
 from cas import check, kitf
 
-NES, FAL = "grkit-methods/nested.rs:", "grkit-methods/falling.rs:"
+NES, FAL, FLU = "grkit-methods/nested.rs:", "grkit-methods/falling.rs:", "grkit-methods/fluid.rs:"
 
 
 @check("FAL-1", "A lonely hole that moves, in isotropic coordinates: lapse, shift and space from the Lorentz transformation", sympy=" ".join(NES + n for n in ("nested", "at")))
@@ -164,3 +164,30 @@ def _(t):
     rows = [[m, m * t.rng.uniform(2.0001, 60)] for m in (1.0, 0.5, 0.2) for _ in range(20)]
     for (m, rho), (r,) in zip(rows, kitf("falling.isotropic", rows)):
         t.near("isotropic", r * (1 + mp.mpf(m) / (2 * mp.mpf(r)))**2, mp.mpf(rho), 1e-14)
+
+
+@check("FAL-4", "A fluid of such bodies is the usual thin disc far from light's speed: its balance, its friction, and the ring of Lynden-Bell and Pringle", sympy=FLU + "step")
+def _(t):
+    x, y, r, h, M, nu, T, z = sp.symbols("x y r h M nu T z", positive=True)
+    # what rubs: σ_ij = ∂_i p_j + ∂_j p_i − δ_ij ∂_k p_k. Nothing in a rigid turn, and r dω/dr across the radius where it shears
+    w = sp.Function("omega")
+    rad = sp.sqrt(x**2 + y**2)
+    sigma = lambda p: sp.Matrix(2, 2, lambda i, j: sp.diff(p[j], (x, y)[i]) + sp.diff(p[i], (x, y)[j]) - (sp.diff(p[0], x) + sp.diff(p[1], y) if i == j else 0))
+    for e in sigma([-3 * y, 3 * x]):
+        t.zero("a rigid turn", e)
+    s = sigma([-w(rad) * y, w(rad) * x]).subs(y, 0).doit()
+    t.zero("σ_rφ", sp.simplify(s[0, 1].subs(x, r) - r * sp.Derivative(w(z), z).subs(z, r).doit()))
+    # the balance of a disc: v²/r = M/r² + (1/D) d(D c²)/dr with c² = h² M/r
+    D = sp.Function("D")(r)
+    v2 = M / r * (1 + h**2 * (sp.diff(D, r) * r / D - 1))
+    t.zero("how fast it goes", sp.simplify(-v2 / r + M / r**2 + sp.diff(D * h**2 * M / r, r) / D))
+    # angular momentum then gives Pringle's equation with the drift v = −3/(D √r) ∂(ν D √r)/∂r
+    l, om = sp.sqrt(r), r**sp.Rational(-3, 2)
+    drift = sp.diff(nu * D * r**3 * sp.diff(om, r), r) / (r * D * sp.diff(l, r))
+    t.zero("the drift", sp.simplify(drift + 3 / (D * sp.sqrt(r)) * sp.diff(nu * D * sp.sqrt(r), r)))
+    # and their ring solves it, M = 1, its radius 1 and T = 12 ν t: ∂D/∂T = (1/4r) ∂/∂r (√r ∂(D √r)/∂r)
+    for rr, TT in ((0.7, 0.05), (1.1, 0.03), (1.3, 0.2)):
+        ring = lambda r, T: mp.besseli(mp.mpf(1) / 4, 2 * r / T) * mp.exp(-(1 + r**2) / T) / (mp.pi * T * mp.root(r, 4))
+        left = mp.diff(lambda T: ring(mp.mpf(rr), T), TT)
+        right = mp.diff(lambda r: mp.sqrt(r) * mp.diff(lambda q: ring(q, mp.mpf(TT)) * mp.sqrt(q), r), rr) / (4 * mp.mpf(rr))
+        t.near("the ring", left, right, 1e-12)
