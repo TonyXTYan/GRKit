@@ -25,6 +25,7 @@ export const SIGMAS = 3; // of the layer's height, beyond which there is none
 export const ENDS = Math.exp(-(SIGMAS ** 2) / 2);
 export const COLUMN = 2.4332069; // √(2π) erf(3/√2) − 6 e^(−9/2)
 const SHORTEST = 0.1; // radians about the hole
+const LEAST = 1e-4; // radians from the hole at which a ray is taken that is aimed closer to it
 const [FINE, LONG, PIECES] = [0.08, 0.05, 24]; // samples of each piece of a ray that lies in the layer: one for so many radians about the hole or so much in ln r, and so many at most
 export const CLUMPY = 1.5; // the power to which the clumps are taken, so that they stand out in gas that one sees through
 const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
@@ -112,6 +113,7 @@ vec4 straightStops(float s, float theta, bool lost) {
 }
 /* light, the same times temperature, and what is let through */
 vec3 gathered(vec3 across, float theta, float gone) {
+  theta = max(theta, ${float(LEAST)}); // straight at the hole nothing turns, and its way can't be told by the angle
   float s = sin(theta), up = dot(axis, hole), side = dot(axis, across), turn = dot(axis, cross(hole, across)), most = length(vec2(up, side));
   float first = atan(up, side), bound = min(${float(SIGMAS)} * high, .95);
   if (first <= 0.) first += PI;
@@ -184,7 +186,8 @@ export function gathering(disc, scene, finer = 1) {
     const [i, v] = rowOf(theta, edge);
     return [0, 1, 2, 3].map((k) => stops[4 * i + k] * (1 - v) + stops[4 * i + 4 + k] * v);
   };
-  return (d, across, theta, gone) => {
+  return (d, across, off, gone) => {
+    const theta = Math.max(off, LEAST);
     const s = Math.sin(theta);
     const side = dot(axis, across);
     const turn = dot(axis, cross(hole, across));

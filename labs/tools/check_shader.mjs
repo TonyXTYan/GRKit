@@ -208,11 +208,23 @@ for (const [r, tilt, to, high] of [[9, 1.45, 18, 0.15], [30, 1.36, 18, 0.15], [3
       about: { w: gr.WAYS.disc, h: 1, parts: 4, data: text(disc.rows), soft: true },
     },
   };
-  const said = spawnSync("python3", [fileURLToPath(new URL("shader_beta.py", import.meta.url))], {
-    input: JSON.stringify({ vertex: VERTEX, fragment: fragment("gas"), size: [w, h], half, parts: 4, scenes: [given] }), maxBuffer: 1 << 28,
-  });
-  if (said.status) throw new Error(said.stderr.toString());
-  const seen = new Float32Array(said.stdout.buffer.slice(said.stdout.byteOffset, said.stdout.byteOffset + said.stdout.length));
+  const drawn = (size, half, hole) => {
+    const said = spawnSync("python3", [fileURLToPath(new URL("shader_beta.py", import.meta.url))], {
+      input: JSON.stringify({ vertex: VERTEX, fragment: fragment("gas"), size, half, parts: 4, scenes: [{ ...given, hole }] }), maxBuffer: 1 << 28,
+    });
+    if (said.status) throw new Error(said.stderr.toString());
+    return new Float32Array(said.stdout.buffer.slice(said.stdout.byteOffset, said.stdout.byteOffset + said.stdout.length));
+  };
+  const seen = drawn([w, h], half, hole);
+  // straight at the hole nothing turns, and the pixel there is as those round it
+  const nine = drawn([3, 3], [0.003, 0.003], [0, 0, 1]);
+  for (const k of [0, 2]) {
+    const round = [1, 3, 5, 7].reduce((sum, q) => sum + nine[4 * q + k] / 4, 0);
+    if (!(Math.abs(nine[16 + k] - round) < 0.01)) {
+      console.error(`straight at the hole the card has ${nine[16 + k]}, and ${round} round it`);
+      loose++;
+    }
+  }
   const by = gathering(disc, { hole, edge: lens.edge, straight: false }, 8);
   const lists = [[], [], [], []];
   for (let j = 1; j < h; j += 5) {

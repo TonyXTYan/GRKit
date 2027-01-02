@@ -576,6 +576,16 @@ test("lens: gas with a thickness is as deep as it says, and squeezed flat it is 
   assert.ok(seen > 5, `${seen} rays`);
 });
 
+test("lens: straight at the hole there is as much gas as right beside it", () => {
+  for (const light of ["bent", "straight"]) {
+    const run = start("lens", { distance: 30, x: 0, y: 0, drift: "off", light, gas: "thick", tilt: 78 });
+    const look = gathering(run.frame.gas, { hole: [0, 0, 1], edge: light === "bent" ? run.frame.lens.edge : Math.asin(2 / 30), straight: light === "straight" });
+    const [at, beside] = [0, 1e-3].map((theta) => look([Math.sin(theta), 0, Math.cos(theta)], [1, 0, 0], theta, 100));
+    assert.ok(beside[2] < 0.9, `${light}: there is gas in the way`);
+    at.forEach((v, k) => near(v + 1, beside[k] + 1, 0.005, `${light}, ${k}`));
+  }
+});
+
 test("lens: by straight light an eye among the gas sees what is ahead of it, and not what is behind", () => {
   const run = start("lens", { distance: 8, x: 0, y: 0, drift: "off", light: "straight", gas: "thick", tilt: 80 });
   const { gas, hole } = run.frame;
