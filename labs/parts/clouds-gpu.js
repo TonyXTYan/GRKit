@@ -570,6 +570,7 @@ export class Clouds {
     const { a, b, phi, now } = this.buffers;
     const fine = 4 * this.n ** 3;
     this.#copy([[state, 0, a, 0, 4 * fine], [state, 4 * fine, b, 0, 2 * fine], [state, 6 * fine, phi, 0, fine], [state, 7 * fine, now, 0, 32], [state, 7 * fine + 32, this.buffers.blocks, 0, 4 * ROW * ALL]]);
+    this.#do((run) => this.#edge(run)); // the potential at the edge follows from the blocks
   }
   /** Lays the gas down as a texture. `dense` and `warm` are what 1 stands for there. */
   shoot(dense, warm) {

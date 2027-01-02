@@ -6,7 +6,7 @@
  "use": "Try it in {labs} that run in your browser, or use the library in Rust.",
  "docs": "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md",
  "checks": [
-  {"n": 795, "what": "theorems proved in Lean", "of": "behind 265 of 432 functions", "at": "blob/main/lean/README.md"},
+  {"n": 795, "what": "theorems proved in Lean", "of": "behind 265 of 433 functions", "at": "blob/main/lean/README.md"},
   {"n": 458, "what": "identities checked in SymPy", "at": "blob/main/oracle/cas/README.md"},
   {"n": 21, "what": "checks repeated in Wolfram", "at": "blob/main/oracle/cas/README.md"}
  ],

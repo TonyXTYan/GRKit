@@ -18,9 +18,18 @@ pub struct Ball {
     theta: Vec<f64>,
 }
 impl Ball {
-    /// For `Γ` above 6/5, where the ball ends.
+    /// For `Γ` above 6/5, where the ball ends. Otherwise, and where it only ends beyond `ξ` = 1000, which is as close to 6/5 as 1.2012, all of it is NaN.
     pub fn new(gamma: f64) -> Ball {
         let index = 1.0 / (gamma - 1.0);
+        let none = Ball {
+            index,
+            end: f64::NAN,
+            slope: f64::NAN,
+            theta: vec![f64::NAN; STEPS + 1],
+        };
+        if !(gamma > 1.2 && gamma.is_finite()) {
+            return none;
+        }
         // near the middle θ = 1 − ξ²/6 + nξ⁴/120
         let f = |x: f64, [t, s]: [f64; 2]| -> [f64; 2] {
             let bend = -libm::pow(t.max(0.0), index);
@@ -44,6 +53,9 @@ impl Ball {
         // once to find the end, by steps that are cut in half there, and once more to keep it
         let (mut x, mut y, mut h) = (0.0, [1.0, 0.0], 5e-3);
         while h > 1e-13 {
+            if x > 1e3 {
+                return none;
+            }
             let next = step(x, y, h);
             if next[0] > 0.0 {
                 (x, y) = (x + h, next);
@@ -128,8 +140,16 @@ pub struct Star {
     pub radius: f64,
 }
 impl Star {
-    /// From the pressure over the density in its middle, by Runge and Kutta's rule in steps that are a small share of how fast the pressure falls.
+    /// From the pressure over the density in its middle, by Runge and Kutta's rule in steps that are a small share of how fast the pressure falls. NaN unless `gamma` is above 1 and `warm`
+    /// above 0.
     pub fn new(gamma: f64, warm: f64) -> Star {
+        if !(gamma > 1.0 && warm > 0.0 && (gamma * warm).is_finite()) {
+            return Star {
+                warm: f64::NAN,
+                mass: f64::NAN,
+                radius: f64::NAN,
+            };
+        }
         let pi = core::f64::consts::PI;
         let rho = libm::pow(warm, 1.0 / (gamma - 1.0));
         let middle = warm * rho;
@@ -172,8 +192,11 @@ impl Star {
     }
 }
 /// The last ball that is stable: that of the most mass along the line of those with more and more pressure in the middle (Harrison, Thorne, Wakano and Wheeler 1965). Any more, and it falls together. `Γ` has to be above 4/3: below that
-/// none is stable.
+/// none is stable, and the answer is NaN.
 pub fn last(gamma: f64) -> Star {
+    if !(gamma > 4.0 / 3.0) {
+        return Star::new(gamma, f64::NAN);
+    }
     // the golden section, in the logarithm
     let share = 0.5 * (libm::sqrt(5.0) - 1.0);
     let at = |x: f64| Star::new(gamma, libm::exp(x));

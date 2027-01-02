@@ -72,6 +72,7 @@ class Meeting {
     this.unit = falling(this.asked);
     this.end = LONG * this.unit;
     this.history = [];
+    this.weights = WEIGHTS.map((k) => p[k]);
     this.events = []; // what was done to the weights, and when: going back goes through it again
     this.kept = [];
     const { clouds } = this.facts;
@@ -192,7 +193,6 @@ class Meeting {
   set(p, changed) {
     if (changed.some((k) => SHAPES.includes(k))) return false;
     const weighed = changed.some((k) => WEIGHTS.includes(k));
-    const was = this.p;
     this.p = p;
     this.rest = 0;
     this.shown = null;
@@ -207,7 +207,8 @@ class Meeting {
       else this.fresh = true;
       return true;
     }
-    const by = WEIGHTS.map((k) => p[k] / was[k]);
+    const had = this.#had;
+    const by = WEIGHTS.map((k, i) => p[k] / had[i]);
     // what came later than now has not happened with these weights
     for (const it of this.kept.filter((it) => it.t > t)) it.state.destroy();
     this.kept = this.kept.filter((it) => it.t <= t);
@@ -221,6 +222,10 @@ class Meeting {
       this.now = gr.meetingCounts();
     } else this.weighs = (this.weighs ?? [1, 1]).map((v, k) => v * by[k]);
     return true;
+  }
+  /** What each cloud weighs now: what it did at first, and what was done to it since. Back at an earlier time that is not what the sliders say. */
+  get #had() {
+    return this.events.filter((e) => e.done).reduce((all, e) => all.map((v, k) => v * e.by[k]), this.weights);
   }
   advance(by) {
     this.t = Math.min(this.t + by, this.end);
@@ -330,7 +335,7 @@ class Meeting {
   frame() {
     if (!this.shown && this.own) this.#alike();
     const { asked: of, facts, first, history, shown, p } = this;
-    return { t: shown?.now.t ?? 0, asked: this.t, ...shown, first, history: [...history], half: facts.half, r: of.r, gamma: of.gamma, unit: this.unit, end: this.end, m: [p.one, p.two], changed: this.events.length, spare: [] };
+    return { t: shown?.now.t ?? 0, asked: this.t, ...shown, first, history: [...history], half: facts.half, r: of.r, gamma: of.gamma, unit: this.unit, end: this.end, m: this.#had, changed: this.events.length, spare: [] };
   }
   destroy() {
     this.#free();
@@ -402,7 +407,7 @@ export default define({
     two: range("The second weighs", [1, 400, 0.1], 20, weight("wide2")),
     wide1: range("The first's radius", [0.4, 2, 0.05], 1, { group: "clouds", text: (v) => `${v.toFixed(2)} million km` }),
     wide2: range("The second's radius", [0.4, 2, 0.05], 1, { group: "clouds", text: (v) => `${v.toFixed(2)} million km` }),
-    near: range("They would pass at", [0, 1.2, 0.05], 0.3, { group: "way", text: (v) => (v < 0.025 ? "nothing: head on" : `${v.toFixed(2)} of both radii`), note: "How close their middles would come if each were a point. Below 1 they touch." }),
+    near: range("They would pass at", [0, 1.2, 0.05], 0.3, { group: "way", text: (v) => (v < 0.025 ? "nothing: head on" : `${v.toFixed(2)} of both radii`), limits: (p) => [0, Math.min(1.2, Math.floor((20 * 1.3 * p.fast ** 2) / Math.max(1 - p.fast ** 2, 0.01)) / 20)], note: "How close their middles would come if each were a point. Below 1 they touch. Slow ones can't pass as far off." }),
     fast: range("Their speed", [0.6, 1.6, 0.05], 0.9, { group: "way", text: (v) => `${v.toFixed(2)} of falling from far away` }),
     tilt: range("Seen from", [0, 90, 1], 55, { group: "view", when: (p) => p.seen === "eye", text: (v) => (v < 3 ? "straight above" : `${Math.round(v)}° from straight above`) }),
     turn: range("Seen from, round them", [-180, 180, 1], -75, { group: "view", when: (p) => p.seen === "eye", text: (v) => `${Math.round(v)}°` }),
@@ -483,7 +488,7 @@ function draw(c, { frame, params, theme, w, h, room, head = 0, keep }) {
   };
   LIMITS[small ? 1 : 0].forEach((line, k) => tag(line, head + (head && 6) + (small ? 15 : 22) + (small ? 15 : 18) * k));
   // how long a million km is
-  const point = params.seen === "cut" ? Math.min(w, tall) / (2 * params.half) : Math.min(w, tall) / (2 * params.far * Math.tan((params.open * DEGREE) / 2));
+  const point = params.seen === "cut" ? Math.min(w, tall) / (2 * params.half) : (size * Math.min(sky.w, sky.h)) / (2 * params.far * Math.tan((params.open * DEGREE) / 2));
   const nice = [0.1, 0.2, 0.5, 1, 2, 5].findLast((v) => v * point < 0.3 * w) ?? 0.1;
   const y = tall - (small ? 12 : 16);
   polyline(c, [[left, y - 4], [left, y], [left + nice * point, y], [left + nice * point, y - 4]], "#ffffff", 1.5);

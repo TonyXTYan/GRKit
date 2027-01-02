@@ -83,6 +83,50 @@ fn the_last_ball_that_is_stable() {
     );
 }
 #[test]
+fn outside_of_what_there_is() {
+    for gamma in [0.0, 1.0, 1.1, 1.2, 1.2001, f64::NAN, f64::INFINITY] {
+        let b = Ball::new(gamma);
+        assert!(
+            b.end.is_nan() && b.dense().is_nan() && b.at(1.0, 1.0, 0.5)[0].is_nan(),
+            "{gamma}"
+        );
+    }
+    assert!((Ball::new(1.25).end - 14.971546).abs() < 1e-3); // n = 4
+    assert!(
+        last(1.3).mass.is_nan()
+            && last(f64::NAN).compact().is_nan()
+            && Star::new(1.5, -1.0).mass.is_nan()
+    );
+}
+#[test]
+fn slow_clouds_pass_as_far_off_as_they_can() {
+    let of = |near, fast| Meeting {
+        m: [0.03, 0.01],
+        r: [1.0, 0.5],
+        gamma: 5.0 / 3.0,
+        near,
+        fast,
+        apart: 1.3,
+    };
+    for (near, fast, comes) in [
+        (1.2, 0.6, 1.3 * 0.36 / 0.64),
+        (0.5, 0.6, 0.5),
+        (1.2, 0.8, 1.2),
+        (5.0, 1.0, 1.3),
+    ] {
+        let [(a, u), (b, v)] = of(near, fast).starts();
+        let (d, w) = (b[0] - a[0], [v[0] - u[0], v[1] - u[1]]);
+        // ½v² − M/d and d·v across give the nearest place of the orbit that points have
+        let (e, h) = (0.5 * (w[0] * w[0] + w[1] * w[1]) - 0.04 / d, d * w[1]);
+        let nearest = h * h / (0.04 + (0.04 * 0.04 + 2.0 * e * h * h).max(0.0).sqrt());
+        assert!(
+            (nearest / 1.5 - comes).abs() < 1e-9,
+            "{near} {fast}: {}",
+            nearest / 1.5
+        );
+    }
+}
+#[test]
 fn a_cloud_keeps_still() {
     let mut off = vec![];
     for n in [32, 48] {

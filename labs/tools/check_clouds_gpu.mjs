@@ -94,6 +94,21 @@ for (const [name, asked, n, until] of [
     say(Math.max(...pictures) < 1, `  and pictures of it by ${pictures.map((v) => v.toFixed(2)).join(", ")} of 255`);
   }
 }
+// back to a state that was kept, and on again, after something else had happened: the same steps give the same gas
+{
+  const gone = await card.counts();
+  const state = card.keep();
+  const on = async () => { card.go(6); return [await card.counts(), await read(card.buffers.phi, 4 * 32 ** 3)]; };
+  const [first, one] = await on();
+  card.weigh([2, 2]);
+  await on();
+  card.back(state);
+  say((await card.counts()).t === gone.t, "back at a state that was kept");
+  const [again, other] = await on();
+  say(again.t === first.t && one.every((v, k) => v === other[k]), `  and on again the same to the last digit, ${first.t} and ${again.t}`);
+  state.destroy();
+  gr.meetingGo(again.t, 1e6);
+}
 // a cloud that gets heavier on the way
 card.weigh([1.3, 0.8]);
 gr.meetingWeigh([1.3, 0.8]);

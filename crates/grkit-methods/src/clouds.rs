@@ -744,7 +744,7 @@ pub struct Meeting {
     pub r: [f64; 2],
     /// `Γ` of both.
     pub gamma: f64,
-    /// How near their middles would come if each were a point, over the sum of the radii: 0 is head on.
+    /// How near their middles would come if each were a point, over the sum of the radii: 0 is head on. Slow ones can't pass as far off as one likes from `apart`: [`Meeting::widest`].
     pub near: f64,
     /// How fast they are, over what they would have from falling together from rest far away.
     pub fast: f64,
@@ -756,12 +756,18 @@ pub const ROOM: f64 = 1.25;
 /// What counts as empty: the density over the mean one of the thinner cloud, and the square of its speed of sound over the larger `m/R`.
 pub const EMPTY: [f64; 2] = [1e-6, 1e-4];
 impl Meeting {
+    /// The largest `near` that there can be with that speed from that distance: where they set out across the line between them. A larger one counts as this.
+    pub fn widest(&self) -> f64 {
+        let f = self.fast * self.fast;
+        // that is the nearest place of an orbit on which they are fast enough, and otherwise the farthest
+        self.apart * if f < 0.5 { f / (1.0 - f) } else { 1.0 }
+    }
     /// Where the middle of each is at the beginning and how fast it goes there.
     pub fn starts(&self) -> [([f64; 3], [f64; 3]); 2] {
         let all = self.m[0] + self.m[1];
         let (wide, d) = (self.r[0] + self.r[1], self.apart * (self.r[0] + self.r[1]));
         let v2 = self.fast * self.fast * 2.0 * all / d;
-        let near = self.near * wide;
+        let near = self.near.min(self.widest()) * wide;
         // points with that energy that come as near as that have the angular momentum near·v there
         let past = near
             * libm::sqrt(

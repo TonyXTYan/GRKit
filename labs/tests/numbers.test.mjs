@@ -1472,6 +1472,11 @@ test("clouds: a limit is Einstein's, and no slider goes past nine tenths of it",
   }
 });
 
+test("clouds: slow ones can't be asked to pass farther off than they can", () => {
+  near(cloudsAt({ near: 1.2, fast: 0.6 }).params.near, 0.7, 1e-9); // 1.3·0.36/0.64, down to a step of the slider
+  near(cloudsAt({ near: 1.2, fast: 0.9 }).params.near, 1.2, 1e-9);
+});
+
 test("clouds: made heavier on the way, its gas weighs more from there on and goes on as fast; back at an earlier time it is as it was", () => {
   const run = cloudsAt({ one: 20, two: 20, near: 0.3 }, 4);
   const before = run.frame.now;
@@ -1488,9 +1493,15 @@ test("clouds: made heavier on the way, its gas weighs more from there on and goe
   near(along(run, 2).first, early.first, 1e-12);
   near(run.frame.now.inner, early.inner, 1e-9);
   near(along(run, 4.5).first / after.first, 1, 1e-6, "the change is made again on the way");
+  // back before a change, a new one starts from what the gas weighs there, and not from what the slider said last
+  along(run, 2);
+  assert.deepEqual(run.frame.m, [20, 20]);
+  run.set({ one: 40 });
+  near(run.frame.now.first / early.first, 2, 1e-9);
+  near(run.frame.m[0], 40, 1e-9);
   run.seek(0);
   run.set({ two: 40 });
-  near(run.frame.now.mass * SUNS, 70, 0.1, "at the beginning it is a new pair");
+  near(run.frame.now.mass * SUNS, 80, 0.1, "at the beginning it is a new pair");
   assert.equal(run.frame.changed, 0);
 });
 
