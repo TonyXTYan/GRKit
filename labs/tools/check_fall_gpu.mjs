@@ -21,9 +21,9 @@ console.error("on", adapter.info.description);
 const N = 4096;
 const sight = { middle: "both", turning: false, half: 40, size: [192, 128] };
 const runs = [
-  ["1 to 1, falling", { ratio: 1, rounds: 8, share: [0.34, 0.34], ring: [1, 4] }, [100, 400, 1500]],
-  ["4 to 1, falling", { ratio: 4, rounds: 12, share: [0.45, 0.24], ring: [1, 4] }, [400, 1500]],
-  ["1 to 1, held, gas against the orbit", { ratio: 1, rounds: 14, held: true, against: true, share: [0.34, 0.34], ring: [1, 4] }, [400, 1500]],
+  ["1 to 1, falling", { ratio: 1, rounds: 8, lobe: 0.9, ring: [1, 4] }, [100, 400, 1500]],
+  ["4 to 1, falling", { ratio: 4, rounds: 12, lobe: 0.9, ring: [1, 4] }, [400, 1500]],
+  ["1 to 1, held, gas against the orbit", { ratio: 1, rounds: 14, held: true, against: true, lobe: 0.9, ring: [1, 4] }, [400, 1500]],
 ];
 let bad = 0;
 const say = (ok, text) => (console.log(`${ok ? "ok " : "BAD"} ${text}`), (bad += !ok));

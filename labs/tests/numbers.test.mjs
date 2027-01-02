@@ -1268,7 +1268,7 @@ test("gas: it begins even, where the page says, and none of it gets lost", () =>
     const m = [q / (1 + q), 1 / (1 + q)];
     facts.discs.forEach(([from, to], k) => {
       near(from, 6 * m[k], 1e-9, "a disc begins at the last stable orbit");
-      // nine tenths of the Roche lobe by Eggleton's formula, and 0.34 for two alike
+      // nine tenths of the Roche lobe by Eggleton's formula, and nine tenths of it
       const x = Math.cbrt(m[k] / m[1 - k]);
       near(to / run.frame.apart, (0.9 * 0.49 * x * x) / (0.6 * x * x + Math.log(1 + x)), 0.003, "and ends inside the lobe");
       near(where[k][k], 1, 1e-12, "all of it is beside its own hole");

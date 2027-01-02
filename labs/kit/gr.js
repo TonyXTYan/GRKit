@@ -261,14 +261,14 @@ export const FALL = { block: 4, deepest: 6, turn: 0.1, lost: 2.618033988749895, 
 let run = "";
 let runs = null;
 /**
- * Two holes with the mass ratio `ratio`, 1 or more, from `rounds` rounds before the peak on, and gas round them: small discs out to `share` separations, the heavier hole's first, and a ring from
+ * Two holes with the mass ratio `ratio`, 1 or more, from `rounds` rounds before the peak on, and gas round them: small discs out to `lobe` of the Roche lobe of each, and a ring from
  * `ring[0]` to `ring[1]` of them. `held` keeps the holes as far apart as they begin, and `against` sends the gas the other way round. A run begins anew only if something of that changes, or with `anew`. The
  * calls below are about this one.
  */
-export function fall({ ratio, rounds, held = false, against = false, share, ring }, anew = false) {
-  const key = `${[ratio, rounds, held, against, share, ring]}`;
+export function fall({ ratio, rounds, held = false, against = false, lobe, ring }, anew = false) {
+  const key = `${[ratio, rounds, held, against, lobe, ring]}`;
   if (key === run && !anew) return runs;
-  const n = out(x.gr_fall(ratio, rounds, Number(held), Number(against), ...share, ...ring));
+  const n = out(x.gr_fall(ratio, rounds, Number(held), Number(against), lobe, ...ring));
   run = key;
   return (runs = n.length ? { key, from: n[0], long: n[1], omega: n[2], discs: [[n[3], n[4]], [n[5], n[6]]], ring: [n[7], n[8]], area: [...n.slice(9, 12)], beside: [...n.slice(12)] } : null);
 }
