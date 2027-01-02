@@ -14,6 +14,7 @@ inferred rather than tested: [`docs/methods.md`](../../docs/methods.md).
 | Kerr quasi-normal modes by Leaver's continued fractions (exact, with a truncation estimate) | `qnm` |
 | The whole (2, ±2) signal of two holes with aligned spins, IMRPhenomD, in time (approximate: a fit to simulations) | `phenom_d` |
 | Two holes into one on that signal's orbit, and a fast way to follow light round them (approximate) | `coalescence` |
+| Two holes each in the field of the other, and bodies without weight that fall round them (approximate) | `nested`, `falling` |
 | Where there can be gas round those two, and how its light is shifted (a picture, no fluid) | `gas` |
 | TaylorT4 inspiral to 3.5PN (approximate), matched to an SXS run; PN-driven binary metric | `pn`, `pn_match` |
 

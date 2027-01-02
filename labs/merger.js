@@ -198,7 +198,7 @@ export default define({
     spin: spin("Spin of the heavier", 0),
     other: spin("Spin of the lighter", 0),
     distance: range("Distance from the Earth", [40, 8000, 1], 440, { group: "holes", log: true, text: (v) => `${round(3.2615638 * v)} million light-years` }),
-    gas: choice("Gas round them", [["none", "None"], ["thick", "Thick discs"], ["discs", "Thin discs"]], "none", { group: "gas", note: "Laid out by hand, not simulated: every disc keeps its shape. In truth each hole pulls on the other one's disc, which gets spiral arms, and streams of gas fall from the ring to the holes." }),
+    gas: choice("Gas round them", [["none", "None"], ["thick", "Thick discs"], ["discs", "Thin discs"]], "none", { group: "gas", note: "Laid out by hand, not simulated: every disc keeps its shape. In truth each hole pulls on the other one's disc, which gets spiral arms, and streams of gas fall from the ring to the holes. The lab \"Gas round two black holes\", among the related ones on this page, computes that." }),
     lean: range("Inclination to the orbit", [0, 180, 1], 0, { group: "gas", off: bare, text: (v) => `${Math.round(v)}°${v < 0.5 ? ", in its plane" : v > 179.5 ? ", against its sense" : Math.abs(v - 90) < 0.5 ? ", upright on it" : ""}`, note: "Each small disc is inclined about its own hole, and the ring about the middle. From which side you look at all of it is under Your view." }),
     ...looks({ off: bare, thick: (p) => p.gas === "thick", high: 10, notes: {
       high: "The height over the middle of the disc at which there is 0.61 times as much gas as there. The radius is counted from the disc's own hole.",

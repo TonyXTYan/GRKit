@@ -23,9 +23,10 @@
   "generator": {"title": "Black hole energy generator", "area": "Orbits and energy", "level": "second course", "tags": ["game", "educational"], "related": ["orbits", "merger"]},
   "lens": {"title": "A black hole lens", "area": "Light", "level": "first course", "tags": ["educational"], "related": ["merger", "trip", "SRKit/lens", "SRKit/bend"]},
   "trip": {"title": "A warp trip, seen by everyone", "area": "Light", "level": "advanced", "tags": ["educational"], "related": ["lens", "SRKit/horizon", "SRKit/diagram"]},
-  "merger": {"title": "Two black holes merge", "area": "Gravitational waves", "level": "advanced", "tags": ["educational"], "related": ["message", "lens", "stellar", "SRKit/laplace"]},
+  "merger": {"title": "Two black holes merge", "area": "Gravitational waves", "level": "advanced", "tags": ["educational"], "related": ["gas", "message", "lens", "stellar", "SRKit/laplace"]},
+  "gas": {"title": "Gas round two black holes", "area": "Orbits and energy", "level": "advanced", "tags": ["educational"], "related": ["merger", "orbits", "stellar", "lens"]},
   "message": {"title": "Draw a gravitational wave", "area": "Gravitational waves", "level": "second course", "tags": ["educational", "sandbox"], "related": ["merger", "SRKit/laplace"]},
-  "stellar": {"title": "Stellar collision", "area": "Stars", "level": "second course", "tags": ["educational"], "related": ["merger", "lens", "orbits", "SRKit/jets"]}
+  "stellar": {"title": "Stellar collision", "area": "Stars", "level": "second course", "tags": ["educational"], "related": ["gas", "merger", "lens", "orbits", "SRKit/jets"]}
  },
  "elsewhere": {
   "SRKit/bend": "Starlight past a star",

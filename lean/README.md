@@ -22,10 +22,10 @@ functions that have no row yet.
 
 | | proved | part | open | coverage | plumbing | unsuited |
 |---|---|---|---|---|---|---|
-| without `grkit-exotic` and `grkit-web` | 259 | 26 | 61 | 75% | 136 | 139 |
+| without `grkit-exotic` and `grkit-web` | 261 | 30 | 67 | 73% | 146 | 140 |
 | `grkit-exotic` | 0 | 1 | 24 | 0% | 19 | 34 |
-| `grkit-web` | 3 | 1 | 27 | 10% | 31 | 15 |
-| all | 262 | 28 | 112 | 65% | 186 | 188 |
+| `grkit-web` | 3 | 1 | 27 | 10% | 41 | 19 |
+| all | 264 | 32 | 118 | 64% | 206 | 193 |
 
 *Proved* means that the mathematics the function computes is a theorem, not that the Rust is verified or that `f64` is accurate;
 the last column of the map says what is left out. *Part* means some of what it claims. *Unsuited* functions are fits, image
@@ -98,6 +98,10 @@ $5\times10^{-16}$; `error5`, `error3`: the two error rows vanish up to order 5 a
 curve joins the two exteriors, and none enters the white hole. The body that leaves one hole and falls into the other falls freely all the
 way, horizons included (`cycloid_radius`, `cycloid_fall`, `cycloid_null`). With charge, the time to a radius in its three forms (`free`, `bound`, `just_bound`).
 For any throat, the matter is conserved (`balance`) and breaks the null energy condition where the sphere is smallest, whatever the clocks do (`null_energy`).
+
+**Gas that falls round two holes** (`Falling.lean`; `grkit-methods`, `nested.rs` and `falling.rs`). `jacobi_constant`: if a Hamiltonian is the same for somebody who turns along at the rate Ω, a body keeps
+$H-\Omega(xp_y-yp_x)$, from the symmetry itself and with no formula for the holes. `boosted_lapse`, `boosted_shift`, `boosted_space`: a lonely hole that moves. `in_an_even_field_psi`, `in_an_even_field_lapse`: one beside an even field is a lonely
+one by other clocks and rulers. That two of them solve Einstein's equations only nearly is measured and no theorem.
 
 **Warp bubbles** (`Warp.lean`; `grkit-warp`, a toy geometry). `null_momentum`, from which every shift follows; Natário's flow has no divergence (`divergence_free`); both
 flows' energy density is nowhere positive (`energy_density`, `never_positive`); the horizon's rate, the Mach cone's start and angle, the profiles.

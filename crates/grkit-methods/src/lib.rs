@@ -15,6 +15,9 @@
 //! - [`pn`]: post-Newtonian (TaylorT4) inspiral for aligned spins (approximate).
 //! - [`phenom_d`]: the whole (2, ±2) signal of two holes with aligned spins, IMRPhenomD (approximate: a fit).
 //! - [`coalescence`]: a picture that goes with it, two terms that become one, and light round them (approximate).
+//! - [`gas`]: where gas could go round two such holes, laid out by published rules.
+//! - [`nested`]: two holes, each in the field of the other (approximate), for bodies that go round one of them; and
+//!   [`falling`]: such bodies, without pressure and without weight.
 //! - [`qnm`]: Kerr quasi-normal modes (s = −2) by Leaver's continued fractions (exact).
 //! - [`sxs`]: numerical-relativity runs from the SXS catalogue (data, CC-BY 4.0): strain modes, horizon tracks,
 //!   remnant, with the import's checks.
@@ -28,10 +31,12 @@
 
 pub mod binary;
 pub mod coalescence;
+pub mod falling;
 pub mod gas;
 pub mod json;
 pub mod lens;
 pub mod method;
+pub mod nested;
 pub mod phenom_d;
 pub mod pn;
 pub mod pn_match;
