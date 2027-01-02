@@ -22,11 +22,12 @@ pub mod waves;
 
 use grkit_exotic::camera::{cross, Lens};
 use grkit_exotic::hull::{FIN, LAMP, PROFILE};
-use grkit_exotic::paint::{Ink, Palette, Shift, ROLL};
+use grkit_exotic::paint::{Behind, Ink, Palette, Shift, ROLL};
 use grkit_exotic::voyage::{Eye, Seen, Voyage, What};
 use grkit_methods::coalescence::{Came, Coalescence, BLEND};
 use grkit_methods::falling::edges;
 use grkit_methods::gas::Lit;
+use grkit_render::shift::BlackbodyTable;
 use grkit_warp::Flow;
 use grkit_waves::earth::{axes, direction, RADIUS};
 use grkit_waves::locate::{crossings, piece};
@@ -34,7 +35,7 @@ use grkit_waves::noise::Dice;
 use std::cell::{Cell, OnceCell, RefCell};
 
 /// Goes up when a call changes its meaning, so that a page never uses an older module.
-pub const ABI: u32 = 6;
+pub const ABI: u32 = 7;
 
 /// The last picture of a view, whose pixels are taken over where nothing changed.
 struct Kept {
@@ -787,25 +788,6 @@ pub extern "C" fn gr_merger_look(
                 let k = bright * it.clumped(l) * share.powi(4) / seen[3];
                 [0, 1, 2].map(|m| screen(1.0 - libm::exp(-k * seen[m].max(0.0))))
             };
-            // the light gathered on the way has the colour of a black body as warm as it is on the whole, and lies over what there is behind it
-            let over = |[light, warm, through]: [f64; 3], behind: [u8; 3]| {
-                let t = hot * warm / light.max(1e-12);
-                let seen = black.rgby(t);
-                let k = if seen[3] > 0.0 {
-                    bright * light / seen[3]
-                } else {
-                    0.0
-                };
-                [0, 1, 2].map(|m| {
-                    let v = behind[m] as f64 / 255.0;
-                    let line = if v < 0.040_45 {
-                        v / 12.92
-                    } else {
-                        libm::pow((v + 0.055) / 1.055, 2.4)
-                    };
-                    screen(1.0 - libm::exp(-k * seen[m].max(0.0)) * (1.0 - through * line))
-                })
-            };
             PIXELS.with_borrow_mut(|px| {
                 px.clear();
                 px.extend(rays.iter().flat_map(|(ray, sum)| {
@@ -814,7 +796,11 @@ pub extern "C" fn gr_merger_look(
                         (Came::Gas(l), Some(it)) => glow(it, l),
                         _ => [0; 3],
                     };
-                    let [r, g, b] = if sum[2] < 1.0 { over(*sum, c) } else { c };
+                    let [r, g, b] = if sum[2] < 1.0 {
+                        over(black, hot, bright, *sum, c)
+                    } else {
+                        c
+                    };
                     [r, g, b, 255]
                 }));
             });
@@ -838,6 +824,30 @@ pub extern "C" fn gr_merger_run(which: u32, tilt: f64, turn: f64) -> usize {
                 [r[0], h[0], h[1]]
             }))
             .collect()
+    })
+}
+/// Light gathered in gas, `[light, warm, through]`, over what there is behind it: it has the colour of a black body as warm as it is on the whole.
+fn over(
+    black: &BlackbodyTable,
+    hot: f64,
+    bright: f64,
+    [light, warm, through]: [f64; 3],
+    behind: [u8; 3],
+) -> [u8; 3] {
+    let seen = black.rgby(hot * warm / light.max(1e-12));
+    let k = if seen[3] > 0.0 {
+        bright * light / seen[3]
+    } else {
+        0.0
+    };
+    [0, 1, 2].map(|m| {
+        let v = behind[m] as f64 / 255.0;
+        let line = if v < 0.040_45 {
+            v / 12.92
+        } else {
+            libm::pow((v + 0.055) / 1.055, 2.4)
+        };
+        screen(1.0 - libm::exp(-k * seen[m].max(0.0)) * (1.0 - through * line))
     })
 }
 /// Linear light from 0 to 1 as a screen takes it, of 255.
@@ -1032,7 +1042,11 @@ pub extern "C" fn gr_fall_moments(t: f64, long: f64) -> usize {
 pub extern "C" fn gr_fluid(n: u32, thick: f64, alpha: f64) -> usize {
     fall(0, |r| {
         let it = fluid::Flow::new(r, n as usize, thick, alpha);
-        let n = give([it.fluid.least(), it.first].into_iter().chain(it.places()));
+        let n = give(
+            [it.fluid.least(), it.first, it.hottest(r)]
+                .into_iter()
+                .chain(it.places()),
+        );
         FLOW.with_borrow_mut(|f| *f = Some(it));
         n
     })
@@ -1044,6 +1058,188 @@ pub extern "C" fn gr_fluid_cells() -> usize {
         f.as_ref()
             .map_or(0, |f| give(f.fluid.cells.iter().flatten().copied()))
     })
+}
+/// What friction heats the gas of each cell by, for a unit of its mass and of time.
+#[no_mangle]
+pub extern "C" fn gr_fluid_heat() -> usize {
+    fall(0, |r| {
+        FLOW.with_borrow(|f| f.as_ref().map_or(0, |f| give(f.heat(r))))
+    })
+}
+/// From now on a film is kept of the fluid, as [`fluid::Flow::watch`] has it, or none if `size` is 0.
+#[no_mangle]
+pub extern "C" fn gr_fluid_film(
+    size: u32,
+    reach: f64,
+    every: u32,
+    dt: f64,
+    layers: u32,
+    calm: f64,
+) {
+    fall((), |r| {
+        FLOW.with_borrow_mut(|f| match f {
+            Some(f) if size > 0 => {
+                f.watch(
+                    r,
+                    size as usize,
+                    reach,
+                    every as usize,
+                    dt,
+                    layers as usize,
+                    calm,
+                );
+            }
+            Some(f) => f.film = None,
+            None => (),
+        })
+    })
+}
+/// From when to when the film goes, or nothing where there is none.
+#[no_mangle]
+pub extern "C" fn gr_fluid_filmed() -> usize {
+    FLOW.with_borrow(|f| {
+        let of = f.as_ref().and_then(|f| f.film.as_ref()?.from_to());
+        give(of.into_iter().flatten())
+    })
+}
+/// An eye, and light that is chosen by the bits of `how`: bent, shifted in its colour, in its brightness, and with a delay.
+fn sees(
+    [t, tilt, turn, far, half, fine, deep]: [f64; 7],
+    how: u32,
+    size: [u32; 2],
+    [from, rows]: [u32; 2],
+) -> Option<Vec<(Came, [f64; 3])>> {
+    let eye = fluid::From {
+        t,
+        tilt,
+        turn,
+        far,
+        half,
+        fine,
+    };
+    let light = fluid::Light {
+        deep,
+        bent: how & 1 != 0,
+        colour: how & 2 != 0,
+        beamed: how & 4 != 0,
+        late: how & 8 != 0,
+    };
+    fall(None, |r| {
+        FLOW.with_borrow(|f| {
+            f.as_ref()?.see(
+                r,
+                &eye,
+                &light,
+                size.map(|v| v as usize),
+                from as usize..(from + rows) as usize,
+            )
+        })
+    })
+}
+/// What an eye takes as its own time and its three axes, lowered: `p_i` of light as in [`grkit_methods::coalescence::Eye::lower`], twelve numbers, where the holes stand as they do `t` after the beginning of the run.
+#[no_mangle]
+pub extern "C" fn gr_fluid_eye(t: f64, tilt: f64, turn: f64, far: f64) -> usize {
+    fall(0, |r| {
+        let eye = fluid::From {
+            t,
+            tilt,
+            turn,
+            far,
+            half: 1.0,
+            fine: 1.0,
+        };
+        give(fluid::stands(r, &eye).1.lower.into_iter().flatten())
+    })
+}
+/// What each ray of `rows` rows from `from` on ends on and has gathered of the fluid's light, seven numbers as [`gr_merger_thick_rays`] has them.
+#[no_mangle]
+pub extern "C" fn gr_fluid_rays(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    fine: f64,
+    deep: f64,
+    how: u32,
+    w: u32,
+    h: u32,
+    from: u32,
+    rows: u32,
+) -> usize {
+    let rays = sees(
+        [t, tilt, turn, far, half, fine, deep],
+        how,
+        [w, h],
+        [from, rows],
+    );
+    give(
+        rays.unwrap_or_default()
+            .into_iter()
+            .flat_map(|(end, [light, warm, through])| {
+                let [k, x, y, z] = match end {
+                    Came::Sky([x, y, z]) => [1.0, x, y, z],
+                    _ => [0.0; 4],
+                };
+                [k, x, y, z, light, warm, through]
+            }),
+    )
+}
+/// The same as pixels RGBA at [`gr_pixels`]: `hot` is the temperature of gas that is as hot as the light is measured by, `bright` how bright that is shown, `behind` what the sky has (0 clouds and stars, 1 stars, 2 chequers, 3 nothing), and `step`
+/// how many degrees its lines are apart, or 0 for none. Gives how many pixels there are.
+#[no_mangle]
+pub extern "C" fn gr_fluid_see(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    fine: f64,
+    deep: f64,
+    how: u32,
+    w: u32,
+    h: u32,
+    from: u32,
+    rows: u32,
+    hot: f64,
+    bright: f64,
+    behind: u32,
+    step: f64,
+) -> usize {
+    let Some(rays) = sees(
+        [t, tilt, turn, far, half, fine, deep],
+        how,
+        [w, h],
+        [from, rows],
+    ) else {
+        return 0;
+    };
+    let what = match behind {
+        0 => Behind::Clouds,
+        1 => Behind::Stars,
+        2 => Behind::Chequers,
+        _ => Behind::Nothing,
+    };
+    PALETTE.with(|p| {
+        let p = p.get_or_init(Palette::default);
+        let black = p.stock().1;
+        PIXELS.with_borrow_mut(|px| {
+            px.clear();
+            px.extend(rays.iter().flat_map(|(ray, sum)| {
+                let c = match ray {
+                    Came::Sky(d) => p.tone(p.behind(d, what, step)),
+                    _ => [0; 3],
+                };
+                let [r, g, b] = if sum[2] < 1.0 {
+                    over(black, hot, bright, *sum, c)
+                } else {
+                    c
+                };
+                [r, g, b, 255]
+            }));
+        });
+    });
+    rays.len()
 }
 /// Takes the fluid `steps` steps of `dt` on, here. Gives the time at which it is then.
 #[no_mangle]

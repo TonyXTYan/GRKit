@@ -155,6 +155,14 @@ impl Run {
         let q = self.asked.ratio;
         [q, 1.0 / q].map(|q| BESIDE * grkit_methods::gas::roche(q))
     }
+    /// The binary whose holes these are.
+    pub fn pair(&self) -> &Coalescence {
+        &self.pair
+    }
+    /// The circle on which they are held, if they are.
+    pub fn held(&self) -> Option<&Held> {
+        self.held.as_ref()
+    }
     fn holes(&self) -> Pair<'_> {
         self.held.map_or(Pair::Falling(&self.pair), Pair::Held)
     }

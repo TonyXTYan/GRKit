@@ -110,6 +110,30 @@ fn across(g: Place) -> Place { return Place(g.lapse, g.shift.yx, g.up.zyx, g.c2,
   if (!(out.x >= ${LEAST})) { out = ${LEAST} * vec3f(1., o.yz); }
   next[k] = vec4f(out, left);
 }
+fn edge(i: i32) -> f32 { return mid(clamp(i, 0, i32(ask.n) - 1)); }
+/* how much gas, its momentum for a unit of mass, and what friction heats that by: Fluid::heat */
+@compute @workgroup_size(8, 8) fn warm(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= vec2u(ask.n))) { return; }
+  let p = vec2i(id.xy);
+  let o = state(p);
+  let k = id.y * ask.n + id.x;
+  next[k] = vec4f(o, 0.);
+  if (!(o.x > ${float(2 * gr.FLUID.least)})) { return; }
+  let x = vec2f(mid(p.x), mid(p.y));
+  var to: array<vec2f, 2>; // how both momenta change along either axis
+  for (var c = 0; c < 2; c++) {
+    let on = select(vec2i(0, 1), vec2i(1, 0), c == 0);
+    let a = state(p - on);
+    let b = state(p + on);
+    let before = a.x > ${float(2 * gr.FLUID.least)};
+    let after = b.x > ${float(2 * gr.FLUID.least)};
+    let wide = select(x[c], edge(p[c] + 1), after) - select(x[c], edge(p[c] - 1), before);
+    if (wide > 0.) { to[c] = (select(o.yz, b.yz, after) - select(o.yz, a.yz, before)) / wide; }
+  }
+  let pull = to[0].x - to[1].y;
+  let shear = to[0].y + to[1].x;
+  next[k].w = place(x).nu * (pull * pull + shear * shear);
+}
 `;
 
 /** What it shows, as crates/grkit-web/src/fluid.rs has it: how much gas is beside either hole and in each ring, counted in small portions, and a map. */
@@ -183,6 +207,92 @@ fn cell(x: f32) -> vec2f { // the cell whose middle it has passed, and how far i
 }
 `;
 
+// points to a side at most, pictures, M that they reach further back than light needs to come across the gas, and from what share of its reach on less gas is shown, so that it has no edge there
+export const FILM = { most: 768, layers: 24, hold: 60, thins: 0.9 };
+/** One picture of a film of the gas, for light to be followed through (fluid-light.js): how much there is where it is drawn, how fast it goes there, and the fourth root of what heats it over `hot`. It turns along with the
+ *  holes, so that from one picture to the next little changes but what really does. Its points are closest in the middle, as the cells are. */
+const SHOT = `
+${HOLES.struct}
+struct Ask { holes: array<Hole, 6>, turned: vec2f, n: u32, size: f32, fine: f32, wide: f32, hot: f32, apart: f32, reach: f32 }
+@group(0) @binding(0) var<storage, read> cells: array<vec4f>;
+@group(0) @binding(1) var<storage, read> places: array<vec2f>;
+@group(0) @binding(2) var<uniform> ask: Ask;
+@group(0) @binding(3) var film: texture_storage_2d<rgba16float, write>;
+fn hole(at: i32, j: i32) -> Hole { return ask.holes[2 * at + j]; } // a little before, now, and a little after
+${HOLES.flow}
+${HOLES.far}
+fn drawn(at: i32, x: vec2f) -> vec2f {
+  var out = x;
+  for (var j = 0; j < 2; j++) {
+    let h = hole(at, j);
+    let r = far(at, j, x);
+    out += (h.m + .25 * h.m * h.m / max(r, .5 * h.m)) / max(r, .25 * h.m) * (x - h.at);
+  }
+  return out;
+}
+fn back(y: vec2f) -> vec2f {
+  var x = y;
+  for (var k = 0; k < ${gr.FLUID.undraw}; k++) { x += y - drawn(1, x); }
+  return x;
+}
+fn cell(x: f32) -> vec2f {
+  var low = 0;
+  var high = i32(ask.n) - 1;
+  while (high - low > 1) {
+    let m = (low + high) / 2;
+    if (places[m + 2].y <= x) { low = m; } else { high = m; }
+  }
+  return vec2f(f32(low), clamp((x - places[low + 2].y) / (places[low + 3].y - places[low + 2].y), 0., 1.));
+}
+fn spline(t: f32) -> vec4f {
+  let u = 1. - t;
+  return vec4f(u * u * u, 3. * t * t * t - 6. * t * t + 4., 3. * u * u * u - 6. * u * u + 4., t * t * t) / 6.;
+}
+@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (any(vec2f(id.xy) >= vec2f(ask.size))) { return; }
+  let own = ask.fine * sinh(ask.wide * ((vec2f(id.xy) + .5) / ask.size * 2. - 1.));
+  let y = vec2f(own.x * ask.turned.x - own.y * ask.turned.y, own.x * ask.turned.y + own.y * ask.turned.x);
+  let x = back(y);
+  textureStore(film, id.xy, vec4f(0.));
+  let out = length(y) / ask.reach;
+  if (any(abs(x) >= vec2f(places[ask.n + 2].x)) || out >= 1.) { return; }
+  let i = cell(x.x);
+  let j = cell(x.y);
+  // from 4 by 4 cells by cubic splines, or a stream that runs across the cells would look ribbed. What goes with the gas is that of most of it
+  let on_x = spline(i.y);
+  let on_y = spline(j.y);
+  var sum = vec4f(0.);
+  for (var b = 0; b < 4; b++) {
+    for (var a = 0; a < 4; a++) {
+      let at = clamp(vec2i(i32(i.x), i32(j.x)) + vec2i(a, b) - 1, vec2i(0), vec2i(i32(ask.n) - 1));
+      let it = cells[u32(at.y) * ask.n + u32(at.x)];
+      sum += on_x[a] * on_y[b] * it.x * vec4f(1., it.yzw);
+    }
+  }
+  if (!(sum.x > ${float(2 * gr.FLUID.least)})) { return; }
+  let gas = sum / vec4f(1., sum.xxx);
+  let h = .05;
+  let a = back(y + vec2f(h, 0.)) - x;
+  let b = back(y + vec2f(0., h)) - x;
+  let smaller = max(abs(a.x * b.y - a.y * b.x) / (h * h), 1e-3);
+  // how fast it goes where it is drawn
+  let on = .5 * ask.apart * flow(1, vec4f(x, gas.yz)).xy;
+  var v = (drawn(2, x + on) - drawn(0, x - on)) / ask.apart;
+  // and by the clock that light is followed with, which is one in which time does not end at a horizon: round a lonely hole dt + 2m dr/(r − 2m)
+  var longer = 1.;
+  for (var j = 0; j < 2; j++) {
+    let c = hole(1, j);
+    let e = y - drawn(1, c.at);
+    let r = max(length(e), 1e-3);
+    let f = min(2. * c.m / r, .9);
+    longer += f / (1. - f) * dot(v - (drawn(2, hole(2, j).at) - drawn(0, hole(0, j).at)) / ask.apart, e / r);
+  }
+  v /= max(longer, .1);
+  textureStore(film, id.xy, vec4f(gas.x * smaller * smoothstep(0., 1., (1. - out) * ${float(1 / (1 - FILM.thins))}), dot(v, ask.turned), dot(v, vec2f(-ask.turned.y, ask.turned.x)), sqrt(sqrt(gas.w / ask.hot))));
+}
+`;
+const APART = 0.25; // M, over which places are compared for a speed
+
 const STAGES = 128; // that go to the card at once: two to a step
 const COUNTS = 4 + gr.FALL.rings; // the last is what has left over the edge
 /** The fluid that `gr.fluid(n, …)` gives for the run that gr.fall() was asked for last. */
@@ -195,11 +305,12 @@ export class Fluid {
     const [read, write] = ["read-only-storage", "storage"];
     const steps = device.createBindGroupLayout({ entries: [buffer(0, read), buffer(1, write), buffer(2, read), buffer(3, "uniform", true)] });
     const looks = device.createBindGroupLayout({ entries: [buffer(0, read), buffer(1, write), buffer(2, read), buffer(3, "uniform"), buffer(4, write)] });
+    const shots = device.createBindGroupLayout({ entries: [buffer(0, read), buffer(1, read), buffer(2, "uniform"), { binding: 3, visibility, storageTexture: { access: "write-only", format: "rgba16float" } }] });
     const pipeline = (module, entryPoint, layout) => device.createComputePipelineAsync({ layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module, entryPoint } });
-    const programs = await Promise.all([pipeline(go, "go", steps), pipeline(look, "count", looks), pipeline(look, "paint", looks)]);
+    const programs = await Promise.all([pipeline(go, "go", steps), pipeline(look, "count", looks), pipeline(look, "paint", looks), pipeline(go, "warm", steps), pipeline(device.createShaderModule({ code: SHOT }), "main", shots)]);
     const wrong = await device.popErrorScope();
     if (wrong) throw new Error(wrong.message);
-    return Object.assign(new Fluid(), { device, steps, looks, go_: programs[0], count_: programs[1], paint_: programs[2] });
+    return Object.assign(new Fluid(), { device, steps, looks, shots, go_: programs[0], count_: programs[1], paint_: programs[2], warm_: programs[3], shot_: programs[4] });
   }
   t = 0;
   done = 0; // steps
@@ -215,6 +326,7 @@ export class Fluid {
   }
   /** Begins anew with `n` cells to a side. */
   begin(n, thick, alpha) {
+    const reach = this.film?.reach;
     this.mine?.(); // what a card is asked comes from GRKit's run, which has to be that of this gas
     this.clear();
     const { STORAGE, UNIFORM, COPY_SRC } = GPUBufferUsage;
@@ -232,6 +344,72 @@ export class Fluid {
     this.groups = [[0, 1], [1, 0]].map(([a, b]) => this.#group(this.steps, [this.gas[a], this.gas[b], this.grid, ask]));
     this.size = [0, 0];
     this.#keep();
+    if (reach) this.#filming(reach);
+  }
+  /** From now on a film is kept of the gas, or none if `reach` is 0: of all out to `reach` M, and of so long a time that light can come across it. */
+  watch(reach) {
+    if ((this.film?.reach ?? 0) === reach) return;
+    this.#drop();
+    if (!reach) return;
+    this.#filming(reach);
+    if (this.done) this.#back(this.done); // and through what led here once more
+  }
+  /** Whether the film has all from one time to another. */
+  shows(from, to) {
+    const { film, dt } = this;
+    return film?.newest != null && film.first * film.every * dt <= Math.max(from, 0) && film.newest * film.every * dt >= to;
+  }
+  #drop() {
+    this.film?.see.destroy();
+    this.film?.texture.destroy();
+    this.film = null;
+  }
+  #filming(reach) {
+    const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
+    const { most, layers, hold } = FILM;
+    const size = Math.min(this.n, most);
+    const long = 2 * reach + hold;
+    const every = Math.max(Math.round(long / (layers - 2) / this.dt), 1);
+    const fine = gr.fallHoles(0).apart * 0.7;
+    const texture = this.device.createTexture({ size: [size, size, layers], format: "rgba16float", usage: TEXTURE_BINDING | STORAGE_BINDING });
+    const see = this.#buffer(2 * SLOT, GPUBufferUsage.UNIFORM);
+    this.film = { reach, size, layers, every, long, fine, wide: Math.asinh((1.05 * reach) / fine), texture, see, first: null, newest: null };
+    if (!this.done) this.#shoot();
+  }
+  /** Where the picture of a moment has its x axis: along the holes, and as it was last once they are one. */
+  along(t) {
+    const { from } = gr.fallFacts();
+    const [a, b] = gr.fallHoles(Number.isFinite(this.calm) ? Math.min(t, this.calm - from) : t).holes;
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    return [(b.x - a.x) / d, (b.y - a.y) / d];
+  }
+  #shoot() {
+    const { film, device, t, n } = this;
+    const k = this.done / film.every;
+    const real = new Float32Array(2 * SLOT / 4);
+    const start = Math.max(t - APART / 2, 0);
+    real.set(gr.fluidHoles(start, APART / 2, 3));
+    real.set([...this.along(start + APART / 2), 0, film.size, film.fine, film.wide, this.hot, APART, film.reach], 72);
+    new Uint32Array(real.buffer)[74] = n;
+    device.queue.writeBuffer(film.see, 0, real);
+    const own = new Float32Array(32);
+    own.set(gr.fluidHoles(t, 0, 1));
+    own.set([0, 0, this.thick ** 2, this.alpha], 25);
+    new Uint32Array(own.buffer)[24] = n;
+    device.queue.writeBuffer(this.asks, 0, own);
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(this.warm_);
+    pass.setBindGroup(0, this.groups[0], [0]);
+    pass.dispatchWorkgroups(Math.ceil(n / 8), Math.ceil(n / 8));
+    pass.setPipeline(this.shot_);
+    const layer = film.texture.createView({ dimension: "2d", baseArrayLayer: k % film.layers, arrayLayerCount: 1 });
+    pass.setBindGroup(0, device.createBindGroup({ layout: this.shots, entries: [this.gas[1], this.grid, film.see].map((buffer, binding) => ({ binding, resource: { buffer } })).concat({ binding: 3, resource: layer }) }));
+    pass.dispatchWorkgroups(Math.ceil(film.size / 8), Math.ceil(film.size / 8));
+    pass.end();
+    device.queue.submit([encoder.finish()]);
+    film.first = film.newest === k - 1 ? Math.max(film.first, k - film.layers + 1) : k;
+    film.newest = k;
   }
   /** At most 64 steps towards the time `t`, and at most `most`. Gives how many are still to go. A time before the one it is at takes it back to a state that was kept. */
   go(t, most = STAGES / 2) {
@@ -239,7 +417,7 @@ export class Fluid {
     const goal = Math.max(Math.round(t / this.dt), 0); // the step nearest to it
     if (goal < this.done) this.#back(goal);
     const left = goal - this.done;
-    const some = Math.min(left, STAGES / 2, Math.max(Math.round(most), 1), this.every - (this.done % this.every));
+    const some = Math.min(left, STAGES / 2, Math.max(Math.round(most), 1), this.every - (this.done % this.every), this.film ? this.film.every - (this.done % this.film.every) : Infinity);
     if (some) {
       const holes = gr.fluidHoles(this.t, this.dt, some + 1);
       const all = new ArrayBuffer(SLOT * 2 * some);
@@ -264,6 +442,7 @@ export class Fluid {
       this.done += some;
       this.t = this.done * this.dt;
       this.#keep();
+      if (this.film && !(this.done % this.film.every)) this.#shoot();
     }
     return left - some;
   }
@@ -284,10 +463,15 @@ export class Fluid {
     this.kept.push({ done: this.done, gas });
   }
   #back(goal) {
-    const it = this.kept.findLast((k) => k.done <= goal);
+    // with a film to all that it has to show at that time as well, if that is not there any more
+    const { film } = this;
+    const from = film ? goal - Math.ceil(film.long / this.dt) : goal;
+    const it = this.kept.findLast((k) => k.done <= from) ?? this.kept[0];
     this.#copy(it.gas, this.gas[0]);
     this.done = it.done;
     this.t = this.done * this.dt;
+    if (film) film.first = film.newest = null;
+    if (film && !(this.done % film.every)) this.#shoot();
   }
   /** What there is at the time where it is. */
   async look(sight) {
@@ -336,6 +520,7 @@ export class Fluid {
     return { near: gas.slice(0, 3).map((v) => v / this.first), out: gas.at(-1) / this.first, rings: [gas.slice(3, -1).map((v, i) => v / (Math.PI * (low * wide ** i) ** 2 * (wide * wide - 1)))], map, w, h };
   }
   clear() {
+    this.#drop();
     for (const b of [...(this.gas ?? []), this.grid, this.asks, this.see, this.counts, this.map, this.back, ...this.kept.map((k) => k.gas)]) b?.destroy();
     Object.assign(this, { gas: null, map: null, back: null, kept: [] });
   }

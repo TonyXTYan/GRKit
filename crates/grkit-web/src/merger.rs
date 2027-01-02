@@ -162,7 +162,7 @@ pub fn eye(c: &Coalescence, t: f64, tilt: f64, turn: f64, far: f64) -> Eye {
     c.eye(far, tilt, turn, Coalescence::arrives(t, far))
 }
 /// The directions of the rays of a picture `w` by `h`, row by row from the top. The lesser side is `2 half` wide at the distance 1.
-fn rays(eye: &Eye, w: usize, h: usize, half: f64) -> impl Iterator<Item = [f64; 3]> + '_ {
+pub fn rays(eye: &Eye, w: usize, h: usize, half: f64) -> impl Iterator<Item = [f64; 3]> + '_ {
     let by = 2.0 * half / w.min(h) as f64;
     (0..w * h).map(move |i| {
         let x = by * ((i % w) as f64 + 0.5 - 0.5 * w as f64);

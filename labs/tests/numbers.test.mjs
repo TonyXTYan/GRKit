@@ -1361,6 +1361,39 @@ test("gas: as a fluid it begins as the gas that falls does, keeps what it has, a
   assert.ok(Math.abs(run.frame.near[2] - near[2]) < 1e-12, "and back to the beginning");
 });
 
+test("gas: without a graphics card GRKit shows the 3D view itself, coarse at first, with the sky that is asked for", () => {
+  const seen = (params) => {
+    const run = gasAt({ seen: "eye", ...params }, 0);
+    const { sky, by, more, near } = run.frame;
+    assert.equal(by, "js");
+    assert.equal(sky.pixels.length, 4 * sky.w * sky.h);
+    assert.ok(near[2] > 0.9);
+    return { run, sky, more };
+  };
+  const { run, sky, more } = seen({});
+  assert.ok(more, "the gas is still on its way to where the light needs it");
+  assert.match(row(run, "The gas is on its way"), /which its light needs/);
+  assert.match(row(run, "Rays of light"), /^1,536 for this picture$/);
+  const lit = (pixels) => pixels.reduce((n, v, k) => n + (k % 4 === 0 && v > 60), 0);
+  assert.ok(lit(sky.pixels) > 100, `the discs glow: ${lit(sky.pixels)} points`);
+  // where nothing is behind it the corners are black, and squares light them up
+  const corner = ({ sky: { pixels } }) => Math.max(...pixels.subarray(0, 3));
+  assert.ok(corner(seen({ sky: "nothing", lines: "0", wide: 80 })) < 3);
+  assert.ok(corner(seen({ sky: "chequers", lines: "0", wide: 80 })) > 60);
+  // the less opaque it is the less of what is behind it is held back, and it gives out its heat all the same
+  const eye = { tilt: 0.3, turn: 0, far: 90, half: 0.3, fine: 0.2 };
+  const look = { bent: true, colour: true, beamed: true, late: true };
+  const [thin, thick] = [0.02, 20].map((deep) => gr.fluidRays(0, eye, { ...look, deep }, 24, 16));
+  let [light, all, through] = [0, 0, 0];
+  for (let k = 0; k < 24 * 16; k++) {
+    light += thin[7 * k + 4];
+    all += thick[7 * k + 4];
+    through = Math.max(through, thick[7 * k + 6] - thin[7 * k + 6]);
+  }
+  assert.ok(through <= 1e-9);
+  assert.ok(Math.abs(light / all - 1) < 0.25, `as bright when it is thin: ${light / all}`);
+});
+
 test("gas: a run that had to make room for others goes on from where it was, and a fluid goes back even by one step", () => {
   const some = (ratio) => gr.fall({ ratio, rounds: 5, lobe: 0.5, ring: [30, 40] }, true);
   const mine = some(1);

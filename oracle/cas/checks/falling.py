@@ -191,3 +191,64 @@ def _(t):
         left = mp.diff(lambda T: ring(mp.mpf(rr), T), TT)
         right = mp.diff(lambda r: mp.sqrt(r) * mp.diff(lambda q: ring(q, mp.mpf(TT)) * mp.sqrt(q), r), rr) / (4 * mp.mpf(rr))
         t.near("the ring", left, right, 1e-12)
+
+
+@check("FAL-5", "What friction takes from the motion of a fluid is its heat, and a layer of it that gives that out is as bright as the heat", sympy=" ".join(FLU + n for n in ("heat", "ring_heat")))
+def _(t):
+    x, y, r, nu, m, D, q, T = sp.symbols("x y r nu m D q T", positive=True)
+    X = (x, y)
+    p = [sp.Function("p1")(x, y), sp.Function("p2")(x, y)]
+    d = sp.diff(p[0], x) + sp.diff(p[1], y)
+    s = sp.Matrix(2, 2, lambda i, j: sp.diff(p[j], X[i]) + sp.diff(p[i], X[j]) - (d if i == j else 0))
+    # the work of the force ∂_i(ν D σ_ij) on the gas is what goes out at the edge, less the heat ½ ν D σ_ij σ_ij
+    f = sp.Function("f")(x, y)  # ν D
+    work = sum(p[j] * sp.diff(f * s[i, j], X[i]) for i in range(2) for j in range(2))
+    edge = sum(sp.diff(f * s[i, j] * p[j], X[i]) for i in range(2) for j in range(2))
+    square = sum(s[i, j] ** 2 for i in range(2) for j in range(2))
+    t.zero("work and heat", sp.expand(edge - work - f * square / 2))
+    t.zero("½ σ_ij σ_ij", sp.expand(square / 2 - s[0, 0] ** 2 - s[0, 1] ** 2))
+    # round a lonely hole σ_rφ = r dω/dr
+    om = sp.sqrt(m) * r ** sp.Rational(-3, 2)
+    t.zero("9/4 ν ω²", sp.simplify(nu * (r * sp.diff(om, r)) ** 2 - sp.Rational(9, 4) * nu * om**2))
+    # dI/dτ = S − I through the depth D with the source q/(1 − e^(−D))
+    I = q / (1 - sp.exp(-D)) * (1 - sp.exp(-T))
+    t.zero("light", sp.simplify(sp.diff(I, T) - (q / (1 - sp.exp(-D)) - I)))
+    t.zero("as bright as the heat", sp.simplify(I.subs(T, D) - q))
+
+
+@check("FAL-6", "The gas's light on its way: the shift, what it does to a black body's brightness, the clock that light is followed by, and how the gas lies over its height", sympy="grkit-methods/coalescence.rs:trace_sheet grkit-web/fluid.rs:watch")
+def _(t):
+    m, r, E, L, om = sp.symbols("m r E L omega", positive=True)
+    th, v = sp.symbols("theta v", real=True)
+    f = 2 * m / r
+    # Kerr and Schild's form round one hole at rest, g = η + f l⊗l with l = (1, x/r), at x = (r, 0, 0), and gas on a circle there
+    g = sp.diag(-1, 1, 1, 1) + f * sp.Matrix([1, 1, 0, 0]) * sp.Matrix([[1, 1, 0, 0]])
+    w = sp.Matrix([1, 0, r * om, 0])
+    clock = -(w.T * g * w)[0]
+    t.zero("its clock, as `shift` has it", sp.simplify(clock - (1 - (r * om) ** 2 - f * (1 + 0) ** 2)))
+    t.zero("on a circle 1 − 3m/r", sp.simplify(clock.subs(om, sp.sqrt(m / r**3)) - (1 - 3 * m / r)))
+    # light of the energy E and the angular momentum L, as both are kept: p_t = −E, p_y = L/r. The gas has it at −p·u
+    p = sp.Matrix([-E, sp.Symbol("p_r"), L / r, 0])
+    seen = -(p.T * w)[0] / sp.sqrt(clock)
+    usual = sp.sqrt(1 - 3 * m / r) / (1 - sp.sqrt(m / r**3) * L / E)
+    t.zero("the usual shift of gas on a circle", sp.simplify((E / seen).subs(om, sp.sqrt(m / r**3)) - usual))
+    # without gravity it is Doppler's: gas at the speed v, light that leaves at the angle θ to it
+    flat = sp.Matrix([1, v * sp.cos(th), v * sp.sin(th), 0])
+    q = sp.Matrix([-1, 1, 0, 0])
+    nu = -(q.T * flat)[0] / sp.sqrt(-(flat.T * sp.diag(-1, 1, 1, 1) * flat)[0])
+    t.zero("Doppler", sp.simplify(1 / nu - sp.sqrt(1 - v**2) / (1 - v * sp.cos(th))))
+    # I_ν/ν³ is kept, so a black body of T is seen as one of gT, and g⁴ times as bright
+    x, T, k = sp.symbols("x T g", positive=True)
+    planck = lambda x, T: x**3 / (sp.exp(x / T) - 1)
+    t.zero("a black body stays one", sp.simplify(k**3 * planck(x / k, T) - planck(x, k * T)))
+    t.zero("and is g⁴ times as bright", sp.integrate(planck(x, 1), (x, 0, sp.oo)) * (k * T) ** 4 - k**4 * sp.integrate(planck(x, 1), (x, 0, sp.oo)) * T**4)
+    # the clock of Kerr and Schild beside that of somebody far away, on which the fluid is worked out
+    t.zero("dt + 2m dr/(r − 2m)", sp.simplify(sp.diff(2 * m * sp.log(r / (2 * m) - 1), r) - 2 * m / (r - 2 * m)))
+    rate = f / (1 - f)
+    t.zero("as the film has it", sp.simplify(rate - 2 * m / (r - 2 * m)))
+    # a layer that ends at three heights without an edge, and holds all of the gas
+    z = sp.Symbol("z", real=True)
+    ends = sp.exp(-sp.Rational(9, 2))
+    whole = sp.integrate(sp.exp(-(z**2) / 2) - ends, (z, -3, 3))
+    t.zero("its column", sp.simplify(whole - (sp.sqrt(2 * sp.pi) * sp.erf(3 / sp.sqrt(2)) - 6 * ends)))
+    t.near("as the labs have it", 2.4332069, mp.mpf(str(sp.N(whole, 30))), 3e-8)

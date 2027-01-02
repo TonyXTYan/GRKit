@@ -189,7 +189,7 @@ const HANDS = {
   /** Lets the holes go round for a while, comes closer to one of them, and holds them apart. */
   async gas(page) {
     await page.locator('.demo input[data-param="half"]').first().waitFor({ state: "attached" });
-    if (await page.locator(".demo .group").count()) await roomy(page); // it has too few settings for groups of them
+    if (await page.locator(".demo .group").count()) await roomy(page);
     await page.waitForTimeout(1500);
     const far = async () => parseFloat((await row(page, "Between the holes")).match(/([\d.]+)/)[1]);
     assert.ok((await far()) > 10 && (await far()) < 20, `${await far()} GM/c² between them`);
@@ -199,16 +199,21 @@ const HANDS = {
     const before = await shown.inputValue();
     await drag(page, [0.5, 0.7], [0.5, 0.45]);
     assert.ok(parseFloat(await shown.inputValue()) < parseFloat(before), "a hand that goes up brings it closer");
-    await page.getByRole("button", { name: "Kept apart" }).click(); // a lab without groups of settings has a button for each of these, and no list
+    await page.getByLabel("Something to try").selectOption("Kept apart");
     await page.waitForTimeout(1200);
     const held = await far();
     await page.waitForTimeout(800);
     assert.equal(await far(), held, "they stay apart");
     // as a fluid it comes on a grid, by a graphics card or coarser without one
-    await page.getByRole("button", { name: "With pressure" }).click();
-    await page.locator(".demo dl div").filter({ hasText: "Cells" }).first().waitFor();
+    await page.getByLabel("Something to try").selectOption("With pressure");
+    const cells = page.locator(".demo dl div").filter({ hasText: "Cells" }).first();
+    await cells.waitFor();
     const fluid = await row(page, "Cells");
     assert.match(fluid, /\d+ by \d+, by the (processor|graphics card)/);
+    // in 3D by a card, and where there is none by GRKit itself
+    await page.getByLabel("Something to try").selectOption("In 3D, by its own light");
+    await page.locator(".demo dl div").filter({ hasText: "Rays of light" }).first().waitFor();
+    assert.match(await row(page, "Rays of light"), /^Rays of light [\d,]+ for/); // a row is its title and what it says
     console.log(`    gas: ${bodies}; ${fluid}`);
   },
   /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */

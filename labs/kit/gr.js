@@ -1,7 +1,7 @@
 // GRKit for the labs: the library's own Rust, compiled for a browser (crates/grkit-web). No physics is written down here or in a lab, only
 // what to ask for. `await load()` once, before anything else, in a page, a worker or Node alike: open.js gets a lab's file, and that file waits for it.
 
-const ABI = 6;
+const ABI = 7;
 const VERSION = ""; // of the module: labs/tools/build_site.sh puts its mark here, so that no page uses a kept file of another version
 let x = null; // what the module exports
 
@@ -324,14 +324,35 @@ export function fallFrame(t, { middle, turning }) {
 // --- the same gas with pressure and viscosity: crates/grkit-web/src/fluid.rs, round the holes of the last `fall()` --------------------------------
 /** The same as in fluid.rs and nested.rs of grkit-methods: the least gas in a cell, and how often a drawn place is traced back. */
 export const FLUID = { least: 1e-6, undraw: 8 };
-/** The gas at the beginning on `n` by `n` cells: how high it is over its radius, and Shakura and Sunyaev's α. Gives `{ n, least, first, places }`: the width of the narrowest cell, how much gas there is, and where cells begin and have their middles. */
+/** The gas at the beginning on `n` by `n` cells: how high it is over its radius, and Shakura and Sunyaev's α. Gives `{ n, least, first, hot, places }`: the width of the narrowest cell, how much gas there is, what friction heats gas by at the heavier hole's last stable orbit, and where cells begin and have their middles. */
 export function fluid(n, thick, alpha) {
   const all = out(x.gr_fluid(n, thick, alpha));
-  return { n, least: all[0], first: all[1], places: all.slice(2) };
+  return { n, least: all[0], first: all[1], hot: all[2], places: all.slice(3) };
 }
 export const fluidCells = () => out(x.gr_fluid_cells());
+/** What friction heats the gas of each of GRKit's own cells by, for a unit of its mass and of time. */
+export const fluidHeat = () => out(x.gr_fluid_heat());
 /** `steps` steps of `dt` by GRKit itself. Gives the time at which it then is. */
 export const fluidGo = (dt, steps) => x.gr_fluid_go(dt, steps);
+/** From now on GRKit keeps a film of its own fluid, for light to be followed through: `size` points to a side out to `reach` M, a picture every so many steps of `dt`, so many of them, and axes that stand still `calm` M after the peak. With `size` 0 none. */
+export const fluidFilm = ({ size = 0, reach = 0, every = 1, dt = 0, layers = 0, calm = 0 } = {}) => x.gr_fluid_film(size, reach, every, dt, layers, calm);
+/** From when to when it goes, or null. */
+export const fluidFilmed = () => (([from, to]) => (to === undefined ? null : [from, to]))(out(x.gr_fluid_filmed()));
+/** The time and the three axes of an eye at that moment of the run, lowered, as `lower` of mergerScene, with the holes where they are then, also where they are held apart. */
+export function fluidEye(t, { tilt, turn, far }) {
+  const all = out(x.gr_fluid_eye(t, tilt, turn, far));
+  return [0, 3, 6, 9].map((k) => [...all.slice(k, k + 3)]);
+}
+/** What can be seen behind the gas. */
+export const BEHIND = ["clouds", "stars", "chequers", "nothing"];
+const sees = (t, { tilt, turn, far, half, fine }, { deep, bent, colour, beamed, late }, w, h, from, rows) => [t, tilt, turn, far, half, fine, deep, Number(bent) + 2 * Number(colour) + 4 * Number(beamed) + 8 * Number(late), w, h, from, rows];
+/** Seven numbers for each ray of some rows of a picture that an eye has of that fluid by its own light: 1 and the direction on the sky, or zeros, then the light, the same times its warmth, and what is let through. `half` is as for mergerLook. */
+export const fluidRays = (t, eye, look, w, h, from = 0, rows = h) => out(x.gr_fluid_rays(...sees(t, eye, look, w, h, from, rows)));
+/** The same as pixels, row by row, or null where the film does not go that far. `look` has `hot`, `bright`, `behind` and `lines` as well. */
+export function fluidSee(t, eye, look, w, h, from = 0, rows = h) {
+  const n = x.gr_fluid_see(...sees(t, eye, look, w, h, from, rows), look.hot, look.bright, BEHIND.indexOf(look.behind), look.lines);
+  return n ? new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * n).slice() : null;
+}
 export const fluidHoles = (t, dt, many) => out(x.gr_fluid_holes(t, dt, many));
 /** What that shows: `near` has the gas beside either hole and elsewhere over what there was, `out` what has left over the edge of the grid, and the rest is as `fallLook` has it. */
 export function fluidLook({ middle, turning, half, size: [w, h] }) {

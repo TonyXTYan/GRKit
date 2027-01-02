@@ -102,3 +102,4 @@ jobs:
           WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_merger_gpu.mjs
           WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_fall_gpu.mjs
           WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_fluid_gpu.mjs
+          WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_fluid_light.mjs

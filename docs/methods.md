@@ -438,7 +438,7 @@ in Newton's mechanics. That leaves out corrections of the order of the potential
 **Method.** Finite volumes. States at the faces by limited slopes; the two outer waves between them (Harten, Lax and van Leer 1983); Heun's rule in time. Cells are finest round the holes, and grow as a hyperbolic sine. Gas is taken out where
 $\sum m/r\ge1/2.5$, which for one hole is section 13's 2.5 m and joins the two into one when the holes meet. Beyond the grid there is no gas: what friction drives over its edge is counted and does not come back.
 
-**Proved** (`lean/GRKitChecks/Fluid.lean`): a row of cells changes only by what goes through its ends (`kept`); the flow through a face is the gas's own between like states and upwind where all waves go one way (`hll_consistent`, `hll_upwind`); no state at a
+**Proved** (`lean/GRKitChecks/Fluid.lean`): a row of cells changes only by what goes through its ends (`kept`), and where none comes in, what is left and what has gone are all that there was (`counted`); the flow through a face is the gas's own between like states and upwind where all waves go one way (`hll_consistent`, `hll_upwind`); no state at a
 face has less than no gas (`limited_between`). **Derived** with SymPy (`FAL-4`): far from light's speed this is the usual thin disc, with its balance and its drift. That the steps converge is measured, not proved.
 
 **Tested** (`tests/fluid.rs`):
@@ -451,6 +451,12 @@ face has less than no gas (`limited_between`). **Derived** with SymPy (`FAL-4`):
 | gas that goes round across the edge of the grid | none comes in, and what is left and what has left are all that there was, to 1e-4 |
 | the torque on a pair of equal masses in a ring of gas, against the eleven codes of [Duffell et al. 2024](https://arxiv.org/abs/2402.13039) | after one round −0.0070 (theirs −0.0072 ± 0.0001), from the eighth to the tenth −0.0047 (theirs −0.0046 ± 0.0001; an ignored test, some minutes) |
 | the same on a graphics card in single precision, cell by cell up to 80 M (`labs/tools/check_fluid_gpu.mjs`) | 1.6e-6 of the gas and of its momentum |
+
+**Its light.** Friction heats a unit of mass by $q=\tfrac12\nu\sigma_{ij}\sigma_{ij}=\nu(\sigma_{11}^2+\sigma_{12}^2)\ge0$ (`Fluid::heat`; round a lonely hole $\tfrac94\nu\omega^2$), which is what it takes from the motion (`FAL-5`), and that is taken to go
+out as light at once. A layer of the depth τ with the even source $S=qD/(1-e^{-\tau})$ solves $dI/d\tau=S-I$ and is as bright as its heat whatever τ is (`Fluid.slab`, `slab_bright`). Heat that shocks leave besides is not counted. Tested: a ring against $\tfrac94\nu\omega^2$, and a patch of flow
+against the work that friction does on it (`tests/fluid.rs`). Where this light goes is in [labs.md](labs.md#the-view-in-3d).
+
+**Its way.** `Coalescence::trace_sheet` follows a ray back past both holes and tells of each bit of such a layer that it meets, $H/8$ apart at most: how high that lies, how long the way through it is for the gas, and the shift $g=-1/(p_\mu u^\mu)$. Derived with SymPy (`FAL-6`): on a circle round a lonely hole this $g$ is the usual $\sqrt{1-3m/r}/(1-\Omega L/E)$, and without gravity Doppler's. **Proved** (`Fluid.shifted`): what is kept along the ray is $I_\nu/\nu^3$, so a black body looks like one g times as hot and is $g^4$ times as bright. The fluid's velocities are turned into those by the clock that the light is followed by, $dt+2m\,dr/(r-2m)$ round a lonely hole.
 
 **Inferred, not tested:** that a flat fluid with a given warmth shows what gas with a height does. At the edge of a small disc H is not small beside the distance over which the tide changes.
 
