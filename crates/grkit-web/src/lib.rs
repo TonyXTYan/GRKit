@@ -53,6 +53,7 @@ thread_local! {
     static MERGER: RefCell<Option<([f64; 4], Coalescence)>> = const { RefCell::new(None) };
     static FALL: RefCell<Option<falling::Run>> = const { RefCell::new(None) };
     static FLOW: RefCell<Option<fluid::Flow>> = const { RefCell::new(None) };
+    static ASIDE: RefCell<Vec<Aside>> = const { RefCell::new(Vec::new()) };
     static CHOSEN: Cell<gas::Chosen> = const { Cell::new(gas::Chosen::USUAL) };
     static SCENE: RefCell<Option<waves::Scene>> = const { RefCell::new(None) };
     static EARS: RefCell<Vec<Option<waves::Ear>>> = const { RefCell::new(Vec::new()) };
@@ -904,6 +905,30 @@ pub extern "C" fn gr_fall(
     };
     FALL.with_borrow_mut(|f| *f = run);
     n
+}
+/// A run that waits while another one goes on, with its fluid, and the number that it was put away under.
+type Aside = (u32, falling::Run, Option<fluid::Flow>);
+/// How many wait at most.
+const WAIT: usize = 3;
+/// Puts the run and its fluid away under the number `away`, or drops them if that is 0, and takes up again what lies under `back`. Of those put away the last few are kept. Gives 1 if `back` was there, and with 0 there is no run.
+#[no_mangle]
+pub extern "C" fn gr_fall_turn(away: u32, back: u32) -> u32 {
+    let run = FALL.with_borrow_mut(Option::take);
+    let flow = FLOW.with_borrow_mut(Option::take);
+    ASIDE.with_borrow_mut(|a| {
+        if let (Some(run), 1..) = (run, away) {
+            a.push((away, run, flow));
+        }
+        let Some(k) = a.iter().position(|it| it.0 == back) else {
+            let many = a.len();
+            a.drain(..many.saturating_sub(WAIT));
+            return 0;
+        };
+        let (_, run, flow) = a.remove(k);
+        FALL.with_borrow_mut(|f| *f = Some(run));
+        FLOW.with_borrow_mut(|f| *f = flow);
+        1
+    })
 }
 fn fall<T>(none: T, ask: impl FnOnce(&mut falling::Run) -> T) -> T {
     FALL.with_borrow_mut(|f| f.as_mut().map_or(none, ask))

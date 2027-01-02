@@ -260,19 +260,28 @@ export function redshift(mpc) {
 export const FALL = { block: 4, deepest: 6, turn: 0.1, lost: 2.618033988749895, away: 400, rings: 60, reach: [2, 160], spread: 0.7, tone: [0.02, 12] };
 let run = "";
 let runs = null;
+let count = 0;
 /**
  * Two holes with the mass ratio `ratio`, 1 or more, from `rounds` rounds before the peak on, and gas round them: small discs out to `lobe` of the Roche lobe of each, and a ring from
  * `ring[0]` to `ring[1]` of them. `held` keeps the holes as far apart as they begin, and `against` sends the gas the other way round. A run begins anew only if something of that changes, or with `anew`. The
- * calls below are about this one.
+ * calls below are about this one. The one before is put aside, and `fallAgain` takes it up as it was.
  */
 export function fall({ ratio, rounds, held = false, against = false, lobe, ring }, anew = false) {
   const key = `${[ratio, rounds, held, against, lobe, ring]}`;
   if (key === run && !anew) return runs;
+  x.gr_fall_turn(runs?.id ?? 0, 0);
   const n = out(x.gr_fall(ratio, rounds, Number(held), Number(against), lobe, ...ring));
   run = key;
-  return (runs = n.length ? { key, from: n[0], long: n[1], omega: n[2], discs: [[n[3], n[4]], [n[5], n[6]]], ring: [n[7], n[8]], area: [...n.slice(9, 12)], beside: [...n.slice(12)] } : null);
+  return (runs = n.length ? { key, id: ++count, from: n[0], long: n[1], omega: n[2], discs: [[n[3], n[4]], [n[5], n[6]]], ring: [n[7], n[8]], area: [...n.slice(9, 12)], beside: [...n.slice(12)] } : null);
 }
-export const fallFacts = () => runs;
+/** Takes up the run again that gave `facts`, with all that had become of its bodies and its fluid. Three are kept beside the one that goes on. False if this one is gone: then there is none until the next `fall()`. */
+export function fallAgain(facts) {
+  if (facts === runs) return true;
+  const there = Boolean(x.gr_fall_turn(runs?.id ?? 0, facts.id));
+  runs = there ? facts : null;
+  run = there ? facts.key : "";
+  return there;
+}
 /** Both holes at a time, where they are drawn: `{ holes: [{ x, y, m, dark, stable }, …], apart, omega, one }`, `dark` and `stable` being the radii of the horizon and of the last stable orbit, and `one` the horizon's once they have become one. */
 export function fallHoles(t) {
   const n = out(x.gr_fall_holes(t));

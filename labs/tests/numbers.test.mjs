@@ -1394,6 +1394,37 @@ test("gas: without a graphics card GRKit shows the 3D view itself, coarse at fir
   assert.ok(Math.abs(light / all - 1) < 0.25, `as bright when it is thin: ${light / all}`);
 });
 
+test("gas: a run that had to make room for others goes on from where it was, and a fluid goes back even by one step", () => {
+  const some = (ratio) => gr.fall({ ratio, rounds: 5, lobe: 0.5, ring: [30, 40] }, true);
+  const mine = some(1);
+  const dt = 0.4 * gr.fluid(48, 0.1, 0.1).least;
+  gr.fluidGo(dt, 3);
+  gr.fallGo(gr.fallAdd(50), 20);
+  const [cells, bodies] = [[...gr.fluidCells()], [...gr.fallBodies(0, 50)]];
+  const other = some(2);
+  gr.fluid(32, 0.1, 0.1);
+  for (let k = 0; k < 2; k++) {
+    assert.ok(gr.fallAgain(mine));
+    assert.deepEqual([...gr.fluidCells()], cells);
+    assert.deepEqual([...gr.fallBodies(0, 50)], bodies);
+    assert.ok(gr.fallAgain(other));
+    assert.equal(gr.fluidCells().length, 3 * 32 * 32);
+  }
+  for (const ratio of [3, 4, 5]) some(ratio); // and three are kept beside the one that goes on
+  assert.ok(!gr.fallAgain(mine));
+  assert.ok(gr.fallAgain(other) === false && some(1).id > other.id);
+
+  const run = gasAt({ gas: "fluid" }, 0);
+  const begun = run.frame.near;
+  run.seek(1);
+  const { at } = run.frame;
+  assert.ok(at > 0);
+  run.seek(0.3 * at);
+  run.seek(0);
+  assert.equal(run.frame.at, 0);
+  assert.deepEqual(run.frame.near, begun);
+});
+
 test("gas: what the notes say of sizes follows from the formulas that they name", () => {
   const notes = find("gas").notes.flat().join(" ");
   const widest = 0.464 - 0.38 * 0.5; // Holman and Wiegert 1999, circles round one of two alike
