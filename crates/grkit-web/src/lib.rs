@@ -10,6 +10,7 @@
 // `!(x > 0)` deliberately catches NaN, and a call from JavaScript has as many arguments as it has numbers.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 
+pub mod clouds;
 pub mod falling;
 pub mod fluid;
 pub mod gas;
@@ -35,7 +36,7 @@ use grkit_waves::noise::Dice;
 use std::cell::{Cell, OnceCell, RefCell};
 
 /// Goes up when a call changes its meaning, so that a page never uses an older module.
-pub const ABI: u32 = 7;
+pub const ABI: u32 = 8;
 
 /// The last picture of a view, whose pixels are taken over where nothing changed.
 struct Kept {
@@ -53,6 +54,7 @@ thread_local! {
     static MERGER: RefCell<Option<([f64; 4], Coalescence)>> = const { RefCell::new(None) };
     static FALL: RefCell<Option<falling::Run>> = const { RefCell::new(None) };
     static FLOW: RefCell<Option<fluid::Flow>> = const { RefCell::new(None) };
+    static MEETING: RefCell<Option<clouds::Run>> = const { RefCell::new(None) };
     static ASIDE: RefCell<Vec<Aside>> = const { RefCell::new(Vec::new()) };
     static CHOSEN: Cell<gas::Chosen> = const { Cell::new(gas::Chosen::USUAL) };
     static SCENE: RefCell<Option<waves::Scene>> = const { RefCell::new(None) };
@@ -1298,6 +1300,168 @@ fn way(it: Option<(Vec<orbits::Row>, orbits::End)>) -> usize {
                 .chain(rows.iter().flat_map(|w| [w.t, w.r, w.far])),
         ),
     }
+}
+
+// --- clouds of gas that collide ---------------------------------------------------------------------------------------------------
+
+fn met<T: Default>(f: impl FnOnce(&mut clouds::Run) -> T) -> T {
+    MEETING.with_borrow_mut(|m| m.as_mut().map(f).unwrap_or_default())
+}
+/// Two clouds that come together, for the calls below: [`clouds::Run::facts`], and then the shape of a ball, `clouds::ROWS` numbers. Nothing if there are no such clouds.
+#[no_mangle]
+pub extern "C" fn gr_meeting(
+    m1: f64,
+    m2: f64,
+    r1: f64,
+    r2: f64,
+    gamma: f64,
+    near: f64,
+    fast: f64,
+) -> usize {
+    let run = clouds::Run::new([m1, m2], [r1, r2], gamma, near, fast);
+    let n = run.as_ref().map_or(0, |r| {
+        give(r.facts().into_iter().chain(r.ball.shape().iter().copied()))
+    });
+    MEETING.with_borrow_mut(|m| *m = run);
+    n
+}
+/// How compact a ball with that `Γ` can be before it gives way: the `2m/R` of the last stable one, its pressure over its density in the middle, and the most that `(m(r)/r)/(m/R)` comes to inside by Newton.
+#[no_mangle]
+pub extern "C" fn gr_meeting_limit(gamma: f64) -> usize {
+    let (star, deepest) = clouds::limit(gamma);
+    give([star.compact(), star.warm, deepest])
+}
+/// Begins with the gas on `n`³ cells, by GRKit itself.
+#[no_mangle]
+pub extern "C" fn gr_meeting_begin(n: u32) {
+    met(|r| r.begin(n as usize))
+}
+/// Goes on towards the time `t` by so many steps at most. Gives the time where it is.
+#[no_mangle]
+pub extern "C" fn gr_meeting_go(t: f64, most: u32) -> f64 {
+    met(|r| {
+        let Some(gas) = &mut r.gas else { return 0.0 };
+        for _ in 0..most {
+            let most = gas.pace();
+            let dt = most.min(t - gas.t);
+            if !(dt > 1e-9 * most) {
+                break;
+            }
+            gas.step(dt);
+            r.steps += 1;
+        }
+        gas.t
+    })
+}
+/// Changes how much there is of each cloud by these factors, where it is now.
+#[no_mangle]
+pub extern "C" fn gr_meeting_weigh(one: f64, other: f64) {
+    met(|r| {
+        if let Some(gas) = &mut r.gas {
+            gas.weigh([one, other]);
+            gas.settle(3);
+        }
+    })
+}
+/// The time, the last step that it would take, how many it took, all gas, the first cloud's, kinetic, inner and gravity's energy, and the densest and the warmest cell.
+#[no_mangle]
+pub extern "C" fn gr_meeting_counts() -> usize {
+    met(|r| {
+        let Some(gas) = &r.gas else { return 0 };
+        let s = gas.sums();
+        let (mut dense, mut warm) = (0.0, 0.0);
+        for k in 0..gas.cells.len() {
+            let w = gas.prim(k);
+            dense = f64::max(dense, w[0]);
+            warm = f64::max(warm, w[4] / w[0]);
+        }
+        give([
+            gas.t,
+            gas.pace(),
+            r.steps as f64,
+            s.mass,
+            s.first,
+            s.moving,
+            s.inner,
+            s.bound,
+            dense,
+            warm,
+        ])
+    })
+}
+/// The cells as they are, six numbers each, and the potential of each after all of them. For checks.
+#[no_mangle]
+pub extern "C" fn gr_meeting_cells() -> usize {
+    met(|r| {
+        r.gas.as_ref().map_or(0, |g| {
+            give(
+                g.cells
+                    .iter()
+                    .flatten()
+                    .copied()
+                    .chain(g.phi.iter().copied()),
+            )
+        })
+    })
+}
+/// A cut through the plane of the orbit, three numbers for each point: [`clouds::cut`].
+#[no_mangle]
+pub extern "C" fn gr_meeting_cut(half: f64, dense: f64, warm: f64, w: u32, h: u32) -> usize {
+    met(|r| {
+        r.gas.as_ref().map_or(0, |gas| {
+            give(
+                clouds::cut(gas, half, [dense, warm], w as usize, h as usize)
+                    .into_iter()
+                    .flatten(),
+            )
+        })
+    })
+}
+/// Some rows of a picture, four numbers for each pixel: [`clouds::see`].
+#[no_mangle]
+pub extern "C" fn gr_meeting_see(
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    deep: f64,
+    dense: f64,
+    warm: f64,
+    power: f64,
+    w: u32,
+    h: u32,
+    from: u32,
+    rows: u32,
+) -> usize {
+    met(|r| {
+        r.gas.as_ref().map_or(0, |gas| {
+            let eye = clouds::Eye {
+                tilt,
+                turn,
+                far,
+                half,
+            };
+            let look = clouds::Look {
+                deep,
+                dense,
+                warm,
+                power,
+            };
+            let to = (from + rows).min(h);
+            give(
+                clouds::see(
+                    gas,
+                    &eye,
+                    &look,
+                    w as usize,
+                    h as usize,
+                    from as usize..to as usize,
+                )
+                .into_iter()
+                .flatten(),
+            )
+        })
+    })
 }
 /// A hole for the station: the angular momentum of a capsule on the [brink](generator::brink) and where it goes round, the
 /// [most](generator::best) that can come back and from where, and the share of its mass that is [locked in](generator::irreducible).

@@ -51,6 +51,17 @@ GRKit	grkit-methods/coalescence.rs	circling new way separation merged two catche
 GRKit	grkit-methods/coalescence.rs	flow	open		light by coordinate time with p_t from the null condition; compared with the geodesic equation of all ten components, 1e-15
 GRKit	grkit-methods/coalescence.rs	trace_sheet	part	Fluid.shifted	that a shifted black body is one, g⁴ times as bright; the shift itself is SymPy's (FAL-6), and the rays are compared with the graphics card's
 GRKit	grkit-methods/coalescence.rs	trace trace_gas trace_through	unsuited		a stepper through an approximate metric, compared with the general integrator
+GRKit	grkit-methods/ball.rs	new*2 at	open		Lane and Emden's ball and Einstein's, by Runge and Kutta's rule: derived in SymPy and compared in 9 and 3 digits (CLO-1, CLO-2), not Lean
+GRKit	grkit-methods/ball.rs	last	unsuited		a search for the heaviest ball, compared with an independent integration
+GRKit	grkit-methods/ball.rs	within deepest	open		sums over a ball's shape: in closed form for n = 1 (CLO-1, tests/clouds.rs), not Lean
+GRKit	grkit-methods/ball.rs	shape dense compact	plumbing		
+GRKit	grkit-methods/clouds.rs	step	part	Fluid.kept Clouds.balanced Clouds.still Clouds.push_along Clouds.push_across Clouds.work_counted Clouds.bound_energy	that it keeps mass, leaves what is in balance alone, and has no pull on itself and no energy from nowhere where Poisson's equation is solved; not that it comes close to the equations, which is measured
+GRKit	grkit-methods/clouds.rs	waves	part	Clouds.contact Clouds.behind	that the pressure behind both outer waves is the same and that they keep mass; the whole flow is compared with one written apart (CLO-3)
+GRKit	grkit-methods/clouds.rs	weigh	proved	Clouds.weighed	for a cloud by itself
+GRKit	grkit-methods/clouds.rs	settle	unsuited		multigrid, measured by what is left of the equation and by a ball's energy
+GRKit	grkit-methods/clouds.rs	pace go unsettled sums	unsuited		steps and sums, measured
+GRKit	grkit-methods/clouds.rs	starts widest	open		two points on their way: SymPy (CLO-4), not Lean
+GRKit	grkit-methods/clouds.rs	new wide place prim*2 whole half least gas	plumbing		
 GRKit	grkit-methods/falling.rs	jacobi	proved	Falling.jacobi_constant	that a body keeps it round two holes held on a circle; the steps that follow the body are measured by it
 GRKit	grkit-methods/falling.rs	isotropic	proved	Falling.circumference	
 GRKit	grkit-methods/falling.rs	edges	open		2m and 6m, of a lonely hole without spin; the discs that start there are compared with them
@@ -218,6 +229,8 @@ GRKit	grkit-waves/noise.rs	amplitude	unsuited		published fits, compared with LAL
 GRKit	grkit-waves/noise.rs	even normal with_noise later_than	unsuited		random numbers, and a search for a maximum
 GRKit	grkit-waves/wave.rs	new*2 to samples early	plumbing		
 GRKit	grkit-waves/wave.rs	at*2 total mean pair moves from_middle between from_middle_long share	open		distances between free masses from the metric: SymPy (WAV-1), not Lean
+GRKit	grkit-web/clouds.rs	new facts begin limit	plumbing		
+GRKit	grkit-web/clouds.rs	see cut	unsuited		sums along rays and cells read into a picture, compared with the graphics card's
 GRKit	grkit-web/falling.rs	look finish frame packed	unsuited		bodies counted into a picture, compared with the graphics card's
 GRKit	grkit-web/falling.rs	new pair held beside space block apart add go	plumbing		
 GRKit	grkit-web/fluid.rs	new places go hottest heat from_to stands watch	plumbing		

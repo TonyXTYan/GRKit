@@ -216,6 +216,26 @@ const HANDS = {
     assert.match(await row(page, "Rays of light"), /^Rays of light [\d,]+ for/); // a row is its title and what it says
     console.log(`    gas: ${bodies}; ${fluid}`);
   },
+  async clouds(page) {
+    await page.locator('.demo input[data-param="tilt"]').first().waitFor({ state: "attached" });
+    if (await page.locator(".demo .group").count()) await roomy(page);
+    await page.locator(".demo dl div").filter({ hasText: "Cells" }).first().waitFor();
+    const cells = await row(page, "Cells");
+    assert.match(cells, /\d+ each way, by the (processor|graphics card)/);
+    const turn = page.locator('.demo input[data-param="turn"]').first();
+    const before = await turn.inputValue();
+    await drag(page, [0.5, 0.6], [0.7, 0.6]);
+    assert.notEqual(await turn.inputValue(), before, "a hand turns the view");
+    // heavier on the way: the row says how dense it is then
+    const first = await row(page, "The first cloud");
+    await page.locator('.demo input[data-param="one"]').first().evaluate((it) => { it.value = it.max; it.dispatchEvent(new Event("input", { bubbles: true })); });
+    await page.waitForTimeout(600);
+    assert.notEqual(await row(page, "The first cloud"), first);
+    assert.match(await row(page, "The first cloud"), /90% of the most/);
+    await page.getByLabel("Something to try").selectOption("Whose gas goes where");
+    await page.waitForTimeout(600);
+    console.log(`    clouds: ${cells}`);
+  },
   /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */
   message: async (page, title) => {
     await page.locator(".demo .group").first().waitFor();

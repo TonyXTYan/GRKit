@@ -1434,7 +1434,78 @@ test("gas: what the notes say of sizes follows from the formulas that they name"
   near(1.6 + 4.12 * 0.5 - 5.09 * 0.25, 2.4, 0.05); // and round both, by the same paper
 });
 
+// --- two clouds of gas. What the gas does is checked in crates/grkit-methods/tests/clouds.rs; here it is whether the lab says and does what comes out of that
+/** At the time `t`, with all the steps to there done: by itself the lab stops now and then to show how far it is. */
+const along = (run, t) => {
+  do run.seek(t); while (run.frame.now.t < t * (1 - 1e-6));
+  return run.frame.now;
+};
+const cloudsAt = (params, t = 0) => {
+  const run = new Run(find("clouds"), { by: "js", ...params }, { seed: 1 });
+  along(run, t);
+  return run;
+};
+const SUNS = 1e6 / gr.unit(1000).km; // thousand Suns whose GM/c² is a million km
+
+test("clouds: each begins as it is asked to, in balance, and in the whole none of it moves", () => {
+  const { now, r, gamma, unit } = cloudsAt({ one: 30, two: 10, wide1: 1, wide2: 0.8, near: 0, fast: 1 }).frame;
+  const [a, b] = [30 / SUNS, 10 / SUNS];
+  assert.deepEqual([r, gamma], [[1, 0.8], 5 / 3]);
+  near(now.mass, a + b, 1e-3 * a);
+  near(now.first, a, 1e-3 * a);
+  near(unit, Math.sqrt(1 / (a + b)), 1e-9);
+  // −(3/(5 − n))m²/R for each with n = 3/2, and −ab/d between them. In balance the heat is half of what holds a cloud together, and points that come from far away at rest have together no energy
+  const own = (6 / 7) * (a * a + (b * b) / 0.8);
+  near(now.inner / own, 0.5, 0.01);
+  near((now.moving + now.inner + now.bound) / own, -0.5, 0.01);
+});
+
+test("clouds: a limit is Einstein's, and no slider goes past nine tenths of it", () => {
+  const demo = find("clouds");
+  const notes = demo.notes.flat().join(" ");
+  const { compact } = gr.meetingLimit(5 / 3);
+  near(1 / compact, Number(notes.match(/at \$R=([\d.]+)\$ times/)[1]), 0.005);
+  near(0.9 * compact, 1 / 4, 0.01); // "off by a quarter"
+  for (const [gamma, wide] of [[5 / 3, 1], [1.5, 0.4], [2, 2]]) {
+    const run = cloudsAt({ gamma, wide1: wide, one: 400 });
+    near(run.params.one / ((gr.meetingLimit(gamma).compact * wide * SUNS) / 2), 0.9, 0.003, `Γ = ${gamma}`);
+  }
+});
+
+test("clouds: slow ones can't be asked to pass farther off than they can", () => {
+  near(cloudsAt({ near: 1.2, fast: 0.6 }).params.near, 0.7, 1e-9); // 1.3·0.36/0.64, down to a step of the slider
+  near(cloudsAt({ near: 1.2, fast: 0.9 }).params.near, 1.2, 1e-9);
+});
+
+test("clouds: made heavier on the way, its gas weighs more from there on and goes on as fast; back at an earlier time it is as it was", () => {
+  const run = cloudsAt({ one: 20, two: 20, near: 0.3 }, 4);
+  const before = run.frame.now;
+  const early = along(run, 2);
+  const again = along(run, 4);
+  near(again.inner / before.inner, 1, 0.01, "by other steps");
+  run.set({ one: 30 });
+  const after = run.frame.now;
+  assert.equal(after.t, again.t);
+  near(after.first / again.first, 1.5, 1e-9);
+  near(after.mass / again.mass, 1.25, 1e-6);
+  near(after.moving / again.moving, 1.25, 2e-3); // both are as fast as each other
+  near(along(run, 5).first / after.first, 1, 1e-6);
+  near(along(run, 2).first, early.first, 1e-12);
+  near(run.frame.now.inner, early.inner, 1e-9);
+  near(along(run, 4.5).first / after.first, 1, 1e-6, "the change is made again on the way");
+  // back before a change, a new one starts from what the gas weighs there, and not from what the slider said last
+  along(run, 2);
+  assert.deepEqual(run.frame.m, [20, 20]);
+  run.set({ one: 40 });
+  near(run.frame.now.first / early.first, 2, 1e-9);
+  near(run.frame.m[0], 40, 1e-9);
+  run.seek(0);
+  run.set({ two: 40 });
+  near(run.frame.now.mass * SUNS, 80, 0.1, "at the beginning it is a new pair");
+  assert.equal(run.frame.changed, 0);
+});
+
 test("every lab has notes, a line and a still of its own", () => {
-  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "gas", "message", "generator"]);
+  assert.deepEqual(demos.map((d) => d.name), ["orbits", "lens", "trip", "merger", "gas", "clouds", "message", "generator"]);
   for (const demo of demos) assert.ok(demo.notes.length >= 3 && demo.line.length < 90, demo.name);
 });

@@ -1,7 +1,7 @@
 // GRKit for the labs: the library's own Rust, compiled for a browser (crates/grkit-web). No physics is written down here or in a lab, only
 // what to ask for. `await load()` once, before anything else, in a page, a worker or Node alike: open.js gets a lab's file, and that file waits for it.
 
-const ABI = 7;
+const ABI = 8;
 const VERSION = ""; // of the module: labs/tools/build_site.sh puts its mark here, so that no page uses a kept file of another version
 let x = null; // what the module exports
 
@@ -461,3 +461,37 @@ export function whence(which, finest = 64) {
 export const spectrumOf = (n = 240) => out(x.gr_wave_spectrum(n));
 /** A detector's noise, √S in 1/√Hz, at `n` frequencies evenly in the logarithm. */
 export const noiseOf = (k, from, to, n) => out(x.gr_wave_noise(k, from, to, n));
+
+// --- clouds of gas that hold themselves together and collide: crates/grkit-web/src/clouds.rs. G = c = 1, and a length of 1 is whatever a radius of 1 stands for ------------------
+/** The same as in clouds.rs and ball.rs of grkit-methods and in clouds.rs of grkit-web: blocks to a side whose masses give the potential at the edge, the share of the longest step that is taken and how long one is at most beside gravity, rounds of multigrid for each stage of a step, rounds of smoothing before and after
+ *  a coarser grid, cells and rounds of the coarsest one, the least pressure at a face over that of its cell, rows of a ball's shape, and how far a ray goes at once and where it ends. */
+export const CLOUDS = { blocks: 8, pace: 0.8, haste: 4, rounds: 2, smooth: [1, 1], last: [10, 10], thin: 0.05, rows: 2001, stride: 0.75, opaque: 0.005 };
+/** Two clouds of the masses `m` and the radii `r` that come together: `near` is how close their middles would come as points, over the sum of the radii, and `fast` their speed over that of falling from rest far away. The calls
+ *  below are about the last ones. Null if there are no such clouds. */
+export function meeting({ m, r, gamma, near, fast }) {
+  const all = out(x.gr_meeting(...m, ...r, gamma, near, fast));
+  if (!all.length) return null;
+  const clouds = [0, 1].map((k) => {
+    const c = all.slice(4 + 8 * k, 12 + 8 * k);
+    return { m: m[k], r: r[k], at: [...c.slice(0, 3)], goes: [...c.slice(3, 6)], middle: c[6], press: c[7] };
+  });
+  return { gamma, half: all[0], least: [all[1], all[2]], index: all[3], clouds, theta: all.slice(20) };
+}
+/** How compact a ball of such gas can be before it gives way: `{ compact, warm, deepest }`, the first being 2Gm/c² over its radius. */
+export function meetingLimit(gamma) {
+  const [compact, warm, deepest] = out(x.gr_meeting_limit(gamma));
+  return { compact, warm, deepest };
+}
+/** The same gas by GRKit itself, on `n`³ cells: from the beginning, on towards a time by `most` steps, with its weight changed, and what there is of it. */
+export const meetingBegin = (n) => x.gr_meeting_begin(n);
+export const meetingGo = (t, most) => x.gr_meeting_go(t, most);
+export const meetingWeigh = (by) => x.gr_meeting_weigh(...by);
+export function meetingCounts() {
+  const [t, step, steps, mass, first, moving, inner, bound, dense, warm] = out(x.gr_meeting_counts());
+  return { t, step, steps, mass, first, moving, inner, bound, dense, warm };
+}
+export const meetingCells = () => out(x.gr_meeting_cells());
+/** Some rows of what an eye sees of it, four numbers a pixel: light, the same times how warm the gas is, light times the first cloud's share, and what comes through from behind. */
+export const meetingSee = ({ tilt, turn, far, half }, { deep, dense, warm, power }, w, h, from = 0, rows = h) => out(x.gr_meeting_see(tilt, turn, far, half, deep, dense, warm, power, w, h, from, rows));
+/** A cut through the plane that they go round in, `half` up and down, three numbers a point: how much gas, how warm, and the first cloud's share. */
+export const meetingCut = (half, { dense, warm }, w, h) => out(x.gr_meeting_cut(half, dense, warm, w, h));

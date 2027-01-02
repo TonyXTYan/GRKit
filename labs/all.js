@@ -6,10 +6,11 @@ import lens from "./lens.js";
 import trip from "./trip.js";
 import merger from "./merger.js";
 import gas from "./gas.js";
+import clouds from "./clouds.js";
 import message from "./message.js";
 import generator from "./generator.js";
 import { know } from "./kit/known.js";
 
-export const demos = [orbits, lens, trip, merger, gas, message, generator];
+export const demos = [orbits, lens, trip, merger, gas, clouds, message, generator];
 demos.forEach(know);
 export const find = (name) => demos.find((demo) => demo.name === name);

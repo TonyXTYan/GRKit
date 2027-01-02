@@ -6,8 +6,8 @@
  "use": "Try it in {labs} that run in your browser, or use the library in Rust.",
  "docs": "https://github.com/TonyXTYan/GRKit/blob/main/docs/labs.md",
  "checks": [
-  {"n": 763, "what": "theorems proved in Lean", "of": "behind 262 of 393 functions", "at": "blob/main/lean/README.md"},
-  {"n": 407, "what": "identities checked in SymPy", "at": "blob/main/oracle/cas/README.md"},
+  {"n": 795, "what": "theorems proved in Lean", "of": "behind 265 of 433 functions", "at": "blob/main/lean/README.md"},
+  {"n": 458, "what": "identities checked in SymPy", "at": "blob/main/oracle/cas/README.md"},
   {"n": 21, "what": "checks repeated in Wolfram", "at": "blob/main/oracle/cas/README.md"}
  ],
  "featured": ["lens", "merger", "stellar", "message"],
@@ -23,10 +23,11 @@
   "generator": {"title": "Black hole energy generator", "area": "Orbits and energy", "level": "second course", "tags": ["game", "educational"], "related": ["orbits", "merger"]},
   "lens": {"title": "A black hole lens", "area": "Light", "level": "first course", "tags": ["educational"], "related": ["merger", "trip", "SRKit/lens", "SRKit/bend"]},
   "trip": {"title": "A warp trip, seen by everyone", "area": "Light", "level": "advanced", "tags": ["educational"], "related": ["lens", "SRKit/horizon", "SRKit/diagram"]},
-  "merger": {"title": "Two black holes merge", "area": "Gravitational waves", "level": "advanced", "tags": ["educational"], "related": ["gas", "message", "lens", "stellar", "SRKit/laplace"]},
-  "gas": {"title": "Gas round two black holes", "area": "Orbits and energy", "level": "advanced", "tags": ["educational"], "related": ["merger", "orbits", "stellar", "lens"]},
+  "merger": {"title": "Two black holes merge", "area": "Gravitational waves", "level": "advanced", "tags": ["educational"], "related": ["gas", "clouds", "message", "stellar", "SRKit/laplace"]},
+  "gas": {"title": "Gas round two black holes", "area": "Orbits and energy", "level": "advanced", "tags": ["educational"], "related": ["clouds", "merger", "stellar", "orbits"]},
+  "clouds": {"title": "Two clouds of gas collide", "area": "Stars", "level": "second course", "tags": ["educational"], "related": ["stellar", "gas", "merger", "orbits"]},
   "message": {"title": "Draw a gravitational wave", "area": "Gravitational waves", "level": "second course", "tags": ["educational", "sandbox"], "related": ["merger", "SRKit/laplace"]},
-  "stellar": {"title": "Stellar collision", "area": "Stars", "level": "second course", "tags": ["educational"], "related": ["gas", "merger", "lens", "orbits", "SRKit/jets"]}
+  "stellar": {"title": "Stellar collision", "area": "Stars", "level": "second course", "tags": ["educational"], "related": ["clouds", "gas", "merger", "orbits", "SRKit/jets"]}
  },
  "elsewhere": {
   "SRKit/bend": "Starlight past a star",
