@@ -14,6 +14,9 @@
 //! **The temperature is given** and not computed: `c² = h² Σ m/r`, so that the disc round each hole, and round both, is `h` times as high as wide. Heat from shocks is thought to leave at once. **Viscosity** is `ν = α c H`
 //! (Shakura and Sunyaev 1973), with the height `H = c/ω` and `ω² = Σ m/r³`.
 //!
+//! **Heat.** What friction takes from the motion it leaves as heat: for a unit of mass and of time `½ ν σᵢⱼσᵢⱼ`, [`Fluid::heat`]. For a thin disc round one mass that is the usual `9/4 ν ω²`. Since heat is thought to leave at once,
+//! it is also the light that the gas gives out.
+//!
 //! **Method.** Finite volumes: what leaves a cell enters the next one, so mass is kept to rounding. States at the faces by limited slopes, waves between them by the two outer ones (Harten, Lax and
 //! van Leer), the momentum along a face carried by the gas that goes through it, and Heun's rule of second order in time.
 
@@ -160,6 +163,15 @@ impl Place {
     }
 }
 
+/// What friction heats a unit of mass by, in a unit of time, where it goes round a lonely hole of mass `m` at the distance `r` in isotropic coordinates: `9/4 ν ω²`, by Newton.
+pub fn ring_heat(rules: &Rules, m: f64, r: f64) -> f64 {
+    let alone = Ground::Newton {
+        points: [[m, 0.0, 0.0], [0.0; 3]],
+        soft: 0.0,
+    };
+    2.25 * Place::new(&alone, rules, r, 0.0).nu * m / (r * r * r)
+}
+
 /// The smallest in size of `1.5 a`, `1.5 b` and their mean, or nothing if the two go different ways.
 fn limited(a: f64, b: f64) -> f64 {
     if a * b <= 0.0 {
@@ -257,6 +269,44 @@ impl Fluid {
     pub fn least(&self) -> f64 {
         let m = self.n / 2;
         self.faces[m + 1] - self.faces[m]
+    }
+    /// What friction heats the gas by in each cell, for a unit of its mass and of time: `½ ν σᵢⱼσᵢⱼ`, which is `ν (σ₁₁² + σ₁₂²)`. Row by row, as [`cells`](Fluid::cells). Nothing where there is no gas, and
+    /// a cell without any is left out of its neighbours' slopes.
+    pub fn heat(&self, rules: &Rules, ground: &Ground) -> Vec<f64> {
+        let n = self.n as isize;
+        let gas = |i: isize, j: isize| -> Option<[f64; 2]> {
+            let [d, p, q] = self.cells[(j.clamp(0, n - 1) * n + i.clamp(0, n - 1)) as usize];
+            (d > 2.0 * LEAST).then(|| [p / d, q / d])
+        };
+        (0..n * n)
+            .map(|k| {
+                let (i, j) = (k % n, k / n);
+                let Some(own) = gas(i, j) else { return 0.0 };
+                let place = |i: isize, j: isize| {
+                    self.place(i.clamp(0, n - 1) as usize, j.clamp(0, n - 1) as usize)
+                };
+                let here = place(i, j);
+                // how both momenta change along one of the axes
+                let slope = |[di, dj]: [isize; 2], axis: usize| -> [f64; 2] {
+                    let end = |s: isize| match gas(i + s * di, j + s * dj) {
+                        Some(p) => (p, place(i + s * di, j + s * dj)[axis]),
+                        None => (own, here[axis]),
+                    };
+                    let ((a, x), (b, y)) = (end(-1), end(1));
+                    let wide = y - x;
+                    [0, 1].map(|c| {
+                        if wide > 0.0 {
+                            (b[c] - a[c]) / wide
+                        } else {
+                            0.0
+                        }
+                    })
+                };
+                let (x, y) = (slope([1, 0], 0), slope([0, 1], 1));
+                let (pull, shear) = (x[0] - y[1], x[1] + y[0]);
+                Place::new(ground, rules, here[0], here[1]).nu * (pull * pull + shear * shear)
+            })
+            .collect()
     }
     /// One step of `dt`, with the ground as it is at its beginning and at its end.
     pub fn step(&mut self, rules: &Rules, ground: [&Ground; 2], dt: f64) {

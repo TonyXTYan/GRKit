@@ -1,5 +1,6 @@
 // Gas round two black holes, from above: bodies that only fall, each on its own way through the space round both. All of it comes from GRKit: crates/grkit-web/src/falling.rs, and
-// behind it falling.rs and nested.rs of the crate grkit-methods. Where the browser lets a worker have the graphics card, parts/fall-gpu.js does the same there for many more bodies.
+// behind it falling.rs and nested.rs of the crate grkit-methods. Where the browser lets a worker have the graphics card, parts/fall-gpu.js does the same there for many more bodies,
+// parts/fluid-gpu.js gives the gas pressure, and parts/fluid-light.js shows that as an eye near the holes sees it.
 
 import { STORY, choice, define, range } from "./kit/define.js";
 import { SANS, disc, pixels, polyline } from "./kit/draw.js";
@@ -8,6 +9,8 @@ import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { Falling } from "./parts/fall-gpu.js";
 import { Fluid } from "./parts/fluid-gpu.js";
+import { CALM, Light } from "./parts/fluid-light.js";
+import { BRIGHT, HOT } from "./parts/gas.js";
 import { HOLE } from "./parts/units.js";
 
 await gr.load();
@@ -29,6 +32,13 @@ const asked = (p) => ({
   ratio: p.ratio, rounds: p.rounds, held: p.orbit === "held", against: p.way === "against",
   lobe: LOBE, ring: [p.gap, Math.max(p.gap + 0.5, 4)],
 });
+const DEGREE = Math.PI / 180;
+/** Whether the gas is a fluid: an eye sees its light, and gas that only falls gives none. */
+const flowing = (p) => p.gas === "fluid" || p.seen === "eye";
+const eyeOf = (p) => ({ tilt: p.tilt * DEGREE, turn: p.turn * DEGREE, far: p.near, half: Math.tan((p.wide * DEGREE) / 2), fine: 0.2 });
+const lookOf = (p) => ({ hot: p.hot, bright: BRIGHT * p.bright, deep: p.deep, bent: p.bend === "on", colour: p.colour === "on", beamed: p.beam === "on", late: p.late === "on" });
+/** What a run takes in its stride. */
+const LOOKS = ["middle", "turning", "half", "tilt", "turn", "near", "wide", "hot", "bright", "deep", "bend", "colour", "beam", "late"];
 const sightOf = (p, by) => ({ middle: p.middle, turning: p.turning === "on", half: p.half, size: SIZES[by] });
 
 /** The graphics card, asked for once. Null where there is none, or only a program that plays one. */
@@ -108,7 +118,7 @@ class Gas {
     return (2 * Math.PI) / Math.max(omega, this.facts.omega) / (1.9 * Math.min(Math.sqrt(Math.max(omega / this.facts.omega, 1)), 3));
   }
   set(p, changed) {
-    if (changed.some((k) => !["middle", "turning", "half"].includes(k))) return false;
+    if (changed.some((k) => !LOOKS.includes(k))) return false;
     this.p = p;
     this.rest = 0;
     this.shown = null;
@@ -191,6 +201,8 @@ function through(work, value) {
 // --- gas with pressure: the same start on a grid, in parts/fluid-gpu.js. It has to go through every moment in turn, so the clock waits for it -----
 const CELLS = [256, 384, 512, 768, 1024]; // to a side
 const WHOLE = 90; // seconds that a card may take for all of it
+const VIEW = [1200, 800]; // pixels of what an eye sees, once nothing moves
+const QUICK = 14; // milliseconds that a picture of it may take while it does
 const COARSE = 96; // cells for a processor, which would take a quarter of an hour for more
 class Flowing {
   t = 0;
@@ -213,6 +225,7 @@ class Flowing {
     const it = await device();
     if (!it) return (this.without = true);
     const on = await Fluid.make(it);
+    on.calm = this.asked.held ? Infinity : CALM;
     const { thick, alpha, cells } = this.p;
     let n = Number(cells);
     if (!n) {
@@ -246,7 +259,7 @@ class Flowing {
     return (2 * Math.PI) / Math.max(omega, this.facts.omega) / (1.9 * Math.min(Math.sqrt(Math.max(omega / this.facts.omega, 1)), 3));
   }
   set(p, changed) {
-    if (changed.some((k) => !["middle", "turning", "half"].includes(k))) return false;
+    if (!flowing(p) || changed.some((k) => !LOOKS.includes(k) && k !== "seen" && k !== "gas")) return false;
     this.p = p;
     this.rest = 0;
     this.shown = null;
@@ -269,18 +282,68 @@ class Flowing {
   }
   async #work() {
     if (gr.fallFacts() !== this.facts) this.facts = gr.fall(this.asked, true);
-    const { on, t } = this;
+    const { on, p } = this;
+    const eye = p.seen === "eye";
+    on.watch(eye ? 1.02 * this.facts.ring[1] : 0);
+    const device = on.device;
     const most = this.rest ? RESTING : 24;
     const from = performance.now();
     const some = Flowing.rate ? (Flowing.rate * 0.008) / on.n ** 2 : 16; // about 8 ms of work
-    let left;
-    do {
-      left = on.go(t, some);
-      await on.device.queue.onSubmittedWorkDone();
-    } while (left && performance.now() - from < most);
-    if (this.playing && left) this.t = on.t; // the clock goes on from where the gas is
-    const it = await on.look(sightOf(this.p, "webgpu"));
-    this.shown = { ...it, more: left > 0 && !this.playing, by: "webgpu", at: on.t, cells: on.n, begun: this.begun };
+    // light comes from gas as it was before and after the moment that the middle is seen at, so the gas has to be ahead of that
+    const every = eye ? on.film.every * on.dt : 0;
+    const needs = (t) => (eye ? Light.needs(t, { ...eyeOf(p), reach: on.film.reach, late: p.late === "on" }) : [t, t]);
+    const ahead = needs(0)[1] + every;
+    let left = 0;
+    if (!eye || !on.shows(...needs(this.t))) {
+      do {
+        left = on.go(this.t + ahead, some);
+        await device.queue.onSubmittedWorkDone();
+      } while (left && performance.now() - from < most);
+    }
+    const at = eye ? Math.min(this.t, Math.max(on.t - ahead, 0)) : on.t;
+    if (this.playing && left) this.t = Math.max(at, Math.min(this.t, this.was ?? 0)); // the clock goes on from where the gas is
+    this.was = this.t;
+    const it = await on.look(sightOf(p, "webgpu"));
+    if (eye) { // what is counted is for the moment that is seen, to which the gas was some steps ago
+      this.counted = (this.counted ?? []).filter((c) => c.t < on.t && c.t > at - 400).concat({ t: on.t, near: it.near, rings: it.rings });
+      const then = this.counted.findLast((c) => c.t <= at + 1) ?? this.counted[0];
+      Object.assign(it, { near: then.near, rings: then.rings });
+    }
+    this.shown = { ...it, more: left > 0 && !this.playing, by: "webgpu", at, cells: on.n, begun: this.begun };
+    if (eye) await this.#see(at, left);
+  }
+  /** What the eye sees at `t`. While things move in as many pixels as there is time for, and then with a ray for each of all of them, strip by strip. */
+  async #see(t, left) {
+    const { on, p, asked } = this;
+    const light = (this.light ??= await Light.make(on.device));
+    const key = JSON.stringify([t, eyeOf(p), lookOf(p), on.film.first, on.film.newest]);
+    const draw = (w, h, how) => light.picture(on, asked, t, eyeOf(p), lookOf(p), w, h, how);
+    const still = this.rest && !left && !this.playing;
+    if (!still || this.sky?.key !== key) {
+      const [w, h] = VIEW.map((v) => Math.round((v * (this.share ??= 0.5)) / 4) * 4);
+      const from = performance.now();
+      const { pixels, rays } = await draw(w, h, {});
+      const took = Math.max(performance.now() - from, 0.5);
+      this.share = Math.min(Math.max(this.share * Math.min(Math.max(Math.sqrt(QUICK / took), 0.5), 1.25), 0.2), 1);
+      this.sky = { key, w, h, pixels, rays };
+      this.sheet = null;
+    }
+    if (still && !this.sky.whole) {
+      const [w, h] = VIEW;
+      const sheet = (this.sheet ??= { rows: 0, pixels: new Uint8ClampedArray(4 * w * h) });
+      const from = performance.now();
+      while (sheet.rows < h && performance.now() - from < RESTING) {
+        const rows = Math.min(Math.max(Math.round((this.fast ?? 1e3) * 25 / w), 1), h - sheet.rows);
+        const began = performance.now();
+        const { pixels } = await draw(w, h, { from: sheet.rows, rows, every: true });
+        this.fast = Math.min((w * rows) / Math.max(performance.now() - began, 0.5), 2 * (this.fast ?? 1e3)); // rays in a millisecond
+        sheet.pixels.set(pixels.subarray(0, 4 * w * rows), 4 * w * sheet.rows);
+        sheet.rows += rows;
+      }
+      if (sheet.rows >= h) this.sky = { key, w, h, pixels: sheet.pixels, rays: w * h, whole: true };
+    }
+    this.shown.sky = this.sky;
+    if (!this.sky.whole && !this.playing) this.shown.more = true;
   }
   get pending() {
     if (this.without) return this.spare.pending;
@@ -316,6 +379,7 @@ class Flowing {
   }
   destroy() {
     this.on?.destroy();
+    this.light?.destroy();
     this.gas?.destroy();
   }
 }
@@ -363,13 +427,14 @@ function fluid(frame, say) {
   return {
     story: flows(frame),
     figure: [percent(1 - left), "of all the gas is inside the holes"],
-    key: "How bright it is goes by the logarithm of how much gas there is.",
+    key: frame.sky ? "How bright it is goes by the heat that friction leaves in it." : "How bright it is goes by the logarithm of how much gas there is.",
     rows: [
       to - t > 5 ? ["The gas has come to", `$${Math.round(t)}$ of $${Math.round(to)}\\,GM/c^3$`] : null,
       ["Between the holes", gone ? "nothing: they are one" : say(apart, "length", long(apart))],
       ["Round the heavier", gone ? null : disc(0)],
       ["Round the lighter", gone ? null : disc(1)],
       ["Cells", `${cells} by ${cells}, by ${by === "webgpu" ? "the graphics card" : "the processor"}`],
+      frame.sky ? ["Rays of light", `${frame.sky.rays.toLocaleString("en-AU")} for this picture`] : null,
     ].filter(Boolean),
   };
 }
@@ -383,41 +448,58 @@ export default define({
   backends: ["js"],
   heavy: true,
   limit: 1000,
+  groups: [["gas", "The gas"], ["holes", "The holes"], ["view", "Your view"], ["light", "Its light"]],
+  modes: "seen",
   params: {
-    gas: choice("The gas", [["falls", "Only falls"], ["fluid", "Pushes and rubs"]], "falls", { note: "Gas that pushes back has pressure and friction. That takes a graphics card, which has to go through every moment in turn, so the clock waits for it." }),
-    ratio: range("One hole weighs", [1, 10, 0.1], 1, { log: true, text: (v) => (v < 1.05 ? "as much as the other" : `${v.toFixed(1)} times the other`) }),
-    orbit: choice("The holes", [["falling", "Fall together"], ["held", "Stay apart"]], "falling"),
-    way: choice("The gas goes round", [["with", "With them"], ["against", "Against them"]], "with"),
-    half: range("How much is shown", [6, 80, 1], 46, { log: true, of: "length", is: (v) => 2 * v, text: (v) => `${Math.round(2 * v)} $GM/c^2$ from top to bottom` }),
-    middle: choice("In the middle", [["both", "Both"], ["heavier", "One hole"], ["lighter", "The other"]], "both"),
-    turning: choice("The picture", [["off", "Stands still"], ["on", "Turns with them"]], "off"),
+    seen: choice("Seen", [["above", "From above"], ["eye", "In 3D"]], "above", { group: "view", note: "In 3D is as an eye near the holes sees it: by the gas's own light, on its way past both holes. That takes a graphics card, and gas that pushes and rubs, because what only falls gives no light." }),
+    gas: choice("The gas", [["falls", "Only falls"], ["fluid", "Pushes and rubs"]], "falls", { group: "gas", when: (p) => p.seen !== "eye", note: "Gas that pushes back has pressure and friction. That takes a graphics card, which has to go through every moment in turn, so the clock waits for it." }),
+    way: choice("The gas goes round", [["with", "With them"], ["against", "Against them"]], "with", { group: "gas" }),
+    hot: range("Its temperature", [...HOT, 100], 5000, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${Math.round(v / 100) * 100} K`, note: "Of gas as dense as at the start, at the heavier hole's last stable orbit. How much hotter or cooler the rest is follows from the friction. The number itself is chosen: real gas this close to a hole is far hotter, and shines in the ultraviolet or in X-rays." }),
+    bright: range("How bright it is shown", [0.1, 30, 0.01], 2.5, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${v.toFixed(v < 0.995 ? 2 : 1)}×`, note: "Like the exposure of a photograph." }),
+    deep: range("Straight through the ring comes", [0.5, 50, 0.1], 5, { group: "gas", log: true, when: (p) => p.seen === "eye", text: (v) => `${(100 * Math.exp(-v)).toPrecision(2)}% of the light`, note: "How dense the gas is for light, where there is as much of it as at the start. However dense it is, it gives out all its heat." }),
+    ratio: range("One hole weighs", [1, 10, 0.1], 1, { group: "holes", log: true, text: (v) => (v < 1.05 ? "as much as the other" : `${v.toFixed(1)} times the other`) }),
+    orbit: choice("The holes", [["falling", "Fall together"], ["held", "Stay apart"]], "falling", { group: "holes" }),
+    tilt: range("Seen from", [0, 89, 1], 65, { group: "view", when: (p) => p.seen === "eye", text: (v) => (v < 3 ? "straight above the orbit" : `${Math.round(v)}° from straight above`) }),
+    near: range("How near you hover", [40, 160, 1], 90, { group: "view", log: true, when: (p) => p.seen === "eye", text: (v) => `$${Math.round(v)}\\,GM/c^2$` }),
+    wide: range("Width of your view", [10, 90, 1], 42, { group: "view", when: (p) => p.seen === "eye", text: (v) => `${Math.round(v)}°` }),
+    turn: range("Seen from, round the orbit", [-180, 180, 1], 20, { group: "view", when: (p) => p.seen === "eye", text: (v) => `${Math.round(v)}°` }),
+    bend: choice("Its way to you", [["on", "Bent by both holes"], ["off", "Straight"]], "on", { group: "light", when: (p) => p.seen === "eye", note: "If it goes straight, space is flat for it: gravity does not shift it either." }),
+    colour: choice("Its colour", [["on", "Shifted"], ["off", "As it was sent out"]], "on", { group: "light", when: (p) => p.seen === "eye", note: "By the speed of the gas, Doppler's effect, and by the gravity of both holes." }),
+    beam: choice("Its brightness", [["on", "Changed by that shift"], ["off", "As it was sent out"]], "on", { group: "light", when: (p) => p.seen === "eye", note: "It goes as the fourth power of the shift, so gas that comes towards you outshines the rest." }),
+    late: choice("Its delay", [["on", "Each part is seen as it was"], ["off", "All at one moment"]], "on", { group: "light", when: (p) => p.seen === "eye", note: "Light from the far side set out earlier, up to a third of a round before that from the near side." }),
+    half: range("How much is shown", [6, 80, 1], 46, { group: "view", when: (p) => p.seen !== "eye", log: true, of: "length", is: (v) => 2 * v, text: (v) => `${Math.round(2 * v)} $GM/c^2$ from top to bottom` }),
+    middle: choice("In the middle", [["both", "Both"], ["heavier", "One hole"], ["lighter", "The other"]], "both", { group: "view", when: (p) => p.seen !== "eye" }),
+    turning: choice("The picture", [["off", "Stands still"], ["on", "Turns with them"]], "off", { group: "view", when: (p) => p.seen !== "eye" }),
     gap: range("The ring begins at", [0.8, 3, 0.1], 1.2, { advanced: true, text: (v) => `${v.toFixed(1)} times their distance`, note: "Closer than about twice the distance no orbit round both lasts, so the holes clear it. Begin it farther out, and they find little to do." }),
     rounds: range("Begins", [6, 40, 1], 20, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "More rounds are a wider start. The holes of the other lab about them begin at 8." }),
-    many: choice("Bodies", [["auto", "As many as there is time for"], ["few", "Few"], ["some", "Some"]], "auto", { advanced: true, note: "They come in batches, which need nothing of each other. So it begins at once with few, and more join in as they catch up. While the picture stands still they go on coming." }),
-    thick: range("The gas is as high as", [0.07, 0.2, 0.01], 0.1, { advanced: true, off: (p) => p.gas !== "fluid", text: (v) => `${v.toFixed(2)} of its distance from the hole`, note: "Warm gas is high, and its sound is fast. Gas that loses its heat well would be ten times flatter than any grid here can follow." }),
-    alpha: range("It rubs by", [0.01, 0.3, 0.01], 0.1, { advanced: true, log: true, off: (p) => p.gas !== "fluid", text: (v) => `$\\alpha=${v.toFixed(2)}$`, note: "Real gas rubs by magnetic fields. Shakura and Sunyaev put all of that into one number." }),
-    cells: choice("Cells each way", [["auto", "As many as the card does in a minute and a half"], ["256", "256"], ["512", "512"], ["768", "768"], ["1024", "1024"]], "auto", { advanced: true, off: (p) => p.gas !== "fluid", note: "They are finest round the holes. With few of them the small discs are washed out." }),
-    by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card does it in single precision for up to a million bodies. Both give the same picture, to about a hundredth of the gas." }),
+    many: choice("Bodies", [["auto", "As many as there is time for"], ["few", "Few"], ["some", "Some"]], "auto", { advanced: true, off: flowing, note: "They come in batches, which need nothing of each other. So it begins at once with few, and more join in as they catch up. While the picture stands still they go on coming." }),
+    thick: range("The gas is as high as", [0.07, 0.2, 0.01], 0.1, { advanced: true, off: (p) => !flowing(p), text: (v) => `${v.toFixed(2)} of its distance from the hole`, note: "Warm gas is high, and its sound is fast. Gas that loses its heat well would be ten times flatter than any grid here can follow." }),
+    alpha: range("It rubs by", [0.01, 0.3, 0.01], 0.1, { advanced: true, log: true, off: (p) => !flowing(p), text: (v) => `$\\alpha=${v.toFixed(2)}$`, note: "Real gas rubs by magnetic fields. Shakura and Sunyaev put all of that into one number." }),
+    cells: choice("Cells each way", [["auto", "As many as the card does in a minute and a half"], ["256", "256"], ["512", "512"], ["768", "768"], ["1024", "1024"]], "auto", { advanced: true, off: (p) => !flowing(p), note: "They are finest round the holes. With few of them the small discs are washed out." }),
+    by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card does it in single precision for up to a million bodies. Both give the same picture, to about a hundredth of the gas. In 3D there is only the card." }),
   },
   presets: {
-    "With pressure": { gas: "fluid", ratio: 1, orbit: "falling", way: "with", half: 40, middle: "both", turning: "off", gap: 1.2 },
-    "Two alike": { gas: "falls", ratio: 1, orbit: "falling", way: "with", half: 46, middle: "both", turning: "off", gap: 1.2 },
-    "Beside one of them": { ratio: 1, half: 10, middle: "heavier", turning: "on" },
-    "Turning with them": { half: 30, middle: "both", turning: "on" },
-    "Four to one": { ratio: 4, half: 46, middle: "both" },
-    "Against the orbit": { ratio: 1, way: "against", half: 46, middle: "both" },
-    "Kept apart": { ratio: 1, orbit: "held", half: 46, middle: "both" },
+    "In 3D, by its own light": { seen: "eye", ratio: 1, orbit: "falling", way: "with", tilt: 65, near: 90, wide: 42, bend: "on", colour: "on", beam: "on", late: "on" },
+    "In 3D, near the edge": { seen: "eye", tilt: 82, near: 110, wide: 36 },
+    "In 3D, as if light were simple": { seen: "eye", bend: "off", colour: "off", beam: "off", late: "off" },
+    "With pressure": { seen: "above", gas: "fluid", ratio: 1, orbit: "falling", way: "with", half: 40, middle: "both", turning: "off", gap: 1.2 },
+    "Two alike": { seen: "above", gas: "falls", ratio: 1, orbit: "falling", way: "with", half: 46, middle: "both", turning: "off", gap: 1.2 },
+    "Beside one of them": { seen: "above", ratio: 1, half: 10, middle: "heavier", turning: "on" },
+    "Turning with them": { seen: "above", half: 30, middle: "both", turning: "on" },
+    "Four to one": { seen: "above", ratio: 4, half: 46, middle: "both" },
+    "Against the orbit": { seen: "above", ratio: 1, way: "against", half: 46, middle: "both" },
+    "Kept apart": { seen: "above", ratio: 1, orbit: "held", half: 46, middle: "both" },
   },
   units: HOLE,
   clock: { unit: "$GM/c^3$", real: { unit: "$GM/c^3$", of: "time", per: () => 1 }, pace: (p, run) => run.pace, step: 40, rest: 2 },
   scrub: { step: 2, label: "Time", text: (t) => `$${Math.round(t)}\\,GM/c^3$` },
   still: 620,
-  simulate: (p) => (p.gas === "fluid" ? new Flowing(p) : new Gas(p)),
+  simulate: (p) => (flowing(p) ? new Flowing(p) : new Gas(p)),
   readings: ({ t, apart, where, near, count }) => ({ t, apart, count, where, near }),
   pictures: {
     stage: canvas(draw, {
       label: "Two black holes from straight above, each with a small disc of gas, and a wide ring of gas round both. The holes clear a gap in it and draw spiral streams.",
-      hint: "Drag up or down to come closer.",
+      hint: "Drag up or down to come closer, or in 3D to look from elsewhere.",
       hand: gentle({ down, move, up, cancel: up, key, cursor: "ns-resize" }, { takes: () => true }),
     }),
     chart: canvas(chart, { label: "How much gas there is at each distance from the middle, and how much there was at the start." }),
@@ -521,13 +603,50 @@ function paint(data, { map, fluid }, theme) {
   }
 }
 const LIMITS = {
+  seen: ["The gas and the way of its light are worked out live. Its colours are chosen: real gas would shine in X-rays.", "Space round two holes is approximate, and an illustration once they are within 8 GM/c²."],
+  seenless: ["Live gas and light. Colours chosen.", "Space: approximate, below 8 GM/c² an illustration."],
   fluid: ["A flat fluid: no magnetic fields, and a temperature that is given.", "Space round two holes is approximate, and an illustration once they are within 8 GM/c²."],
   less: ["A flat fluid, its temperature given.", "Space: approximate, below 8 GM/c² an illustration."],
   wide: ["Gas that only falls: no pressure, so no shocks.", "Space round two holes is approximate, and an illustration once they are within 8 GM/c²."],
   small: ["It only falls: no pressure, no shocks.", "Space: approximate, below 8 GM/c² an illustration."],
 };
+const NIGHT = { ink: "#f1eff6", soft: "#c4c1cf" };
+/** What an eye sees, as the lab's simulation has it from the graphics card, and what is to be known of it. */
+function view(c, { frame, params, w, h, room, keep }) {
+  const tall = h - room;
+  const { sky } = frame;
+  const size = Math.max(w / sky.w, tall / sky.h);
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, w, tall);
+  c.clip();
+  pixels(c, { width: sky.w, height: sky.h, at: [(w - size * sky.w) / 2, (tall - size * sky.h) / 2, size * sky.w, size * sky.h], keep: (keep.sky ??= {}), fill: (data) => data.set(sky.pixels) });
+  const small = Math.min(w, tall) < 420;
+  const text = small ? 11 : 12.5;
+  c.font = `${text}px ${SANS}`;
+  c.textAlign = "left";
+  c.textBaseline = "alphabetic";
+  LIMITS[small ? "seenless" : "seen"].forEach((line, k) => {
+    const y = (small ? 15 : 22) + (small ? 15 : 18) * k;
+    c.fillStyle = "rgb(0 0 0 / 0.6)";
+    c.fillRect((small ? 10 : 16) - 3, y - text, c.measureText(line).width + 6, text + 5);
+    c.fillStyle = k && !frame.held && frame.apart < TRUST ? NIGHT.ink : NIGHT.soft;
+    c.fillText(line, small ? 10 : 16, y);
+  });
+  const off = [["bend", "straight light"], ["colour", "no shift of colour"], ["beam", "no shift of brightness"], ["late", "no delay"]].filter(([k]) => params[k] === "off").map(([, name]) => name);
+  if (off.length) {
+    const line = `Not as it would look: ${off.join(", ")}.`;
+    const y = tall - (small ? 10 : 14);
+    c.fillStyle = "rgb(0 0 0 / 0.6)";
+    c.fillRect((small ? 10 : 16) - 3, y - text, c.measureText(line).width + 6, text + 5);
+    c.fillStyle = NIGHT.ink;
+    c.fillText(line, small ? 10 : 16, y);
+  }
+  c.restore();
+}
 function draw(c, state) {
   const { frame, params, theme, w, keep } = state;
+  if (frame.sky) return view(c, state);
   const f = lie(state);
   const small = Math.min(w, f.tall) < 420;
   if (frame.map) {
@@ -581,22 +700,28 @@ function draw(c, state) {
   c.font = `${small ? 11 : 12.5}px ${SANS}`;
   LIMITS[frame.fluid ? (small ? "less" : "fluid") : small ? "small" : "wide"].forEach((text, k) => tag(text, x, top + (small ? 15 : 18) * k, k && !frame.held && apart < TRUST ? theme.ink : theme.soft));
 }
-function down(p, state) {
-  state.keep.hand = { y: p.y, half: state.params.half };
+function down(p, { keep, params, frame }) {
+  keep.hand = frame.sky ? { from: p, tilt: params.tilt, turn: params.turn } : { y: p.y, half: params.half };
   return true;
 }
-function move(p, { keep, h }, view) {
-  if (!keep.hand) return false;
-  view.set({ half: Math.min(Math.max(keep.hand.half * Math.exp((2 * (p.y - keep.hand.y)) / h), 6), 80) });
+const round = (turn) => ((((turn + 180) % 360) + 360) % 360) - 180;
+const between = (v, [from, to]) => Math.min(Math.max(v, from), to);
+function move(p, { keep: { hand }, h }, view) {
+  if (!hand) return false;
+  if (hand.from) view.set({ turn: round(hand.turn - 0.4 * (p.x - hand.from.x)), tilt: between(hand.tilt - 0.4 * (p.y - hand.from.y), [0, 89]) });
+  else view.set({ half: between(hand.half * Math.exp((2 * (p.y - hand.y)) / h), [6, 80]) });
   return true;
 }
 function up(_, { keep }) {
   keep.hand = null;
 }
-function key(name, { params }, view) {
-  const by = { ArrowUp: 1 / 1.08, ArrowDown: 1.08 }[name];
+function key(name, { params, frame }, view) {
+  const { tilt, turn, half } = params;
+  const by = frame.sky
+    ? { ArrowUp: { tilt: between(tilt - 3, [0, 89]) }, ArrowDown: { tilt: between(tilt + 3, [0, 89]) }, ArrowLeft: { turn: round(turn - 4) }, ArrowRight: { turn: round(turn + 4) } }[name]
+    : { ArrowUp: { half: between(half / 1.08, [6, 80]) }, ArrowDown: { half: between(1.08 * half, [6, 80]) } }[name];
   if (!by) return false;
-  view.set({ half: Math.min(Math.max(params.half * by, 6), 80) });
+  view.set(by);
   return true;
 }
 

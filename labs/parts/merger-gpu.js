@@ -19,7 +19,7 @@ const NEAR = 1.25; // times the outer edge of some gas: a ray that goes through 
 const { CLUMPS, WIDTH, SHORT, LEAN } = gr.GAS;
 const ROWS = gr.WARM / 4; // of a table of the temperature, four numbers each
 
-const HEAD = `struct Told {
+export const HEAD = `struct Told {
   at: vec4f, ahead: vec4f, right: vec4f, up: vec4f, // of the eye, and with them: fine, share, span, base
   lower: array<vec4f, 4>,                           // and with them: frac, step, the pixels of the net each way
   two: vec4f, edge: vec4f, left: vec4f,             // both masses and spins over mass; both radii of capture and tan of half the view; the remnant's three
@@ -47,7 +47,8 @@ fn warmth(k: i32, r: f32) -> f32 {
   return max(mix(warm(${gr.WARM} * k + i), warm(${gr.WARM} * k + i + 1), u - f32(i)), 0.);
 }
 `;
-const RAYS = `@group(0) @binding(1) var<storage, read> way: array<vec4f>;
+/** Both holes and their space: `two(s)`, where they are, and `flow(h, x, p)`, how light goes there. */
+export const SPACE = `@group(0) @binding(1) var<storage, read> way: array<vec4f>;
 struct Two { a: vec2f, b: vec2f, va: vec2f, vb: vec2f, m: vec2f, s: vec2f, edge: vec2f }
 /* both holes at the time s after the eye's */
 fn two(s: f32) -> Two {
@@ -136,7 +137,8 @@ fn flow(h: Two, x: vec3f, p: vec3f) -> Flow {
   let u = p - wa * s.l - wb * t.l;
   return Flow(u / u0, (pull(s, u0, u) + pull(t, u0, u)) / u0);
 }
-struct Lit { k: i32, r: f32, phi: f32, omega: f32, rise: f32, v: vec3f }
+`;
+const PLACES = `struct Lit { k: i32, r: f32, phi: f32, omega: f32, rise: f32, v: vec3f }
 /* in the axes of the gas: two in its plane and the one that it goes round */
 fn turned(x: vec3f) -> vec3f { return vec3f(x.x, G.lean.x * x.y + G.lean.y * x.z, G.lean.x * x.z - G.lean.y * x.y); }
 /* x as the hole k has it, which goes along with it */
@@ -175,7 +177,9 @@ fn among(h: Two, at: vec3f) -> Lit {
   let omega = 1. / (r * sqrt(r));
   return Lit(2, r, atan2(own.y, own.x), omega, own.z / r, omega * vec3f(-own.y, G.lean.xy * own.x));
 }
-/* the light of the momentum p at x, for whoever is there: both terms of the metric and what they make of p, its p_t, and how fast the time of the coordinates goes along it */
+`;
+/** What light at a place is for somebody there: `pitch(near(h, x, p), v)`. */
+export const PITCH = `/* the light of the momentum p at x, for whoever is there: both terms of the metric and what they make of p, its p_t, and how fast the time of the coordinates goes along it */
 struct Near { p: vec3f, f: f32, s: vec4f, t: vec4f, g: f32, pt: f32, goes: f32 }
 fn near(h: Two, x: vec3f, p: vec3f) -> Near {
   let s = term(h.a, h.va, h.m.x, h.s.x, x);
@@ -202,7 +206,8 @@ fn pitch(n: Near, v: vec3f) -> f32 {
   let two_ = dot(n.t, vec4f(v, 1.));
   return -(n.pt + dot(n.p, v)) / sqrt(1. - dot(v, v) - n.f * one * one - n.g * two_ * two_);
 }
-/* how thick the clumps make the gas of the kind k, on its map in haze.js */
+`;
+const CLUMPS_ = `/* how thick the clumps make the gas of the kind k, on its map in haze.js */
 fn dense(k: i32, phi: f32, v: f32) -> f32 {
   let y = clamp(v * ${MAPS.h}. - .5, 0., ${MAPS.h - 1.001});
   let x = phi * ${MAPS.w / (2 * Math.PI)} - .5;
@@ -222,12 +227,15 @@ fn clumped(first: i32, l: f32, phi: f32, s: f32) -> f32 {
   }
   return sum;
 }
-/* the cubic through a and b with the rates da and db, at u from 0 to 1 */
+`;
+/** A way through two places with the rates at both. */
+export const CUBIC = `/* the cubic through a and b with the rates da and db, at u from 0 to 1 */
 fn cubic(a: vec3f, b: vec3f, da: vec3f, db: vec3f, u: f32) -> vec3f {
   let d = b - a;
   return a + u * (da + u * (3. * d - 2. * da - db + u * (da + db - 2. * d)));
 }
-/* where between two ends of a step the ray goes through the plane */
+`;
+const FOLLOW = `/* where between two ends of a step the ray goes through the plane */
 fn through(a: f32, b: f32, da: f32, db: f32) -> f32 {
   let d = b - a;
   let c2 = 3. * d - 2. * da - db;
@@ -390,16 +398,17 @@ fn follow(pixel: vec2f) -> vec4f {
   return vec4f(0., 0., 0., select(0., .25, haze.z < 1.));
 }
 `;
+const RAYS = SPACE + PLACES + PITCH + CLUMPS_ + CUBIC + FOLLOW;
 const net = (access) => `@group(0) @binding(2) var<storage, ${access}> net: array<vec4f>;\n`;
 const LIGHT = "@group(0) @binding(3) var<storage, read_write> light: array<vec4f>;\n";
 const HAZE = "@group(0) @binding(8) var<storage, read_write> hazes: array<vec4f>; // for the pixels whose ray went through gas with a thickness\n";
 const FIELDS = "@group(0) @binding(9) var<storage, read> fields: array<f32>;\n"; // mapsAt
 const airs = (access) => `@group(0) @binding(10) var<storage, ${access}> airs: array<vec4f>;\n`; // what the rays of the net gathered
 const LEFT = "struct Left { n: atomic<u32>, at: array<u32> }\n@group(0) @binding(4) var<storage, read_write> left: Left;\n";
-/** The programs of the card, in the order in which they run. */
-export const CODE = {
+/** The programs of the card, in the order in which they run. `rays` has `follow(pixel)`, which leaves what it gathered in `haze`, and all that this needs besides HEAD and GAS. */
+export const programs = (rays) => ({
   /** The net. Its first ray lies one step outside the window. */
-  net: `${HEAD}${GAS}${FIELDS}${RAYS}${net("read_write")}${airs("read_write")}@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  net: `${HEAD}${GAS}${rays}${net("read_write")}${airs("read_write")}@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let wide = vec2u(vec2f(U.lower[2].w, U.lower[3].w));
   if (any(id.xy >= wide)) { return; }
   let k = id.y * wide.x + id.x;
@@ -461,7 +470,7 @@ fn third(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> f32 { return length((d - a -
   /** How many groups of 64 that comes to. */
   count: `${LEFT}@group(0) @binding(5) var<storage, read_write> groups: array<u32, 3>;
 @compute @workgroup_size(1) fn main() { groups = array<u32, 3>((atomicLoad(&left.n) + 63u) / 64u, 1u, 1u); }`,
-  rest: `${HEAD}${GAS}${FIELDS}${RAYS}${LIGHT}${HAZE}${LEFT}@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+  rest: `${HEAD}${GAS}${rays}${LIGHT}${HAZE}${LEFT}@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= atomicLoad(&left.n)) { return; }
   let k = left.at[id.x];
   let wide = u32(U.size.x);
@@ -469,7 +478,7 @@ fn third(a: vec4f, b: vec4f, c: vec4f, d: vec4f) -> f32 { return length((d - a -
   if (G.high.x > 0.) { hazes[k] = haze; }
 }`,
   /** Instead of all that a ray for each pixel of some rows. */
-  every: `${HEAD}${GAS}${FIELDS}${RAYS}${LIGHT}${HAZE}@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
+  every: `${HEAD}${GAS}${rays}${LIGHT}${HAZE}@compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) id: vec3u) {
   let wide = vec2u(u32(U.size.x), u32(U.size.w));
   if (any(id.xy >= wide)) { return; }
   let k = id.y * wide.x + id.x;
@@ -563,7 +572,8 @@ fn over(it: vec3f, behind: vec3f) -> vec3f {
   if (G.high.x > 0. && (came.w == 1.5 || came.w == .25) && hazes[k].z < 1.) { c = over(hazes[k].xyz, c); }
   pixels[k] = pack4x8unorm(vec4f(c, 1.));
 }`,
-};
+});
+export const CODE = programs(FIELDS + RAYS);
 /** What the net comes to for a window of so many pixels. */
 const netOf = (w, h) => [w, h].map((n) => Math.floor((n - 1) / NET) + 4);
 /** The numbers of Told for a window `w` by `h` pixels and `rows` of its rows from `from` on. */
@@ -576,8 +586,15 @@ export function told({ half, set: s }, w, h, from = 0, rows = h) {
 }
 
 /** The numbers of Gas. */
+const AIR = 20 + 4 * (3 * CLUMPS + 3 * ROWS);
+/** The same for gas of another kind, of which only this counts: how high it is over its radius, and how bright and how hot it is shown. */
+export function airOf({ high, bright, hot }) {
+  const all = new Float32Array(AIR);
+  all.set([0, 0, 0, 0, 0, 0, hot, 1, 0, 0, 0, 1, high, 1, 0, bright, 1, 0]);
+  return all;
+}
 function gasOf({ tables, set: s }) {
-  const all = new Float32Array(20 + 4 * (3 * CLUMPS + 3 * ROWS));
+  const all = new Float32Array(AIR);
   if (!s.gas) return all;
   // an eye so close to the plane sees the gas as a line, which a net of rays would miss
   const flat = !s.high && Math.abs(s.lean[0] * s.at[2] - s.lean[1] * s.at[1]) < 0.12 * Math.hypot(...s.at);
@@ -592,9 +609,9 @@ export class Tracer {
   twin() {
     return Object.assign(new Tracer(), this, { buffers: {} });
   }
-  static async make(device) {
+  static async make(device, code = CODE) {
     const compute = async ([name, code]) => [name, await device.createComputePipelineAsync({ layout: "auto", compute: { module: device.createShaderModule({ code }), entryPoint: "main" } })];
-    return Object.assign(new Tracer(), { device, buffers: {}, does: Object.fromEntries(await Promise.all(Object.entries(CODE).map(compute))) });
+    return Object.assign(new Tracer(), { device, buffers: {}, does: Object.fromEntries(await Promise.all(Object.entries(code).map(compute))) });
   }
   /** A buffer by its name, made anew where it is too small. */
   buffer(name, size, usage) {
@@ -616,7 +633,7 @@ export class Tracer {
   #run(encoder, name, bound, groups, more) {
     const pass = encoder.beginComputePass();
     pass.setPipeline(this.does[name]);
-    pass.setBindGroup(0, this.#group(name, Object.fromEntries(Object.entries(bound).map(([k, b]) => [k, b.buffer ? b : { buffer: b }]))));
+    pass.setBindGroup(0, this.#group(name, Object.fromEntries(Object.entries(bound).map(([k, b]) => [k, b instanceof GPUBuffer ? { buffer: b } : b]))));
     if (more) pass.setBindGroup(1, more);
     if (Array.isArray(groups)) pass.dispatchWorkgroups(...groups);
     else pass.dispatchWorkgroupsIndirect(groups, 0);
@@ -628,26 +645,30 @@ export class Tracer {
     const numbers = told(given, w, h, from, rows);
     const U = this.buffer("told", numbers.byteLength, UNIFORM);
     this.device.queue.writeBuffer(U, 0, numbers);
-    const air = gasOf(given);
+    const air = given.air ?? gasOf(given);
     const G = this.buffer("gas", air.byteLength, STORAGE);
     this.device.queue.writeBuffer(G, 0, air);
     const way = { buffer: this.buffers.way, size: this.rows };
-    const maps = this.buffer("fields", 4 * 3 * MAPS.w * MAPS.h, STORAGE);
-    if (given.fields) this.device.queue.writeBuffer(maps, 0, given.fields);
+    let more = given.more; // what rays of another kind are bound to
+    if (!more) {
+      const maps = this.buffer("fields", 4 * 3 * MAPS.w * MAPS.h, STORAGE);
+      if (given.fields) this.device.queue.writeBuffer(maps, 0, given.fields);
+      more = { 9: maps };
+    }
     const light = this.buffer("light", 16 * w * rows, STORAGE | COPY_SRC);
     const hazes = this.buffer("hazes", given.set.high ? 16 * w * rows : 16, STORAGE | COPY_SRC);
     const run = (...all) => this.#run(encoder, ...all);
-    if (every) return run("every", { 0: U, 1: way, 3: light, 7: G, 8: hazes, 9: maps }, [w, rows].map((n) => Math.ceil(n / 8)));
+    if (every) return run("every", { 0: U, 1: way, 3: light, 7: G, 8: hazes, ...more }, [w, rows].map((n) => Math.ceil(n / 8)));
     const wide = netOf(w, h);
     const net = this.buffer("net", 16 * wide[0] * wide[1], STORAGE);
     const air_ = this.buffer("airs", given.set.high ? 16 * wide[0] * wide[1] : 16, STORAGE);
     const left = this.buffer("left", 4 + 4 * w * h, STORAGE | COPY_SRC);
     const groups = this.buffer("groups", 12, STORAGE | INDIRECT);
     encoder.clearBuffer(left, 0, 4);
-    run("net", { 0: U, 1: way, 2: net, 7: G, 9: maps, 10: air_ }, wide.map((n) => Math.ceil(n / 8)));
+    run("net", { 0: U, 1: way, 2: net, 7: G, 10: air_, ...more }, wide.map((n) => Math.ceil(n / 8)));
     run("fill", { 0: U, 2: net, 3: light, 4: left, 7: G, 8: hazes, 10: air_ }, [w, h].map((n) => Math.ceil(n / NET / 8)));
     run("count", { 4: left, 5: groups }, [1]);
-    run("rest", { 0: U, 1: way, 3: light, 4: left, 7: G, 8: hazes, 9: maps }, groups);
+    run("rest", { 0: U, 1: way, 3: light, 4: left, 7: G, 8: hazes, ...more }, groups);
   }
   /** Which textures the sky is painted from, once. */
   stars({ clouds, cells, stars, heat }) {

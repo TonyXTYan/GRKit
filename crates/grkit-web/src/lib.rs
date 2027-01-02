@@ -33,7 +33,7 @@ use grkit_waves::noise::Dice;
 use std::cell::{Cell, OnceCell, RefCell};
 
 /// Goes up when a call changes its meaning, so that a page never uses an older module.
-pub const ABI: u32 = 6;
+pub const ABI: u32 = 7;
 
 /// The last picture of a view, whose pixels are taken over where nothing changed.
 struct Kept {
@@ -999,7 +999,11 @@ pub extern "C" fn gr_fall_moments(t: f64, long: f64) -> usize {
 pub extern "C" fn gr_fluid(n: u32, thick: f64, alpha: f64) -> usize {
     fall(0, |r| {
         let it = fluid::Flow::new(r, n as usize, thick, alpha);
-        let n = give([it.fluid.least(), it.first].into_iter().chain(it.places()));
+        let n = give(
+            [it.fluid.least(), it.first, it.hottest(r)]
+                .into_iter()
+                .chain(it.places()),
+        );
         FLOW.with_borrow_mut(|f| *f = Some(it));
         n
     })
@@ -1010,6 +1014,13 @@ pub extern "C" fn gr_fluid_cells() -> usize {
     FLOW.with_borrow(|f| {
         f.as_ref()
             .map_or(0, |f| give(f.fluid.cells.iter().flatten().copied()))
+    })
+}
+/// What friction heats the gas of each cell by, for a unit of its mass and of time.
+#[no_mangle]
+pub extern "C" fn gr_fluid_heat() -> usize {
+    fall(0, |r| {
+        FLOW.with_borrow(|f| f.as_ref().map_or(0, |f| give(f.heat(r))))
     })
 }
 /// Takes the fluid `steps` steps of `dt` on, here. Gives the time at which it is then.

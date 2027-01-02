@@ -1,7 +1,7 @@
 // GRKit for the labs: the library's own Rust, compiled for a browser (crates/grkit-web). No physics is written down here or in a lab, only
 // what to ask for. `await load()` once, before anything else, in a page, a worker or Node alike: open.js gets a lab's file, and that file waits for it.
 
-const ABI = 6;
+const ABI = 7;
 const VERSION = ""; // of the module: labs/tools/build_site.sh puts its mark here, so that no page uses a kept file of another version
 let x = null; // what the module exports
 
@@ -313,12 +313,14 @@ export function fallFrame(t, { middle, turning }) {
 // --- the same gas with pressure and viscosity: crates/grkit-web/src/fluid.rs, round the holes of the last `fall()` --------------------------------
 /** The same as in fluid.rs and nested.rs of grkit-methods: the least gas in a cell, and how often a drawn place is traced back. */
 export const FLUID = { least: 1e-6, undraw: 8 };
-/** The gas at the beginning on `n` by `n` cells: how high it is over its radius, and Shakura and Sunyaev's α. Gives `{ n, least, first, places }`: the width of the narrowest cell, how much gas there is, and where cells begin and have their middles. */
+/** The gas at the beginning on `n` by `n` cells: how high it is over its radius, and Shakura and Sunyaev's α. Gives `{ n, least, first, hot, places }`: the width of the narrowest cell, how much gas there is, what friction heats gas by at the heavier hole's last stable orbit, and where cells begin and have their middles. */
 export function fluid(n, thick, alpha) {
   const all = out(x.gr_fluid(n, thick, alpha));
-  return { n, least: all[0], first: all[1], places: all.slice(2) };
+  return { n, least: all[0], first: all[1], hot: all[2], places: all.slice(3) };
 }
 export const fluidCells = () => out(x.gr_fluid_cells());
+/** What friction heats the gas of each of GRKit's own cells by, for a unit of its mass and of time. */
+export const fluidHeat = () => out(x.gr_fluid_heat());
 /** `steps` steps of `dt` by GRKit itself. Gives the time at which it then is. */
 export const fluidGo = (dt, steps) => x.gr_fluid_go(dt, steps);
 export const fluidHoles = (t, dt, many) => out(x.gr_fluid_holes(t, dt, many));

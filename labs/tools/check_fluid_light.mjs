@@ -1,0 +1,195 @@
+// What the light of the gas with pressure comes to on a graphics card, against what is known otherwise. The lab's own programs (labs/parts/fluid-gpu.js and fluid-light.js) run in Node on Dawn, which is what
+// Chromium has for WebGPU. The heat of every cell is held against GRKit's own. Then the rays are followed through films that are made up here, of which it is known what is to be seen:
+// gas that goes as in the lab where two holes merge, whose shifts GRKit has in double precision, a clock painted on the plane, and gas of all depths that gives out the same heat.
+//     labs/tools/build_wasm.sh && WEBGPU_AT=DIR node labs/tools/check_fluid_light.mjs
+// needs the npm package webgpu in DIR/node_modules, and a driver for Vulkan: Mesa's software renderer will do.
+
+import { createRequire } from "node:module";
+import { join, resolve } from "node:path";
+import * as gr from "../kit/gr.js";
+import { Fluid } from "../parts/fluid-gpu.js";
+import { CALM, Light } from "../parts/fluid-light.js";
+
+const { create, globals } = await import(createRequire(join(resolve(process.env.WEBGPU_AT ?? "."), "x.js")).resolve("webgpu"));
+Object.assign(globalThis, globals);
+await gr.load();
+globalThis.dawn = create([]); // kept, or it is cleared away while its device is still at work
+const adapter = await dawn.requestAdapter();
+const device = await adapter.requestDevice();
+let bad = 0;
+const say = (good, text) => { if (!good) bad++; console.log(good ? "ok " : "NOT", text); };
+device.addEventListener("uncapturederror", (e) => say(false, e.error.message));
+console.error("on", adapter.info.description);
+const light = await Light.make(device);
+
+async function read(from, bytes) {
+  const to = device.createBuffer({ size: bytes, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  const encoder = device.createCommandEncoder();
+  encoder.copyBufferToBuffer(from, 0, to, 0, bytes);
+  device.queue.submit([encoder.finish()]);
+  await to.mapAsync(GPUMapMode.READ);
+  const got = new Float32Array(to.getMappedRange().slice(0));
+  to.destroy();
+  return got;
+}
+const sorted = (list) => Float64Array.from(list).sort();
+const at = (list, share) => sorted(list)[Math.min(Math.floor(share * list.length), list.length - 1)];
+
+// --- the heat of the real gas, and a film that is rewound -----------------------------------------------------------------------------
+const run = { ratio: 2, rounds: 8, lobe: 0.9, ring: [1.2, 4] };
+{
+  gr.fall(run, true);
+  const fluid = await Fluid.make(device);
+  fluid.calm = CALM;
+  fluid.begin(96, 0.1, 0.1);
+  const reach = 1.02 * gr.fallFacts().ring[1];
+  fluid.watch(reach);
+  while (fluid.go(3 * fluid.film.every * fluid.dt));
+  const mine = await read(fluid.gas[1], 16 * 96 ** 2); // as the last picture of the film left it
+  gr.fluidGo(fluid.dt, fluid.done);
+  const own = gr.fluidHeat();
+  const cells = gr.fluidCells();
+  let [off, all] = [0, 0];
+  own.forEach((q, k) => {
+    all += q * cells[3 * k];
+    off += Math.abs(q * cells[3 * k] - mine[4 * k + 3] * mine[4 * k]);
+  });
+  say(off / all < 1e-4, `heat by friction, after ${fluid.t.toFixed(0)} M: card and GRKit differ by ${(off / all).toExponential(1)} of it`);
+  const eye = { tilt: 1.1, turn: 0.4, far: 90, half: 0.35, fine: 0.2 };
+  const look = { bright: 4, hot: 5000, deep: 5, bent: true, colour: true, beamed: true, late: true };
+  const shot = async (t) => {
+    const [, to] = Light.needs(t, { ...eye, reach, late: true });
+    while (fluid.go(to + fluid.film.every * fluid.dt));
+    return (await light.picture(fluid, run, t, eye, look, 96, 64, { every: true })).pixels;
+  };
+  const before = await shot(260);
+  while (fluid.go(700));
+  const after = await shot(260);
+  say(before.every((v, k) => Math.abs(v - after[k]) <= 1) && before.some((v, k) => k % 4 < 3 && v > 100), "a film that is wound back shows the same once more");
+  fluid.destroy();
+}
+
+// --- films that are made up --------------------------------------------------------------------------------------------------------------
+const half = new Float32Array(1);
+const bits = new Uint32Array(half.buffer);
+/** A number in 16 bits. */
+function f16(v) {
+  half[0] = v;
+  const [sign, e, m] = [(bits[0] >>> 16) & 0x8000, ((bits[0] >>> 23) & 255) - 112, bits[0] & 0x7fffff];
+  return e <= 0 ? sign : sign | Math.min((e << 10) + ((m + 0x1000) >> 13), 0x7bff);
+}
+/** Something with a film in place of a fluid: `paint(x, y, k)` gives how much gas there is at a place in the axes that turn with the holes, both speeds, and the fourth root of its heat. */
+function film({ size = 512, layers = 2, every, first = 0, reach, thick, paint, along = () => [1, 0] }) {
+  const fine = gr.fallHoles(0).apart * 0.7;
+  const wide = Math.asinh((1.05 * reach) / fine);
+  const texture = device.createTexture({ size: [size, size, layers], format: "rgba16float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  const place = Float64Array.from({ length: size }, (_, i) => fine * Math.sinh(wide * ((2 * (i + 0.5)) / size - 1)));
+  for (let k = first; k < first + layers; k++) {
+    const data = new Uint16Array(4 * size * size);
+    for (let j = 0, n = 0; j < size; j++) for (let i = 0; i < size; i++) for (const v of paint(place[i], place[j], k)) data[n++] = f16(v);
+    device.queue.writeTexture({ texture, origin: [0, 0, k % layers] }, data, { bytesPerRow: 8 * size }, [size, size]);
+  }
+  return { thick, dt: every, along, film: { texture, size, layers, every: 1, first, newest: first + layers - 1, fine, wide, reach } };
+}
+/** What each ray gathered: light, the same times its warmth, and what is let through. */
+async function gathered(it, asked, t, eye, look, w, h) {
+  const encoder = device.createCommandEncoder();
+  light.tracer.rays(encoder, light.given(it, asked, t, eye, { bright: 1, hot: 5000, ...look }, w, h), w, h, { every: true });
+  device.queue.submit([encoder.finish()]);
+  return read(light.tracer.buffers.hazes, 16 * w * h);
+}
+const [W, H] = [96, 64];
+
+// gas that goes round as in the lab where two holes merge: every shift there is known to GRKit in double precision
+for (const [ratio, tilt, t] of [[1, 1.2, 40], [3, 0.7, 300], [1, 1.4, 600]]) {
+  const asked = { ratio, rounds: 8, lobe: 0.9, ring: [1.2, 4] };
+  const { from } = gr.fall(asked, true);
+  gr.merger({ ratio, chi: [0, 0], rounds: 8 });
+  const eye = { tilt, turn: 0.3, far: 60, half: 0.3, fine: 0.1 };
+  const gas = gr.mergerGas(null);
+  const [m1, m2] = [ratio / (1 + ratio), 1 / (1 + ratio)];
+  // the holes come closer meanwhile, which tells in the shifts
+  const [every, layers] = [20, 6];
+  const first = Math.max(Math.floor(t / every) - 4, 0);
+  const moments = Array.from({ length: layers }, (_, k) => {
+    const { apart: [apart], omega: [wave] } = gr.signal(from + (first + k) * every, from + (first + k) * every, 1);
+    return { apart, omega: wave / 2 };
+  });
+  const reach = 1.05 * gas.ring[1];
+  const go = (x, y, n) => { // as `among` in merger-gpu.js
+    const { apart, omega } = moments[n - first];
+    for (const [k, m, c] of [[0, m1, -m2 * apart], [1, m2, m1 * apart]]) {
+      const u = omega * c;
+      const own = [x - c, y * (1 + (u * u) / 2)];
+      const r = Math.hypot(...own);
+      if (r > 0.55 * apart * Math.cbrt(m)) continue;
+      const turn = Math.sqrt(m / r ** 3);
+      const w = [-turn * own[1], turn * own[0]];
+      const g = 1 / Math.sqrt(1 - u * u);
+      const along = u * w[1];
+      const by = 1 / (1 + along);
+      return [r > gas.inner[k] && r < gas.share[k] * apart ? 1 : 0, (by * w[0]) / g, by * (w[1] / g + (1 + (g / (g + 1)) * along) * u), 1];
+    }
+    const r = Math.hypot(x, y);
+    const turn = r ** -1.5;
+    return [r > gas.ring[0] && r < gas.ring[1] ? 1 : 0, -turn * y, turn * x, 1];
+  };
+  const it = film({ size: 512, every, first, layers, reach, thick: 0.002, paint: go });
+  const got = await gathered(it, asked, t, eye, { deep: 40, bent: true, colour: true, beamed: false, late: true }, W, H);
+  const own = gr.mergerGasRays({ t: from + t, ...eye, gas: null }, W, H, 0.05);
+  const off = [[], []];
+  for (let k = 0; k < W * H; k++) {
+    const [what, r, g] = own.subarray(4 * k, 4 * k + 3);
+    if (what < 2) continue;
+    const n = what - 2;
+    const [a, b] = n < 2 ? [gas.inner[n], gas.share[n] * moments[3].apart] : gas.ring;
+    if (r < a + 0.1 * (b - a) || r > b - 0.1 * (b - a) || !(got[4 * k] > 0.5)) continue;
+    off[n < 2 ? 0 : 1].push(Math.abs(got[4 * k + 1] / got[4 * k] / g - 1));
+  }
+  const all = off.map((list) => [0.5, 0.9].map((s) => at(list, s)));
+  say(all.every(([a, b]) => a < 0.004 && b < 0.03) && off.every((l) => l.length > 40),
+    `shifts of gas that is known, ${ratio} to 1 from ${Math.round((180 * tilt) / Math.PI)}°: half of ${off[0].length} rays to the small discs within ${all[0][0].toExponential(1)}, 90% within ${all[0][1].toExponential(1)}; of ${off[1].length} to the ring ${all[1].map((v) => v.toExponential(1)).join(", ")}`);
+}
+
+// a clock on the plane: each picture of the film is as warm as its number says, and light without gravity has come straight from there
+{
+  const asked = { ratio: 1, rounds: 20, lobe: 0.9, ring: [1.2, 4] };
+  gr.fall(asked, true);
+  const [layers, every, first] = [16, 12, 20];
+  const it = film({ size: 128, layers, every, first, reach: 70, thick: 0.002, paint: (x, y, k) => [1, 0, 0, k - first + 1] });
+  const eye = { tilt: 1, turn: 0.3, far: 90, half: 0.35, fine: 0.1 };
+  const t = 330;
+  gr.merger({ ratio: 1, chi: [0, 0], rounds: 20 });
+  const back = gr.mergerScene({ t: 0, ...eye }).t; // how long light takes from the middle
+  for (const late of [true, false]) {
+    const got = await gathered(it, asked, t, eye, { deep: 200, bent: false, colour: false, beamed: false, late }, W, H);
+    const off = [];
+    for (let k = 0; k < W * H; k++) {
+      const [x, y] = [((2 * ((k % W) + 0.5)) / W - 1) * eye.half * 1.5, (1 - (2 * (Math.floor(k / W) + 0.5)) / H) * eye.half];
+      const [s, c] = [Math.sin(eye.tilt), Math.cos(eye.tilt)];
+      const down = c - y * s; // of the ray (1 ahead, x to the right, y up), and its foot on the plane
+      const way = (eye.far * c) / down;
+      const foot = [eye.far * s - way * (s + y * c), way * x];
+      if (!(down > 0) || Math.hypot(...foot) > 62 || Math.hypot(...foot) < 14 || !(got[4 * k + 2] < 0.02)) continue;
+      const time = late ? t + back - way * Math.hypot(1, x, y) : t;
+      off.push(Math.abs((got[4 * k + 1] / got[4 * k] - 1 + first) * every - time));
+    }
+    say(off.length > 2000 && at(off, 0.99) < 1.5, late ? `light that takes its time: of ${off.length} rays 99% show the gas as it was when theirs set out, to ${at(off, 0.99).toFixed(2)} M` : `and without delay all show one moment, to ${at(off, 0.99).toFixed(2)} M`);
+  }
+}
+
+// gas of all depths that gives out the same heat is as bright from straight above
+{
+  const asked = { ratio: 1, rounds: 20, lobe: 0.9, ring: [1.2, 4] };
+  gr.fall(asked, true);
+  const eye = { tilt: 0, turn: 0, far: 150, half: 0.05, fine: 0.1 };
+  const deeps = [];
+  for (const [much, deep] of [[1, 0.1], [1, 1], [1, 5], [1, 40], [0.01, 5]]) {
+    const it = film({ size: 128, every: 1e6, reach: 70, thick: 0.1, paint: () => [much, 0, 0, 1] });
+    const got = await gathered(it, asked, 0, eye, { deep, bent: false, colour: false, beamed: false, late: false }, 24, 16);
+    const all = Array.from({ length: 24 * 16 }, (_, k) => got[4 * k] / much).filter((v) => v > 0.1);
+    deeps.push(Math.max(...[0.1, 0.9].map((s) => Math.abs(at(all, s) - 1))));
+  }
+  say(Math.max(...deeps) < 0.03, `brightness is the heat, however deep the gas: to ${deeps.map((v) => v.toExponential(1)).join(", ")}`);
+}
+process.exit(bad ? 1 : 0);

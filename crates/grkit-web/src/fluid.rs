@@ -1,7 +1,8 @@
 //! The same gas as in [`crate::falling`] with pressure and viscosity, on the grid of `grkit-methods`, and seen from above.
 
 use crate::falling::{Run, Sight, REACH, RINGS, TONE};
-use grkit_methods::fluid::{Drag, Fluid, Ground, Rules};
+use grkit_methods::falling::isotropic;
+use grkit_methods::fluid::{ring_heat, Drag, Fluid, Ground, Rules};
 
 /// The grid reaches so many times the separation at the start to either side: a quarter farther than the ring.
 pub const HALF: f64 = 5.0;
@@ -45,6 +46,16 @@ impl Flow {
             t: 0.0,
             first,
         }
+    }
+    /// What friction heats gas by at the last stable orbit of the heavier hole, for a unit of mass and of time: what the light of all gas is measured by.
+    pub fn hottest(&self, run: &Run) -> f64 {
+        let m = run.space(0.0).0[0].m;
+        ring_heat(&self.rules, m, isotropic(m, 6.0 * m))
+    }
+    /// The same for each cell as it is now.
+    pub fn heat(&self, run: &Run) -> Vec<f64> {
+        self.fluid
+            .heat(&self.rules, &Ground::Holes(&run.space(self.t)))
     }
     /// Where each cell begins and its middle, from two cells before the edge to two after.
     pub fn places(&self) -> impl Iterator<Item = f64> + '_ {

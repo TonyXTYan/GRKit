@@ -19,6 +19,16 @@ const say = (good, text) => { if (!good) bad++; console.log(good ? "ok " : "NOT"
 device.addEventListener("uncapturederror", (e) => say(false, e.error.message));
 console.error("on", adapter.info.description);
 const card = await Fluid.make(device);
+async function read(from, bytes) {
+  const to = device.createBuffer({ size: bytes, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  const encoder = device.createCommandEncoder();
+  encoder.copyBufferToBuffer(from, 0, to, 0, bytes);
+  device.queue.submit([encoder.finish()]);
+  await to.mapAsync(GPUMapMode.READ);
+  const got = new Float32Array(to.getMappedRange().slice(0));
+  to.destroy();
+  return got;
+}
 for (const [name, asked, n, times] of [
   ["1 to 1, falling", { ratio: 1, rounds: 8, lobe: 0.9, ring: [1.2, 4] }, 96, [20, 80]],
   ["4 to 1, gas against the orbit", { ratio: 4, rounds: 8, against: true, lobe: 0.9, ring: [1.2, 4] }, 96, [60]],
@@ -34,6 +44,17 @@ for (const [name, asked, n, times] of [
     from = performance.now();
     t = gr.fluidGo(card.dt, Math.round((card.t - t) / card.dt));
     const own = performance.now() - from;
+    // cell by cell, weighted by how much gas there is
+    const [cells, its] = [gr.fluidCells(), await read(card.gas[0], 16 * n * n)];
+    let [apart, gas_, push, most] = [0, 0, 0, 0];
+    for (let k = 0; k < n * n; k++) {
+      const [d, p, q] = cells.subarray(3 * k, 3 * k + 3);
+      gas_ += d;
+      apart += Math.abs(its[4 * k] - d);
+      push += Math.hypot(p, q);
+      most += Math.hypot(its[4 * k + 1] - p, its[4 * k + 2] - q);
+    }
+    say(apart / gas_ < 1e-5 && most / push < 1e-5, `${name}, after ${card.t.toFixed(0)} M: cells differ by ${(apart / gas_).toExponential(1)} of the gas and ${(most / push).toExponential(1)} of its momentum`);
     const sight = { middle: "both", turning: true, half: 40, size: [192, 128] };
     const [a, b] = [await card.look(sight), gr.fluidLook(sight)];
     const gas = (v) => gr.gasAt(v >>> 20);
@@ -41,7 +62,7 @@ for (const [name, asked, n, times] of [
     b.map.forEach((v, k) => { all += gas(v); off += Math.abs(gas(v) - gas(a.map[k])); });
     const near = Math.max(...a.near.map((v, k) => Math.abs(v - b.near[k])));
     const rings = Math.max(...a.rings[0].map((v, k) => Math.abs(v - b.rings[0][k])));
-    say(off / all < 0.01 && near < 1e-3 && rings < 0.05, `${name}, after ${card.t.toFixed(0)} M: maps differ by ${((100 * off) / all).toFixed(2)}% of the gas, shares by ${near.toExponential(1)}, rings by ${rings.toExponential(1)}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
+    say(off / all < 0.01 && near < 1e-3 && rings < 0.02, `${name}, after ${card.t.toFixed(0)} M: maps differ by ${((100 * off) / all).toFixed(2)}% of the gas, shares by ${near.toExponential(1)}, rings by ${rings.toExponential(1)}; card ${took.toFixed(0)} ms, GRKit ${own.toFixed(0)} ms`);
   }
 }
 // back to a state that was kept, and on again: the same as before

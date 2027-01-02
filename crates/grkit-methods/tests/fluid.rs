@@ -1,6 +1,6 @@
 //! Gas with pressure and viscosity, against what is known in closed form.
 
-use grkit_methods::fluid::{Drag, Fluid, Ground, Rules, LEAST};
+use grkit_methods::fluid::{ring_heat, Drag, Fluid, Ground, Rules, LEAST};
 use grkit_methods::nested::{Held, Pair};
 
 const STILL: Rules = Rules {
@@ -332,4 +332,67 @@ fn and_ten_rounds_later() {
         let mean = 0.5 * (all[8][0] + all[9][0]);
         assert!((mean + 4.6e-3).abs() < 4e-4, "{mean}");
     }
+}
+
+/// What friction takes from the motion is what it heats by: for a disc round one mass `9/4 ν ω²`, and for a patch of any flow the work of the force that it puts on the gas.
+#[test]
+fn friction_heats_by_what_it_takes() {
+    let rules = Rules {
+        thick: 0.1,
+        sound: 0.0,
+        drag: Drag::Alpha(0.1),
+        drain: 0.0,
+        sink: 0.0,
+    };
+    let ground = Ground::Newton {
+        points: [[1.0, 0.0, 0.0], [0.0; 3]],
+        soft: 0.0,
+    };
+    let mut worst = [0.0f64; 2];
+    for (k, n) in [100, 200].into_iter().enumerate() {
+        let it = Fluid::new(n, 40.0, f64::INFINITY, |x, y| {
+            let r = libm::hypot(x, y);
+            let w = 1.0 / libm::sqrt(r * r * r);
+            [if r > 8.0 { 1.0 } else { LEAST }, -w * y, w * x]
+        });
+        let heat = it.heat(&rules, &ground);
+        for (c, q) in heat.iter().enumerate() {
+            let [x, y] = it.place(c % n, c / n);
+            let r = libm::hypot(x, y);
+            if r < 8.0 {
+                assert_eq!(*q, 0.0);
+            } else if r > 10.0 && x.abs().max(y.abs()) < 39.0 {
+                let off = (q / ring_heat(&rules, 1.0, r) - 1.0).abs();
+                worst[k] = worst[k].max(off);
+            }
+        }
+    }
+    // of second order in the width of the cells
+    assert!(worst[0] < 0.06 && worst[1] < 0.3 * worst[0], "{worst:?}");
+
+    // a flow that is nothing at the edge: all the heat is the work of the force of friction, −∫ p·∂(ν D σ), with ν and D the same everywhere
+    let even = Rules {
+        drag: Drag::Even(0.3),
+        ..rules
+    };
+    let n = 200;
+    let it = Fluid::new(n, 5.0, f64::INFINITY, |x, y| {
+        let g = libm::exp(-x * x - y * y);
+        [1.0, g * (1.0 + x - 2.0 * y * y), g * (x * y - 0.5)]
+    });
+    let area = it.area(0, 0);
+    let all: f64 = it.heat(&even, &ground).iter().sum::<f64>() * area;
+    let h = 10.0 / n as f64;
+    let p = |i: usize, j: usize| [it.cells[j * n + i][1], it.cells[j * n + i][2]];
+    // in two dimensions ∂ᵢσᵢⱼ is the Laplacian of pⱼ
+    let mut work = 0.0;
+    for j in 1..n - 1 {
+        for i in 1..n - 1 {
+            for c in 0..2 {
+                let around = p(i + 1, j)[c] + p(i - 1, j)[c] + p(i, j + 1)[c] + p(i, j - 1)[c];
+                work -= 0.3 * p(i, j)[c] * (around - 4.0 * p(i, j)[c]) / (h * h) * area;
+            }
+        }
+    }
+    assert!((all / work - 1.0).abs() < 5e-3, "{all} {work}");
 }
