@@ -205,7 +205,7 @@ const HANDS = {
     await page.waitForTimeout(800);
     assert.equal(await far(), held, "they stay apart");
     // as a fluid it comes on a grid, by a graphics card or coarser without one
-    await page.getByLabel("Something to try").selectOption("With pressure");
+    await page.getByRole("button", { name: "With pressure" }).click();
     await page.locator(".demo dl div").filter({ hasText: "Cells" }).first().waitFor();
     const fluid = await row(page, "Cells");
     assert.match(fluid, /\d+ by \d+, by the (processor|graphics card)/);
