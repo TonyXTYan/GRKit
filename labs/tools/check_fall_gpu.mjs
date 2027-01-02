@@ -48,5 +48,23 @@ for (const [name, asked, times] of runs) {
   }
   card.destroy();
 }
+// two views in one place, as where a page has the lab without workers: each keeps the gas of its own run
+Object.defineProperty(globalThis, "navigator", { value: { gpu: { requestAdapter: async () => ({ requestDevice: async () => adapter.requestDevice().catch(() => device), info: {} }) } }, configurable: true });
+globalThis.WorkerGlobalScope = class {};
+const { Run } = await import("../kit/run.js");
+const { default: gas } = await import("../gas.js");
+(await import("../kit/known.js")).know(gas);
+const view = (ratio) => new Run(gas, { ratio, many: "few" }, { seed: 1 });
+const shown = async (run) => {
+  for (let i = 0; i < 20; i++) {
+    run.seek(300);
+    await run.ready;
+  }
+  return run.frame;
+};
+const [alone, other] = [await shown(view(1)), await shown(view(4))];
+const both = await Promise.all([view(1), view(4)].map(shown));
+const same = [alone, other].map((a, i) => Math.max(...a.where.flatMap((row, k) => row.map((v, j) => Math.abs(v - both[i].where[k][j])))));
+say(alone.by === "webgpu" && Math.max(...same) === 0, `two views that begin together keep their own gas: shares within ${same.map((v) => v.toFixed(4)).join(" and ")} of each alone`);
 for (const it of trouble) say(false, it);
 process.exit(bad ? 1 : 0);
