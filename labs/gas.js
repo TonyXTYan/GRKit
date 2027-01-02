@@ -7,6 +7,7 @@ import { gentle } from "./kit/gentle.js";
 import * as gr from "./kit/gr.js";
 import { canvas } from "./kit/pictures.js";
 import { Falling } from "./parts/fall-gpu.js";
+import { Fluid } from "./parts/fluid-gpu.js";
 import { HOLE } from "./parts/units.js";
 
 await gr.load();
@@ -16,7 +17,8 @@ const TRUST = 8; // GM/c² between the holes, below which their space is an illu
 const SIZES = { js: [270, 180], webgpu: [768, 512] }; // points of a map
 /** Bodies that come together, from the first on: what a processor and a card begin with and may come to. */
 const BATCHES = { js: [1024, 1024, 2048, 4096, 8192, 16384, 32768], webgpu: [16384, 49152, 65536, 131072, 262144, 524288] };
-if (typeof document === "undefined" && typeof WorkerGlobalScope === "undefined") BATCHES.js[0] = 24576; // a picture for print or a film, which nobody waits for
+const ALONE = typeof document === "undefined" && typeof WorkerGlobalScope === "undefined";
+if (ALONE) BATCHES.js[0] = 24576; // a picture for print or a film, which nobody waits for
 const MANY = { few: 1, some: 3, many: 99 };
 const BUSY = { js: 16, webgpu: 12 }; // milliseconds that a picture may take while it plays
 const RESTING = 120; // and a stretch of work once it stands still
@@ -93,9 +95,9 @@ class Gas {
     }
     this.#use(on);
   }
-  /** GRKit has one run at a time. If another picture has begun one meanwhile, this one begins anew. */
+  /** GRKit has one run at a time. Another picture may have begun its own meanwhile, and then this one is taken up again. If it is gone it begins anew. */
   #mine() {
-    if (gr.fallFacts() === this.facts) return;
+    if (gr.fallAgain(this.facts)) return;
     this.facts = gr.fall(this.asked, true);
     if (this.on?.by !== "js") return; // a card has its bodies for itself
     this.ready_ = 0;
@@ -190,6 +192,143 @@ function through(work, value) {
   }
 }
 
+// --- gas with pressure: the same start on a grid, in parts/fluid-gpu.js. It has to go through every moment in turn, so the clock waits for it -----
+const CELLS = [256, 384, 512, 768, 1024]; // to a side
+const WHOLE = 90; // seconds that a card may take for all of it
+const COARSE = 108; // cells for a processor, which would take a quarter of an hour for more
+class Flowing {
+  t = 0;
+  shown = null;
+  rest = 0;
+  constructor(p) {
+    this.p = p;
+    this.asked = asked(p);
+    this.facts = gr.fall(this.asked, true);
+    this.first = gr.fallHoles(0).apart;
+    this.end = this.facts.long;
+    if (p.by === "js" || (ALONE && !globalThis.navigator?.gpu)) this.#alone();
+  }
+  /** GRKit has one run at a time, and another view may have begun its own. Then this one is taken up again, and if it is gone it begins anew. */
+  #mine() {
+    if (gr.fallAgain(this.facts)) return;
+    this.facts = gr.fall(this.asked, true);
+    if (!this.own) return; // a card has its gas for itself
+    gr.fluid(COARSE, this.p.thick, this.p.alpha);
+    this.at = 0;
+    this.shown = null;
+  }
+  /** GRKit itself goes on, on a coarse grid. */
+  #alone() {
+    const { thick, alpha } = this.p;
+    this.#mine();
+    this.own = gr.fluid(COARSE, thick, alpha);
+    this.dt = 0.4 * this.own.least;
+    this.at = 0;
+  }
+  /** A card that is asked how fast it is, and gets as many cells as it can take through all of it in time. Without one GRKit goes on by itself. */
+  async #find() {
+    const it = await device();
+    const on = it && (await Fluid.make(it).catch((e) => console.warn(`The graphics card does not do this. ${e.message}`)));
+    if (!on) return this.#alone();
+    on.mine = () => this.#mine();
+    const { thick, alpha, cells } = this.p;
+    let n = Number(cells);
+    if (!n) {
+      on.begin(256, thick, alpha); // which says how long a step is
+      if (!Flowing.rate) {
+        on.go(1e9, 4); // brings the program
+        await it.queue.onSubmittedWorkDone();
+        let [steps, took] = [0, 0];
+        const from = performance.now();
+        while (took < 120) {
+          for (let k = 0; k < 4; k++, steps += 32) on.go(1e9, 32);
+          await it.queue.onSubmittedWorkDone();
+          took = performance.now() - from;
+        }
+        Flowing.rate = (1000 * steps * 256 ** 2) / took;
+      }
+      // a step is as long as the cells are wide: n² cells, and n times the steps
+      const whole = (this.facts.long / on.dt) * 256 ** 2;
+      n = CELLS.findLast((n) => (whole * (n / 256) ** 3) / Flowing.rate < WHOLE) ?? CELLS[0];
+    }
+    on.begin(n, thick, alpha);
+    this.begun = (await on.look(sightOf(this.p, "webgpu"))).near;
+    this.on = on;
+  }
+  get pace() {
+    this.#mine();
+    const { omega } = gr.fallHoles(this.t);
+    return (2 * Math.PI) / Math.max(omega, this.facts.omega) / (1.9 * Math.min(Math.sqrt(Math.max(omega / this.facts.omega, 1)), 3));
+  }
+  set(p, changed) {
+    if (changed.some((k) => !["middle", "turning", "half"].includes(k))) return false;
+    this.p = p;
+    this.rest = 0;
+    this.shown = null;
+    return true;
+  }
+  advance(by) {
+    this.t = Math.min(this.t + by, this.end);
+    this.playing = true;
+    this.rest = 0;
+    this.shown = null;
+  }
+  seek(t) {
+    this.rest = t === this.t ? this.rest + 1 : 0;
+    this.t = t;
+    this.playing = false;
+    this.shown = null;
+  }
+  async #work() {
+    const { on, t } = this;
+    const most = this.rest ? RESTING : 24;
+    const from = performance.now();
+    const some = Flowing.rate ? (Flowing.rate * 0.008) / on.n ** 2 : 16; // about 8 ms of work
+    let left;
+    do {
+      left = on.go(t, some);
+      await on.device.queue.onSubmittedWorkDone();
+    } while (left && performance.now() - from < most);
+    if (this.playing && left) this.t = on.t; // the clock goes on from where the gas is
+    const it = await on.look(sightOf(this.p, "webgpu"));
+    this.shown = { ...it, more: left > 0 && !this.playing, by: "webgpu", at: on.t, cells: on.n, begun: this.begun };
+  }
+  get pending() {
+    if (this.shown || this.own) return null;
+    if (!this.on) return (this.finding ??= this.#find()).then(() => (this.own ? null : this.#work()));
+    return this.#work();
+  }
+  frame() {
+    this.#mine();
+    const { facts, p } = this;
+    if (this.own && !this.shown) {
+      const off = () => Math.round((this.t - this.at) / this.dt);
+      if (off() < 0) { // it only goes forward
+        gr.fluid(COARSE, p.thick, p.alpha);
+        this.at = 0;
+      }
+      const look = () => gr.fluidLook(sightOf(p, "js"));
+      this.begun ??= look().near;
+      const from = performance.now();
+      const most = ALONE ? Infinity : this.rest ? RESTING : 24;
+      let left = off();
+      while (left > 0 && performance.now() - from < most) {
+        const some = Math.min(left, ALONE ? left : 2);
+        this.at = gr.fluidGo(this.dt, some);
+        left -= some;
+      }
+      if (this.playing && left > 0) this.t = this.at;
+      this.shown = { ...look(), more: left > 0 && !this.playing, by: "js", at: this.at, cells: COARSE, begun: this.begun };
+    }
+    const t = this.shown?.at ?? 0;
+    const sight = sightOf(p, this.shown?.by ?? "js");
+    return { t, asked: this.t, fluid: true, from: facts.from, first: this.first, ...gr.fallHoles(t), ...this.shown, facts, held: this.asked.held, sight, frame: gr.fallFrame(t, sight), spare: [] };
+  }
+  destroy() {
+    this.on?.destroy();
+  }
+}
+
 // --- words --------------------------------------------------------------------------------------------------------------------------
 const GASES = ["the heavier hole's disc", "the lighter hole's disc", "the ring"];
 const percent = (v) => (v > 0 && v < 0.0005 ? "under 0.1%" : `${(100 * v).toFixed(v < 0.0995 ? 1 : 0)}%`);
@@ -198,7 +337,19 @@ const merged = ({ from, t, held }) => !held && from + t > 0;
 /** What is left of each small disc beside its own hole. */
 const own = ({ where }) => [where[0][0], where[1][1]];
 
+/** The same of a fluid. */
+function flows(frame) {
+  const { t, near, apart, first, held, facts } = frame;
+  if (!near) return "";
+  const rounds = (t * facts.omega) / (2 * Math.PI);
+  if (merged(frame)) return "One hole is left. The gas near it has no second one to be stirred by any more, and begins to fill the gap by its friction.";
+  if (rounds < 0.6) return "The same start as for gas that only falls. Now it also pushes and rubs.";
+  if (rounds < 3) return "The tides drive shocks through the small discs, the bright arms, and the gas drains into the holes within a round or two. Without pressure it stayed.";
+  if (!held && apart < 0.6 * first) return "The holes close in faster than friction can bring the ring after them.";
+  return "Each hole draws a stream from the ring. It swings round the hole, most of it falls in, and the rest crosses over to the other one. Bright lines are shocks.";
+}
 function story(frame) {
+  if (frame.fluid) return flows(frame);
   const { t, where, apart, first, held, facts } = frame;
   if (!where) return "";
   const left = Math.max(...own(frame));
@@ -212,6 +363,27 @@ function story(frame) {
   return "A gap has opened. Inside it each hole keeps a small disc, squeezed by the other one's tides, and only few bodies cross from one to the other.";
 }
 
+function fluid(frame, say) {
+  const { near, begun, apart, cells, by, t, asked: to } = frame;
+  if (!near) return { story: "" };
+  const gone = merged(frame);
+  const left = near[0] + near[1] + near[2] + frame.out;
+  const disc = (k) => (begun[k] > 1e-4 ? `${percent(near[k] / begun[k])} of what was there` : percent(near[k]));
+  return {
+    story: flows(frame),
+    figure: [percent(Math.max(1 - left, 0)), "of all the gas is inside the holes"],
+    key: `How bright it is goes by the logarithm of how much gas there is.${by === "js" ? " A graphics card would show it on a finer grid, and sooner." : ""}`,
+    rows: [
+      to - t > 5 ? ["The gas has come to", `$${Math.round(t)}$ of $${Math.round(to)}\\,GM/c^3$`] : null,
+      ["Between the holes", gone ? "nothing: they are one" : say(apart, "length", long(apart))],
+      ["Round the heavier", gone ? null : disc(0)],
+      ["Round the lighter", gone ? null : disc(1)],
+      ["Gone over the grid's edge", frame.out < 5e-4 ? null : percent(frame.out)],
+      ["Cells", `${cells} by ${cells}, by ${by === "webgpu" ? "the graphics card" : "the processor"}`],
+    ].filter(Boolean),
+  };
+}
+
 export default define({
   name: "gas",
   title: "Gas round two black holes",
@@ -222,6 +394,7 @@ export default define({
   heavy: true,
   limit: 1000,
   params: {
+    gas: choice("The gas", [["falls", "Only falls"], ["fluid", "Pushes and rubs"]], "falls", { note: "Gas that pushes back has pressure and friction. It has to go through every moment in turn, so the clock waits for it, and without a graphics card the grid is coarse." }),
     ratio: range("One hole weighs", [1, 10, 0.1], 1, { log: true, text: (v) => (v < 1.05 ? "as much as the other" : `${v.toFixed(1)} times the other`) }),
     orbit: choice("The holes", [["falling", "Fall together"], ["held", "Stay apart"]], "falling"),
     way: choice("The gas goes round", [["with", "With them"], ["against", "Against them"]], "with"),
@@ -231,10 +404,14 @@ export default define({
     gap: range("The ring begins at", [0.8, 3, 0.1], 1.2, { advanced: true, text: (v) => `${v.toFixed(1)} times their distance`, note: "Closer than about twice the distance no orbit round both lasts, so the holes clear it. Begin it farther out, and they find little to do." }),
     rounds: range("Begins", [6, 40, 1], 20, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "More rounds are a wider start. The holes of the other lab about them begin at 8." }),
     many: choice("Bodies", [["auto", "As many as there is time for"], ["few", "Few"], ["some", "Some"]], "auto", { advanced: true, note: "They come in batches, which need nothing of each other. So it begins at once with few, and more join in as they catch up. While the picture stands still they go on coming." }),
+    thick: range("The gas is as high as", [0.07, 0.2, 0.01], 0.1, { advanced: true, off: (p) => p.gas !== "fluid", text: (v) => `${v.toFixed(2)} of its distance from the hole`, note: "Warm gas is high, and its sound is fast. Gas that loses its heat well would be ten times flatter than any grid here can follow." }),
+    alpha: range("It rubs by", [0.01, 0.3, 0.01], 0.1, { advanced: true, log: true, off: (p) => p.gas !== "fluid", text: (v) => `$\\alpha=${v.toFixed(2)}$`, note: "Real gas rubs by magnetic fields. Shakura and Sunyaev put all of that into one number." }),
+    cells: choice("Cells each way", [["auto", "As many as the card does in a minute and a half"], ["256", "256"], ["512", "512"], ["768", "768"], ["1024", "1024"]], "auto", { advanced: true, off: (p) => p.gas !== "fluid", note: "They are finest round the holes. With few of them the small discs are washed out." }),
     by: choice("Worked out by", [["auto", "Graphics card, if there is one"], ["js", "GRKit on the processor"]], "auto", { advanced: true, note: "The card does it in single precision for up to a million bodies. Both give the same picture, to about a hundredth of the gas." }),
   },
   presets: {
-    "Two alike": { ratio: 1, orbit: "falling", way: "with", half: 46, middle: "both", turning: "off", gap: 1.2 },
+    "With pressure": { gas: "fluid", ratio: 1, orbit: "falling", way: "with", half: 40, middle: "both", turning: "off", gap: 1.2 },
+    "Two alike": { gas: "falls", ratio: 1, orbit: "falling", way: "with", half: 46, middle: "both", turning: "off", gap: 1.2 },
     "Beside one of them": { ratio: 1, half: 10, middle: "heavier", turning: "on" },
     "Turning with them": { half: 30, middle: "both", turning: "on" },
     "Four to one": { ratio: 4, half: 46, middle: "both" },
@@ -245,8 +422,8 @@ export default define({
   clock: { unit: "$GM/c^3$", real: { unit: "$GM/c^3$", of: "time", per: () => 1 }, pace: (p, run) => run.pace, step: 40, rest: 2 },
   scrub: { step: 2, label: "Time", text: (t) => `$${Math.round(t)}\\,GM/c^3$` },
   still: 620,
-  simulate: (p) => new Gas(p),
-  readings: ({ t, apart, where, count }) => ({ t, apart, count, where }),
+  simulate: (p) => (p.gas === "fluid" ? new Flowing(p) : new Gas(p)),
+  readings: ({ t, apart, where, near, count }) => ({ t, apart, count, where, near }),
   pictures: {
     stage: canvas(draw, {
       label: "Two black holes from straight above, each with a small disc of gas, and a wide ring of gas round both. The holes clear a gap in it and draw spiral streams.",
@@ -258,10 +435,11 @@ export default define({
   words: [
     STORY,
     "Each hole pulls at the other one's gas. The discs themselves hardly notice each other: even a well-fed one weighs less than a hundred-millionth of its hole.",
-    "This gas only falls. It has no pressure, so its streams pass through each other where real ones would collide and heat up. Pairs of some tens of Suns, like the ones whose waves have been heard, probably have no gas left at all. Pairs of millions of Suns in the middle of galaxies may.",
+    "Gas that only falls has no pressure, so its streams pass through each other where real ones collide and heat up. Under The gas you can let it push and rub. Pairs of some tens of Suns, like the ones whose waves have been heard, probably have no gas left at all. Pairs of millions of Suns in the middle of galaxies may.",
   ],
   tell(frame, p, say) {
     const { where, apart, facts, count, by } = frame;
+    if (frame.fluid) return fluid(frame, say);
     if (!where) return { story: "" };
     const gone = merged(frame);
     const len = (v) => say(v, "length", long(v));
@@ -293,7 +471,10 @@ export default define({
     ["Why there is a gap", "Round both holes a circle lasts only from about twice their distance on. Nearer in, each pass of a hole tugs at a body at the same places of its orbit, and it is flung out or falls in. As the holes fall together their gap would shrink, but this gas has nothing that would bring it inwards, so the ring stays where it was."],
     ["How much gas weighs", "A disc holds what is fed to it in the time that it takes to drift through. For a million Suns fed at a tenth of the most that their own light allows, that comes to between $10^{-10}$ and $10^{-8}$ of the hole's mass. So the gas pulls at nothing here, and one run holds for any amount of it."],
     ["What it was checked against", "Orbits round one hole agree with GRKit's closed form to a ten-thousandth of a radian a round. With the holes held apart each body keeps Jacobi's constant to seven digits. Far from light's speed the widest and the narrowest stable circles are those that Holman and Wiegert found in 1999 for planets of double stars, for three ratios of the masses. The graphics card, in single precision, and the processor, in double, agree on the gas of every place to about a hundredth, and most of that is how they blur it."],
-    ["What is left out", "Pressure, heat, friction and magnetic fields, and so shocks, and the slow drift by which real gas feeds the holes. The holes' spins. That gas may be tilted against the orbit. And the picture shows where everything is at one moment: light would bring news of the far side later than of the near one."],
+    ["Gas that pushes and rubs", "The same gas as a fluid, on a grid whose cells are finest round the holes. What leaves a cell enters the next one. Its momentum changes as that of a falling body does, and by pressure and friction besides. The temperature is not worked out but given: everywhere the gas is as high as you set it, a tenth of its distance from the nearer hole at first, as if all heat from shocks left at once. Friction is Shakura and Sunyaev's. It is a flat picture of something that has a height."],
+    ["Why the small discs drain", "There is little room for them: inwards the last stable orbit, outwards the tides. In that strip the tides drive spiral shocks, which rob the gas of its angular momentum. Two thirds are gone after 300 $GM/c^3$, two thirds of a round, with 256, 384 and 512 cells alike. After that each hole has what the streams bring. A thinner and cooler disc would last longer."],
+    ["What the fluid was checked against", "Riemann's shock tube and Lynden-Bell and Pringle's spreading ring, both in closed form, and a disc round one hole that has to stay as it is. For the pair, eleven codes that were run on one set-up by Duffell and others in 2024: after one round the gas outside turns the pair by $-0.0070$ where they have $-0.0072\\pm0.0001$, and from the eighth round to the tenth by $-0.0047$ where they have $-0.0046\\pm0.0001$."],
+    ["What is left out", "Of gas that only falls: pressure, heat and friction, and so shocks, and the slow drift by which real gas feeds the holes. Of the fluid: its height, its own heat and light. Of both: magnetic fields and the holes' spins. That gas may be tilted against the orbit. And the picture shows where everything is at one moment: light would bring news of the far side later than of the near one."],
   ],
 });
 
@@ -312,8 +493,27 @@ const at = (f, x, y) => {
 function bytes(hex) {
   return [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
 }
+/** A fluid's colours from no gas to the densest, like something that glows: on black from red through orange to nearly white, and on paper from sand to umber. */
+const GLOW = { dark: ["#000000", "#2b0a05", "#8c2a0c", "#e0701c", "#ffc46b", "#fff6e0"], light: ["#ffffff", "#f6e3c8", "#eab677", "#cf7428", "#8a3410", "#3d1206"] };
+function ramp(theme) {
+  const stops = GLOW[theme.light ? "light" : "dark"].map(bytes);
+  stops[0] = bytes(theme.paper);
+  return Uint8ClampedArray.from({ length: 4 * 4096 }, (_, k) => {
+    if (k % 4 === 3) return 255;
+    const x = (((k >> 2) / 4095) ** 1.25) * (stops.length - 1);
+    const i = Math.min(Math.floor(x), stops.length - 2);
+    return stops[i][k % 4] + (x - i) * (stops[i + 1][k % 4] - stops[i][k % 4]);
+  });
+}
+const ramps = new Map();
 /** The map in colours: the hue from whose gas it is, and the brightness from how much, evenly in its logarithm. */
-function paint(data, { map }, theme) {
+function paint(data, { map, fluid }, theme) {
+  if (fluid) {
+    if (!ramps.has(theme.paper)) ramps.set(theme.paper, ramp(theme));
+    const of = ramps.get(theme.paper);
+    for (let k = 0, j = 0; k < map.length; k++, j += 4) for (let i = 0, v = (map[k] >>> 20) * 4; i < 4; i++) data[j + i] = of[v + i];
+    return;
+  }
   const [[a, b, c], paper] = [theme.apart.map(bytes), bytes(theme.paper)];
   // for each brightness how much of the hue there is, and how much white
   const inks = (paint.inks ??= Float32Array.from({ length: 4096 }, (_, k) => (k / 4095) ** 1.6));
@@ -331,6 +531,8 @@ function paint(data, { map }, theme) {
   }
 }
 const LIMITS = {
+  fluid: ["A flat fluid: no magnetic fields, and a temperature that is given.", "Space round two holes is approximate, and an illustration once they are within 8 GM/c²."],
+  less: ["A flat fluid, its temperature given.", "Space: approximate, below 8 GM/c² an illustration."],
   wide: ["Gas that only falls: no pressure, so no shocks.", "Space round two holes is approximate, and an illustration once they are within 8 GM/c²."],
   small: ["It only falls: no pressure, no shocks.", "Space: approximate, below 8 GM/c² an illustration."],
 };
@@ -386,7 +588,7 @@ function draw(c, state) {
   tag(`${nice} GM/c²`, x, y - 9, theme.ink);
   const top = small ? 15 : 22;
   c.font = `${small ? 11 : 12.5}px ${SANS}`;
-  LIMITS[small ? "small" : "wide"].forEach((text, k) => tag(text, x, top + (small ? 15 : 18) * k, k && !frame.held && apart < TRUST ? theme.ink : theme.soft));
+  LIMITS[frame.fluid ? (small ? "less" : "fluid") : small ? "small" : "wide"].forEach((text, k) => tag(text, x, top + (small ? 15 : 18) * k, k && !frame.held && apart < TRUST ? theme.ink : theme.soft));
 }
 function down(p, state) {
   state.keep.hand = { y: p.y, half: state.params.half };
@@ -419,7 +621,7 @@ function chart(c, { frame, theme, w, h }) {
   const first = (r) => (r >= facts.ring[0] && r <= facts.ring[1] ? 1 : 0);
   // the gases one on the other
   const sum = new Array(n).fill(0);
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < rings.length; k++) {
     c.beginPath();
     for (let i = 0; i < n; i++) {
       const [a, b] = [0, 1].map((s) => left + ((i + s) / n) * (right - left));
@@ -427,7 +629,7 @@ function chart(c, { frame, theme, w, h }) {
       if (low - high > 0.2) c.rect(a, high, b - a + 0.3, low - high);
       sum[i] += rings[k][i];
     }
-    c.fillStyle = theme.apart[k];
+    c.fillStyle = theme.apart[rings.length > 1 ? k : 1];
     c.globalAlpha = 0.8;
     c.fill();
     c.globalAlpha = 1;

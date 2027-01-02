@@ -174,7 +174,11 @@ impl Start {
     /// The body at the azimuth `phi` on the circle of radius `r` of the gas `which`. Round its hole it goes as if that were alone and at rest. Round both it goes by the pull of both
     /// averaged over a round, which is that of the whole mass and `¾ m₁m₂ (d/r)²` of it more.
     pub fn circling(&self, which: usize, r: f64, phi: f64) -> Body {
-        let way = if self.against { -1.0 } else { 1.0 };
+        self.carried(which, r, phi, 1.0)
+    }
+    /// The same where something else holds the body too, so that it goes round only `by` times as fast.
+    fn carried(&self, which: usize, r: f64, phi: f64, by: f64) -> Body {
+        let way = if self.against { -by } else { by };
         let (sin, cos) = libm::sincos(phi);
         let (at, w) = if which == 2 {
             let m = self.space.mass();
@@ -197,5 +201,49 @@ impl Start {
             )
         };
         self.space.launch(at, w)
+    }
+    /// Gas as thick as `thick` times its radius at a place of the grid of [`crate::fluid`], and its momentum: the same discs and the same ring with edges that are soft over their own thickness, and
+    /// going as fast as the pull and the pressure let it. Between them there is next to nothing.
+    pub fn gas(&self, x: f64, y: f64, thick: f64) -> [f64; 3] {
+        let holes = self.space.0.iter().enumerate().map(|(k, h)| {
+            // where it is in the isotropic coordinates in which the hole rests: `Nested::beside` the other way round
+            let e = [x - h.at[0], y - h.at[1]];
+            let gamma = libm::sqrt(h.gamma);
+            let q = gamma * gamma / (gamma + 1.0) * (h.own[0] * e[0] + h.own[1] * e[1]);
+            let own = [0, 1].map(|i| h.long * (e[i] + q * h.own[i]));
+            (k, h.m, own)
+        });
+        let mut best = ([crate::fluid::LEAST, 0.0, 0.0], crate::fluid::LEAST);
+        for (which, m, at) in holes.chain([(2, self.space.mass(), [x, y])]) {
+            let near = libm::hypot(at[0], at[1]);
+            let [from, to] = self.edges(which);
+            // the circumference over 2π. Inside of light's orbit at 3m nothing goes round
+            let q = 1.0 + 0.5 * m / near;
+            let r = near * q * q;
+            if !(to > from && near > 2.0 * m && r > 3.5 * m) {
+                continue;
+            }
+            let soft = |u: f64| {
+                (
+                    0.5 * (1.0 + libm::tanh(u / thick)),
+                    0.5 * (1.0 - libm::tanh(u / thick)) * 2.0 / thick,
+                )
+            };
+            let ((a, da), (b, db)) = (soft(libm::log(r / from)), soft(libm::log(to / r)));
+            let d = a * b;
+            // the balance of pull and pressure c² = h² m/r: v² = (m/r) (1 + h² (d ln D/d ln r − 1))
+            let by = 1.0 + thick * thick * (da - db - 1.0);
+            // as much to an area as it is drawn, in which a circle is as long as its radius says
+            let d = d * q * q * (1.0 - 0.25 * m * m / (near * near));
+            if d > best.1 {
+                let it = self.carried(which, r, libm::atan2(at[1], at[0]), libm::sqrt(by.max(0.2)));
+                // the far end of the ring's edge comes close to a hole, where nothing can go like that
+                if !(it[2] + it[3]).is_finite() {
+                    continue;
+                }
+                best = ([d, it[2], it[3]], d);
+            }
+        }
+        best.0
     }
 }

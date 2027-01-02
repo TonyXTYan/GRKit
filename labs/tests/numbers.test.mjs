@@ -1334,6 +1334,64 @@ test("gas: held apart the holes clear a gap to about twice their distance, and t
   near(where[0][0], where[1][1], 0.05, "one disc like the other");
 });
 
+test("gas: as a fluid it begins as the gas that falls does, keeps what it has, and says how far it has come", () => {
+  const falls = gasAt({ many: "auto" }, 0);
+  for (let i = 0; i < 8; i++) falls.seek(0);
+  const run = gasAt({ gas: "fluid" }, 0);
+  const { rings: [ring], near, map, w, h, first, apart } = run.frame;
+  assert.equal(map.length, w * h);
+  near.forEach((v) => assert.ok(v > 0));
+  const whole = near[0] + near[1] + near[2];
+  assert.ok(Math.abs(whole - 1) < 1e-9, `all of it is there: ${whole}`);
+  assert.equal(apart, first);
+  // the same ring, but for its soft edges: compared where both are even
+  const { reach: [low, high], rings: n } = gr.FALL;
+  const gas = (of) => of.reduce((sum, v, i) => {
+    const r = low * (high / low) ** ((i + 0.5) / n);
+    return r > 1.8 * apart && r < 3 * apart ? sum + v * r * r : sum;
+  }, 0);
+  assert.ok(Math.abs(gas(ring) / gas(falls.frame.rings[2]) - 1) < 0.02, `as much gas in the ring: ${gas(ring) / gas(falls.frame.rings[2])}`);
+  do run.seek(25); while (run.frame.more);
+  const then = run.frame;
+  assert.ok(Math.abs(then.t - 25) < 0.2, "a step or less from there");
+  const lost = 1 - then.near.reduce((a, b) => a + b);
+  assert.ok(lost > 0 && lost < 0.02, `what the holes have: ${lost}`);
+  assert.match(row(run, "Cells"), /^108 by 108, by the processor$/);
+  run.seek(0);
+  assert.ok(Math.abs(run.frame.near[2] - near[2]) < 1e-12, "and back to the beginning");
+});
+
+test("gas: a run that had to make room for others goes on from where it was, and a fluid goes back even by one step", () => {
+  const some = (ratio) => gr.fall({ ratio, rounds: 5, lobe: 0.5, ring: [30, 40] }, true);
+  const mine = some(1);
+  const dt = 0.4 * gr.fluid(48, 0.1, 0.1).least;
+  gr.fluidGo(dt, 3);
+  gr.fallGo(gr.fallAdd(50), 20);
+  const [cells, bodies] = [[...gr.fluidCells()], [...gr.fallBodies(0, 50)]];
+  const other = some(2);
+  gr.fluid(32, 0.1, 0.1);
+  for (let k = 0; k < 2; k++) {
+    assert.ok(gr.fallAgain(mine));
+    assert.deepEqual([...gr.fluidCells()], cells);
+    assert.deepEqual([...gr.fallBodies(0, 50)], bodies);
+    assert.ok(gr.fallAgain(other));
+    assert.equal(gr.fluidCells().length, 3 * 32 * 32);
+  }
+  for (const ratio of [3, 4, 5]) some(ratio); // and three are kept beside the one that goes on
+  assert.ok(!gr.fallAgain(mine));
+  assert.ok(gr.fallAgain(other) === false && some(1).id > other.id);
+
+  const run = gasAt({ gas: "fluid" }, 0);
+  const begun = run.frame.near;
+  run.seek(1);
+  const { at } = run.frame;
+  assert.ok(at > 0);
+  run.seek(0.3 * at);
+  run.seek(0);
+  assert.equal(run.frame.at, 0);
+  assert.deepEqual(run.frame.near, begun);
+});
+
 test("gas: what the notes say of sizes follows from the formulas that they name", () => {
   const notes = find("gas").notes.flat().join(" ");
   const widest = 0.464 - 0.38 * 0.5; // Holman and Wiegert 1999, circles round one of two alike

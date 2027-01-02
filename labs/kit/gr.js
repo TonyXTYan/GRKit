@@ -260,19 +260,30 @@ export function redshift(mpc) {
 export const FALL = { block: 4, deepest: 6, turn: 0.1, lost: 2.618033988749895, away: 400, rings: 60, reach: [2, 160], spread: 0.7, tone: [0.02, 12] };
 let run = "";
 let runs = null;
+let count = 0;
 /**
  * Two holes with the mass ratio `ratio`, 1 or more, from `rounds` rounds before the peak on, and gas round them: small discs out to `lobe` of the Roche lobe of each, and a ring from
  * `ring[0]` to `ring[1]` of them. `held` keeps the holes as far apart as they begin, and `against` sends the gas the other way round. A run begins anew only if something of that changes, or with `anew`. The
- * calls below are about this one.
+ * calls below are about this one. The one before is put aside, and `fallAgain` takes it up as it was.
  */
 export function fall({ ratio, rounds, held = false, against = false, lobe, ring }, anew = false) {
   const key = `${[ratio, rounds, held, against, lobe, ring]}`;
   if (key === run && !anew) return runs;
+  x.gr_fall_turn(runs?.id ?? 0, 0);
   const n = out(x.gr_fall(ratio, rounds, Number(held), Number(against), lobe, ...ring));
   run = key;
-  return (runs = n.length ? { key, from: n[0], long: n[1], omega: n[2], discs: [[n[3], n[4]], [n[5], n[6]]], ring: [n[7], n[8]], area: [...n.slice(9, 12)], beside: [...n.slice(12)] } : null);
+  return (runs = n.length ? { key, id: ++count, from: n[0], long: n[1], omega: n[2], discs: [[n[3], n[4]], [n[5], n[6]]], ring: [n[7], n[8]], area: [...n.slice(9, 12)], beside: [...n.slice(12)] } : null);
 }
+/** What `fall()` gave for the run that goes on. */
 export const fallFacts = () => runs;
+/** Takes up the run again that gave `facts`, with all that had become of its bodies and its fluid. Three are kept beside the one that goes on. False if this one is gone: then there is none until the next `fall()`. */
+export function fallAgain(facts) {
+  if (facts === runs) return true;
+  const there = Boolean(x.gr_fall_turn(runs?.id ?? 0, facts.id));
+  runs = there ? facts : null;
+  run = there ? facts.key : "";
+  return there;
+}
 /** Both holes at a time, where they are drawn: `{ holes: [{ x, y, m, dark, stable }, …], apart, omega, one }`, `dark` and `stable` being the radii of the horizon and of the last stable orbit, and `one` the horizon's once they have become one. */
 export function fallHoles(t) {
   const n = out(x.gr_fall_holes(t));
@@ -308,6 +319,25 @@ export const fallMoments = (t, long) => out(x.gr_fall_moments(t, long));
 export function fallFrame(t, { middle, turning }) {
   const n = out(x.gr_fall_frame(t, MIDDLES.indexOf(middle), Number(turning)));
   return { middle: [n[0], n[1]], turned: [n[2], n[3]] };
+}
+
+// --- the same gas with pressure and viscosity: crates/grkit-web/src/fluid.rs, round the holes of the last `fall()` --------------------------------
+/** The same as in fluid.rs and nested.rs of grkit-methods: the least gas in a cell, and how often a drawn place is traced back. */
+export const FLUID = { least: 1e-6, undraw: 8 };
+/** The gas at the beginning on `n` by `n` cells: how high it is over its radius, and Shakura and Sunyaev's α. Gives `{ n, least, first, places }`: the width of the narrowest cell, how much gas there is, and where cells begin and have their middles. */
+export function fluid(n, thick, alpha) {
+  const all = out(x.gr_fluid(n, thick, alpha));
+  return { n, least: all[0], first: all[1], places: all.slice(2) };
+}
+export const fluidCells = () => out(x.gr_fluid_cells());
+/** `steps` steps of `dt` by GRKit itself. Gives the time at which it then is. */
+export const fluidGo = (dt, steps) => x.gr_fluid_go(dt, steps);
+export const fluidHoles = (t, dt, many) => out(x.gr_fluid_holes(t, dt, many));
+/** What that shows: `near` has the gas beside either hole and elsewhere over what there was, `out` what has left over the edge of the grid, and the rest is as `fallLook` has it. */
+export function fluidLook({ middle, turning, half, size: [w, h] }) {
+  const all = out(x.gr_fluid_look(MIDDLES.indexOf(middle), Number(turning), half, w, h));
+  const at = x.gr_pixels();
+  return { near: [...all.slice(0, 3)], out: all[3], rings: [[...all.slice(4)]], map: new Uint32Array(x.memory.buffer.slice(at, at + 4 * w * h)), w, h };
 }
 
 // --- the energy generator: crates/grkit-web/src/generator.rs. Lengths in GM/c² of the hole now, energies in mc² of the capsule -----------

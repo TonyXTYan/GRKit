@@ -101,3 +101,4 @@ jobs:
           mkdir "$RUNNER_TEMP/gpu" && (cd "$RUNNER_TEMP/gpu" && npm install --silent --no-audit --no-fund webgpu@0.6.2)
           WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_merger_gpu.mjs
           WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_fall_gpu.mjs
+          WEBGPU_AT="$RUNNER_TEMP/gpu" node labs/tools/check_fluid_gpu.mjs

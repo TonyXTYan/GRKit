@@ -1,0 +1,99 @@
+/-
+Copyright (c) 2027 Tony Yan.
+-/
+import Mathlib.Algebra.BigOperators.Intervals
+import Mathlib.Algebra.Order.Group.MinMax
+import Mathlib.Analysis.Real.Sqrt
+import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.LinearCombination
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+
+/-!
+# The cells of a fluid (`grkit-methods`, `fluid.rs`)
+
+What makes the method trustworthy whatever pulls at the gas:
+
+* `kept`: what leaves a cell enters the next one, so the sum over a row changes only by what goes through its two ends;
+* `hll_consistent`, `hll_upwind`: the flow through a face is the gas's own where both sides are alike, and is that of one side alone where all waves go the other way;
+* `limited_between`: the state at a face lies between those of the two cells, so the amount of gas there is never negative;
+* `tube_speeds`, `tube_shock`: the solution in closed form that the shock tube in `tests/fluid.rs` is held against.
+
+That the steps converge to the solution of the equations is no theorem here: the tests measure it.
+-/
+
+namespace GRKitChecks.Fluid
+
+open Real Finset
+
+/-- **Mass is kept.** The cells `0 … n − 1` with the widths `w` and the flows `F i` through their lower edges: after a step the gas in the row has changed by what came in at one end, less what left at the other. -/
+theorem kept (u w F : ℕ → ℝ) (dt : ℝ) (n : ℕ) (hw : ∀ i, w i ≠ 0) :
+    ∑ i ∈ range n, w i * (u i + dt * ((F i - F (i + 1)) / w i)) = ∑ i ∈ range n, w i * u i + dt * (F 0 - F n) := by
+  have h (i : ℕ) : w i * (u i + dt * ((F i - F (i + 1)) / w i)) = w i * u i + dt * (F i - F (i + 1)) := by
+    have := hw i
+    field_simp
+  simp only [h, sum_add_distrib, ← mul_sum, sum_range_sub']
+
+/-- The flow of Harten, Lax and van Leer between two states with the outermost waves `sl < 0 < sr` -/
+noncomputable def hll (sl sr fl fr ul ur : ℝ) : ℝ := (sr * fl - sl * fr + sl * sr * (ur - ul)) / (sr - sl)
+
+/-- Between two like states it is their own flow. -/
+theorem hll_consistent {sl sr f u : ℝ} (h : sl < sr) : hll sl sr f f u u = f := by
+  have : sr - sl ≠ 0 := by linarith
+  unfold hll; field_simp; ring
+
+/-- At the two ends it passes over into the flow of one side, which the code takes from there on. -/
+theorem hll_upwind {s fl fr ul ur : ℝ} (h : s ≠ 0) : hll 0 s fl fr ul ur = fl ∧ hll (-s) 0 fl fr ul ur = fr := by
+  constructor
+  · unfold hll; rw [div_eq_iff (by simpa using h)]; ring
+  · unfold hll; rw [div_eq_iff (by simpa using h)]; ring
+
+/-- `limited`, for two differences that go the same way up -/
+noncomputable def up (a b : ℝ) : ℝ := min (min (3 / 2 * a) (3 / 2 * b)) ((a + b) / 2)
+
+/-- The state half a cell on from `x` lies between `x` and the next one, `x + b`: so an amount of gas that is positive in the cells is so at the faces. -/
+theorem limited_between {x a b : ℝ} (ha : 0 < a) (hb : 0 < b) : x < x + up a b / 2 ∧ x + up a b / 2 < x + b := by
+  have h1 : 0 < up a b := by unfold up; simp only [lt_min_iff]; exact ⟨⟨by linarith, by linarith⟩, by linarith⟩
+  have h2 : up a b ≤ 3 / 2 * b := (min_le_left _ _).trans (min_le_right _ _)
+  constructor <;> linarith
+
+/-- And towards the cell before it, `x − a`. -/
+theorem limited_between' {x a b : ℝ} (ha : 0 < a) (hb : 0 < b) : x - a < x - up a b / 2 ∧ x - up a b / 2 < x := by
+  have h1 : 0 < up a b := by unfold up; simp only [lt_min_iff]; exact ⟨⟨by linarith, by linarith⟩, by linarith⟩
+  have h2 : up a b ≤ 3 / 2 * a := (min_le_left _ _).trans (min_le_left _ _)
+  constructor <;> linarith
+
+/-- The shock into gas at rest, sound having the speed 1: with the density `d` behind it and `e` before, the speed `S = √(d/e)` and the gas's speed `v = (d − e)/√(d e)` behind it keep mass and momentum. -/
+theorem tube_shock {d e : ℝ} (hd : 0 < d) (he : 0 < e) :
+    let S := √(d / e)
+    let v := (d - e) / √(d * e)
+    S * (d - e) = d * v ∧ S * (d * v) = d * v ^ 2 + d - e := by
+  intro S v
+  have hS : S = √d / √e := sqrt_div hd.le e
+  have hm : √(d * e) = √d * √e := sqrt_mul hd.le e
+  have h1 := sq_sqrt hd.le
+  have h2 := sq_sqrt he.le
+  have p1 := sqrt_pos.mpr hd
+  have p2 := sqrt_pos.mpr he
+  have hv : v = (d - e) / (√d * √e) := by simp only [v, hm]
+  have key : S * (d - e) = d * v := by
+    rw [hS, hv]; field_simp; linear_combination (d - e) * h1
+  refine ⟨key, ?_⟩
+  have hSv : S * v = (d - e) / e := by
+    rw [hS, hv]; field_simp; linear_combination (-(d - e)) * h2
+  have hv2 : v ^ 2 = (d - e) ^ 2 / (d * e) := by
+    rw [hv, div_pow, mul_pow, h1, h2]
+  calc S * (d * v) = d * (S * v) := by ring
+    _ = d * v ^ 2 + d - e := by rw [hSv, hv2]; field_simp; ring
+
+/-- The wave that thins gas with the density 1: `D = e^{−(s + 1)}`, `v = s + 1` as functions of `s = x/t` solve `(v − s) D' + D v' = 0` and `(v − s) v' + D'/D = 0`. -/
+theorem tube_speeds (s : ℝ) :
+    let D := Real.exp (-(s + 1))
+    (s + 1 - s) * (-D) + D * 1 = 0 ∧ (s + 1 - s) * 1 + -D / D = 0 := by
+  intro D
+  have h : D ≠ 0 := (Real.exp_pos _).ne'
+  have h' : -D / D = -1 := by rw [neg_div, div_self h]
+  exact ⟨by ring, by rw [h']; ring⟩
+
+end GRKitChecks.Fluid

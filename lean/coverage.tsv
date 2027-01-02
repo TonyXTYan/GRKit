@@ -56,6 +56,9 @@ GRKit	grkit-methods/falling.rs	edges	open		2m and 6m, of a lonely hole without s
 GRKit	grkit-methods/falling.rs	carry	unsuited		a stepper (Runge and Kutta), measured by Jacobi's constant and against closed-form orbits
 GRKit	grkit-methods/falling.rs	circling	open		circles of a lonely hole, moved along, and the quadrupole of two; compared with the closed form
 GRKit	grkit-methods/falling.rs	new*2 moments area which body	plumbing		
+GRKit	grkit-methods/falling.rs	gas	open		discs whose speed balances the pull and the pressure: in SymPy far from light's speed (FAL-4), not Lean
+GRKit	grkit-methods/fluid.rs	step	part	Fluid.kept Fluid.hll_consistent Fluid.hll_upwind Fluid.limited_between Fluid.tube_shock Fluid.tube_speeds	that it keeps mass, that its flow through a face is the gas's own, and that no face has less than no gas; that it converges to the equations is measured against the shock tube's closed form, the ring of Lynden-Bell and Pringle and eleven codes
+GRKit	grkit-methods/fluid.rs	new place area least	plumbing		
 GRKit	grkit-methods/gas.rs	roche	unsuited		Eggleton's fit, compared with his table
 GRKit	grkit-methods/gas.rs	new sized gone above at	open		last stable orbits, a share of the separation, and Kepler's law with a boost; shifts compared with the closed form for Kerr discs and with the general integrator
 GRKit	grkit-methods/json.rs	parse get num str arr obj	plumbing		
@@ -68,6 +71,7 @@ GRKit	grkit-methods/nested.rs	flow	part	Falling.mass_shell Falling.drag_deriv	th
 GRKit	grkit-methods/nested.rs	launch beside	open		a velocity's momentum, and the addition of velocities in the isotropic coordinates of a hole; inverse of flow, 1e-15
 GRKit	grkit-methods/nested.rs	within	part	Falling.lost	the radius; that nothing comes back from there is the photon sphere's, for a lonely hole
 GRKit	grkit-methods/nested.rs	nested round drawn mass	plumbing		
+GRKit	grkit-methods/nested.rs	turns undrawn far	open		pieces of at and drawn by themselves; compared with flow and with each other
 GRKit	grkit-methods/phenom_d.rs	new spectrum signal validity	unsuited		a fit to numerical relativity, compared with LALSimulation and SXS runs
 GRKit	grkit-methods/pn.rs	coefficients xdot separation evolve	unsuited		post-Newtonian coefficients from the literature
 GRKit	grkit-methods/pn_match.rs	sxs_psi match_to_sxs dephasing t_end	unsuited		fit to numerical relativity data
@@ -213,6 +217,8 @@ GRKit	grkit-waves/wave.rs	new*2 to samples early	plumbing
 GRKit	grkit-waves/wave.rs	at*2 total mean pair moves from_middle between from_middle_long share	open		distances between free masses from the metric: SymPy (WAV-1), not Lean
 GRKit	grkit-web/falling.rs	look finish frame packed	unsuited		bodies counted into a picture, compared with the graphics card's
 GRKit	grkit-web/falling.rs	new beside space block apart add go	plumbing		
+GRKit	grkit-web/fluid.rs	new places go	plumbing		
+GRKit	grkit-web/fluid.rs	look	unsuited		cells read into a picture and added up, compared with the graphics card's
 GRKit	grkit-web/gas.rs	round_one warmth	open		√(1 − 3/r) and the flux of Page and Thorne, from grkit-render; compared with its Kerr camera
 GRKit	grkit-web/gas.rs	gather	open		one step of the equation of transfer with an even source; sums compared with the general integrator, which solves it beside the ray
 GRKit	grkit-web/gas.rs	new as_chosen table clumps clumped*2 clumped_on between	plumbing		

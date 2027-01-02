@@ -15,10 +15,11 @@ inferred rather than tested: [`docs/methods.md`](../../docs/methods.md).
 | The whole (2, ±2) signal of two holes with aligned spins, IMRPhenomD, in time (approximate: a fit to simulations) | `phenom_d` |
 | Two holes into one on that signal's orbit, and a fast way to follow light round them (approximate) | `coalescence` |
 | Two holes each in the field of the other, and bodies without weight that fall round them (approximate) | `nested`, `falling` |
+| That gas as a flat fluid with pressure and friction (approximate) | `fluid` |
 | Where there can be gas round those two, and how its light is shifted (a picture, no fluid) | `gas` |
 | TaylorT4 inspiral to 3.5PN (approximate), matched to an SXS run; PN-driven binary metric | `pn`, `pn_match` |
 
-Tested (`cargo test --release -p grkit-methods`, 42 tests, about a minute): each approximate lens method within its
+Tested (`cargo test --release -p grkit-methods`, 57 tests, two minutes): each approximate lens method within its
 tolerance inside its domain and matching its predicted error; the binary with one mass zero bit-for-bit exact Kerr;
 a boosted hole Ricci-flat to 1e-15; the binary's residual falling as M/d; its rays converging to exact Kerr near a
 hole (as m₂/d) and to the total mass far away (as B⁻⁴); the SXS runs' remnants against published fits, their
