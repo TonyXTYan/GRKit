@@ -1299,6 +1299,10 @@ test("gas: it begins even, where the page says, and none of it gets lost", () =>
   for (const t of [400, 2500]) for (const shares of gasAt({}, t).frame.where) near(shares.reduce((a, b) => a + b), 1, 1e-9, "every body is somewhere");
 });
 
+test("gas: where a fluid can't be had the lab says so, and what it shows instead", () => {
+  const { demo, frame, params } = gasAt({}, 0);
+  assert.match(demo.tell({ ...frame, without: true }, params, (v, _, text) => text).story, /needs? a graphics card.*only falls/);
+});
 test("gas: on a slow computer a picture that stands still says that more is to come, until all of it is there", (t) => {
   // a clock on which every look at it takes longer than a picture may while it plays
   let now = 0;

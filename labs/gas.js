@@ -211,8 +211,8 @@ class Flowing {
   /** A card that is asked how fast it is, and gets as many cells as it can take through all of it in time. Null where there is none. */
   async #find() {
     const it = await device();
-    if (!it) return (this.without = true);
-    const on = await Fluid.make(it);
+    const on = it && (await Fluid.make(it).catch((e) => console.warn(`The graphics card does not do this. ${e.message}`)));
+    if (!on) return (this.without = true);
     const { thick, alpha, cells } = this.p;
     let n = Number(cells);
     if (!n) {
@@ -328,6 +328,7 @@ const merged = ({ from, t, held }) => !held && from + t > 0;
 /** What is left of each small disc beside its own hole. */
 const own = ({ where }) => [where[0][0], where[1][1]];
 
+const NEEDS = "Gas that pushes and rubs needs a graphics card, and this browser lends the lab none. So here is gas that only falls.";
 /** The same of a fluid. */
 function flows(frame) {
   const { t, near, apart, first, held, facts } = frame;
@@ -341,6 +342,7 @@ function flows(frame) {
 }
 function story(frame) {
   if (frame.fluid) return flows(frame);
+  if (frame.without) return NEEDS;
   const { t, where, apart, first, held, facts } = frame;
   if (!where) return "";
   const left = Math.max(...own(frame));

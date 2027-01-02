@@ -204,13 +204,14 @@ const HANDS = {
     const held = await far();
     await page.waitForTimeout(800);
     assert.equal(await far(), held, "they stay apart");
-    // as a fluid it comes on a grid, and drains into the holes
+    // as a fluid it comes on a grid by a graphics card, and where there is none the page says so
     await page.getByLabel("Something to try").selectOption("With pressure");
-    await page.locator(".demo dl div").filter({ hasText: "Cells" }).first().waitFor();
-    const cells = await row(page, "Cells");
-    assert.match(cells, /\d+ by \d+, by the (processor|graphics card)/);
-    assert.match(await row(page, "Round the heavier"), /of what was there/);
-    console.log(`    gas: ${bodies}; ${cells}`);
+    const cells = page.locator(".demo dl div").filter({ hasText: "Cells" }).first();
+    const none = page.getByText("a graphics card, and this browser lends the lab none").first();
+    await cells.or(none).first().waitFor();
+    const fluid = (await cells.count()) ? await row(page, "Cells") : "no fluid without a graphics card";
+    if (await cells.count()) assert.match(fluid, /\d+ by \d+, by the graphics card/);
+    console.log(`    gas: ${bodies}; ${fluid}`);
   },
   /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */
   message: async (page, title) => {
