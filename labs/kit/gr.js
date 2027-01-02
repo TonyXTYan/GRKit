@@ -210,13 +210,13 @@ export function mergerScene({ t, tilt, turn, far }) {
   return { t: n[0], at: three(1), ahead: three(4), right: three(7), up: three(10), lower: [13, 16, 19, 22].map(three), m: [m1, m2], a: [a1, a2], edge: [edge1, edge2], left: [m, a, edge], blend: [from, to] };
 }
 /** What can be chosen of a merger's gas: how much of the room that the tides leave them the small discs fill, where the ring ends over where it begins, whether there are small discs (1), a ring (2)
- *  or both (3), how deep thick gas is, how much the clumps stand out, and the colour of its light, or null for that of its temperature. */
-export const CHOSEN = { room: 1, wide: 2, there: 3, depth: 1, clumpy: 1, tint: null };
+ *  or both (3), how deep thick gas is, how much the clumps stand out, and by how many radians all of it is inclined against the orbit. */
+export const CHOSEN = { room: 1, wide: 2, there: 3, depth: 1, clumpy: 1, lean: 0 };
 /** GRKit's module is told of it before each call that is about gas, and keeps it. */
 function choose(gas) {
-  const { room, wide, there, depth, clumpy, tint } = { ...CHOSEN, ...gas };
-  x.gr_merger_gas_as(room, wide, there, depth, clumpy, ...(tint ?? [-1, 0, 0]));
-  return [room, wide, there, clumpy].join(" ");
+  const { room, wide, there, depth, clumpy, lean } = { ...CHOSEN, ...gas };
+  x.gr_merger_gas_as(room, wide, there, depth, clumpy, lean);
+  return [room, wide, there, clumpy, lean].join(" ");
 }
 /** The picture that such an eye sees, and where each ray of it came from: three numbers each, zeros for a hole. `half` is tan of half of what the lesser
  *  side shows, `gas` is null or `{ hot, bright, shifted, high }` and what there is of CHOSEN, with `high` the scale height of thick gas over the radius, or 0 for flat gas, and `fine` the steps of a ray as a share of the distance to the nearer hole. */

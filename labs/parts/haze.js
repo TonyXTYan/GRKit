@@ -4,8 +4,8 @@
 // and lets nothing through is the thin disc. labs/tools/check_shader.mjs and the checks of the merger hold it against sums that are done apart.
 
 import * as gr from "../kit/gr.js";
-import { CLOSE, rowOf, shines, wayIn } from "./gas.js";
-import { screen } from "./light.js";
+import { CLOSE, rowOf, wayIn } from "./gas.js";
+import { black, screen } from "./light.js";
 import { cross } from "./sky.js";
 
 export const LEANS = 0.5; // by how much the clumps lean with the height, in ln r
@@ -97,10 +97,10 @@ export const THINNED = `float thinned(float r, float from, float to) {
   return smoothstep(from, min(${float(SOFT[0])} * from, from + ${float(NARROW[0])} * (to - from)), r) * u * u;
 }
 `;
-/** GLSL of `over`: needs SHINES, and a uniform `hot`. */
+/** GLSL of `over`: needs GLOW of gas.js, and a uniform `hot`. */
 export const OVER = `vec3 over(vec3 it, vec3 behind) {
   vec3 line = mix(behind / 12.92, pow((behind + .055) / 1.055, vec3(2.4)), step(.04045, behind));
-  vec3 c = 1. - exp(-bright * it.x * shines(hot * it.y / max(it.x, 1e-9))) * (1. - it.z * line);
+  vec3 c = 1. - exp(-bright * it.x * max(black(hot * it.y / max(it.x, 1e-9)).rgb, 0.)) * (1. - it.z * line);
   return mix(12.92 * c, 1.055 * pow(max(c, 1e-9), vec3(1. / 2.4)) - .055, step(.0031308, c));
 }
 `;
@@ -165,11 +165,11 @@ vec3 gathered(vec3 across, float theta, float gone) {
 }
 `;
 /** The light of gas behind which a screen would show `behind`, three channels: `[light, warm, through]` is what a ray gathered, as `gathering` has it. */
-export function over([light, warm, through], behind, { hot, bright, tint }) {
-  const c = shines((hot * warm) / Math.max(light, 1e-12), tint);
+export function over([light, warm, through], behind, { hot, bright }) {
+  const c = black((hot * warm) / Math.max(light, 1e-12));
   return behind.map((v, k) => {
     const line = v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    return screen(1 - Math.exp(-bright * light * c[k]) * (1 - through * line));
+    return screen(1 - Math.exp(-bright * light * Math.max(c[k], 0)) * (1 - through * line));
   });
 }
 

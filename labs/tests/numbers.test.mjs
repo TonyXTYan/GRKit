@@ -10,7 +10,7 @@ import { demos, find } from "../all.js";
 import { Recorder, themes } from "../kit/draw.js";
 import { between } from "../parts/trip-chart.js";
 import * as gr from "../kit/gr.js";
-import { BRIGHT, COLOURS, LOOK, gasLight, meeting, tintOf } from "../parts/gas.js";
+import { BRIGHT, LOOK, gasLight, meeting } from "../parts/gas.js";
 import { COLUMN, ENDS, gathering, thinned } from "../parts/haze.js";
 import { paint } from "../parts/lens-view.js";
 import { Run } from "../kit/run.js";
@@ -653,7 +653,7 @@ test("gas glows as a black body does: sixteen times less at half the temperature
 });
 
 // What the gas tab sets. The disc that begins further out, or is turned, is the same one: each bit of it has the light that it had
-test("lens: a disc that is cut, turned, painted or seen from below is the same disc", () => {
+test("lens: a disc that is cut, turned or seen from below is the same disc", () => {
   const DOWN = { distance: 40, x: 0, y: 0, drift: "off", gas: "disc", clumpy: 0 };
   const ask = (set) => {
     const { gas, lens } = start("lens", { ...DOWN, ...set }).frame;
@@ -688,19 +688,11 @@ test("lens: a disc that is cut, turned, painted or seen from below is the same d
   // the slider of the outer edge makes way for the inner one
   const run = start("lens", { ...DOWN, wide: 10, from: 14 });
   assert.equal(run.params.wide, 16);
-  // paint keeps its hue at any shift, and twice the exposure is twice the light
+  // twice the exposure is twice the light
   const linear = (c) => c.map((v) => -Math.log(1 - (v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)));
   const look = { ...LOOK, hot: 5000, shifted: true };
-  for (const tint of Object.keys(COLOURS).map(tintOf)) {
-    near(0.2126 * tint[0] + 0.7152 * tint[1] + 0.0722 * tint[2], 1, 1e-9, "as bright for the eye as a black body");
-    const [one, slow, twice] = [[1, {}], [0.8, {}], [1, { bright: 2 * BRIGHT }]].map(([g, more]) => linear(gasLight(1, g, 0.2, { ...look, tint, ...more })));
-    tint.forEach((v, k) => {
-      near(one[k], BRIGHT * 0.2 * v, 1e-6);
-      near(slow[k], 0.8 ** 4 * one[k], 1e-6);
-      near(twice[k], 2 * one[k], 1e-6);
-    });
-  }
-  assert.equal(tintOf("heat"), null);
+  const [one, twice] = [BRIGHT, 2 * BRIGHT].map((bright) => linear(gasLight(1, 1, 0.2, { ...look, bright })));
+  one.forEach((v, k) => near(twice[k], 2 * v, 1e-6));
 });
 
 test("lens: how dense and how clumpy the gas is", () => {
@@ -873,6 +865,10 @@ test("merger: the gas is where and as large as it is set to be, and as usual if 
   assert.equal(usual.key, (void set().frame, gr.mergerGas().key));
   const other = binary(set({ room: 50, ring: 3 }));
   other.share.forEach((v, k) => near(v, usual.share[k] / 2, 1e-12));
+  // inclined by half a turn, gas goes round against the spin, and its last orbit is further out
+  const spins = { spin: 0.6, other: 0.6 };
+  const [along, against] = [0, 180].map((lean) => (void set({ ...spins, lean }).frame, gr.mergerGas({ lean: lean * DEGREE })));
+  near(against.inner[0] / along.inner[0], 7.8507 / 3.8291, 1e-3, "Bardeen, Press and Teukolsky for 60%");
   near(other.ring[1] / other.ring[0], 3, 1e-12);
   assert.deepEqual([...other.inner, other.ring[0]], [...usual.inner, usual.ring[0]], "the last stable orbits and the gap stay");
   near(Math.max(...binary(set({ where: "ring" })).tables.subarray(2 * gr.WARM)), 1, 1e-6, "without the small discs the ring has the hottest gas");
@@ -886,9 +882,9 @@ test("merger: the gas is where and as large as it is set to be, and as usual if 
     const { pixels } = set({ detail: "coarse", tilt: 75, ...more }).frame.sky;
     return [0, 1, 2].map((k) => pixels.reduce((sum, v, i) => sum + (i % 4 === k ? v : 0), 0) / (pixels.length / 4));
   };
-  const [plain, bright, green, none, far] = [{}, { bright: 4 }, { colour: "green" }, { gas: "none" }, { where: "small" }].map(mean);
+  const [plain, bright, blue, none, far] = [{}, { bright: 4 }, { hot: 30000 }, { gas: "none" }, { where: "small" }].map(mean);
   assert.ok(bright[0] > 1.2 * plain[0], `${bright} against ${plain}`);
-  assert.ok(plain[0] > plain[1] && green[1] > 1.5 * green[0], `${green}`);
+  assert.ok(plain[0] > plain[2] && blue[2] > blue[0], `${plain} and ${blue}`);
   assert.ok(far[0] > none[0] && far[0] < plain[0], `${far}, ${none}`);
 });
 

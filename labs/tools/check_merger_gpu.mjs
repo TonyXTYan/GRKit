@@ -127,8 +127,8 @@ for (const [name, { every, net, share, paint }] of Object.entries(worst)) {
 }
 // --- with gas round the holes: which of it each ray meets, where, with what shift, and painted
 /** What somebody may set of the gas: for all views of a pair where there is how much, and for each how it looks. */
-const SET = [{ room: 0.7, wide: 3, clumpy: 1.8 }, {}, { there: 2, wide: 1.5, clumpy: 0 }];
-const LOOKS = [{}, { bright: 3 * BRIGHT, depth: 4 }, { tint: [0.3, 1.2, 1.1], depth: 0.4 }];
+const SET = [{ room: 0.7, wide: 3, clumpy: 1.8, lean: 0.9 }, {}, { there: 2, wide: 1.5, clumpy: 0, lean: 2.2 }];
+const LOOKS = [{}, { bright: 3 * BRIGHT, depth: 4 }, { hot: 12000, depth: 0.4 }];
 console.log("\nwith gas                                                     every pixel: 99% on gas within               with the net");
 console.log("mass ratio, spins      when         eye, view   on gas   other end  radius   shift    clumps     other end  radius   shift      rays a pixel, colour");
 {

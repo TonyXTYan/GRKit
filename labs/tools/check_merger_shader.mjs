@@ -64,8 +64,8 @@ for (const binary of pairs) {
 }
 // --- with gas. Some other pairs: a small disc needs room, and lasts longer where the hole's spin is with the orbit
 /** What somebody may set of the gas: for all views of a pair where there is how much, and for each how it looks. */
-const SET = [{ room: 0.7, wide: 3, clumpy: 1.8 }, {}, { there: 2, wide: 1.5, clumpy: 0 }];
-const LOOKS = [{}, { bright: 3 * BRIGHT, depth: 4 }, { tint: [0.3, 1.2, 1.1], depth: 0.4 }];
+const SET = [{ room: 0.7, wide: 3, clumpy: 1.8, lean: 0.9 }, {}, { there: 2, wide: 1.5, clumpy: 0, lean: 2.2 }];
+const LOOKS = [{}, { bright: 3 * BRIGHT, depth: 4 }, { hot: 12000, depth: 0.4 }];
 console.log("\nwith gas                                                                                 99% of the pixels on it within");
 console.log("mass ratio, spins      when          other end   on gas: discs, ring   radius, GM/c²   shift      clumps     colour, 99% of all pixels, of 255");
 const gassy = [{ ratio: 1, chi: [0, 0], rounds: 20 }, { ratio: 35.6 / 30.6, chi: [0.3, 0.3], rounds: 8 }, { ratio: 3, chi: [0.8, -0.3], rounds: 12 }];

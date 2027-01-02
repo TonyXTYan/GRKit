@@ -129,14 +129,15 @@ const HANDS = {
       assert.ok(lit > dark + 1, `${name}: ${lit} against ${dark}`);
       assert.match(await row(page, "The gas's light"), /times its frequency/);
     }
-    // and what the tab for it sets shows: it is white to yellow by its heat, and then painted
+    // and what the tab for it sets shows: as hot as it gets it is bluer
     await page.getByRole("tab", { name: "The gas" }).click();
     const [warm, , cold] = await light();
-    await page.locator(".demo .group:not([hidden]) label").filter({ hasText: /^Blue$/ }).click();
+    await page.getByLabel("Temperature").focus();
+    await page.keyboard.press("End");
     await page.waitForTimeout(700);
     const [red, , blue] = await light();
-    console.log(`    lens: blue over red is ${(cold / warm).toFixed(2)} by heat, and ${(blue / red).toFixed(2)} painted blue`);
-    assert.ok(blue / red > 1.3 * (cold / warm), `${blue} and ${red}`);
+    console.log(`    lens: blue over red is ${(cold / warm).toFixed(2)} at 5000 K, and ${(blue / red).toFixed(2)} at the top of the slider`);
+    assert.ok(blue / red > 1.2 * (cold / warm), `${blue} and ${red}`);
   },
   async trip(page) {
     const pause = page.getByRole("button", { name: "Pause", exact: true });

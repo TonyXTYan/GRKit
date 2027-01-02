@@ -89,7 +89,7 @@ function crossing(r0, theta, first, gone, [from, to]) {
 console.log("\nthe gas: distance, seen from   radius, GM/c², 99% of pixels within   shift, 99% within   pixels on the wrong side of an edge");
 let loose = 0;
 /** What the shader is told of how the gas looks. */
-const look = ({ bright, tint, between }) => ({ bright, tint: tint ?? [-1, 0, 0], between });
+const look = ({ bright, between }) => ({ bright, between });
 for (const [r, tilt, to, inner = 6, roll = 0] of [[10, 1.1, 12], [40, 1.36, 12], [40, 0.4, 20], [110, 1.5, 24], [45, 1.9, 40, 12, 0.6]]) {
   const hole = unit([0.12, -0.05, 1]);
   const lens = gr.lens(r);

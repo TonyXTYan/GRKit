@@ -206,7 +206,6 @@ class Card {
     if (this.rows !== rows) this.lay("disc", gr.WAYS.disc, 1, gl.RGBA32F, gl.RGBA, (this.rows = rows));
     for (const name of ["axis", "zero"]) gl.uniform3f(this.where(name), ...disc[name]);
     for (const name of ["from", "to", "hot", "bright", "between"]) gl.uniform1f(this.where(name), disc[name]);
-    gl.uniform3f(this.where("tint"), ...(disc.tint ?? [-1, 0, 0]));
     gl.uniform1f(this.where("high"), disc.high ?? 0);
     if (disc.high) {
       gl.uniform1f(this.where("deep"), disc.depth);

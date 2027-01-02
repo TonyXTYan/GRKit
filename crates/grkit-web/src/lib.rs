@@ -47,7 +47,7 @@ thread_local! {
     static PIXELS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static PALETTE: OnceCell<Palette> = const { OnceCell::new() };
     static MERGER: RefCell<Option<([f64; 4], Coalescence)>> = const { RefCell::new(None) };
-    static CHOSEN: Cell<(gas::Chosen, Option<[f64; 3]>)> = const { Cell::new((gas::Chosen::USUAL, None)) };
+    static CHOSEN: Cell<gas::Chosen> = const { Cell::new(gas::Chosen::USUAL) };
     static SCENE: RefCell<Option<waves::Scene>> = const { RefCell::new(None) };
     static EARS: RefCell<Vec<Option<waves::Ear>>> = const { RefCell::new(Vec::new()) };
     static LAND: OnceCell<Vec<u8>> = const { OnceCell::new() };
@@ -635,8 +635,7 @@ pub extern "C" fn gr_merger_rays(
             .collect::<Vec<_>>()
     })
 }
-/// How the gas of every binary is to be from here on, until this is called again: [`gas::Chosen`], `there` being 1 for small discs, 2 for a ring and 3 for both, and the colour of its
-/// light, linear red, green and blue over what they come to for the eye, or anything below 0 as `red` for that of its temperature.
+/// How the gas of every binary is to be from here on, until this is called again: [`gas::Chosen`], `there` being 1 for small discs, 2 for a ring and 3 for both.
 #[no_mangle]
 pub extern "C" fn gr_merger_gas_as(
     room: f64,
@@ -644,21 +643,19 @@ pub extern "C" fn gr_merger_gas_as(
     there: u32,
     depth: f64,
     clumpy: f64,
-    red: f64,
-    green: f64,
-    blue: f64,
+    lean: f64,
 ) {
-    let chosen = gas::Chosen {
+    CHOSEN.set(gas::Chosen {
         room: room.clamp(0.0, 1.0),
         wide: wide.max(1.01),
         there: [there & 1 != 0, there & 2 != 0],
         depth: depth.max(0.0),
         clumpy: clumpy.max(0.0),
-    };
-    CHOSEN.set((chosen, (red >= 0.0).then_some([red, green, blue])));
+        lean,
+    });
 }
 fn painted(c: &Coalescence) -> gas::Painted {
-    gas::Painted::as_chosen(c, CHOSEN.get().0)
+    gas::Painted::as_chosen(c, CHOSEN.get())
 }
 /// The gas of the binary, for a shader: the inner edges of both small discs, their outer ones as shares of the separation, both edges of the ring, and for all three
 /// the [ends of their tables](gas::Painted::low); then those tables, `n` numbers each, and then their clumps, four numbers each, whose azimuths are those at the time 0.
@@ -773,12 +770,6 @@ pub extern "C" fn gr_merger_look(
         PALETTE.with(|p| {
             let p = p.get_or_init(Palette::default);
             let black = p.stock().1;
-            // three colours and what they come to for the eye, of light from gas that is seen as hot as that
-            let tint = CHOSEN.get().1;
-            let shines = |t: f64| match tint {
-                Some([r, g, b]) => [r, g, b, 1.0],
-                None => black.rgby(t),
-            };
             let glow = |it: &gas::Painted, l: &Lit| {
                 // the brightness is that of light of all colours, (gT)⁴, and the colour a black body's of gT
                 let share =
@@ -786,14 +777,14 @@ pub extern "C" fn gr_merger_look(
                 if hot * share < 100.0 {
                     return [0; 3];
                 }
-                let seen = shines(hot * share);
+                let seen = black.rgby(hot * share);
                 let k = bright * it.clumped(l) * share.powi(4) / seen[3];
                 [0, 1, 2].map(|m| screen(1.0 - libm::exp(-k * seen[m].max(0.0))))
             };
             // the light gathered on the way has the colour of a black body as warm as it is on the whole, and lies over what there is behind it
             let over = |[light, warm, through]: [f64; 3], behind: [u8; 3]| {
                 let t = hot * warm / light.max(1e-12);
-                let seen = shines(t);
+                let seen = black.rgby(t);
                 let k = if seen[3] > 0.0 {
                     bright * light / seen[3]
                 } else {

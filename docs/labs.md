@@ -132,16 +132,16 @@ A tab of its own has these, and the merger has most of them too (`labs/parts/gas
 - **Where it is.** The disc begins at 6 to 16 GM/c² and ends at 8 to 40. It can't begin closer in, where no circle is stable: gas there falls, and the formula for the disc's light stops. A disc that begins further out is the same one with its inner part taken away, and no colder for that. The hottest gas is then the hottest that is left. In the
   merger the small discs fill 30 to 100% of the room that the tides leave them, and never more. The wide ring ends at 1.3 to 3 times where it begins, and the gap inside of it is not for choosing. Either can be left out.
 - **How dense a thick one is**, as the share of light that comes straight through: $e^{-\tau}$, with τ from 0.1 to 10.
-- **How it glows.** The temperature of the hottest gas, 1000 to 40,000 K, sets the colours. The brightness is set apart from it, as an exposure is, because light as $T^4$ would go by a factor of 2.6 million over that range. A colour of one's own is paint: $(gT)^4$ still gives the brightness, and the hue stays.
+- **How it glows.** The temperature of the hottest gas, 1000 to 40,000 K, sets the colours. The brightness is set apart from it, as an exposure is, because light as $T^4$ would go by a factor of 2.6 million over that range.
 - **Clumps**, from none to twice as strong as usual. Smooth gas is about as bright as clumpy gas on the whole.
-- **From where it is seen**, in the lens: the angle from its axis, from straight above to straight below, and how far it is turned in the picture.
+- **Inclination**, the first of them. In the lens it is the angle between the disc's axis and the line of sight, 0 for a disc that is seen face on and 90° for edge on, and the disc can also be turned in the picture. In the merger it is the angle [of the gas against the orbit](#gas-that-is-inclined), and the eye has settings of its own.
 
 | Claim | Check |
 |---|---|
 | a disc that is cut is the same one | its table against the whole disc's: light to 1e-4, shift to 1e-3 (`crates/grkit-web/tests/gas.rs`), and ray by ray (`labs/tests/numbers.test.mjs`) |
 | turned in the picture, and from below | the same rays turned, and mirrored, to 1e-6 (there) |
-| density, clumps and paint | the depth along a ray goes as the density, without clumps it is the same all round, and paint keeps its hue at any shift (there) |
-| the cards with other settings | the same checks as below and [above](#the-gas), with some of their views set otherwise: wide, narrow, smooth, dense, faint, leaning and seen from below. For the lens light is within 8.9e-3 and what is let through within 1.9e-2 for 99% of the pixels in the worst of these (`labs/tools/check_shader.mjs`, `check_merger_shader.mjs`, `check_merger_gpu.mjs`) |
+| density, clumps and exposure | the depth along a ray goes as the density, without clumps it is the same all round, and twice the exposure is twice the light (there) |
+| the cards with other settings | the same checks as below and [above](#the-gas), with some of their views set otherwise: wide, narrow, smooth, dense, faint, inclined and seen from below. For the lens light is within 8.9e-3 and what is let through within 1.9e-2 for 99% of the pixels in the worst of these (`labs/tools/check_shader.mjs`, `check_merger_shader.mjs`, `check_merger_gpu.mjs`) |
 
 ### Gas with a thickness
 
@@ -173,7 +173,7 @@ A picture that takes the card longer than 14 ms gets fewer pixels while things m
 |---|---|
 | the lens, by the card | Runge and Kutta's rule for the ray and the transfer, each clump for itself and the frequency from u·u = −1, four views from 9 to 110 GM/c²: within 1.6e-4 and 3.5e-4 for half of the pixels on it seen from outside, for light, over that of the hottest gas, and for what is let through. For 99% it is within 1.0e-2 and 9.1e-3, and for an eye among the gas 2.8e-2 and 1.4e-2 (`labs/tools/check_shader.mjs`) |
 | that this is the sampling, and not the formulas | with eight times as many samples 5.8e-3 and 5.5e-3 for 99% (there) |
-| two holes, in double precision | the general integrator with all ten components, the transfer as three more equations of it, two binaries, three views each: 503 rays through gas: light within 5.4e-5 for half and 4.1e-4 for 95%, what is let through 4.8e-4 and 6.5e-3 (`crates/grkit-web/tests/gas.rs`) |
+| two holes, in double precision | the general integrator with all ten components, the transfer as three more equations of it, two binaries, three views each: 503 rays through gas: light within 5.4e-5 for half and 4.1e-4 for 95%, what is let through 4.8e-4 and 6.5e-3. With gas inclined by 63°: light 1.9e-5 and 7.2e-4, what is let through 3.0e-4 and 7.7e-3 (`crates/grkit-web/tests/gas.rs`) |
 | two holes, by WebGL 2 and by WebGPU | GRKit's rays with steps three times finer, nine views each: for 99% light within 1.1e-2 and 2.4e-3, what is let through 4.6e-2 and 5.2e-2, colour within 5 and 6 of 255 (`labs/tools/check_merger_shader.mjs`, `check_merger_gpu.mjs`) |
 | the depth of the layer | a sum straight through it: 1 to 1e-4 (`crates/grkit-web/tests/gas.rs`), and seen from above, slanted as the light goes for the gas, to 2% (`labs/tests/numbers.test.mjs`) |
 
@@ -353,7 +353,7 @@ The 30% and 10% were tried at two of the five times. In colour 99% of the pixels
 **There is probably none.** Pairs of some tens of Suns are expected to have lost their gas long before they merge ([Zhang et al. 2016](https://arxiv.org/abs/1604.02537) argue it for GW150914), and the lab says in the picture that its gas is added. It may be there for the pairs of some million Suns that LISA is to
 hear. In units of GM/c² those look the same. `crates/grkit-methods/src/gas.rs`. There is none until it is asked for, as thin discs or as thick ones.
 
-**Where gas can go round.** Three discs in the plane of the orbit:
+**Where gas can go round.** Three discs, in the plane of the orbit unless they are [inclined](#gas-that-is-inclined):
 
 - **One round each hole**, from that hole's last stable orbit to where the other one's tides tear gas away. That is taken as 0.9 of the Roche lobe (Frank, King and Raine), with Eggleton's formula for the lobe, q being the hole's mass over the other's and d the distance between them:
 
@@ -374,10 +374,21 @@ time when the light set out. What comes through the ring is shared between the h
 | Claim | Check |
 |---|---|
 | crossing and shift in the metric of both holes | the general integrator with all ten components and two whole four-velocities, two binaries at four times, 2,816 rays: radius within 7e-5 GM/c² for half and 4.4e-3 for 95%, shift 2e-6 and 3.2e-5, and no ray ends elsewhere (`crates/grkit-web/tests/gas.rs`) |
+| the same with gas that is inclined by 52° and by 132° | the same integrator, 1,408 rays each: radius within 6.3e-5 GM/c² for half and 5.5e-4 for 95%, and 1.7e-4 and 7.0e-3; shift 4.9e-7 and 3.1e-6, and 1.5e-6 and 3.3e-5; none ends elsewhere (there) |
 | the same round one spinning hole | a ring put round the last hole for the test, against the closed form for Kerr discs, 7,200 rays of which 3,309 end on it: radius 2.7e-6 and, for 99%, 3.6e-5, shift 1.8e-7 and 2.1e-6, none elsewhere (there) |
-| the WebGL 2 shader, nine views | GRKit in double precision: worst view 0.02 GM/c² in radius and 1.6e-4 in shift for 99%, and 0.4 on a few dozen pixels of a ring set three times as wide as its gap, none on another end (`labs/tools/check_merger_shader.mjs`) |
-| WebGPU, nine other views | the same: 1.1e-2 GM/c² and 4.0e-5 for 99% of 7,674 pixels on gas, at most 0.02% on another end, with the net as without (`labs/tools/check_merger_gpu.mjs`) |
+| the WebGL 2 shader, nine views | GRKit in double precision: worst view 0.05 GM/c² in radius and 1.6e-4 in shift for 99%, at most 0.02% on another end, six of the nine with gas that is inclined (`labs/tools/check_merger_shader.mjs`) |
+| WebGPU, nine other views | the same: 1.0e-2 GM/c² and 3.4e-5 for 99% of 9,355 pixels on gas, at most 0.02% on another end, with the net as without (`labs/tools/check_merger_gpu.mjs`) |
 | which hole still has gas | the formulas written apart (`labs/tests/numbers.test.mjs`) |
+
+#### Gas that is inclined
+
+All three discs can be inclined by one angle i against the orbit, about an axis x in its plane that stays where it is. Each small disc then lies in a plane through its own hole and the ring in one through the middle, all with the normal $(0,-\sin i,\cos i)$. At i = 180° the gas is in the plane of the orbit again and goes round the other way.
+
+A hole's spin stands upright on the orbit, so only its part along the gas's own axis is taken to count: $a\cos i$ stands for a in the last stable orbit, in Ω and in the flux f. That is right at 0° and 180° and, between them, to first order in the spin.
+
+**What real gas would do.** Discs like these don't stay as they are. The pull of the other hole and the dragging of space round a spinning one turn their planes slowly round, more slowly further out, and a disc warps or even tears. None of that is in the lab. Nor is it known that they would be inclined alike.
+
+**Method.** A ray can meet three planes in one step, and ends at the first of them where it finds that plane's own gas. Each place is found by false position along the cubic, with the holes going on meanwhile.
 
 **Left out:** streams from the ring to the holes, gas that plunges, heat from the tides and at the gap's edge, the pull of the other hole on a small disc's orbits, and the kick and the lost mass at the merger. Invented are how hot the gas is, so its colours, and its clumps.
 
@@ -536,9 +547,9 @@ With `units=si` orbits and the lens show their numbers in kilometres, seconds an
 | lab | settings |
 |---|---|
 | `orbits` | `speed` 0 to 0.95 (of light), `heading` −180 to 180 (degrees from straight out, 90 with the spin), `distance` 2.2 to 60, `spin` 0 to 0.98, `clock` own or far, `newton` on or off, `place` (degrees) |
-| `lens` | `distance` 8 to 120, `light` bent or straight, `gas` none, thick or disc, `from` 6 to 16 and `wide` 8 to 40 (the disc's edges, GM/c², at least 2 apart), `high` 5 to 35 (the scale height of the thick one, % of the radius), `colour` heat, red, orange, gold, green, teal, blue, violet, pink or white, `hot` 1000 to 40000 (K), `bright` 0.1 to 10, `depth` 0.1 to 10 (optical, of the thick one), `clumpy` 0 to 200 (%), `shift` on or off, `tilt` 0 to 180 (degrees from straight above the disc) and `roll` −180 to 180 (degrees that it is turned to the left), `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
+| `lens` | `distance` 8 to 120, `light` bent or straight, `gas` none, thick or disc, `from` 6 to 16 and `wide` 8 to 40 (the disc's edges, GM/c², at least 2 apart), `high` 5 to 35 (the scale height of the thick one, % of the radius), `hot` 1000 to 40000 (K), `bright` 0.1 to 10, `depth` 0.1 to 10 (optical, of the thick one), `clumpy` 0 to 200 (%), `shift` on or off, `tilt` 0 to 180 (the inclination, degrees from face on) and `roll` −180 to 180 (degrees that it is turned to the left), `sky` stars or grid, `drift` on or off, `x` and `y` −34 to 34 (degrees, with `drift=off`), `marks` on or off |
 | `trip` | `v` 0.5 to 4, `length` 10 to 30, `show` all, origin, destination, aboard or chart, `side` none, now, seen or both (the strip on top), `fov` 25 to 150 (degrees, in the four windows), `doppler` hue, seen, map or off, `grid` on (a line every 15°), fine (every 5°) or off, `rings` on or off, `frame` ends or ship and `floor` space or radar (the chart), `pings` ship, ends, both or none, `detail` auto (the graphics card), or GRKit's own pixels: coarse, usual, fine or finest, `flow` alcubierre or natario |
-| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `gas` none, thick or discs, `where` all, small (the discs round each hole) or ring, `room` 30 to 100 (% of the tides' room that the small discs fill), `ring` 1.3 to 3 (where the ring ends, over where it begins), and `high`, `colour`, `hot`, `bright`, `depth`, `clumpy` and `shift` as for the lens, `near` 20 to 120 (how far the eye is, GM/c²), `wide` 8 to 100 (how wide its view is, degrees), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `ride` hover or round, `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `steps` long, usual or short, `detail` as for the trip, or `webgl` for the graphics card without WebGPU. Its `time` is in milliseconds on the Earth from the beginning |
+| `merger` | `heavy` 5 to 150 and `light` 2.5 to 150 (Suns, `light` from a tenth of `heavy` up to it), `spin` and `other` −0.85 to 0.85, `distance` 40 to 8000 (millions of parsecs), `gas` none, thick or discs, `lean` 0 to 180 (the inclination of the gas to the orbit, degrees), `where` all, small (the discs round each hole) or ring, `room` 30 to 100 (% of the tides' room that the small discs fill), `ring` 1.3 to 3 (where the ring ends, over where it begins), and `high`, `hot`, `bright`, `depth`, `clumpy` and `shift` as for the lens, `near` 20 to 120 (how far the eye is, GM/c²), `wide` 8 to 100 (how wide its view is, degrees), `tilt` 0 to 180 and `turn` −180 to 180 (degrees), `ride` hover or round, `play` eased, even or real, `rounds` 4 to 20, `pitch` raised or true, `check` on or off, `steps` long, usual or short, `detail` as for the trip, or `webgl` for the graphics card without WebGPU. Its `time` is in milliseconds on the Earth from the beginning |
 | `message` | `source` spiral, round, shake, sos or GW170814, `lasts` 0.05 to 100000 (seconds), `fastest` 0.01 to 0.3 (of light), `suns` 0.1 to 1000000, `distance` 1000 to 1e10 (light-years), `detectors` any of H, L, V, K and I (LISA) joined by `+`, `noise` on or off, `sample` 1 to 99 (which noise), `ground` ripples, usual or still, `longitude` and `latitude` (of the source), `smooth` 0.003 to 0.05, `yaw` and `pitch` (of the view). Its `time` goes from 0 to 1 |
 | `generator` | `help` full, light or none, `pace` calm, usual or quick |
 | every lab | `time`, `play=off`, `theme` dark or light, `picture` stage or chart; and `on` or `off` for `buttons`, `caption`, `controls`, `advanced`, `link` |

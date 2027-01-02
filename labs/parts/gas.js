@@ -14,24 +14,8 @@ export const CLOSE = 0.1; // GM/c²: nearer to the eye gas does not count, for a
 const { CLUMPS, WIDTH, SHORT, LEAN, BASE, DEPTH } = gr.GAS;
 const float = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
 
-/** Colours that the gas can be given instead of that of its temperature: as a screen has them, and as light, linear red, green and blue over what they come to for the eye, as a black body's are in light.js. */
-export const COLOURS = { red: "#ff3b24", orange: "#ff8a1f", gold: "#ffc93d", green: "#3ddc6e", teal: "#25d3c8", blue: "#3f8cff", violet: "#a15cff", pink: "#ff5fa8", white: "#ffffff" };
-export function tintOf(name) {
-  if (!COLOURS[name]) return null;
-  const c = [1, 3, 5].map((k) => parseInt(COLOURS[name].slice(k, k + 2), 16) / 255).map((v) => (v < 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  const y = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-  return c.map((v) => v / y);
-}
 /** What can be chosen of how gas looks, for both labs. */
-export const LOOK = { bright: BRIGHT, tint: null, depth: DEPTH, clumpy: 1 };
-/** GLSL: the colour of gas that is seen as hot as t, over its brightness. It needs BLACK, and tint.r below 0 for a black body's. */
-export const SHINES = `uniform float bright;
-uniform vec3 tint;
-vec3 shines(float t) { return tint.r < 0. ? max(black(t).rgb, 0.) : tint; }
-`;
-/** The same for the processor. */
-export const shines = (t, tint) => tint ?? black(t).slice(0, 3).map((v) => Math.max(v, 0));
-
+export const LOOK = { bright: BRIGHT, depth: DEPTH, clumpy: 1 };
 /** GLSL: how bright the clumps from number `first` on make the gas at ln r, φ, a time s after that for which their azimuths are given. */
 export const CLUMPED = `uniform float between;
 float clumped(int first, float l, float phi, float s) {
@@ -44,22 +28,23 @@ float clumped(int first, float l, float phi, float s) {
   return sum;
 }
 `;
-/** GLSL: the light of gas whose temperature, squared and over that of the hottest, is warm, as a screen shows it. It needs SHINES. */
-export const GLOW = `vec3 gasLight(float warm, float g, float clump) {
+/** GLSL: the light of gas whose temperature, squared and over that of the hottest, is warm, as a screen shows it. It needs BLACK. */
+export const GLOW = `uniform float bright;
+vec3 gasLight(float warm, float g, float clump) {
   float t = hot * sqrt(max(warm, 0.)) * (shifted ? g : 1.);
   if (t < 100.) return vec3(0.);
   float all = shifted ? warm * g * g : warm;
-  vec3 c = 1. - exp(-bright * clump * all * all * shines(t));
+  vec3 c = 1. - exp(-bright * clump * all * all * max(black(t).rgb, 0.));
   return mix(12.92 * c, 1.055 * pow(max(c, 1e-9), vec3(1. / 2.4)) - .055, step(.0031308, c));
 }
 `;
 /** GLOW for the processor. */
-export function gasLight(warm, g, clump, { hot, shifted, bright, tint }) {
+export function gasLight(warm, g, clump, { hot, shifted, bright }) {
   const t = hot * Math.sqrt(Math.max(warm, 0)) * (shifted ? g : 1);
   if (t < 100) return [0, 0, 0];
-  const seen = shines(t, tint);
+  const seen = black(t);
   const k = bright * clump * (shifted ? warm * g * g : warm) ** 2;
-  return [0, 1, 2].map((m) => screen(1 - Math.exp(-k * seen[m])));
+  return [0, 1, 2].map((m) => screen(1 - Math.exp(-k * Math.max(seen[m], 0))));
 }
 /** CLUMPED for the processor, all clumps being those of one disc, with `base` between them. */
 export function clumped(all, l, phi, base = BASE) {
@@ -80,7 +65,7 @@ uniform vec3 axis, zero;      // the disc's, and from where its azimuths count
 uniform float from, to, far, hot; // both edges, and the eye's distance
 uniform sampler2D ways, disc, heat;
 uniform vec4 clumps[${CLUMPS}];
-${BLACK}${SHINES}${GLOW}${CLUMPED}
+${BLACK}${GLOW}${CLUMPED}
 /* the row of the table for the ray seen at θ, and 1/r on it when it has turned by φ about the hole */
 struct Way { int row; float part, s, theta; };
 Way wayOf(float theta, float s) {

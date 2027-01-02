@@ -136,6 +136,8 @@ pub struct Chosen {
     pub depth: f64,
     /// By how much the clumps stand out, 1 being as usual.
     pub clumpy: f64,
+    /// The angle by which all of it is inclined against the orbit, radians.
+    pub lean: f64,
 }
 impl Chosen {
     pub const USUAL: Chosen = Chosen {
@@ -144,6 +146,7 @@ impl Chosen {
         there: [true; 2],
         depth: DEPTH,
         clumpy: 1.0,
+        lean: 0.0,
     };
 }
 /// Where a ring is that is not there: nothing in the picture comes so far.
@@ -167,7 +170,7 @@ impl Painted {
         Painted::as_chosen(c, Chosen::USUAL)
     }
     pub fn as_chosen(c: &Coalescence, chosen: Chosen) -> Painted {
-        let mut gas = Gas::sized(c, chosen.room, chosen.wide);
+        let mut gas = Gas::sized(c, chosen.room, chosen.wide, chosen.lean);
         if !chosen.there[0] {
             gas.share = [0.0; 2];
         }
@@ -177,7 +180,9 @@ impl Painted {
         let ([x, y], _) = c.separation(c.start);
         let apart = libm::hypot(x, y);
         let m = [c.model.m1, c.model.m2];
-        let a = [c.model.chi1 * m[0], c.model.chi2 * m[1]];
+        // for an inclined disc as much of the spin as stands upright on it
+        let chi = [c.model.chi1, c.model.chi2].map(|chi| gas.lean[0] * chi);
+        let a = [chi[0] * m[0], chi[1] * m[1]];
         // a disc that is gone already keeps a hair's breadth, so that its table is one
         let outer = |k: usize| (gas.share[k] * apart).max(1.001 * gas.inner[k]);
         let small = |k: usize| {
@@ -196,7 +201,7 @@ impl Painted {
                 libm::sqrt(gas.ring[0] / gas.ring[1]),
             ],
             hot: 1.0,
-            chi: [c.model.chi1, c.model.chi2],
+            chi,
             m,
             clumps: [small(0), small(1), ring],
         };

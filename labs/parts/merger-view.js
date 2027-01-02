@@ -5,7 +5,7 @@
 
 import * as gr from "../kit/gr.js";
 import { SAMPLERS, SKY, TONE, drawn } from "./card.js";
-import { CLOSE, CLUMPED, GLOW, LOOK, SHINES } from "./gas.js";
+import { CLOSE, CLUMPED, GLOW, LOOK } from "./gas.js";
 import { COLUMN, EDGE, ENDS, LEANS, MAPS, OVER, PAIR, SIGMAS, TWIST, mapsAt } from "./haze.js";
 
 const ROW = 1024; // samples of the way in a row of its texture
@@ -29,6 +29,7 @@ uniform float fine;                  // STEPS
 uniform float share, span, base, frac_, step_; // how far they have joined at the eye's time, and where that is in the way
 uniform sampler2D way;
 uniform bool gas, shifted;           // gas.rs of grkit-methods: small discs round both holes, and a ring round all
+uniform vec2 lean;                   // cosine and sine of the angle of all three against the orbit, about the axis x
 uniform vec2 inner, outer, ring;     // the discs' inner edges, the outer ones over the separation, and both of the ring's
 uniform float high, deep;            // the scale height of the gas over its radius, or 0 for flat gas, and its optical depth
 uniform sampler2D fields;            // mapsAt
@@ -117,27 +118,38 @@ float warmth(int k, float r) {
   int i = min(int(u), ${gr.WARM - 2});
   return mix(texelFetch(warm, ivec2(i, k), 0).r, texelFetch(warm, ivec2(i + 1, k), 0).r, u - float(i));
 }
-/* the gas at x while the holes are at h: which, or -1, its radius, azimuth and rate of turning, and how fast it goes */
-int among(Two h, vec3 x, out vec3 place, out vec3 v) {
+/* in the axes of the gas: two in its plane and the one that it goes round */
+vec3 turned(vec3 x) { return vec3(x.x, lean.x * x.y + lean.y * x.z, lean.x * x.z - lean.y * x.y); }
+/* x as the hole k has it, which goes along with it */
+vec3 beside(Two h, int k, vec3 x) {
+  vec2 u = h.v[k], d = x.xy - h.at[k];
+  float gamma = inversesqrt(1. - dot(u, u));
+  return turned(vec3(d + gamma * gamma / (gamma + 1.) * dot(u, d) * u, x.z));
+}
+/* heights over the planes of the three */
+vec3 above(Two h, vec3 x) { return vec3(beside(h, 0, x).z, beside(h, 1, x).z, turned(x).z); }
+/* the gas at x while the holes are at h: which, or -1, its radius, azimuth, rate of turning and height over the radius, and how fast it goes */
+int among(Two h, vec3 x, out vec4 place, out vec3 v) {
   float apart = length(h.at[1] - h.at[0]);
   for (int k = 0; k < 2; k++) {
-    vec2 u = h.v[k], d = x.xy - h.at[k];
+    vec2 u = h.v[k];
     float gamma = inversesqrt(1. - dot(u, u)), root = sqrt(h.m[k]);
-    vec2 own = d + gamma * gamma / (gamma + 1.) * dot(u, d) * u;
-    float e = dot(own, own) + x.z * x.z - h.a[k] * h.a[k], az = h.a[k] * x.z, r = sqrt(.5 * (e + sqrt(e * e + 4. * az * az)));
+    vec3 own = beside(h, k, x);
+    float e = dot(own, own) - h.a[k] * h.a[k], az = h.a[k] * x.z, r = sqrt(.5 * (e + sqrt(e * e + 4. * az * az)));
     if (r < inner[k] || r > outer[k] * apart) continue;
-    float omega = root / (r * sqrt(r) + h.a[k] * root);
-    vec2 w = omega * vec2(-own.y, own.x);
-    float along = dot(u, w);
-    v = vec3((w / gamma + (1. + gamma / (gamma + 1.) * along) * u) / (1. + along), 0.);
-    place = vec3(r, atan(own.y, own.x), omega);
+    float omega = root / (r * sqrt(r) + lean.x * h.a[k] * root);
+    vec3 w = omega * vec3(-own.y, lean * own.x);
+    float along = dot(u, w.xy);
+    v = (w / gamma + (1. + gamma / (gamma + 1.) * along) * vec3(u, 0.)) / (1. + along);
+    place = vec4(r, atan(own.y, own.x), omega, own.z / r);
     return k;
   }
   float r = length(x);
   if (r < ring.x || r > ring.y) return -1;
+  vec3 own = turned(x);
   float omega = 1. / (r * sqrt(r));
-  v = omega * vec3(-x.y, x.x, 0.);
-  place = vec3(r, atan(x.y, x.x), omega);
+  v = omega * vec3(-own.y, lean * own.x);
+  place = vec4(r, atan(own.y, own.x), omega, own.z / r);
   return 2;
 }
 /* the light of the momentum p at x, for whoever is there: both terms of the metric and what they make of p, its p_t, and how fast the time of the coordinates goes along it */
@@ -179,13 +191,14 @@ void gather(inout vec3 it, Two mid, float s, float h, float large, vec3 x, vec3 
   float back = s + length(at);
   for (int n = 0; n < ${PAIR.parts}; n++) {
     float u = (float(n) + .5) / ${float(PAIR.parts)};
-    vec3 z = cubic(x, y, dx, dy, u), v, place;
+    vec3 z = cubic(x, y, dx, dy, u), v;
+    vec4 place;
     Two then = mid; // in a part of a step they go straight on
     then.at[0] += (u - .5) * h * mid.v[0];
     then.at[1] += (u - .5) * h * mid.v[1];
     int k = among(then, z, place, v);
     if (k < 0 || distance(z, at) < ${CLOSE}) continue;
-    float r = place.x, rises = z.z / r, height = rises / high;
+    float r = place.x, rises = place.w, height = rises / high;
     if (abs(height) > ${float(SIGMAS)}) continue;
     float from = k == 2 ? ring.x : inner[k], to = k == 2 ? ring.y : outer[k] * length(mid.at[1] - mid.at[0]);
     float much = smoothstep(from, ${float(PAIR.soft[0])} * from, r) * (1. - smoothstep(${float(PAIR.soft[1])} * to, to, r)), nu = pitch(light, v);
@@ -208,7 +221,7 @@ int follow(vec3 d, out vec3 from, out vec3 haze) {
   from = vec3(0.);
   haze = vec3(0., 0., 1.);
   bool known = false; // the rates at the beginning of a step, from the end of the last one
-  vec3 nx, np;
+  vec3 nx, np, lie = gas ? above(now, x) : vec3(0.); // over the planes of the gas, at the beginning of a step
   for (int i = 0; i < 1500; i++) {
     float da = length(x - vec3(now.at[0], 0.)), db = length(x - vec3(now.at[1], 0.));
     float k = s < -far - HANGS ? 2. : 1.; // what has hung about close to a hole for long does not come away any more
@@ -230,9 +243,13 @@ int follow(vec3 d, out vec3 from, out vec3 haze) {
     now = two(s + h);
     flow(now, x + h * x3, p + h * p3, x4, p4);
     vec3 y = x + h / 6. * (x1 + 2. * (x2 + x3) + x4), q = p + h / 6. * (p1 + 2. * (p2 + p3) + p4);
+    vec3 lay = lie;
+    if (gas) lie = above(now, y);
+    bvec3 crosses = lessThan(lay * lie, vec3(0.));
     if (gas && high > 0.) {
       // no gas is further from its hole than from the middle and half of the way between both holes
-      float lowest = x.z * y.z < 0. ? 0. : min(abs(x.z), abs(y.z));
+      vec3 nearest = min(abs(lay), abs(lie));
+      float lowest = any(crosses) ? 0. : min(nearest.x, min(nearest.y, nearest.z));
       vec2 out_ = vec2(length(x), length(y));
       float apart = length(now.at[1] - now.at[0]);
       bool round_ = min(out_.x, out_.y) + .5 * h < ring.y && max(out_.x, out_.y) - .5 * h > ring.x; // h is less than nothing
@@ -243,12 +260,48 @@ int follow(vec3 d, out vec3 from, out vec3 haze) {
         gather(haze, mid, s, h, large, x, y, h * x1, h * nx, p, q, h * p1, h * np);
         if (haze.z < ${PAIR.opaque}) return 0;
       }
-    } else if (gas && x.z * y.z < 0.) {
+    } else if (gas && lean.y != 0. && any(crosses)) {
+      // three planes, one through each hole and one through the middle: the first of them where there is gas of its own
+      vec3 dy, dq, v;
+      flow(now, y, q, dy, dq);
+      float first = 2.;
+      int found = -1;
+      for (int k = 0; k < 3; k++) {
+        if (!crosses[k]) continue;
+        // by false position, with the end that stays halved
+        float lo = 0., hi = 1., a = lay[k], b = lie[k], u = a / (a - b);
+        vec3 z;
+        Two then;
+        for (int n = 0; n < 5; n++) {
+          u = (lo * b - hi * a) / (b - a);
+          z = cubic(x, y, h * x1, h * dy, u);
+          then = two(s + u * h);
+          float c = above(then, z)[k];
+          if (c * b < 0.) {
+            lo = hi;
+            a = b;
+          } else a *= .5;
+          hi = u;
+          b = c;
+          if (abs(c) < 1e-6) break;
+        }
+        if (u >= first || distance(z, at) <= ${CLOSE}) continue;
+        vec4 place;
+        if (among(then, z, place, v) != k) continue;
+        float g = 1. / pitch(near(then, z, large * cubic(p, q, h * p1, h * dq, u)), v);
+        if (g > 0.) {
+          first = u;
+          found = k;
+          from = vec3(place.x, g, clumped(${CLUMPS} * k, log(place.x), place.y, s + u * h));
+        }
+      }
+      if (found >= 0) return 2 + found;
+    } else if (gas && lean.y == 0. && x.z * y.z < 0.) {
       vec3 dy, dq, v;
       flow(now, y, q, dy, dq);
       float u = through(x.z, y.z, h * x1.z, h * dy.z);
       vec3 z = vec3(cubic(x, y, h * x1, h * dy, u).xy, 0.);
-      vec3 place;
+      vec4 place;
       if (distance(z, at) > ${CLOSE}) {
         Two then = two(s + u * h);
         int k = among(then, z, place, v);
@@ -269,7 +322,7 @@ int follow(vec3 d, out vec3 from, out vec3 haze) {
   }
   return 0;
 }
-${SKY}${TONE}${SHINES}${GLOW}${OVER}void main() {
+${SKY}${TONE}${GLOW}${OVER}void main() {
   vec2 q = ((gl_FragCoord.xy - corner) / size * 2. - 1.) * half_;
   vec3 from, haze;
   int what = follow(normalize(ahead + q.x * right + q.y * up), from, haze);
@@ -302,12 +355,12 @@ export function uniforms({ binary, half, fine, gas = null, ...eye }, { w, h }, w
 function gasAt(gas, t) {
   if (!gas) return { gas: false };
   const { inner, share, ring, low, clumps } = gr.mergerGas(gas);
-  const { bright, tint, depth, clumpy } = { ...LOOK, ...gas };
+  const { bright, depth, clumpy, lean } = { ...LOOK, lean: 0, ...gas };
   const turned = Array.from({ length: clumps.length / 4 }, (_, k) => {
     const [l, turn, round, bright] = clumps.subarray(4 * k, 4 * k + 4);
     return [l, (turn + round * t) % (2 * Math.PI), round, bright];
   });
-  return { gas: true, shifted: gas.shifted, hot: gas.hot, high: gas.high ?? 0, deep: depth, bright, tint: tint ?? [-1, 0, 0], between: gr.between(clumpy), inner, outer: share, ring, low, clumps: turned };
+  return { gas: true, shifted: gas.shifted, hot: gas.hot, high: gas.high ?? 0, deep: depth, bright, lean: [Math.cos(lean), Math.sin(lean)], between: gr.between(clumpy), inner, outer: share, ring, low, clumps: turned };
 }
 
 let last = null;
