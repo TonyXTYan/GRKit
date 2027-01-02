@@ -7,6 +7,7 @@ import GRKitChecks.CarlsonSeries
 import GRKitChecks.CertifiedArrival
 import GRKitChecks.Conventions
 import GRKitChecks.Elliptic
+import GRKitChecks.Falling
 import GRKitChecks.Gaps
 import GRKitChecks.HighOrder
 import GRKitChecks.Images
