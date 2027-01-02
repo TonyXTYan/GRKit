@@ -204,7 +204,13 @@ const HANDS = {
     const held = await far();
     await page.waitForTimeout(800);
     assert.equal(await far(), held, "they stay apart");
-    console.log(`    gas: ${bodies}`);
+    // as a fluid it comes on a grid, and drains into the holes
+    await page.getByLabel("Something to try").selectOption("With pressure");
+    await page.locator(".demo dl div").filter({ hasText: "Cells" }).first().waitFor();
+    const cells = await row(page, "Cells");
+    assert.match(cells, /\d+ by \d+, by the (processor|graphics card)/);
+    assert.match(await row(page, "Round the heavier"), /of what was there/);
+    console.log(`    gas: ${bodies}; ${cells}`);
   },
   /** Draws an eight, waits until the waves are through, turns the Earth, and asks for the real merger. */
   message: async (page, title) => {

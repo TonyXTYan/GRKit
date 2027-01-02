@@ -430,13 +430,27 @@ with a Lorentz transformation for each hole's motion as somebody at rest beside 
 | where circles last | [Holman and Wiegert 1999](https://arxiv.org/abs/astro-ph/9809315), stars far from light's speed: round one of two out to $0.464-0.380\mu$ distances, and round both from $1.60+4.12\mu-5.09\mu^2$ on, μ being the other hole's share or the lighter one's. At μ = 0.2, 0.5 and 0.8 for the first and 0.2 and 0.5 for the second the change comes within a tenth of that (there) |
 | the graphics card, in single precision | GRKit in double, three binaries up to 1,500 GM/c³, 4,096 bodies: the same fate for all but 1 in 100 at worst, and maps that differ by 1% of the gas, nearly all of it because the card blurs by a bell curve and GRKit by four boxes (`labs/tools/check_fall_gpu.mjs`) |
 
+**Gas that pushes and rubs.** The lab's other choice, and only with a graphics card: the same start as a flat fluid with pressure and friction, `fluid.rs` in `grkit-methods` ([methods.md](methods.md) §14), `crates/grkit-web/src/fluid.rs` and `labs/parts/fluid-gpu.js`.
+Two numbers are given and not worked out: how high the gas is beside its distance, h, and so how fast its sound is, $c=h\sqrt{\sum m/r}$; and Shakura and Sunyaev's α for the friction.
+
+| Claim | Check |
+|---|---|
+| pressure | Riemann's shock tube in closed form: 0.6%, 0.3% and 0.15% of the gas misplaced with 64, 128 and 256 cells (`crates/grkit-methods/tests/fluid.rs`) |
+| friction | the ring of [Lynden-Bell and Pringle 1974](https://ui.adsabs.harvard.edu/abs/1974MNRAS.168..603L): 3.6% off, while the ring changed by 40% (there) |
+| gas round two masses | the torque of a ring of gas on a pair, after one round and from the eighth to the tenth: −0.0070 and −0.0047, where the eleven codes of [Duffell et al. 2024](https://arxiv.org/abs/2402.13039) have −0.0072 and −0.0046, each ± 0.0001 (there) |
+| nothing is lost on the way | what leaves a cell enters the next one: proved in [`Fluid.lean`](../lean/GRKitChecks/Fluid.lean) |
+| the graphics card, in single precision | GRKit in double, cell by cell, two binaries up to 80 GM/c³: 1.6e-6 of the gas and of its momentum (`labs/tools/check_fluid_gpu.mjs`) |
+
+Two thirds of the small discs are gone after 300 GM/c³, with 256, 384 and 512 cells each way alike (30.4%, 30.1% and 29.9% are left): there is little room between the last stable orbit and the tides, and spiral shocks rob that gas of its angular momentum.
+A fluid has to go through every moment in turn, so the lab times the card first and takes as many cells as it does in a minute and a half, and the clock waits. Without a graphics card the lab has a grid of 96 cells each way.
+
 **What it shows.** Round two equal holes a circle round one of them lasts out to about 0.27 d by Newton, and from 6 Gm/c² on by Einstein. So the room for a small disc closes at about d = 11 GM/c². In [Paschalidis et al. 2021](https://arxiv.org/abs/2102.06712), who have pressure and magnetic fields,
 small discs without spin go at about 8.7. The gap reaches to about twice the distance, and because this gas has nothing that would move it inwards, the ring stays behind when the holes fall together.
 
 **Method.** Each body steps by Runge and Kutta's rule of fourth order, by at most a tenth of a radian of a circle round the nearer hole. All meet every 4 GM/c³. The bodies need nothing of each other, so they come in batches: the lab starts with 16,384 on a graphics card, or 1,024 on
 the processor, and adds more while there is time, up to a million or 65,536. Each is spread over the room that it had at the start. The states at up to 24 moments are kept to go back to.
 
-**Limits.** Pressure, friction, heat and magnetic fields are left out, and with them shocks and the drift that feeds the holes, and the holes' spins. Closer than about 8 GM/c² apart the space round both is an illustration, and what it is corrected by is faded out there. The picture is that of one moment everywhere, and not what would be seen. Distances are drawn so that
+**Limits.** Gas that only falls has no pressure, friction or heat, and so no shocks and no drift that feeds the holes. The fluid has no height and no heat of its own. Magnetic fields and the holes' spins are left out of both. Closer than about 8 GM/c² apart the space round both is an illustration, and what it is corrected by is faded out there. The picture is that of one moment everywhere, and not what would be seen. Distances are drawn so that
 a circle round a lonely hole is 2πr long.
 
 **There is probably no gas** round pairs of some tens of Suns ([Zhang et al. 2016](https://arxiv.org/abs/1604.02537) argue it for GW150914). Pairs of millions of Suns may have it.

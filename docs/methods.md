@@ -423,7 +423,37 @@ counts as swallowed 2.5 m from a hole by the circumference, inside the orbit of 
 
 **Inferred, not tested:** that small discs end in nature where they end here, d ≈ 11 M for two alike without spin. Simulations with pressure and magnetic fields have them last to about 8.7 M. Below 8 M the space is an illustration.
 
-## 14. Next steps (not started)
+## 14. Approximate: gas that pushes and rubs, as a fluid (`fluid.rs`)
+
+Section 13's gas with pressure and friction, averaged over its height, on a grid in the plane of the orbit. D is how much gas there is to an area of the coordinates, **p** the momentum of a unit of mass and H section 13's Hamiltonian, so without the
+last terms every bit of gas is on a geodesic:
+
+```math
+\partial_tD+\partial_i(Dv^i)=0,\qquad \partial_t(Dp_j)+\partial_i(Dp_jv^i)+\partial_j(Dc^2)=-D\,\partial_jH+\partial_i(\nu D\sigma_{ij}),\qquad v^i=\frac{\partial H}{\partial p_i},\quad \sigma_{ij}=\partial_ip_j+\partial_jp_i-\delta_{ij}\,\partial_kp_k.
+```
+
+**Given, not computed:** the warmth, $c^2=h^2\sum m/r$, so that every disc is h times as high as wide (heat from shocks leaves at once), and the viscosity, $\nu=\alpha cH$ with $H=c/\omega$, $\omega^2=\sum m/r^3$ (Shakura and Sunyaev 1973). Both act as
+in Newton's mechanics. That leaves out corrections of the order of the potential, a fifth at 6 M, to forces that are themselves h² of the pull.
+
+**Method.** Finite volumes. States at the faces by limited slopes; the two outer waves between them (Harten, Lax and van Leer 1983); Heun's rule in time. Cells are finest round the holes, and grow as a hyperbolic sine. Gas is taken out where
+$\sum m/r\ge1/2.5$, which for one hole is section 13's 2.5 m and joins the two into one when the holes meet.
+
+**Proved** (`lean/GRKitChecks/Fluid.lean`): a row of cells changes only by what goes through its ends (`kept`); the flow through a face is the gas's own between like states and upwind where all waves go one way (`hll_consistent`, `hll_upwind`); no state at a
+face has less than no gas (`limited_between`). **Derived** with SymPy (`FAL-4`): far from light's speed this is the usual thin disc, with its balance and its drift. That the steps converge is measured, not proved.
+
+**Tested** (`tests/fluid.rs`):
+
+| | |
+|---|---|
+| Riemann's shock tube, density ten to one, against the solution in closed form (`Fluid.tube_shock`, `tube_speeds`) | 0.0062, 0.0031, 0.0015 of the gas misplaced with 64, 128, 256 cells |
+| Lynden-Bell and Pringle's ring, which viscosity spreads | with 256 cells each way 3.6% off, while the ring itself changed by 40% |
+| a disc round one hole that moves | 6% and 2% of it elsewhere after two rounds, with 100 and 200 cells each way |
+| the torque on a pair of equal masses in a ring of gas, against the eleven codes of [Duffell et al. 2024](https://arxiv.org/abs/2402.13039) | after one round −0.0070 (theirs −0.0072 ± 0.0001), from the eighth to the tenth −0.0047 (theirs −0.0046 ± 0.0001; an ignored test, some minutes) |
+| the same on a graphics card in single precision, cell by cell up to 80 M (`labs/tools/check_fluid_gpu.mjs`) | 1.6e-6 of the gas and of its momentum |
+
+**Inferred, not tested:** that a flat fluid with a given warmth shows what gas with a height does. At the edge of a small disc H is not small beside the distance over which the tide changes.
+
+## 15. Next steps (not started)
 
 - Higher-order spin terms in TaylorT4, and modes beyond (2, ±2) in the signal of section 10.
 - A measured error for the merger band: compare the superposed metric's vacuum residual along the rendered rays.
