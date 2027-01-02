@@ -1,7 +1,12 @@
 //! Two black holes that merge, for the lab: `grkit-methods`' [`Coalescence`], what of its signal reaches an observer, and pictures of it.
 
+use crate::gas::Painted;
 use grkit_methods::coalescence::{Came, Coalescence, Eye, FARTHEST};
-use grkit_methods::gas::Gas;
+use grkit_methods::gas::{Gas, Layer};
+
+/// At how many points of each step of a ray gas with a thickness is looked up.
+pub const PARTS: usize = 4;
+
 use std::f64::consts::PI;
 
 /// From where to where the eye may hover, in units of the total mass from the middle: further in there is no room beside the holes as they begin.
@@ -156,8 +161,19 @@ pub fn eye(c: &Coalescence, t: f64, tilt: f64, turn: f64, far: f64) -> Eye {
     let far = far.clamp(REACH[0], REACH[1]);
     c.eye(far, tilt, turn, Coalescence::arrives(t, far))
 }
-/// What each pixel of a picture `w` by `h` ends on, row by row from the top. The lesser side is `2 half` wide at the distance 1.
-/// With `gas` that is in the way too.
+/// The directions of the rays of a picture `w` by `h`, row by row from the top. The lesser side is `2 half` wide at the distance 1.
+fn rays(eye: &Eye, w: usize, h: usize, half: f64) -> impl Iterator<Item = [f64; 3]> + '_ {
+    let by = 2.0 * half / w.min(h) as f64;
+    (0..w * h).map(move |i| {
+        let x = by * ((i % w) as f64 + 0.5 - 0.5 * w as f64);
+        let y = by * (0.5 * h as f64 - (i / w) as f64 - 0.5);
+        let d: [f64; 3] =
+            core::array::from_fn(|k| eye.axes[0][k] + x * eye.axes[1][k] + y * eye.axes[2][k]);
+        let l = libm::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        d.map(|v| v / l)
+    })
+}
+/// What each pixel of a picture `w` by `h` ends on, in the order of [`rays`]. With `gas` that is in the way too.
 pub fn look(
     c: &Coalescence,
     eye: &Eye,
@@ -167,19 +183,33 @@ pub fn look(
     fine: f64,
     gas: Option<&Gas>,
 ) -> Vec<Came> {
-    let by = 2.0 * half / w.min(h) as f64;
-    (0..w * h)
-        .map(|i| {
-            let x = by * ((i % w) as f64 + 0.5 - 0.5 * w as f64);
-            let y = by * (0.5 * h as f64 - (i / w) as f64 - 0.5);
-            let d: [f64; 3] =
-                core::array::from_fn(|k| eye.axes[0][k] + x * eye.axes[1][k] + y * eye.axes[2][k]);
-            let l = libm::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-            let n = d.map(|v| v / l);
-            match gas {
-                Some(gas) => c.trace_gas(eye, &n, fine, gas),
-                None => c.trace(eye, &n, fine),
-            }
+    rays(eye, w, h, half)
+        .map(|n| match gas {
+            Some(gas) => c.trace_gas(eye, &n, fine, gas),
+            None => c.trace(eye, &n, fine),
+        })
+        .collect()
+}
+/// The same through gas with a thickness, `high` being its scale height over the radius: and what each ray has [gathered](Painted::gather) before it ends there.
+pub fn through(
+    c: &Coalescence,
+    eye: &Eye,
+    w: usize,
+    h: usize,
+    half: f64,
+    fine: f64,
+    it: &Painted,
+    high: f64,
+    shifted: bool,
+) -> Vec<(Came, [f64; 3])> {
+    let layer = Layer { high, parts: PARTS };
+    rays(eye, w, h, half)
+        .map(|n| {
+            let mut sum = [0.0, 0.0, 1.0];
+            let end = c.trace_through(eye, &n, fine, &it.gas, &layer, &mut |lit, long| {
+                it.gather(lit, long, high, shifted, &mut sum)
+            });
+            (end, sum)
         })
         .collect()
 }

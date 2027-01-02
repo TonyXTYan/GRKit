@@ -9,6 +9,7 @@ import { canvas } from "./kit/pictures.js";
 import { ring } from "./kit/sound.js";
 import { hasCard } from "./parts/card.js";
 import { BRIGHT, HOT } from "./parts/gas.js";
+import { DEPTH, HIGH } from "./parts/haze.js";
 import { gpu, hasGpu, leave } from "./parts/merger-gpu.js";
 import { STEPS, windowOn } from "./parts/merger-view.js";
 
@@ -30,7 +31,7 @@ const LONGEST = 2500; // milliseconds that a finer picture may take once nothing
 
 const asked = (p) => ({ ratio: Math.max(p.heavy / p.light, 1), chi: [p.spin, p.other], rounds: Math.round(p.rounds) });
 /** The gas that is drawn, or null. */
-const gasOf = (p) => (p.gas === "none" ? null : { hot: p.hot, shifted: p.shift === "on", bright: BRIGHT });
+const gasOf = (p) => (p.gas === "none" ? null : { hot: p.hot, shifted: p.shift === "on", bright: BRIGHT, high: p.gas === "thick" ? p.high / 100 : 0 });
 /** The eye at the moment `t` of the signal. One that goes round with the holes is another hovering eye at each moment. */
 const eyeOf = (p, t) => {
   const [one, other] = p.ride === "round" ? gr.holes(Math.min(t, STILL)) : [];
@@ -189,7 +190,7 @@ export default define({
     spin: spin("Spin of the heavier", 0),
     other: spin("Spin of the lighter", 0),
     distance: range("Distance from the Earth", [40, 8000, 1], 440, { group: "holes", log: true, text: (v) => `${round(3.2615638 * v)} million light-years` }),
-    gas: choice("Gas", [["discs", "Round each hole, and round both"], ["none", "None"]], "discs", { group: "holes" }),
+    gas: choice("Gas round them", [["none", "None"], ["thick", "Thick discs, seen into"], ["discs", "Thin discs"]], "none", { group: "holes" }),
     near: range("How near you hover", [...EYE, 1], 40, { group: "eye", log: true, text: (v, p) => (p ? `${round(v * scales(p).km)} km` : `$${Math.round(v)}\\,GM/c^2$`) }),
     wide: range("Width of your view", [8, 100, 1], 38, { group: "eye", text: (v) => `${Math.round(v)}°` }),
     tilt: range("Seen from", [0, 180, 1], 72, { group: "eye", text: (v) => (v < 3 ? "straight above the orbit" : v > 177 ? "straight below the orbit" : Math.abs(v - 90) < 3 ? "the side, along the orbit" : `${Math.round(v < 90 ? v : 180 - v)}° from straight ${v < 90 ? "above" : "below"}`) }),
@@ -199,6 +200,7 @@ export default define({
     rounds: range("Begins", [4, 20, 1], 8, { advanced: true, text: (v) => `${Math.round(v)} rounds before the peak`, note: "The holes had been going round for millions of years. The model of the signal reaches back further than this too." }),
     pitch: choice("Sound", [["raised", "Two octaves up"], ["true", "At its own pitch"]], "raised", { advanced: true, look: true, note: "The wave's own pitch is often too low for a small loudspeaker." }),
     hot: range("The hottest gas", [...HOT, 100], 5000, { advanced: true, log: true, off: (p) => p.gas === "none", text: (v) => `${Math.round(v / 100) * 100} K`, note: "This sets the colours and is chosen, not worked out. Real gas so close to holes of this size would shine in X-rays." }),
+    high: range("How thick it is", [100 * HIGH[0], 100 * HIGH[1], 1], 10, { advanced: true, off: (p) => p.gas !== "thick", text: (v) => `${Math.round(v)}% of the radius`, note: "The height over the plane of the orbit at which there is 0.61 times as much gas as in it. The radius is counted from the disc's own hole." }),
     shift: choice("The gas's light", [["on", "Shifted by motion and gravity"], ["off", "As it was sent out"]], "on", { advanced: true, off: (p) => p.gas === "none" }),
     check: choice("Beside it, a supercomputer's run", [["on", "Shown"], ["off", "Hidden"]], "on", { group: "run", look: true, when: (p) => twin(p) !== null }),
     steps: choice("Steps of each ray", [["long", "Long"], ["usual", "Usual"], ["short", "Short"]], "usual", {
@@ -215,7 +217,7 @@ export default define({
     GW190814: { heavy: 23.2, light: 2.59, spin: 0, other: 0, distance: 241 },
     "Spins with the orbit": { heavy: 30, light: 30, spin: 0.8, other: 0.8, distance: 440 },
     "Spins against it": { heavy: 30, light: 30, spin: -0.8, other: -0.8, distance: 440 },
-    "Without gas": { gas: "none" },
+    "With gas round them": { gas: "thick" },
     "Beside a simulation": { heavy: 35.6, light: 29.15, spin: 0.33, other: -0.44, distance: 440, check: "on" },
   },
   clock: { unit: "$GM/c^3$", pace: (p, run) => run.pace, real: { unit: "ms", per: (p) => 1000 * scales(p).seconds }, step: 5, rest: 2 },
@@ -234,7 +236,7 @@ export default define({
   pictures: {
     stage: asking(canvas(draw, {
       hint: "Drag the sky to see the two holes from another side.",
-      label: "What an eye near two black holes would see: the stars behind them bent round two black discs, a small ring of glowing gas round each, and a wide one round both. Beside it the orbit from above, and below it the gravitational wave over time.",
+      label: "What an eye near two black holes would see: the stars behind them bent round two black discs. With gas, a small ring of it glows round each, and a wide one round both. Beside it the orbit from above, and below it the gravitational wave over time.",
       hand: gentle({ down, move, up, cancel: up, key, cursor: "grab" }, { takes: () => true }),
       fits: true,
     })),
@@ -243,7 +245,7 @@ export default define({
   words: [
     STORY,
     "What is live and what is not: the bending of the light and the wave are worked out while you watch, for the holes that you set. The space round two holes is only approximate. Nobody has a formula for it, so their two fields are added up, which is worst near the merger. This is not numerical relativity: it does not solve Einstein's equations.",
-    "The gas is added for this picture, because pairs of this kind are expected to have none. Pairs a million times heavier, in the middle of galaxies, may have it. Each hole keeps a small disc for as long as the other one's tides leave room for a stable orbit, and both together clear a gap in a wide ring. Where there can be gas and how its light comes to you is worked out. How gas flows is not.",
+    "Gas can be put round them, though pairs of this kind are expected to have none. Pairs a million times heavier, in the middle of galaxies, may have it. Each hole keeps a small disc for as long as the other one's tides leave room for a stable orbit, and both together clear a gap in a wide ring. Where there can be gas and how its light comes to you is worked out. How gas flows is not.",
     "Drag along the wave to go to any moment. Drag the sky to look from elsewhere: the wave that is sent your way changes too. You can change the holes at any moment, also while they fall.",
     "It opens with GW150914, the first merger ever detected, in September 2015. At its peak it gave off more power than the light of all the stars in the observable universe. It changed the length of a detector 4 km long by less than a hundredth of a proton.",
   ],
@@ -276,8 +278,9 @@ export default define({
   notes: [
     ["The wave", "It is worked out by a model called IMRPhenomD. Its early part is Einstein's theory expanded in the speed of the holes, post-Newtonian theory, with a few more terms fitted to simulations. From about the last round to the end no expansion holds, and there it is a formula fitted to simulations of the full equations on supercomputers. The pitch and fading of the ringdown follow from the last hole's mass and spin. Those two are fits to simulations as well."],
     ["The picture of the sky", "Rays of light are followed back past both holes, which move while they do. While the picture moves, a browser with WebGPU follows a net of them first, and then one for each pixel wherever neighbours do not go smoothly over into each other, which is round the holes. Once it stands still every pixel has its own. But nobody has a formula for the spacetime of two holes, so the fields of the two are added up. At ten times $GM/c^2$ apart that misses Einstein's equations by about an eighth of the curvature. Closer than that the picture is an illustration. From $30\\,GM/c^3$ after the peak it is exact again, with one spinning hole. The words in the picture say which it is."],
-    ["The gas", "Three flat discs in the plane of the orbit that let no light through. Each hole's own disc begins at its last stable orbit and ends where the other hole's tides would tear gas away, at nine tenths of its Roche lobe. That edge closes in with the orbit. For equal holes without spin it reaches the last stable orbit at $8.8\\,GM/c^2$ apart, and then nothing can go round any more: simulations with gas in full general relativity have those discs go at about 8.7. The ring round both begins at twice the distance between the holes at the start, the gap that simulations find, and its edge stays there. Gas would need tens of thousands of $GM/c^3$ to drift in, and the holes fall together in a few thousand at most. So the last hole is left with no gas near it."],
-    ["How the gas is lit", "Gas goes round its own hole as if that were alone, and is carried along with it. The shift of its light comes from both speeds and from the gravity of both holes. Each point has the colour of a black body, as hot as an evenly fed disc is there by the formula of Novikov and Thorne, and the brightness of its light of all colours together. The holes are fed by their masses. Left out are the streams from the ring to the holes, gas that falls in, heat from the tides, and the thickness of the discs. Invented are the temperature, and with it the colours, and the clumps that show how it goes round."],
+    ["The gas", "Three discs in the plane of the orbit. Each hole's own disc begins at its last stable orbit and ends where the other hole's tides would tear gas away, at nine tenths of its Roche lobe. That edge closes in with the orbit. For equal holes without spin it reaches the last stable orbit at $8.8\\,GM/c^2$ apart, and then nothing can go round any more: simulations with gas in full general relativity have those discs go at about 8.7. The ring round both begins at twice the distance between the holes at the start, the gap that simulations find, and its edge stays there. Gas would need tens of thousands of $GM/c^3$ to drift in, and the holes fall together in a few thousand at most. So the last hole is left with no gas near it."],
+    ["How the gas is lit", "The thin discs are flat and let no light through. Gas goes round its own hole as if that were alone, and is carried along with it. The shift of its light comes from both speeds and from the gravity of both holes. Each point has the colour of a black body, as hot as an evenly fed disc is there by the formula of Novikov and Thorne, and the brightness of its light of all colours together. The holes are fed by their masses. Left out are the streams from the ring to the holes, gas that falls in, and heat from the tides. Invented are the temperature, and with it the colours, and the clumps that show how it goes round."],
+    ["The thick discs", `The same gas in layers that one sees into, like the disc in GRKit's film of a flight through one. They thin out with the height as $e^{-z^2/2H^2}$, H being a set share of the radius, and end at three times H. Towards both their edges they thin out too. Along each ray every bit of gas sends out the light of a black body as hot as the thin disc is at that radius, and swallows as much as it has to for that: $dI/d\\tau=S-I$, with the frequency and the lengths that the gas itself has in the field of both holes. Straight through a layer the optical depth is ${DEPTH}, which is chosen. The film's gas was simulated, magnetic fields and all. These layers are laid out by hand.`],
     ["What it was checked against", "The wave agrees with the detectors' own software to 0.07 radians in phase over the whole signal. Laid over thirteen simulations of the SXS collaboration it is 99.6% alike or better. For GW150914 it gives the last hole's mass and spin, the energy and the greatest power within the published errors. The graphics card's rays agree with GRKit's in double precision to 0.0003 radians for 99% of the pixels, from every distance and for every pair of holes that was tried. The last hole's disc is as large as the formula for its orbiting light has it, to 0.1%, from 20 to $120\\,GM/c^2$ away."],
     ["What is left out", "The orbit is round, and both spins stand upright on it, with or against it. Only the strongest part of the wave is here, the one with twice the rate of the orbit. For equal masses that is about 98% of the energy, but at ten to one only three quarters, so the power shown there is too low. The model is meant for spins up to 85% of the most and mass ratios up to 18. The sliders stop at 85% and at 10."],
     ["What is invented", "The sky and its colours, which are drawn without a shift in frequency. Its thin lines stand 15 degrees apart, to show how light is bent. The eye hovers, also where you have it go round with the holes: it is then another hovering eye at each moment, because none could fly that fast so far out. At each moment you see the light that passed the holes when they sent out the part of the wave that is marked below. The horizons drawn from above are as large as those of single holes at rest."],

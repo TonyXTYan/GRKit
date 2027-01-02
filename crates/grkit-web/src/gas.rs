@@ -7,10 +7,10 @@
 //! **Clumps** are invented, so that it can be seen to go round. Each goes round for ever at the speed that belongs to its own radius.
 
 use grkit_methods::coalescence::Coalescence;
-use grkit_methods::gas::{Gas, Lit};
+use grkit_methods::gas::{Gas, Lit, SIGMAS};
 use grkit_render::shift::{isco, keplerian, page_thorne};
 use grkit_waves::noise::Dice;
-use std::f64::consts::{PI, TAU};
+use std::f64::consts::{PI, SQRT_2, TAU};
 
 /// How many clumps a disc has.
 pub const CLUMPS: usize = 48;
@@ -22,6 +22,24 @@ pub const SHORT: f64 = 7.0;
 pub const LEAN: f64 = 6.0;
 /// What there is of the light between the clumps.
 pub const BASE: f64 = 0.35;
+
+/// Optical depth straight through gas with a thickness, from above to below, where it is neither thinned out nor in a clump. Chosen.
+pub const DEPTH: f64 = 1.0;
+/// The power to which the clumps are taken there, so that they stand out in gas that one sees through.
+pub const CLUMPY: f64 = 1.5;
+/// By how much they lean with the height over the radius there, in `ln r` and in azimuth.
+pub const LEANS: [f64; 2] = [0.5, 1.5];
+/// The gas of a merger is thinned out from its inner edge to so many times that, and from so much of its outer edge on.
+pub const SOFT: [f64; 2] = [1.2, 0.6];
+
+/// A ray is not followed any further once less than this is let through.
+pub const OPAQUE: f64 = 0.01;
+
+/// From 0 at `a` to 1 at `b`, smoothly.
+fn rise(a: f64, b: f64, v: f64) -> f64 {
+    let u = ((v - a) / (b - a)).clamp(0.0, 1.0);
+    u * u * (3.0 - 2.0 * u)
+}
 
 /// `ln r`, its azimuth at the time 0, how fast it goes round, and how bright it is.
 pub type Clump = [f64; 4];
@@ -47,6 +65,9 @@ pub fn clumped(all: &[Clump], r: f64, phi: f64, t: f64) -> f64 {
     let l = libm::log(r);
     all.iter().fold(BASE, |sum, [at, turn, round, bright]| {
         let d = l - at;
+        if d.abs() >= 3.0 * WIDTH {
+            return sum;
+        }
         let c = libm::cos(phi - turn - round * t + LEAN * d);
         sum + bright * libm::exp(SHORT * (c - 1.0) - d * d / (WIDTH * WIDTH))
     })
@@ -60,8 +81,13 @@ pub fn clumped(all: &[Clump], r: f64, phi: f64, t: f64) -> f64 {
 /// That is `g = √(1 − 3/r)/√(1 − 2/r_eye)/(1 − Ω λ)`: the angular momentum `λ` of the light about the axis, over its energy, is its impact
 /// parameter `r_eye sin θ/√(1 − 2/r_eye)` times `k`.
 ///
+/// The fourth number is for gas above the disc's plane that goes round as fast as the one below it: `u^t = (1 − 2/r − r² cos²b Ω²)^{−1/2}` at the
+/// latitude `b` makes `1/g` smaller by the factor `1/√(1 + sin²b/(r − 3))`.
+///
+/// A piece `dφ` of the way of the light, about the hole, is for the gas there `r² dφ/(g r_eye sin θ)` long: that is `ν dλ` with `dφ/dλ = b/r²`.
+///
 /// The square of the temperature, because that is straight at the inner edge where the temperature itself goes as a root.
-pub fn round_one(r_eye: f64, to: f64, n: usize) -> Vec<[f64; 3]> {
+pub fn round_one(r_eye: f64, to: f64, n: usize) -> Vec<[f64; 4]> {
     let from = isco(0.0);
     let raised = 1.0 / libm::sqrt(1.0 - 2.0 / r_eye);
     let hot = (1..4000)
@@ -78,6 +104,7 @@ pub fn round_one(r_eye: f64, to: f64, n: usize) -> Vec<[f64; 3]> {
                 libm::sqrt((page_thorne(0.0, r) / hot).max(0.0)),
                 it.ut / raised,
                 it.ut * it.omega * r_eye,
+                1.0 / (r - 3.0),
             ]
         })
         .collect()
@@ -155,6 +182,48 @@ impl Painted {
                 self.warmth(which, from / (q * q))
             })
             .collect()
+    }
+    /// What one bit of gas with the scale height `high` over the radius adds to what a ray has gathered on its way back from the eye, `long` being how long the ray's way through it is for the gas:
+    /// `[light, warm, through]`, the light over that of the hottest gas, the same times its temperature over that one's, and how much of what is further back is let through. True while that is worth following.
+    ///
+    /// The equation of radiative transfer, `dI/dτ = S − I`, for a grey gas that shines as a black body does for as much light as it swallows, with the depth `dτ ∝ (e^{−(z/r)²/2h²} − e^{−9/2})/(h r) ν dλ`, which [ends](SIGMAS) at three scale heights.
+    pub fn gather(
+        &self,
+        it: &Lit,
+        long: f64,
+        high: f64,
+        shifted: bool,
+        sum: &mut [f64; 3],
+    ) -> bool {
+        let inner = if it.which == 2 {
+            self.gas.ring[0]
+        } else {
+            self.gas.inner[it.which]
+        };
+        let thinned =
+            rise(inner, SOFT[0] * inner, it.r) * (1.0 - rise(SOFT[1] * it.outer, it.outer, it.r));
+        let dense = clumped(
+            &self.clumps[it.which],
+            it.r * libm::exp(LEANS[0] * it.rise),
+            it.phi + LEANS[1] * it.rise,
+            it.t,
+        );
+        let z = it.rise / high;
+        // less what it is at the end of the layer, so that it ends there without an edge, and what that sums up to over all z
+        let ends = libm::exp(-0.5 * SIGMAS * SIGMAS);
+        let column = libm::sqrt(TAU) * libm::erf(SIGMAS / SQRT_2) - 2.0 * SIGMAS * ends;
+        let depth = DEPTH
+            * thinned
+            * libm::pow(dense, CLUMPY)
+            * (libm::exp(-0.5 * z * z) - ends).max(0.0)
+            * long
+            / (column * high * it.r);
+        let given = sum[2] * (1.0 - libm::exp(-depth));
+        let t = libm::sqrt(self.warmth(it.which, it.r)) * if shifted { it.g } else { 1.0 };
+        sum[0] += given * t.powi(4);
+        sum[1] += given * t.powi(5);
+        sum[2] *= libm::exp(-depth);
+        sum[2] > OPAQUE
     }
     /// How bright the point that a ray shows is for its temperature.
     pub fn clumped(&self, it: &Lit) -> f64 {

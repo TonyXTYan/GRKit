@@ -109,6 +109,23 @@ const HANDS = {
     await page.getByRole("button", { name: "Line it up" }).click();
     await page.waitForTimeout(600);
     assert.match(await words(page), /Einstein's ring/);
+    // the gas is there once it is asked for, glowing, and gone again
+    const light = () => page.evaluate(() => {
+      const it = document.querySelector("canvas");
+      const { data } = it.getContext("2d").getImageData(0, 0, it.width, it.height);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2];
+      return sum / (data.length / 4);
+    });
+    const dark = await light();
+    for (const name of ["With gas round it", "A thin disc from its side"]) {
+      await page.getByLabel("Something to try").selectOption(name);
+      await page.waitForTimeout(700);
+      const lit = await light();
+      console.log(`    lens: ${name}: ${lit.toFixed(1)} of 765 on average, and ${dark.toFixed(1)} without`);
+      assert.ok(lit > dark + 1, `${name}: ${lit} against ${dark}`);
+      assert.match(await row(page, "The gas's light"), /times its frequency/);
+    }
   },
   async trip(page) {
     const pause = page.getByRole("button", { name: "Pause", exact: true });
@@ -711,7 +728,7 @@ if (!only || only === "chromium") {
     try {
       const pictures = [];
       for (const detail of ["auto", "webgl"]) {
-        await page.goto(`${base}embed/merger/?time=465&play=off&detail=${detail}&near=50&wide=34`, { waitUntil: "load" });
+        await page.goto(`${base}embed/merger/?time=465&play=off&detail=${detail}&near=50&wide=34&gas=thick`, { waitUntil: "load" });
         for (let i = 0; detail === "auto" && i < 60 && !(await by()).rays && !(await by()).why; i++) await page.waitForTimeout(500);
         await page.waitForTimeout(1000);
         if (detail === "auto") assert.ok((await by()).card, `WebGPU draws: ${(await by()).why}`);

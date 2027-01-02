@@ -46,7 +46,7 @@ GRKit	grkit-methods/binary.rs	total_mass separation	plumbing
 GRKit	grkit-methods/binary.rs	validity inside_a_hole vacuum_residual	unsuited		an approximate metric with a measured residual
 GRKit	grkit-methods/coalescence.rs	new way separation merged two catches arrives eye	plumbing		
 GRKit	grkit-methods/coalescence.rs	flow	open		light by coordinate time with p_t from the null condition; compared with the geodesic equation of all ten components, 1e-15
-GRKit	grkit-methods/coalescence.rs	trace trace_gas	unsuited		a stepper through an approximate metric, compared with the general integrator
+GRKit	grkit-methods/coalescence.rs	trace trace_gas trace_through	unsuited		a stepper through an approximate metric, compared with the general integrator
 GRKit	grkit-methods/gas.rs	roche	unsuited		Eggleton's fit, compared with his table
 GRKit	grkit-methods/gas.rs	new gone at	open		last stable orbits, a share of the separation, and Kepler's law with a boost; shifts compared with the closed form for Kerr discs and with the general integrator
 GRKit	grkit-methods/json.rs	parse get num str arr obj	plumbing		
@@ -198,6 +198,7 @@ GRKit	grkit-waves/noise.rs	even normal with_noise later_than	unsuited		random nu
 GRKit	grkit-waves/wave.rs	new*2 to samples early	plumbing		
 GRKit	grkit-waves/wave.rs	at*2 total mean pair moves from_middle between from_middle_long share	open		distances between free masses from the metric: SymPy (WAV-1), not Lean
 GRKit	grkit-web/gas.rs	round_one warmth	open		√(1 − 3/r) and the flux of Page and Thorne, from grkit-render; compared with its Kerr camera
+GRKit	grkit-web/gas.rs	gather	open		one step of the equation of transfer with an even source; sums compared with the general integrator, which solves it beside the ray
 GRKit	grkit-web/gas.rs	new table clumps clumped*2	plumbing		
 GRKit	grkit-web/generator.rs	dragged irreducible locked	proved	srkit:zamo_L srkit:horizon_values	closed forms that srkit-gr has too; over the reals
 GRKit	grkit-web/generator.rs	brink	part	srkit:marginally_bound	where it is; that its angular momentum is 2(1 + √(1 − a)) is derived in SymPy, oracle/cas GEN-3
@@ -205,12 +206,12 @@ GRKit	grkit-web/generator.rs	flashes split escapes best after	open		derived in S
 GRKit	grkit-web/generator.rs	momentum outcome	plumbing		
 GRKit	grkit-web/generator.rs	path light	unsuited		the stepper of orbits.rs, compared with quadratures
 GRKit	grkit-web/lens.rs	new raised thin_ring	plumbing		
-GRKit	grkit-web/lens.rs	edge beta image spread bend	open		β = π − sweep, with the sweep of grkit-schwarzschild, proved there; compared with its image and a quadrature
+GRKit	grkit-web/lens.rs	edge beta image spread bend stops	open		β = π − sweep, with the sweep of grkit-schwarzschild, proved there; compared with its image and a quadrature
 GRKit	grkit-web/lens.rs	theta table path	unsuited		a table for a picture, compared with the closed form, and points to draw
 GRKit	grkit-web/lens.rs	theta_way ways	unsuited		a table of Taylor steps for a picture, compared with the closed form
 GRKit	grkit-web/merger.rs	now eye	plumbing		
 GRKit	grkit-web/merger.rs	seen redshift	open		spin-weighted harmonics of (2, ±2), and a quadrature; compared with textbook forms and with astropy
-GRKit	grkit-web/merger.rs	laid look	unsuited		a fit of data to the model, and pictures
+GRKit	grkit-web/merger.rs	laid look through	unsuited		a fit of data to the model, and pictures
 GRKit	grkit-web/orbits.rs	hole momentum turns places	plumbing		
 GRKit	grkit-web/orbits.rs	facts newton newton_path barrier circular_speed slow_advance	open		constants of motion and textbook formulas; compared with SRKit's closed forms and quadratures, not Lean
 GRKit	grkit-web/orbits.rs	follow	unsuited		a stepper, compared with the closed form of grkit-prec

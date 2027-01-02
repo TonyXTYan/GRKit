@@ -93,11 +93,14 @@ export function lensWays(r) {
   const n = x.gr_lens_ways(r, WAYS.rows, WAYS.columns);
   return new Float32Array(new Float64Array(x.memory.buffer, x.gr_out(), n));
 }
+/** For gas out to the radius `to`, four numbers for each of the rows of lensWays: how far the ray has turned about the hole where it comes among the gas, where it is within its inner edge, where it
+ *  comes closest, and where it has left the gas again. */
+export const lensStops = (r, to) => Float32Array.from(out(x.gr_lens_stops(r, to, WAYS.rows)));
 /** A thin disc of gas out to the radius `to`, for such an eye: its inner edge `from`, and WAYS.disc rows from the outer edge inwards, evenly in √(from/r), of the temperature over that of the
- *  hottest gas, squared, and of the two parts of the shift of its light, as round_one in gas.rs has them; and its clumps: ln r, azimuth, angular velocity and strength of each. */
+ *  hottest gas, squared, and of the two parts of the shift of its light and what that is less by above the plane, as round_one in gas.rs has them; and its clumps: ln r, azimuth, angular velocity and strength of each. */
 export function lensGas(r, to) {
   const [from, ...all] = out(x.gr_lens_gas(r, to, WAYS.disc));
-  return { from, rows: Float32Array.from(all.slice(0, 3 * WAYS.disc)), clumps: all.slice(3 * WAYS.disc) };
+  return { from, rows: Float32Array.from(all.slice(0, 4 * WAYS.disc)), clumps: all.slice(4 * WAYS.disc) };
 }
 
 // --- the trip: crates/grkit-web/src/trip.rs. c = 1, and the bubble's inside has the radius 1 ----------------------------------------------
@@ -168,15 +171,17 @@ export function mergerScene({ t, tilt, turn, far }) {
   return { t: n[0], at: three(1), ahead: three(4), right: three(7), up: three(10), lower: [13, 16, 19, 22].map(three), m: [m1, m2], a: [a1, a2], edge: [edge1, edge2], left: [m, a, edge], blend: [from, to] };
 }
 /** The picture that such an eye sees, and where each ray of it came from: three numbers each, zeros for a hole. `half` is tan of half of what the lesser
- *  side shows, `gas` is null or `{ hot, bright, shifted }`, and `fine` the steps of a ray as a share of the distance to the nearer hole. */
+ *  side shows, `gas` is null or `{ hot, bright, shifted, high }`, with `high` the scale height of thick gas over the radius, or 0 for flat gas, and `fine` the steps of a ray as a share of the distance to the nearer hole. */
 export function mergerLook({ t, tilt, turn, far, half, gas = null }, w, h, fine = 0.15) {
-  x.gr_merger_look(t, tilt, turn, far, half, w, h, fine, gas?.hot ?? 0, gas?.bright ?? 0, Number(gas?.shifted ?? false));
+  x.gr_merger_look(t, tilt, turn, far, half, w, h, fine, gas?.hot ?? 0, gas?.bright ?? 0, Number(gas?.shifted ?? false), gas?.high ?? 0);
   return new Uint8ClampedArray(x.memory.buffer, x.gr_pixels(), 4 * w * h).slice();
 }
 export const mergerRays = ({ t, tilt, turn, far, half }, w, h, fine) => out(x.gr_merger_rays(t, tilt, turn, far, half, w, h, fine));
 /** The same with the gas in the way, four numbers for each ray: 0 for a hole, 1 and the direction, or 2, 3, 4 for the small disc round the heavier hole, that round the lighter one and the ring, and
  *  the radius there, the shift and how bright the clumps make it. */
 export const mergerGasRays = ({ t, tilt, turn, far, half }, w, h, fine) => out(x.gr_merger_gas_rays(t, tilt, turn, far, half, w, h, fine));
+/** Through gas with a thickness, seven numbers: 1 and the direction or zeros, and the light, the same times its warmth, and what is let through, as `over` in parts/haze.js takes them. */
+export const mergerThickRays = ({ t, tilt, turn, far, half, gas }, w, h, fine) => out(x.gr_merger_thick_rays(t, tilt, turn, far, half, w, h, fine, gas.high, Number(gas.shifted)));
 /** The gas of the binary, the small discs first and the ring last: inner edges of the discs, their outer ones over the separation, both edges of the ring, where the tables begin, those tables
  *  of the squared temperature, and the clumps as in lensGas, their azimuths at the time 0. */
 let gasOf = { key: null };

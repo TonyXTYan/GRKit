@@ -5,6 +5,7 @@
 
 import * as gr from "../kit/gr.js";
 import { DISC, gasLight, meeting } from "./gas.js";
+import { HAZE, MAP, gathering, over } from "./haze.js";
 import { HEAT, heat } from "./light.js";
 import { BAND, GALAXIES, PATCH, cross, sky } from "./sky.js";
 
@@ -57,7 +58,7 @@ vec3 light(vec3 d) {
   }
   return c;
 }
-${DISC}/* one ray: whether it ends in the hole, which way it came from, and the gas that it met */
+${DISC}${HAZE}/* one ray: whether it ends in the hole, which way it came from, and the gas that it met, or if that has a thickness what it gathered there */
 bool follow(vec2 at, bool near, out vec3 from, out vec4 met) {
   vec3 d = normalize(vec3((at / size * 2. - 1.) * half_, 1.));
   vec3 n = cross(hole, d);
@@ -65,7 +66,8 @@ bool follow(vec2 at, bool near, out vec3 from, out vec4 met) {
   vec3 across = s > 1e-6 ? cross(n / s, hole) : side;
   bool dark = theta <= edge;
   float b = straight || dark ? theta : beta(theta);
-  met = near ? meets(d, across, theta, dark ? 100. : PI - b) : vec4(0.);
+  float gone = dark ? 100. : PI - b;
+  met = !near ? vec4(0.) : high > 0. ? vec4(gathered(across, theta, gone), 0.) : meets(d, across, theta, gone);
   from = ${test === true ? "vec3(dark ? -100. : b, theta, 0.)" : "cos(b) * hole + sin(b) * across"};
   return dark;
 }
@@ -77,6 +79,11 @@ void main() {
   if (!gas || dot(d, hole) <= close_) {
     bool dark = follow(gl_FragCoord.xy, false, from, met);
     colour = vec4(dark ? vec3(0.) : light(from), 1.);
+    return;
+  }
+  if (high > 0.) {
+    bool dark = follow(gl_FragCoord.xy, true, from, met);
+    colour = vec4(over(met.xyz, dark ? vec3(0.) : light(from)), 1.);
     return;
   }
   // near the gas, whose edges are sharp, four rays for a pixel; its light and that of the sky are worked out once
@@ -160,9 +167,9 @@ class Card {
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, wrap, gl.CLAMP_TO_EDGE);
     // the tables of the gas: laid down when they are first asked for
-    this.more = Object.fromEntries(["ways", "disc", "heat"].map((name, k) => [name, { unit: 3 + k, texture: gl.createTexture() }]));
+    this.more = Object.fromEntries(["ways", "disc", "heat", "fields", "stops"].map((name, k) => [name, { unit: 3 + k, texture: gl.createTexture() }]));
     this.lay("heat", HEAT.n, 1, gl.RGBA32F, gl.RGBA, heat());
-    ["table", "band", "patches", "ways", "disc", "heat"].forEach((name, k) => gl.uniform1i(this.where(name), k));
+    ["table", "band", "patches", "ways", "disc", "heat", "fields", "stops"].forEach((name, k) => gl.uniform1i(this.where(name), k));
     for (const [name, key] of [["at", "at"], ["right", "right"], ["up", "up"]]) gl.uniform3fv(this.where(`${name}[0]`), GALAXIES.flatMap((g) => g[key]));
     gl.uniform1fv(this.where("span[0]"), GALAXIES.map((g) => g.half));
   }
@@ -182,9 +189,14 @@ class Card {
     if (!disc) return;
     const { ways, rows } = disc;
     if (this.ways !== ways) this.lay("ways", gr.WAYS.columns, 2 * gr.WAYS.rows, gl.R32F, gl.RED, (this.ways = ways));
-    if (this.rows !== rows) this.lay("disc", gr.WAYS.disc, 1, gl.RGB32F, gl.RGB, (this.rows = rows));
+    if (this.rows !== rows) this.lay("disc", gr.WAYS.disc, 1, gl.RGBA32F, gl.RGBA, (this.rows = rows));
     for (const name of ["axis", "zero"]) gl.uniform3f(this.where(name), ...disc[name]);
     for (const name of ["from", "to", "hot"]) gl.uniform1f(this.where(name), disc[name]);
+    gl.uniform1f(this.where("high"), disc.high ?? 0);
+    if (disc.high) {
+      this.lay("fields", MAP.w, MAP.h, gl.R32F, gl.RED, disc.map);
+      if (this.stops !== disc.stops) this.lay("stops", 2 * gr.WAYS.rows, 1, gl.RGBA32F, gl.RGBA, (this.stops = disc.stops));
+    }
     gl.uniform1f(this.where("far"), disc.r);
     gl.uniform1f(this.where("close_"), within(disc));
     gl.uniform1i(this.where("shifted"), Number(disc.shifted));
@@ -215,7 +227,7 @@ const mod1 = (v) => v - Math.floor(v);
 /** The same picture made here, RGBA from the top row down. */
 function paint(out, width, height, { lens, hole, side, half, edge, straight, grid, disc, fine = false }) {
   const { band, patches } = sky();
-  const meets = disc && meeting(disc, { hole, edge, straight });
+  const meets = disc && (disc.high ? gathering : meeting)(disc, { hole, edge, straight });
   const seen = (x, y) => {
     const [px, py] = [((2 * x) / width - 1) * half[0], (1 - (2 * y) / height) * half[1]];
     const k = 1 / Math.sqrt(px * px + py * py + 1);
@@ -226,14 +238,16 @@ function paint(out, width, height, { lens, hole, side, half, edge, straight, gri
     const across = s > 1e-9 ? cross([n[0] / s, n[1] / s, n[2] / s], hole) : side;
     const b = theta <= edge ? -100 : straight ? theta : gr.betaOf(lens, theta);
     const gas = meets && meets(d, across, theta, Math.PI - b);
-    if (gas) return gasLight(gas[3], gas[1], gas[2], disc).map((v) => 255 * v);
-    if (theta <= edge) return [0, 0, 0];
+    const thick = disc?.high && gas;
+    if (gas && !thick) return gasLight(gas[3], gas[1], gas[2], disc).map((v) => 255 * v);
+    const on = (c) => (thick ? over(gas, c.map((v) => Math.min(v / 255, 1)), disc.hot).map((v) => 255 * v) : c);
+    if (theta <= edge) return on([0, 0, 0]);
     const [cb, sb] = [Math.cos(b), Math.sin(b)];
     const v = [cb * hole[0] + sb * across[0], cb * hole[1] + sb * across[1], cb * hole[2] + sb * across[2]];
-    return grid ? lines(v) : light(v, band, patches);
+    return on(grid ? lines(v) : light(v, band, patches));
   };
   // the card takes four rays for a pixel where there is gas, and so does a picture that is made once
-  const close = meets && fine ? within(disc) : 2;
+  const close = meets && fine && !disc.high ? within(disc) : 2;
   for (let j = 0, q = 0; j < height; j++) {
     for (let i = 0; i < width; i++, q += 4) {
       const [px, py] = [((2 * (i + 0.5)) / width - 1) * half[0], (1 - (2 * (j + 0.5)) / height) * half[1]];

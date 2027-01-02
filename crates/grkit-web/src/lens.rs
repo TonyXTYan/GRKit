@@ -159,6 +159,47 @@ impl Eye {
             edge + (PI - edge) * s(2 * n - 1 - i)
         }
     }
+    /// For the rays of the same rows, how far each has turned about the hole where it comes within the radius `to`, where within `from`, where it comes closest, and where it is out of
+    /// `to` again, in the closed form. An eye within `to` begins at 0. A ray that stays out of a radius has the closest for it, and one that ends in the hole has where it comes within `from` for the last two.
+    pub fn stops(&self, n: usize, from: f64, to: f64) -> Vec<[f64; 4]> {
+        (0..2 * n)
+            .map(|i| {
+                let theta = self.theta_way(i, n);
+                let b = self.hole.impact_parameter(self.r, sin(theta));
+                let way = |r: f64| self.hole.sweep_between(b, r.min(self.r), self.r);
+                if i == 0 || i + 1 == 2 * n {
+                    return [0.0; 4];
+                }
+                if theta < self.edge() {
+                    let last = way(from);
+                    return [way(to), last, last, last];
+                }
+                if cos(theta) <= 0.0 {
+                    let away = if to > self.r {
+                        self.hole.sweep_between(b, self.r, to)
+                    } else {
+                        0.0
+                    };
+                    return [0.0, 0.0, 0.0, away];
+                }
+                let low = self.hole.periapsis(b);
+                let turned = self.hole.sweep_from_periapsis(b, self.r);
+                let leg = |r: f64| {
+                    if r > low {
+                        self.hole.sweep_from_periapsis(b, r)
+                    } else {
+                        0.0
+                    }
+                };
+                [
+                    turned - leg(to.min(self.r)),
+                    turned - leg(from),
+                    turned,
+                    turned + leg(to),
+                ]
+            })
+            .collect()
+    }
     /// The ways of all rays: `sin θ / r` for each [`theta_way`](Eye::theta_way) (rows) at `m` azimuths about the hole, from 0, where the eye is, evenly to
     /// [`ROUND`]. The ray seen at `θ` is at the radius `r` when it has turned through `φ`, and there lies what it shows.
     ///

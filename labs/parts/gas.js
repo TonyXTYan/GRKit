@@ -62,18 +62,22 @@ uniform float from, to, far, hot; // both edges, and the eye's distance
 uniform sampler2D ways, disc, heat;
 uniform vec4 clumps[${CLUMPS}];
 ${BLACK}${GLOW}${CLUMPED}
-/* 1/r of the ray seen at θ when it has turned by φ about the hole */
-float way(float theta, float s, float phi) {
+/* the row of the table for the ray seen at θ, and 1/r on it when it has turned by φ about the hole */
+struct Way { int row; float part, s, theta; };
+Way wayOf(float theta, float s) {
   bool within = theta < edge;
   float row = within ? log((edge - theta) / edge) * ${float((N - 1) / gr.WAYS.deep)} : ${float(2 * N - 1)} - log((theta - edge) / (PI - edge)) * ${float((N - 1) / gr.WAYS.deep)};
   row = within ? clamp(row, 0., ${float(N - 1)}) : clamp(row, ${float(N)}, ${float(2 * N - 1)});
   int i = min(int(row), within ? ${N - 2} : ${2 * N - 2});
+  return Way(i, row - float(i), s, theta);
+}
+float way(Way w, float phi) {
+  if (straight) return sin(phi + w.theta) / (far * w.s);
   float column = phi * ${float((M - 1) / ROUND)};
   int j = min(int(column), ${M - 2});
-  vec2 t = vec2(column - float(j), row - float(i));
-  vec4 w = vec4(texelFetch(ways, ivec2(j, i), 0).r, texelFetch(ways, ivec2(j + 1, i), 0).r, texelFetch(ways, ivec2(j, i + 1), 0).r, texelFetch(ways, ivec2(j + 1, i + 1), 0).r);
-  vec2 both = mix(w.xz, w.yw, t.x);
-  return mix(both.x, both.y, t.y) / s;
+  vec4 v = vec4(texelFetch(ways, ivec2(j, w.row), 0).r, texelFetch(ways, ivec2(j + 1, w.row), 0).r, texelFetch(ways, ivec2(j, w.row + 1), 0).r, texelFetch(ways, ivec2(j + 1, w.row + 1), 0).r);
+  vec2 both = mix(v.xz, v.yw, column - float(j));
+  return mix(both.x, both.y, w.part) / w.s;
 }
 /* radius, shift and azimuth of the gas that a ray shows, and its squared temperature with twice the order on top, or zeros; gone is by how much it turns before it is away */
 vec4 meets(vec3 d, vec3 across, float theta, float gone) {
@@ -90,10 +94,11 @@ vec4 meets(vec3 d, vec3 across, float theta, float gone) {
   } else {
     float first = atan(up, side);
     if (first <= 0.) first += PI;
+    Way w = wayOf(theta, s);
     for (int k = 0; k < 3; k++) {
       float phi = first + float(k) * PI;
       if (phi >= min(gone, ${float(ROUND)})) break;
-      float u = way(theta, s, phi);
+      float u = way(w, phi);
       if (u <= 0. || u > .45) break;
       if (u * to >= 1. && u * from <= 1. && length(vec2(1. / u - far * cos(phi), far * sin(phi))) > ${float(CLOSE)}) {
         r = 1. / u;
@@ -122,26 +127,39 @@ export function discAt(disc, { tilt, time, hot, shifted }) {
   const clumps = Float32Array.from(disc.clumps, (v, k) => (k % 4 === 1 ? (v + disc.clumps[k + 1] * time) % (2 * Math.PI) : v));
   return { ...disc, clumps, axis: [0, -Math.sin(tilt), Math.cos(tilt)], zero: [1, 0, 0], hot, shifted };
 }
+const DEEP = gr.WAYS.deep;
+/** For the processor what `wayOf` is for the card: the row of the table for a ray seen at θ, and how far from there to the next. */
+export function rowOf(theta, edge) {
+  const within = theta < edge;
+  const row = within
+    ? Math.min(Math.max((Math.log((edge - theta) / edge) * (N - 1)) / DEEP, 0), N - 1)
+    : Math.min(Math.max(2 * N - 1 - (Math.log((theta - edge) / (Math.PI - edge)) * (N - 1)) / DEEP, N), 2 * N - 1);
+  const i = Math.min(Math.floor(row), within ? N - 2 : 2 * N - 2);
+  return [i, row - i];
+}
+/** Of the ray of row `i` itself, or from there on by `v` to the next, seen at θ: 1/r as a function of how far it has turned about the hole. */
+export function wayOfRow(ways, i, v, theta) {
+  const s = Math.sin(theta);
+  return (phi) => {
+    const column = (phi * (M - 1)) / ROUND;
+    const j = Math.min(Math.floor(column), M - 2);
+    const [u, a] = [column - j, i * M + j];
+    const here = ways[a] * (1 - u) + ways[a + 1] * u;
+    return (v ? here * (1 - v) + (ways[a + M] * (1 - u) + ways[a + M + 1] * u) * v : here) / s;
+  };
+}
+/** What `way` is for the card, for any θ. */
+export const wayIn = ({ ways, r: far }, { edge, straight }) => (theta) =>
+  straight ? (phi) => Math.sin(phi + theta) / (far * Math.sin(theta)) : wayOfRow(ways, ...rowOf(theta, edge), theta);
 /**
  * For the processor what `meets` is for the card: `(d, across, theta, gone)` to `[r, g, clumps, temperature², order]`, or null. `hole`, `edge` and `straight` are the scene's.
  */
 export function meeting(disc, { hole, edge, straight }) {
-  const { axis, zero, from, to, r: far, ways, rows, clumps } = disc;
+  const { axis, zero, from, to, r: far, rows, clumps } = disc;
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const up = dot(axis, hole);
   const third = cross(axis, zero);
-  const deep = gr.WAYS.deep;
-  const way = (theta, s, phi) => {
-    const within = theta < edge;
-    const row = within
-      ? Math.min(Math.max((Math.log((edge - theta) / edge) * (N - 1)) / deep, 0), N - 1)
-      : Math.min(Math.max(2 * N - 1 - (Math.log((theta - edge) / (Math.PI - edge)) * (N - 1)) / deep, N), 2 * N - 1);
-    const i = Math.min(Math.floor(row), within ? N - 2 : 2 * N - 2);
-    const column = (phi * (M - 1)) / ROUND;
-    const j = Math.min(Math.floor(column), M - 2);
-    const [u, v, a] = [column - j, row - i, i * M + j];
-    return ((ways[a] * (1 - u) + ways[a + 1] * u) * (1 - v) + (ways[a + M] * (1 - u) + ways[a + M + 1] * u) * v) / s;
-  };
+  const way = wayIn(disc, { edge, straight });
   return (d, across, theta, gone) => {
     const s = Math.sin(theta);
     let [r, at, order] = [0, null, 0];
@@ -152,12 +170,13 @@ export function meeting(disc, { hole, edge, straight }) {
       at = p;
       if (!(t > CLOSE) || (theta < edge && t > far * Math.cos(theta) - Math.sqrt(Math.max(4 - (far * s) ** 2, 0)))) return null;
     } else {
+      const along = way(theta);
       let first = Math.atan2(up, dot(axis, across));
       if (first <= 0) first += Math.PI;
       for (let k = 0; k < 3; k++) {
         const phi = first + k * Math.PI;
         if (phi >= Math.min(gone, ROUND)) break;
-        const u = way(theta, s, phi);
+        const u = along(phi);
         if (!(u > 0 && u <= 0.45)) break;
         if (u * to >= 1 && u * from <= 1 && Math.hypot(1 / u - far * Math.cos(phi), far * Math.sin(phi)) > CLOSE) {
           r = 1 / u;
@@ -171,7 +190,7 @@ export function meeting(disc, { hole, edge, straight }) {
     const low = Math.sqrt(from / to);
     const q = ((Math.sqrt(from / r) - low) / (1 - low)) * (gr.WAYS.disc - 1);
     const i = Math.min(Math.max(Math.floor(q), 0), gr.WAYS.disc - 2);
-    const of = (k) => rows[3 * i + k] + (rows[3 * i + 3 + k] - rows[3 * i + k]) * (q - i);
+    const of = (k) => rows[4 * i + k] + (rows[4 * i + 4 + k] - rows[4 * i + k]) * (q - i);
     const g = 1 / (of(1) - of(2) * s * dot(axis, cross(hole, across))); // both parts from GRKit
     return [r, g, clumped(clumps, Math.log(r), Math.atan2(dot(at, third), dot(at, zero))), of(0), order];
   };

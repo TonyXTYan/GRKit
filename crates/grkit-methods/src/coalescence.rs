@@ -23,7 +23,7 @@
 //! `g⁻¹ = η − U(K⁻¹ + V)⁻¹Uᵀ`, and the gradient of `S` is written out below. [`Coalescence::flow`] takes about a hundredth of the
 //! arithmetic of a derivative of all ten components, and agrees with it to rounding (`tests/coalescence.rs`).
 
-use crate::gas::{Gas, Lit, CLOSE};
+use crate::gas::{Gas, Layer, Lit, CLOSE, SIGMAS};
 use crate::method::{Evaluation, Kind, Method, MethodInfo};
 use crate::phenom_d::{PhenomD, Signal};
 use crate::pn::TaylorT4;
@@ -356,6 +356,14 @@ pub enum Came {
     Gas(Lit),
 }
 
+/// What is in the way of a ray.
+enum Way<'a> {
+    Free,
+    /// Gas that lets no light through.
+    Ends(&'a Gas),
+    Through(&'a Gas, &'a Layer, &'a mut dyn FnMut(&Lit, f64) -> bool),
+}
+
 /// A ray at one moment: where it is, its momentum, and the rates of both by the time.
 #[derive(Clone, Copy)]
 struct Ray {
@@ -366,15 +374,29 @@ struct Ray {
     dp: V3,
 }
 impl Ray {
-    /// Where between itself and `end` it goes through the plane of the orbit: time, place and momentum, by the cubic through both ends with both rates.
+    /// The cubic through the values `a` and `b` at both ends of a step of length `h` with both rates.
+    fn cube(h: f64, a: f64, b: f64, da: f64, db: f64) -> [f64; 4] {
+        let (d, p, q) = (b - a, h * da, h * db);
+        [a, p, 3.0 * d - 2.0 * p - q, p + q - 2.0 * d]
+    }
+    /// The ray at the share `s` of the way to `end`: time, place and momentum.
+    fn between(&self, end: &Ray, s: f64) -> (f64, V3, V3) {
+        let h = end.t - self.t;
+        let of = |a: &V3, b: &V3, da: &V3, db: &V3| -> V3 {
+            core::array::from_fn(|i| {
+                let c = Ray::cube(h, a[i], b[i], da[i], db[i]);
+                c[0] + s * (c[1] + s * (c[2] + s * c[3]))
+            })
+        };
+        let x = of(&self.x, &end.x, &self.dx, &end.dx);
+        let p = of(&self.p, &end.p, &self.dp, &end.dp);
+        (self.t + s * h, x, p)
+    }
+    /// Where between itself and `end` it goes through the plane of the orbit: time, place and momentum.
     fn through(&self, end: &Ray) -> (f64, V3, V3) {
         let h = end.t - self.t;
-        let cube = |a: f64, b: f64, da: f64, db: f64| {
-            let (d, p, q) = (b - a, h * da, h * db);
-            [a, p, 3.0 * d - 2.0 * p - q, p + q - 2.0 * d]
-        };
         let at = |c: &[f64; 4], s: f64| c[0] + s * (c[1] + s * (c[2] + s * c[3]));
-        let z = cube(self.x[2], end.x[2], self.dx[2], end.dx[2]);
+        let z = Ray::cube(h, self.x[2], end.x[2], self.dx[2], end.dx[2]);
         let mut s = self.x[2] / (self.x[2] - end.x[2]);
         for _ in 0..4 {
             let slope = z[1] + s * (2.0 * z[2] + s * 3.0 * z[3]);
@@ -384,12 +406,8 @@ impl Ray {
             }
             s = next;
         }
-        let of = |a: &V3, b: &V3, da: &V3, db: &V3| -> V3 {
-            core::array::from_fn(|i| at(&cube(a[i], b[i], da[i], db[i]), s))
-        };
-        let x = of(&self.x, &end.x, &self.dx, &end.dx);
-        let p = of(&self.p, &end.p, &self.dp, &end.dp);
-        (self.t + s * h, [x[0], x[1], 0.0], p)
+        let (t, x, p) = self.between(end, s);
+        (t, [x[0], x[1], 0.0], p)
     }
 }
 
@@ -447,34 +465,58 @@ impl Coalescence {
     /// Follows the light that arrives at `eye` from the direction `n` (in its own axes x, y, z, a unit vector) back to where it came
     /// from, by steps of fourth order, each `fine` times the distance to the nearer hole.
     pub fn trace(&self, eye: &Eye, n: &V3, fine: f64) -> Came {
-        self.follow(eye, n, fine, None)
+        self.follow(eye, n, fine, Way::Free)
     }
     /// The same with [`Gas`] in the way. It lets no light through, so a ray ends at the first that it meets.
     pub fn trace_gas(&self, eye: &Eye, n: &V3, fine: f64, gas: &Gas) -> Came {
-        self.follow(eye, n, fine, Some(gas))
+        self.follow(eye, n, fine, Way::Ends(gas))
+    }
+    /// The same through [`Gas`] with a thickness, which a ray goes into and may come out of: `see` is told of each bit of gas on its way back from the eye, and how long the way through that is for
+    /// the gas itself, M. It answers whether anything further back can still be seen.
+    pub fn trace_through(
+        &self,
+        eye: &Eye,
+        n: &V3,
+        fine: f64,
+        gas: &Gas,
+        layer: &Layer,
+        see: &mut dyn FnMut(&Lit, f64) -> bool,
+    ) -> Came {
+        self.follow(eye, n, fine, Way::Through(gas, layer, see))
     }
     /// The gas that a ray of momentum `p` meets at `x` in the plane of the orbit at the time `t`, with its shift. `p` has to be as large as at an eye that
-    /// sees the ray at the frequency 1.
-    fn lit(&self, gas: &Gas, t: f64, x: &V3, p: &V3) -> Option<Lit> {
+    /// sees the ray at the frequency 1. And how long the way of the light is for the gas in each M of time: `ν dλ/dt`, with `dλ/dt = 1/p^t`.
+    fn lit(&self, gas: &Gas, t: f64, x: &V3, p: &V3) -> Option<(Lit, f64)> {
         let two = self.two(t);
-        let (which, r, phi, v) = gas.at(&two, [x[0], x[1]])?;
+        let (which, r, phi, rise, v) = gas.at(&two, *x)?;
         // the clock of something with the velocity v, and the frequency that it has for the ray: −p·u
-        let slow = (0..2).fold(1.0 - v[0] * v[0] - v[1] * v[1], |s, k| {
+        let (d, _, pt) = flow(&two, x, p);
+        // p_t = p^t (g_tt + g_ti dx^i/dt)
+        let (mut slow, mut down) = (1.0 - v[0] * v[0] - v[1] * v[1], -1.0);
+        for k in 0..2 {
             let it = Term::new(&two, k, x);
             let l = it.l0 + it.l[0] * v[0] + it.l[1] * v[1];
-            s - it.f * l * l
-        });
-        let (_, _, pt) = flow(&two, x, p);
+            slow -= it.f * l * l;
+            down += it.f * it.l0 * (it.l0 + dot(&it.l, &d));
+        }
         let g = -libm::sqrt(slow) / (pt + p[0] * v[0] + p[1] * v[1]);
-        (g > 0.0).then_some(Lit {
+        let it = Lit {
             which,
             r,
             phi,
+            rise,
+            outer: if which == 2 {
+                gas.ring[1]
+            } else {
+                let [one, other] = two.at;
+                gas.share[which] * libm::hypot(other[0] - one[0], other[1] - one[1])
+            },
             t,
             g,
-        })
+        };
+        (g > 0.0).then_some((it, down / (pt * g)))
     }
-    fn follow(&self, eye: &Eye, n: &V3, fine: f64, gas: Option<&Gas>) -> Came {
+    fn follow(&self, eye: &Eye, n: &V3, fine: f64, mut way: Way) -> Came {
         let mut large = 1.0; // by how much p has been made smaller
         let mut x = eye.at;
         let mut p: V3 = core::array::from_fn(|i| {
@@ -528,21 +570,61 @@ impl Coalescence {
                 x[i] += h / 6.0 * (d1[i] + 2.0 * (d2[i] + d3[i]) + d4[i]);
                 p[i] += h / 6.0 * (k1[i] + 2.0 * (k2[i] + k3[i]) + k4[i]);
             }
-            if let (Some(gas), true) = (gas, from.x[2] * x[2] < 0.0) {
+            let close = |x: &V3| {
+                let off = [x[0] - eye.at[0], x[1] - eye.at[1], x[2] - eye.at[2]];
+                dot(&off, &off) <= CLOSE * CLOSE
+            };
+            let there = || {
                 let (dx, dp, _) = flow(&end, &x, &p);
-                let (t, x, p) = from.through(&Ray {
+                Ray {
                     t: t + h,
                     x,
                     p,
                     dx,
                     dp,
-                });
-                let off = [x[0] - eye.at[0], x[1] - eye.at[1], eye.at[2]];
-                if dot(&off, &off) > CLOSE * CLOSE {
-                    if let Some(it) = self.lit(gas, t, &x, &p.map(|v| large * v)) {
-                        return Came::Gas(it);
+                }
+            };
+            match &mut way {
+                Way::Ends(gas) if from.x[2] * x[2] < 0.0 => {
+                    let (t, x, p) = from.through(&there());
+                    if !close(&x) {
+                        if let Some((it, _)) = self.lit(gas, t, &x, &p.map(|v| large * v)) {
+                            return Came::Gas(it);
+                        }
                     }
                 }
+                Way::Through(gas, layer, see) => {
+                    // no gas is further from its hole than from the middle and half of the way between both holes
+                    let apart =
+                        libm::hypot(two.at[1][0] - two.at[0][0], two.at[1][1] - two.at[0][1]);
+                    let size = |x: &V3| libm::sqrt(dot(x, x));
+                    let bound = SIGMAS * layer.high * (size(&from.x).max(size(&x)) + apart);
+                    let low = if from.x[2] * x[2] < 0.0 {
+                        0.0
+                    } else {
+                        libm::fabs(from.x[2]).min(libm::fabs(x[2]))
+                    };
+                    if low < bound {
+                        let to = there();
+                        for k in 0..layer.parts {
+                            let s = (k as f64 + 0.5) / layer.parts as f64;
+                            let (t, x, p) = from.between(&to, s);
+                            if close(&x) {
+                                continue;
+                            }
+                            let Some((it, long)) = self.lit(gas, t, &x, &p.map(|v| large * v))
+                            else {
+                                continue;
+                            };
+                            if libm::fabs(it.rise) < SIGMAS * layer.high
+                                && !see(&it, -h * long / layer.parts as f64)
+                            {
+                                return Came::Hole;
+                            }
+                        }
+                    }
+                }
+                _ => (),
             }
             // only the direction of p counts for the way, and near a horizon its size runs away
             let size = 1.0 / libm::sqrt(dot(&p, &p));

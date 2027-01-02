@@ -178,6 +178,52 @@ console.log("mass ratio, spins      when         eye, view   on gas   other end 
     if (off[0] > 0.03 || off[1] > 3e-4 || off[2] > 0.02) bad++;
   }
 }
+// --- with gas that has a thickness: what each ray gathers on its way, and painted
+console.log("\nwith gas that has a thickness                       every pixel: 99% on gas within       with the net");
+console.log("mass ratio, spins      when         eye, view   height   light     what is let through   light     let through   rays a pixel, colour");
+{
+  const gassy = [{ ratio: 1, chi: [0, 0], rounds: 20 }, { ratio: 1.5, chi: [0.8, 0.5], rounds: 8 }, { ratio: 4, chi: [-0.4, 0.8], rounds: 14 }];
+  for (const [n, binary] of gassy.entries()) {
+    const it = gr.merger(binary);
+    for (const [k, [when, t, eye, tilt]] of [["start", it.start + 10, { far: 100, half: 0.34 }, 1.2], ["300 M before", -300, { far: 25, half: 0.5 }, 0.6], ["40 M after", 40, { far: 115, half: 0.36 }, 1.42]].entries()) {
+      const scene = { binary, t, tilt, turn: 1.1 * n, ...eye, fine: STEPS.usual, gas: { hot: 5000, shifted: true, bright: BRIGHT, high: [0.1, 0.2, 0.05][(n + k) % 3] } };
+      const own = gr.mergerThickRays(scene, ...FEW, STEPS.usual / 3);
+      const pixels = gr.mergerLook(scene, ...FEW, STEPS.usual / 3);
+      const held = async (by, light) => {
+        const [w, h] = FEW.map((v) => by * v);
+        const hazes = new Float32Array(await read("hazes", 16 * w * h));
+        const lists = [[], []];
+        for (let j = 0; j < FEW[1]; j++) {
+          for (let i = 0; i < FEW[0]; i++) {
+            const a = 7 * (j * FEW[0] + i);
+            const b = 4 * ((by * j + (by - 1) / 2) * w + by * i + (by - 1) / 2);
+            const met = light[b + 3] === 1.5 || light[b + 3] === 0.25 ? hazes.subarray(b, b + 3) : [0, 0, 1];
+            if (own[a + 6] < 0.999) [met[0] - own[a + 4], met[2] - own[a + 6]].forEach((v, m) => lists[m].push(Math.abs(v)));
+          }
+        }
+        return lists.map((list) => at(list, 0.99));
+      };
+      const whole = await held(1, (await rays(scene, ...FEW, { every: true })).light);
+      const [w, h] = FEW.map((v) => MANY * v);
+      const { light, share } = await rays(scene, w, h, {});
+      const net = await held(MANY, light);
+      const picture = await tracer.picture(uniforms(scene, { w, h }, wayFor(binary)), w, h);
+      const paints = [];
+      for (let j = 0; j < FEW[1]; j++) {
+        for (let i = 0; i < FEW[0]; i++) {
+          const b = 4 * ((MANY * j + (MANY - 1) / 2) * w + MANY * i + (MANY - 1) / 2);
+          paints.push(Math.max(...[0, 1, 2].map((m) => Math.abs(pixels[4 * (j * FEW[0] + i) + m] - picture.pixels[b + m]))));
+        }
+      }
+      const paint = at(paints, 0.99);
+      for (const [lit, through] of [whole, net]) if (lit > 0.03 || through > 0.06) bad++;
+      if (paint > 12) bad++;
+      if (shown) writeFileSync(join(shown, `thick-${n}-${when.replaceAll(" ", "-")}.ppm`), Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from(picture.pixels.filter((_, i) => i % 4 < 3))]));
+      const say = (v) => v.map((x) => x.toExponential(1)).join("   ").padEnd(30);
+      console.log(`${binary.ratio.toFixed(2).padEnd(6)}${binary.chi.map((v) => v.toFixed(2)).join(" ").padEnd(13)} ${when.padEnd(12)} ${String(eye.far).padEnd(4)} ${eye.half.toFixed(2)}   ${scene.gas.high.toFixed(2)}     ${say(whole)}  ${say(net)}  ${share.toFixed(2)}  ${paint}`);
+    }
+  }
+}
 // A lab that is taken down while a picture is on its way gives back its buffers, asks for nothing any more, and leaves the others be.
 {
   let [asked, other] = [0, 0];

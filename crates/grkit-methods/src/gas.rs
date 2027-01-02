@@ -1,4 +1,4 @@
-//! Gas round two holes that fall together: thin discs in the plane of their orbit. Approximate, and a picture to go with [`crate::coalescence`].
+//! Gas round two holes that fall together: discs in the plane of their orbit. Approximate, and a picture to go with [`crate::coalescence`].
 //!
 //! Nothing here follows a fluid. What is taken from elsewhere is where gas can go round at all, and the rest follows from the metric:
 //!
@@ -12,7 +12,9 @@
 //! - **Its motion** is a circle round its own hole as if that were alone, `Ω = √m/(r^{3/2} + a√m)`, carried along with the hole's velocity. The ring goes round the middle by the total mass.
 //! - **The shift** `g = ν_seen/ν_emitted` of its light is that of two four-velocities and one photon in the metric of both holes. So it holds the pull of both, and their motion.
 //!
-//! Left out: streams between the ring and the holes, gas that plunges, any thickness, heat from the tides, the other hole's pull on a small disc's orbits, and the kick and the
+//! Discs and ring are flat, or have a thickness that is put in as a [`Layer`], with no account of what would hold it up.
+//!
+//! Left out: streams between the ring and the holes, gas that plunges, heat from the tides, the other hole's pull on a small disc's orbits, and the kick and the
 //! loss of mass at the merger. Pairs of a few tens of Suns are expected to have no gas at all by then.
 
 use crate::coalescence::{Coalescence, Two};
@@ -26,6 +28,18 @@ pub const GAP: f64 = 2.0;
 pub const WIDE: f64 = 2.0;
 /// A ray does not see gas closer to the eye than this, M: for an eye in the very plane of the ring.
 pub const CLOSE: f64 = 0.1;
+
+/// How many [scale heights](Layer::high) above and below the plane there is still gas of a [`Layer`].
+pub const SIGMAS: f64 = 3.0;
+
+/// Gas that has a thickness, for [`Coalescence::trace_through`]. Above and below the plane it goes round as fast as in it at the same distance from its hole.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layer {
+    /// The height over the radius at which there is `e^{−1/2}` of the gas in the plane.
+    pub high: f64,
+    /// At how many points of each step of a ray it is looked up.
+    pub parts: usize,
+}
 
 /// The radius of the sphere as large as the Roche lobe round a body of `q` times the other one's mass, over the separation (Eggleton 1983, good to 1%).
 pub fn roche(q: f64) -> f64 {
@@ -53,6 +67,10 @@ pub struct Lit {
     pub r: f64,
     /// Azimuth there, as its own hole has it.
     pub phi: f64,
+    /// The height above the plane of the orbit over that radius, which is 0 for gas without a thickness.
+    pub rise: f64,
+    /// The outer edge of that gas at that time, M.
+    pub outer: f64,
     /// When the light set out, M.
     pub t: f64,
     /// Frequency as it is seen over that as it was sent out.
@@ -78,8 +96,9 @@ impl Gas {
         self.inner[k] / self.share[k]
     }
 
-    /// The gas at the point `x` of the orbit's plane while the holes are at `two`: which, its radius, its azimuth and its coordinate velocity.
-    pub fn at(&self, two: &Two, x: [f64; 2]) -> Option<(usize, f64, f64, [f64; 2])> {
+    /// The gas at the point `x` while the holes are at `two`: which, its radius, its azimuth, its height over that radius and its coordinate velocity. That of a [`Layer`] is less and less away from
+    /// the orbit's plane, and this tells only whose it is.
+    pub fn at(&self, two: &Two, x: [f64; 3]) -> Option<(usize, f64, f64, f64, [f64; 2])> {
         let apart = libm::hypot(two.at[1][0] - two.at[0][0], two.at[1][1] - two.at[0][1]);
         for k in 0..2 {
             let (v, m, a) = (two.v[k], two.m[k], two.a[k]);
@@ -87,7 +106,7 @@ impl Gas {
             let gamma = 1.0 / libm::sqrt(1.0 - v[0] * v[0] - v[1] * v[1]);
             let q = gamma * gamma / (gamma + 1.0) * (v[0] * d[0] + v[1] * d[1]);
             let own = [d[0] + q * v[0], d[1] + q * v[1]];
-            let r2 = own[0] * own[0] + own[1] * own[1] - a * a;
+            let r2 = own[0] * own[0] + own[1] * own[1] + x[2] * x[2] - a * a;
             if !(r2 >= self.inner[k] * self.inner[k]) {
                 continue;
             }
@@ -106,13 +125,13 @@ impl Gas {
                 by * (w[0] / gamma + c * v[0]),
                 by * (w[1] / gamma + c * v[1]),
             ];
-            return Some((k, r, libm::atan2(own[1], own[0]), u));
+            return Some((k, r, libm::atan2(own[1], own[0]), x[2] / r, u));
         }
-        let r = libm::hypot(x[0], x[1]);
+        let r = libm::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
         (r >= self.ring[0] && r <= self.ring[1]).then(|| {
             let omega = 1.0 / (r * libm::sqrt(r));
             let u = [-omega * x[1], omega * x[0]];
-            (2, r, libm::atan2(x[1], x[0]), u)
+            (2, r, libm::atan2(x[1], x[0]), x[2] / r, u)
         })
     }
 }

@@ -1,15 +1,16 @@
 //! The gas of two labs, its place, its shift and its light, against GRKit's closed form for discs (`grkit-render`) and its general integrator.
 
 use grkit_methods::coalescence::{flow, Came, Coalescence, Eye, MARGIN};
-use grkit_methods::gas::{roche, Gas, GAP};
+use grkit_methods::gas::{roche, Gas, Lit, GAP, SIGMAS};
 use grkit_metric::metric::{geodesic_rhs_jet, Metric};
 use grkit_metric::ode::{integrate, Options, Stop};
 use grkit_render::kerr::disc::Path;
 use grkit_render::kerr::ray::{Hole, Station};
 use grkit_render::shift::{g_stationary, isco, keplerian, Camera, Frame, KerrPoint, Stationary};
 use grkit_schwarzschild::Schwarzschild;
-use grkit_web::gas::{clumped, clumps, round_one, Painted, BASE};
+use grkit_web::gas::{clumped, clumps, round_one, Painted, BASE, CLUMPY, DEPTH};
 use grkit_web::lens::{self, DEEP_WAY, ROUND};
+use grkit_web::merger;
 use std::f64::consts::PI;
 
 fn random(seed: &mut u64) -> f64 {
@@ -366,7 +367,7 @@ fn reference(c: &Coalescence, gas: &Gas, eye: &Eye, n: &[f64; 3]) -> Option<(usi
         let s = -out.y[3] / rate[3];
         let on: [f64; 8] = core::array::from_fn(|i| out.y[i] + s * rate[i]);
         let two = c.two(on[0]);
-        if let Some((k, r, _, v)) = gas.at(&two, [on[1], on[2]]) {
+        if let Some((k, r, _, _, v)) = gas.at(&two, [on[1], on[2], 0.0]) {
             let g = c.components(&[on[0], on[1], on[2], 0.0]);
             let u = [1.0, v[0], v[1], 0.0];
             let norm: f64 = (0..16).map(|i| g[i / 4][i % 4] * u[i / 4] * u[i % 4]).sum();
@@ -377,6 +378,179 @@ fn reference(c: &Coalescence, gas: &Gas, eye: &Eye, n: &[f64; 3]) -> Option<(usi
         y[3] = -side * 1e-9;
     }
     None
+}
+
+/// Gas with a thickness round two holes, by the general machinery once more: the equation of transfer goes along with the ray through an adaptive stepper, with the
+/// frequency that the gas has for the light from two whole four-velocities, and with the density and the warmth written out again.
+#[test]
+fn gas_with_a_thickness_by_the_general_integrator() {
+    for (q, one, two, high) in [(1.0, 0.0, 0.0, 0.1), (3.0, 0.7, -0.5, 0.25)] {
+        let c = Coalescence::new(q, one, two, 8.0, 80.0).unwrap();
+        let it = Painted::new(&c);
+        let (mut light, mut through, mut on) = (vec![], vec![], 0);
+        for (t, far) in [(c.start + 30.0, 40.0), (-300.0, 90.0), (20.0, 90.0)] {
+            let eye = c.eye(far, 1.3, 0.4, Coalescence::arrives(t, far));
+            let (w, h) = (12, 8);
+            // the steps of the card, and not finer ones
+            let all = merger::through(&c, &eye, w, h, 0.34, 0.2, &it, high, true);
+            for (i, (end, mine)) in all.iter().enumerate() {
+                let by = 2.0 * 0.34 / h as f64;
+                let x = by * ((i % w) as f64 + 0.5 - 0.5 * w as f64);
+                let y = by * (0.5 * h as f64 - (i / w) as f64 - 0.5);
+                let d: [f64; 3] = core::array::from_fn(|k| {
+                    eye.axes[0][k] + x * eye.axes[1][k] + y * eye.axes[2][k]
+                });
+                let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+                let [lit, warm, clear] = gathered(&c, &it, high, &eye, &d.map(|v| v / l));
+                if clear > 0.999 && mine[2] > 0.999 {
+                    continue;
+                }
+                on += 1;
+                light.push((mine[0] - lit).abs());
+                light.push((mine[1] - warm).abs());
+                // what it ends on is not seen any more once next to nothing is let through
+                if !(matches!(end, Came::Hole) && mine[2] < 0.01) {
+                    through.push((mine[2] - clear).abs());
+                }
+            }
+        }
+        light.sort_by(f64::total_cmp);
+        through.sort_by(f64::total_cmp);
+        let part = |v: &[f64], s: f64| v[((v.len() - 1) as f64 * s) as usize];
+        println!("{q}: {on} rays through gas; light within {:.1e} for half, {:.1e} for 95%; what is let through {:.1e}, {:.1e}", part(&light, 0.5), part(&light, 0.95), part(&through, 0.5), part(&through, 0.95));
+        assert!(part(&light, 0.5) < 1e-3 && part(&light, 0.95) < 2e-2);
+        assert!(part(&through, 0.5) < 5e-3 && part(&through, 0.95) < 5e-2);
+        assert!(on > 100);
+    }
+}
+/// Light, the same times its warmth and what is let through, of all gas in the way of a ray.
+fn gathered(c: &Coalescence, it: &Painted, high: f64, eye: &Eye, n: &[f64; 3]) -> [f64; 3] {
+    let p: [f64; 3] = core::array::from_fn(|i| {
+        eye.lower[0][i] - (0..3).map(|k| n[k] * eye.lower[k + 1][i]).sum::<f64>()
+    });
+    let (_, _, pt) = flow(&c.two(eye.t), &eye.at, &p);
+    // depth on each unit of the ray's parameter, and the temperature that is seen
+    let of = |y: &[f64]| {
+        let two = c.two(y[0]);
+        let x = [y[1], y[2], y[3]];
+        let Some((k, r, phi, rise, v)) = it.gas.at(&two, x) else {
+            return (0.0, 0.0);
+        };
+        let z = rise / high;
+        if z.abs() > 3.0 {
+            return (0.0, 0.0);
+        }
+        let [from, to] = if k == 2 {
+            it.gas.ring
+        } else {
+            let apart = (two.at[1][0] - two.at[0][0]).hypot(two.at[1][1] - two.at[0][1]);
+            [it.gas.inner[k], it.gas.share[k] * apart]
+        };
+        let soft = |a: f64, b: f64| {
+            let u = ((r - a) / (b - a)).clamp(0.0, 1.0);
+            u * u * (3.0 - 2.0 * u)
+        };
+        let dense = clumped(
+            &it.clumps[k],
+            r * (0.5 * rise).exp(),
+            phi + 1.5 * rise,
+            y[0],
+        );
+        let much = soft(from, 1.2 * from) * (1.0 - soft(0.6 * to, to)) * dense.powf(1.5);
+        let g = c.components(&[y[0], x[0], x[1], x[2]]);
+        let u = [1.0, v[0], v[1], 0.0];
+        let norm: f64 = (0..16).map(|i| g[i / 4][i % 4] * u[i / 4] * u[i % 4]).sum();
+        let pitch = -(0..4).map(|i| y[4 + i] * u[i]).sum::<f64>() / (-norm).sqrt();
+        let fall = (-0.5 * z * z).exp() - (-4.5f64).exp();
+        let warm = it.warmth(k, r).sqrt() / pitch;
+        // 2.4332… is what the fall sums up to over all z
+        (
+            much * fall / (2.433_206_910_253_640_7 * high * r) * pitch,
+            warm,
+        )
+    };
+    let mut y = [0.0; 11];
+    y[..8].copy_from_slice(&[eye.t, eye.at[0], eye.at[1], eye.at[2], pt, p[0], p[1], p[2]]);
+    let out = integrate(
+        |y| {
+            let ray: [f64; 8] = core::array::from_fn(|i| y[i]);
+            let way = geodesic_rhs_jet(c, &ray);
+            let (depth, warm) = of(y);
+            let near = (0..3).map(|i| (y[1 + i] - eye.at[i]).powi(2)).sum::<f64>() < 0.01;
+            let depth = if near { 0.0 } else { depth };
+            let given = (-y[10]).exp() * depth * warm.powi(4);
+            core::array::from_fn(|i| match i {
+                0..=7 => way[i],
+                // the ray is followed backwards
+                8 => -given,
+                9 => -given * warm,
+                _ => -depth,
+            })
+        },
+        y,
+        -1e6,
+        Options {
+            rtol: 1e-6,
+            atol: 1e-7,
+            h0: 0.05,
+            h_max: 0.5,
+            max_steps: 40_000,
+        },
+        |y| {
+            let (two, edge) = (c.two(y[0]), c.catches(y[0]));
+            let near = (0..2).any(|k| {
+                let d = [y[1] - two.at[k][0], y[2] - two.at[k][1], y[3]];
+                d.iter().map(|v| v * v).sum::<f64>().sqrt() < edge[k] / MARGIN * 1.02
+            });
+            let away = y[1].hypot(y[2]).hypot(y[3]);
+            (near || y[0] < eye.t - 400.0 || away > 200.0).then_some(1)
+        },
+        |_, _| {},
+    );
+    [out.y[8], out.y[9], (-out.y[10]).exp()]
+}
+
+/// Straight through the layer, from above to below, the depth is the one that was asked for.
+#[test]
+fn the_layer_is_as_deep_as_it_says() {
+    let c = Coalescence::new(1.0, 0.0, 0.0, 8.0, 80.0).unwrap();
+    let mut it = Painted::new(&c);
+    it.clumps = [vec![], vec![], vec![]];
+    let [from, to] = it.gas.ring;
+    let r = 1.2 * from;
+    assert!(r < 0.6 * to + 1e-9, "where nothing is thinned out");
+    for high in [0.05, 0.2] {
+        let mut sum = [0.0, 0.0, 1.0];
+        let n = 1000;
+        for i in 0..n {
+            let rise = SIGMAS * high * (2.0 * (i as f64 + 0.5) / n as f64 - 1.0);
+            let lit = Lit {
+                which: 2,
+                r,
+                phi: 0.0,
+                rise,
+                outer: to,
+                t: 0.0,
+                g: 1.0,
+            };
+            it.gather(
+                &lit,
+                2.0 * SIGMAS * high * r / n as f64,
+                high,
+                true,
+                &mut sum,
+            );
+        }
+        // without clumps there is the least of them everywhere
+        let depth = -libm::log(sum[2]);
+        assert!(
+            (depth / (DEPTH * BASE.powf(CLUMPY)) - 1.0).abs() < 1e-4,
+            "{depth}"
+        );
+        // all of the gas is as warm here, so what is swallowed of a light is given out of the gas's own
+        let warm = it.warmth(2, r).powi(2);
+        assert!((sum[0] / (warm * (1.0 - sum[2])) - 1.0).abs() < 1e-12);
+    }
 }
 
 #[test]
@@ -411,9 +585,9 @@ fn where_there_is_gas() {
     let two = c.two(-10.0);
     for k in 0..400 {
         let (r, f) = (0.05 * k as f64, 0.1 * k as f64);
-        assert!(gas.at(&two, [r * f.cos(), r * f.sin()]).is_none());
+        assert!(gas.at(&two, [r * f.cos(), r * f.sin(), 0.0]).is_none());
     }
-    assert_eq!(gas.at(&two, [0.0, 1.5 * gas.ring[0]]).unwrap().0, 2);
+    assert_eq!(gas.at(&two, [0.0, 1.5 * gas.ring[0], 0.0]).unwrap().0, 2);
 }
 
 #[test]

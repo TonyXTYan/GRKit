@@ -400,7 +400,18 @@ pub extern "C" fn gr_lens_ways(r: f64, n: u32, m: u32) -> usize {
         Some(e) => give(e.ways(n as usize, m as usize)),
     }
 }
-/// The gas round the hole of the lens out to the radius `to`: its inner edge, then `n` rows of [`gas::round_one`], three numbers each, then its
+/// [`lens::Eye::stops`] of `2n` rows, four numbers each, for gas that begins where orbits are stable and reaches out to `to`.
+#[no_mangle]
+pub extern "C" fn gr_lens_stops(r: f64, to: f64, n: u32) -> usize {
+    match lens::Eye::new(r) {
+        None => give([]),
+        Some(e) => give(
+            e.stops(n as usize, grkit_render::shift::isco(0.0), to)
+                .concat(),
+        ),
+    }
+}
+/// The gas round the hole of the lens out to the radius `to`: its inner edge, then `n` rows of [`gas::round_one`], four numbers each, then its
 /// [clumps](gas::clumps), four numbers each.
 #[no_mangle]
 pub extern "C" fn gr_lens_gas(r: f64, to: f64, n: u32) -> usize {
@@ -592,7 +603,46 @@ pub extern "C" fn gr_merger_gas_rays(
             .collect::<Vec<_>>()
     })
 }
-/// The same as a picture: `w × h` pixels RGBA at [`gr_pixels`]. `hot` is the temperature of the hottest gas at the beginning, or 0 for none, `bright` how bright it is shown,
+/// As [`gr_merger_rays`] through gas whose scale height is `high` times the radius: seven numbers for each ray. The first is 0 for a hole, or for gas that lets nothing more through, and 1 for the sky, then the direction
+/// there, and then what [`gas::Painted::gather`] has gathered on the way.
+#[no_mangle]
+pub extern "C" fn gr_merger_thick_rays(
+    t: f64,
+    tilt: f64,
+    turn: f64,
+    far: f64,
+    half: f64,
+    w: u32,
+    h: u32,
+    fine: f64,
+    high: f64,
+    shifted: u32,
+) -> usize {
+    kept(|c| {
+        let (eye, it) = (merger::eye(c, t, tilt, turn, far), gas::Painted::new(c));
+        merger::through(
+            c,
+            &eye,
+            w as usize,
+            h as usize,
+            half,
+            fine,
+            &it,
+            high,
+            shifted != 0,
+        )
+        .into_iter()
+        .flat_map(|(end, [light, warm, through])| {
+            let [k, x, y, z] = match end {
+                Came::Sky([x, y, z]) => [1.0, x, y, z],
+                _ => [0.0; 4],
+            };
+            [k, x, y, z, light, warm, through]
+        })
+        .collect::<Vec<_>>()
+    })
+}
+/// The same as a picture: `w × h` pixels RGBA at [`gr_pixels`]. With `high` above 0 the gas has that scale height over the radius, and is flat otherwise. `hot` is the temperature of the hottest gas at the beginning, or 0 for none, `bright` how bright it is shown,
 /// as `1 − e^(−bright)`, and with `shifted` its light is shifted. Gives 1, or 0 without a binary.
 #[no_mangle]
 pub extern "C" fn gr_merger_look(
@@ -607,13 +657,22 @@ pub extern "C" fn gr_merger_look(
     hot: f64,
     bright: f64,
     shifted: u32,
+    high: f64,
 ) -> usize {
     MERGER.with_borrow(|k| {
         let Some((_, c)) = k else { return 0 };
         let eye = merger::eye(c, t, tilt, turn, far);
         let it = (hot > 0.0).then(|| gas::Painted::new(c));
-        let given = it.as_ref().map(|it| &it.gas);
-        let rays = merger::look(c, &eye, w as usize, h as usize, half, fine, given);
+        let (w, h) = (w as usize, h as usize);
+        let rays: Vec<_> = match &it {
+            Some(it) if high > 0.0 => {
+                merger::through(c, &eye, w, h, half, fine, it, high, shifted != 0)
+            }
+            _ => merger::look(c, &eye, w, h, half, fine, it.as_ref().map(|it| &it.gas))
+                .into_iter()
+                .map(|ray| (ray, [0.0, 0.0, 1.0]))
+                .collect(),
+        };
         PALETTE.with(|p| {
             let p = p.get_or_init(Palette::default);
             let black = p.stock().1;
@@ -626,24 +685,36 @@ pub extern "C" fn gr_merger_look(
                 }
                 let seen = black.rgby(hot * share);
                 let k = bright * it.clumped(l) * share.powi(4) / seen[3];
+                [0, 1, 2].map(|m| screen(1.0 - libm::exp(-k * seen[m].max(0.0))))
+            };
+            // the light gathered on the way has the colour of a black body as warm as it is on the whole, and lies over what there is behind it
+            let over = |[light, warm, through]: [f64; 3], behind: [u8; 3]| {
+                let t = hot * warm / light.max(1e-12);
+                let seen = black.rgby(t);
+                let k = if seen[3] > 0.0 {
+                    bright * light / seen[3]
+                } else {
+                    0.0
+                };
                 [0, 1, 2].map(|m| {
-                    let v = 1.0 - libm::exp(-k * seen[m].max(0.0));
-                    let v = if v <= 0.003_130_8 {
-                        12.92 * v
+                    let v = behind[m] as f64 / 255.0;
+                    let line = if v < 0.040_45 {
+                        v / 12.92
                     } else {
-                        1.055 * libm::pow(v, 1.0 / 2.4) - 0.055
+                        libm::pow((v + 0.055) / 1.055, 2.4)
                     };
-                    (255.0 * v + 0.5) as u8
+                    screen(1.0 - libm::exp(-k * seen[m].max(0.0)) * (1.0 - through * line))
                 })
             };
             PIXELS.with_borrow_mut(|px| {
                 px.clear();
-                px.extend(rays.iter().flat_map(|ray| {
-                    let [r, g, b] = match (ray, &it) {
+                px.extend(rays.iter().flat_map(|(ray, sum)| {
+                    let c = match (ray, &it) {
                         (Came::Sky(d), _) => p.tone(p.sky(d, 1.0)),
                         (Came::Gas(l), Some(it)) => glow(it, l),
                         _ => [0; 3],
                     };
+                    let [r, g, b] = if sum[2] < 1.0 { over(*sum, c) } else { c };
                     [r, g, b, 255]
                 }));
             });
@@ -668,6 +739,15 @@ pub extern "C" fn gr_merger_run(which: u32, tilt: f64, turn: f64) -> usize {
             }))
             .collect()
     })
+}
+/// Linear light from 0 to 1 as a screen takes it, of 255.
+fn screen(v: f64) -> u8 {
+    let v = if v <= 0.003_130_8 {
+        12.92 * v
+    } else {
+        1.055 * libm::pow(v, 1.0 / 2.4) - 0.055
+    };
+    (255.0 * v + 0.5) as u8
 }
 /// The redshift at a luminosity distance in millions of parsecs, and that distance in kilometres.
 #[no_mangle]
