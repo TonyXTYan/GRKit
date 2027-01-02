@@ -132,7 +132,7 @@ const HANDS = {
     // and what the tab for it sets shows: as hot as it gets it is bluer
     await page.getByRole("tab", { name: "The gas" }).click();
     const [warm, , cold] = await light();
-    await page.getByLabel("Temperature").focus();
+    await page.getByRole("slider", { name: "Temperature" }).focus();
     await page.keyboard.press("End");
     await page.waitForTimeout(700);
     const [red, , blue] = await light();
