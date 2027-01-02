@@ -210,6 +210,7 @@ export class Fluid {
   }
   /** Begins anew with `n` cells to a side. */
   begin(n, thick, alpha) {
+    this.mine?.(); // what a card is asked comes from GRKit's run, which has to be that of this gas
     this.clear();
     const { STORAGE, UNIFORM, COPY_SRC } = GPUBufferUsage;
     Object.assign(this, gr.fluid(n, thick, alpha), { thick, alpha, t: 0, done: 0 });
@@ -229,8 +230,10 @@ export class Fluid {
   }
   /** At most 64 steps towards the time `t`, and at most `most`. Gives how many are still to go. A time before the one it is at takes it back to a state that was kept. */
   go(t, most = STAGES / 2) {
-    if (t < this.t - 1e-6) this.#back(t);
-    const left = Math.max(Math.round((t - this.t) / this.dt), 0);
+    this.mine?.();
+    const goal = Math.max(Math.round(t / this.dt), 0); // the step nearest to it
+    if (goal < this.done) this.#back(goal);
+    const left = goal - this.done;
     const some = Math.min(left, STAGES / 2, Math.max(Math.round(most), 1), this.every - (this.done % this.every));
     if (some) {
       const holes = gr.fluidHoles(this.t, this.dt, some + 1);
@@ -275,14 +278,15 @@ export class Fluid {
     this.#copy(this.gas[0], gas);
     this.kept.push({ done: this.done, gas });
   }
-  #back(t) {
-    const it = this.kept.findLast((k) => k.done * this.dt <= t + 1e-6);
+  #back(goal) {
+    const it = this.kept.findLast((k) => k.done <= goal);
     this.#copy(it.gas, this.gas[0]);
     this.done = it.done;
     this.t = this.done * this.dt;
   }
   /** What there is at the time where it is. */
   async look(sight) {
+    this.mine?.();
     const { device, n } = this;
     const [w, h] = sight.size;
     if (this.size[0] !== w || this.size[1] !== h) {
