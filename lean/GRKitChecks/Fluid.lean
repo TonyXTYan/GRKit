@@ -114,7 +114,9 @@ theorem slab (S τ : ℝ) :
 
 /-- And with the source `q / (1 − e^{−τ})` the whole layer is as bright as its heat `q`, whatever its depth `τ` is. -/
 theorem slab_bright {q τ : ℝ} (h : 0 < τ) : q / (1 - Real.exp (-τ)) * (1 - Real.exp (-τ)) = q := by
-  have e : Real.exp (-τ) < 1 := Real.exp_lt_one (by linarith)
+  have e : Real.exp (-τ) < 1 := by
+    have g := Real.exp_lt_exp.mpr (show -τ < 0 by linarith)
+    rwa [Real.exp_zero] at g
   exact div_mul_cancel₀ q (by linarith [e] : (0 : ℝ) < 1 - Real.exp (-τ)).ne'
 
 end GRKitChecks.Fluid
