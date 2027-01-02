@@ -23,7 +23,8 @@ import { GUIDE, cards, embed, explanation, page, reading, write } from "../tools
 import { version } from "../tools/pages/dates.mjs";
 import { bounded, settings } from "../tools/pages/explained.mjs";
 import { about, known } from "../tools/pages/parts.mjs";
-import { kept } from "../tools/pages/kept.mjs";
+import { held, kept } from "../tools/pages/kept.mjs";
+import { lasting } from "../tools/pages/lasting.mjs";
 import { changed } from "../tools/pages/take.mjs";
 
 const { place } = await import("../page.js");
@@ -564,6 +565,7 @@ test("a lab's unit of time is a formula beside its number, and letters where onl
 });
 
 test("a lab that was opened has all that it needs without a network, and so have all but the stellar collision, whose saved runs are large", async () => {
+  lasting(out); // as tools/build_site.sh does at its end
   const one = kept(out), all = kept(out), own = demos.map(({ name }) => `lab/${name}/`);
   await one.keep([own[0]]);
   for (const file of [`lab/${demos[0].name}.js`, "lab/main.js", "lab/grkit.wasm"]) assert.ok(one.names().has(file), file);
@@ -575,4 +577,7 @@ test("a lab that was opened has all that it needs without a network, and so have
   assert.ok((await one.weight()) < 3 && (await all.weight()) < 15, `${await one.weight()} and ${await all.weight()} MB`);
   assert.deepEqual([...read("index.html").matchAll(/<a class="card" href="lab\/(\w+)\/" data-online>/g)].map((it) => it[1]), ["stellar"]);
   assert.deepEqual(await kept(out).keep(["lab/stellar/"]), { kept: 0, of: 1, failed: 1 });
+  const { all: files, wrong } = await held(out);
+  assert.ok(files.length, "a visitor fetches each picture and font once");
+  assert.deepEqual(wrong, []);
 });
