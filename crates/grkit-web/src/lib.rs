@@ -1,6 +1,6 @@
 //! GRKit in a browser, for the labs on the site (`labs/`).
 //!
-//! [`orbits`], [`lens`], [`gas`], [`trip`], [`merger`], [`generator`] and [`waves`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
+//! [`orbits`], [`lens`], [`gas`], [`falling`], [`trip`], [`merger`], [`generator`] and [`waves`] are ordinary Rust and hold what the labs need of the other crates. This file is the way in from
 //! JavaScript: a plain C ABI without generated glue, as SRKit's is. Numbers go in as `f64`, and what comes back is the return value or
 //! lies in a buffer: numbers at [`gr_out`], pixels at [`gr_pixels`]. Lists go in at [`gr_in`]. All three move when they grow, so their addresses are asked for after
 //! each call. The module imports nothing. `labs/kit/gr.js` is the other side.
@@ -10,6 +10,7 @@
 // `!(x > 0)` deliberately catches NaN, and a call from JavaScript has as many arguments as it has numbers.
 #![allow(clippy::neg_cmp_op_on_partial_ord, clippy::too_many_arguments)]
 
+pub mod falling;
 pub mod gas;
 pub mod generator;
 pub mod lens;
@@ -47,6 +48,7 @@ thread_local! {
     static PIXELS: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static PALETTE: OnceCell<Palette> = const { OnceCell::new() };
     static MERGER: RefCell<Option<([f64; 4], Coalescence)>> = const { RefCell::new(None) };
+    static FALL: RefCell<Option<falling::Run>> = const { RefCell::new(None) };
     static SCENE: RefCell<Option<waves::Scene>> = const { RefCell::new(None) };
     static EARS: RefCell<Vec<Option<waves::Ear>>> = const { RefCell::new(Vec::new()) };
     static LAND: OnceCell<Vec<u8>> = const { OnceCell::new() };

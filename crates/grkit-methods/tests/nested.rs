@@ -1,0 +1,152 @@
+//! The space round two holes, each in the field of the other: against Einstein's equations, and against its own derivatives taken by rote.
+
+use grkit_methods::binary::vacuum_residual;
+use grkit_methods::coalescence::Coalescence;
+use grkit_methods::nested::{Held, Pair};
+use grkit_metric::metric::{geodesic_rhs, raise, Metric};
+use std::f64::consts::TAU;
+
+/// Numbers in [0, 1), the same every time.
+fn random(seed: &mut u64) -> f64 {
+    *seed = seed
+        .wrapping_mul(6364136223846793005)
+        .wrapping_add(1442695040888963407);
+    (*seed >> 11) as f64 / (1u64 << 53) as f64
+}
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(f64::total_cmp);
+    v[v.len() / 2]
+}
+
+#[test]
+fn the_flow_is_the_geodesic_equation_of_the_whole_metric() {
+    let mut seed = 11;
+    let (mut worst, mut shell, mut again) = (0.0f64, 0.0f64, 0.0f64);
+    for q in [1.0, 1.22, 4.0] {
+        let c = Coalescence::new(q, 0.0, 0.0, 6.0, 80.0).unwrap();
+        for pair in [Pair::Falling(&c), Pair::Held(Held::at(&c, c.start))] {
+            for _ in 0..400 {
+                // up to the merger, beyond which both are at rest in one place
+                let t = c.start + (60.0 - c.start) * random(&mut seed);
+                let (r, s) = (2.5 + 40.0 * random(&mut seed).powi(3), TAU * random(&mut seed));
+                let (x, y) = (r * s.cos(), r * s.sin());
+                let space = pair.nested(t);
+                if space.0.iter().any(|h| (x - h.at[0]).hypot(y - h.at[1]) < 1.3 * h.m) {
+                    continue;
+                }
+                let p = [0.0; 2].map(|_: f64| 2.0 * random(&mut seed) - 1.0);
+                let (d, e) = space.flow(&[x, y, p[0], p[1]]);
+                let low = [-e, p[0], p[1], 0.0];
+                let u = raise(&pair, &[t, x, y, 0.0], &low);
+                shell = shell.max((u[0] * low[0] + u[1] * p[0] + u[2] * p[1] + 1.0).abs());
+                let full = geodesic_rhs(&pair, &[t, x, y, 0.0, -e, p[0], p[1], 0.0]);
+                for (mine, all) in d.iter().zip([full[1], full[2], full[5], full[6]]) {
+                    worst = worst.max((mine - all / full[0]).abs());
+                }
+                // and a body launched at that velocity has that momentum
+                let b = space.launch([x, y], [d[0], d[1]]);
+                again = again.max((b[2] - p[0]).abs().max((b[3] - p[1]).abs()));
+            }
+        }
+    }
+    println!("against the derivatives of all ten components: {worst:.1e}, mass shell {shell:.1e}, launch {again:.1e}");
+    assert!(worst < 1e-11 && shell < 1e-11 && again < 1e-11);
+}
+
+#[test]
+fn one_hole_that_moves_is_exact() {
+    // the other one has no mass
+    let held = Held {
+        m: [1.0, 0.0],
+        apart: 0.0,
+        omega: 0.0,
+        since: 0.0,
+        phase: 0.0,
+    };
+    let pair = Pair::Held(held);
+    let mut space = pair.nested(0.0);
+    // moving at 0.3 c: what is at rest in the metric of a hole at rest, by hand
+    space.0[0].own = [0.3, 0.0];
+    space.0[0].shift = [0.3, 0.0];
+    space.0[0].gamma = 1.0 / (1.0 - 0.09);
+    let gamma = space.0[0].gamma.sqrt();
+    for (x, y) in [(3.0, 1.0), (-1.0, 2.0), (0.4, 0.8)] {
+        let r = (gamma * gamma * x * x + y * y as f64).sqrt();
+        let (q, v) = (0.5 / r, 0.3);
+        let (n2, p4) = (((1.0 - q) / (1.0 + q)).powi(2), (1.0 + q).powi(4));
+        let g = space.at(&[x, y, 0.0]);
+        let g2 = gamma * gamma;
+        let want = [
+            (g[0][0], g2 * (p4 * v * v - n2)),
+            (g[0][1], g2 * v * (n2 - p4)),
+            (g[1][1], g2 * (p4 - n2 * v * v)),
+            (g[2][2], p4),
+            (g[3][3], p4),
+        ];
+        for (have, want) in want {
+            assert!((have - want).abs() < 1e-13 * p4, "{have} {want}");
+        }
+    }
+}
+
+#[test]
+fn einstein_s_equations_hold_better_than_for_two_fields_added_up() {
+    // what is left of the Ricci tensor over the whole curvature, half of the places having less, at 2.5 to 4 times the last stable orbit's half round each hole, in the middle and in the ring
+    let mut before: Option<(f64, f64)> = None;
+    for (q, rounds) in [(1.0, 60.0), (1.0, 20.0), (1.0, 4.0), (4.0, 20.0)] {
+        let c = Coalescence::new(q, 0.0, 0.0, rounds, 0.0).unwrap();
+        let pair = Pair::Falling(&c);
+        let t = c.start + 5.0;
+        let near = |k: usize, r: f64, added: bool| {
+            let h = pair.nested(t).0[k];
+            let z = if added { c.two(t).at[k] } else { h.at };
+            let list = (0..8).map(|i| {
+                let (s, o) = (0.3 + TAU * i as f64 / 8.0).sin_cos();
+                let p = [t, z[0] + r * h.m * o, z[1] + r * h.m * s, 0.0];
+                if added {
+                    vacuum_residual(&c, &p)
+                } else {
+                    vacuum_residual(&pair, &p)
+                }
+            });
+            median(list.collect())
+        };
+        let s = pair.nested(t);
+        let d = (s.0[0].at[0] - s.0[1].at[0]).hypot(s.0[0].at[1] - s.0[1].at[1]);
+        let ring = |r: f64| {
+            median(
+                (0..8)
+                    .map(|i| {
+                        let (s, o) = (0.3 + TAU * i as f64 / 8.0).sin_cos();
+                        vacuum_residual(&pair, &[t, r * d * o, r * d * s, 0.0])
+                    })
+                    .collect(),
+            )
+        };
+        let all: Vec<[f64; 2]> = [(0, 3.0), (0, 5.0), (0, 8.0), (1, 5.0)]
+            .iter()
+            .map(|&(k, r)| [near(k, r, false), near(k, r, true)])
+            .collect();
+        println!("{q} to 1, d = {d:.2}: round the heavier at 3, 5 and 8 m and the lighter at 5 m, here and added up {all:.4?}; ring at 1.5 d {:.4}, 2.5 d {:.4}", ring(1.5), ring(2.5));
+        if q == 1.0 && d > 10.0 {
+            assert!(all.iter().all(|[new, old]| *new < 0.25 * old));
+        }
+        if let (1.0, Some((d0, r0))) = (q, before) {
+            let power = (all[1][0] / r0).ln() / (d / d0).ln();
+            println!("   as d to the power {power:.1}");
+            if d > 10.0 {
+                assert!(power < -1.5);
+            }
+        }
+        before = (q == 1.0).then_some((d, all[1][0]));
+    }
+}
+
+#[test]
+fn it_ends_as_one_hole_of_the_last_mass() {
+    let c = Coalescence::new(2.0, 0.0, 0.0, 6.0, 120.0).unwrap();
+    let g = Pair::Falling(&c).components(&[100.0, 20.0, 5.0, 0.0]);
+    let q = 0.5 * c.model.mass / 20f64.hypot(5.0);
+    let (n, p) = ((1.0 - q) / (1.0 + q), (1.0 + q).powi(4));
+    assert!((g[0][0] + n * n).abs() < 1e-9 && (g[1][1] - p).abs() < 1e-9 && g[0][1].abs() < 1e-9);
+}
