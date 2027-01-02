@@ -464,7 +464,7 @@ What an eye near both holes sees of the fluid, by the gas's own light (`labs/par
 - **The bending** is the ray's. **The delay:** a film of the gas is kept, 24 pictures of up to 768 points a side on axes that turn with the holes, and each ray meets the gas as it was when the light set out.
 - **Each of the four can be taken away.** Without the bending the space is flat for light, so gravity does not shift it either.
 - **How far out.** To one and a half times the ring's first outer edge, and over the last tenth of that the gas is shown less and less, so that it has no edge there.
-- **What does it.** A graphics card by WebGPU, in single precision, many times a second. Or GRKit on the processor, in double precision: some thousand rays a second on 108 cells each way, so the first picture takes about half a minute and then grows finer. The lab takes that where there is no such card.
+- **What does it.** A graphics card by WebGPU, in single precision, many times a second. Or GRKit on the processor, in double precision: on 108 cells each way a coarse picture is there after a second, all of its light after some twenty, and the finest picture after some thirty (on one core of a server). The lab takes that where there is no such card.
 - **The sky** is invented. It can have stars and clouds, stars alone, coloured squares that say from where light has come, or nothing, and lines 5 to 30 degrees apart or none.
 - **Two spaces.** The gas moves in the nested fields above, and light goes through the two added up, because only those are known off the plane. Both put the holes in the same places to 0.02 GM/c² at the beginning.
 
