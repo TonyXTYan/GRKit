@@ -34,7 +34,8 @@ pub enum Ground<'a> {
 }
 impl Ground<'_> {
     /// What pulls at gas with the momentum `p` there, for a unit of its mass, and what share of it goes in a unit of time. `None` inside a hole, or within `wide`,
-    /// the width of a cell, of one: a hole takes up one cell at least.
+    /// the width of a cell, of one: a hole takes up one cell at least. Two that are close swallow as one of both masses does: there is no gas where `Σ m/r` is more than `2/LOST`, which for a lonely hole
+    /// is within `LOST m/2` of it.
     fn pulls(
         &self,
         rules: &Rules,
@@ -44,10 +45,15 @@ impl Ground<'_> {
     ) -> Option<([f64; 2], f64)> {
         match self {
             Ground::Holes(space) => {
-                if space.0.iter().any(|h| {
+                let mut deep = 0.0;
+                for h in &space.0 {
                     let (r, m) = h.far(x, y);
-                    !(r > (0.5 * LOST * m).max(wide))
-                }) {
+                    if !(r > wide) {
+                        return None;
+                    }
+                    deep += m / r;
+                }
+                if !(deep < 2.0 / LOST) {
                     return None;
                 }
                 let ([_, _, a, b], _) = space.flow(&[x, y, p[0], p[1]]);

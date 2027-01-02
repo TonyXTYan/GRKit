@@ -73,7 +73,7 @@ fn through(a: vec3f, b: vec3f, c: vec3f, d: vec3f, g: Place, side: vec2f, dx: f3
   var f = (sr * fl - sl * fr + sl * sr * (r.x * vec2f(1., r.y) - l.x * vec2f(1., l.y))) / (sr - sl);
   f = select(select(f, fr, sr <= 0.), fl, sl >= 0.);
   let rub = g.nu * .5 * (b.x + c.x);
-  return vec3f(f.x, f.y - rub * ((c.y - b.y) / dx - side.x), f.x * select(r.z, l.z, f.x > 0.) - rub * ((c.z - b.z) / dx + side.y));
+  return vec3f(f.x, f.y - rub * ((c.y - b.y) / dx - side.y), f.x * select(r.z, l.z, f.x > 0.) - rub * ((c.z - b.z) / dx + side.x));
 }
 fn across(g: Place) -> Place { return Place(g.lapse, g.shift.yx, g.up.zyx, g.c2, g.nu); }
 @compute @workgroup_size(8, 8) fn go(@builtin(global_invocation_id) id: vec3u) {
@@ -82,7 +82,8 @@ fn across(g: Place) -> Place { return Place(g.lapse, g.shift.yx, g.up.zyx, g.c2,
   let k = id.y * ask.n + id.x;
   let x = vec2f(mid(p.x), mid(p.y));
   let wide = max(face(p.x + 1) - face(p.x), face(p.y + 1) - face(p.y)); // a hole takes up one cell at least
-  if (!(far(0, 0, x) > max(${float(0.5 * gr.FALL.lost)} * ask.holes[0].m, wide)) || !(far(0, 1, x) > max(${float(0.5 * gr.FALL.lost)} * ask.holes[1].m, wide))) {
+  let near = vec2f(far(0, 0, x), far(0, 1, x));
+  if (!(min(near.x, near.y) > wide) || !(ask.holes[0].m / near.x + ask.holes[1].m / near.y < ${float(2 / gr.FALL.lost)})) {
     next[k] = vec4f(${LEAST}, 0., 0., 0.);
     return;
   }
